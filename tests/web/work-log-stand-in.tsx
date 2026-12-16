@@ -11,25 +11,14 @@
 // mockup, reading only once opened. Paging walks `before` back a page of
 // whole days at a time; a page that arrives after the reader changed is dropped.
 
-import { act } from 'react';
+import { pause, tick } from '../support/react-tick.ts';
 import { afterEach, beforeEach } from 'vitest';
 import { Projects } from '../../apps/web/src/screens/Projects.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import type { TaskLedgerResult } from '../../packages/core-wire/src/index.ts';
 import { mount } from '../surfaces/mount.tsx';
 
-export const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-export const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
+export { pause, tick };
 
 export const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

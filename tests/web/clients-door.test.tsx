@@ -9,7 +9,7 @@
 // read leaves it out, so neither the head nor the panel draws anything of it.
 
 import { act } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clientsAt } from '../../apps/web/src/client-address.ts';
 import { ClientsScreen } from '../../apps/web/src/screens/Clients.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
@@ -108,6 +108,7 @@ describe('CS-7.29 client group head opens the Clients panel by the gesture law',
     expect(panel?.querySelector('[data-act="door"]')?.getAttribute('href')).toBe(
       '/clients/?client=c-zenith',
     );
+    await act(vi.dynamicImportSettled);
     expect(panel?.querySelector('[aria-current="true"] .clbook__name')?.textContent).toBe(
       'Zenith Physio',
     );

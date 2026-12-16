@@ -12,7 +12,7 @@
 // case is the revocation: the next read is refused and the shared content goes
 // with it.
 
-import { act } from 'react';
+import { tick } from '../support/react-tick.ts';
 import { describe, expect, it } from 'vitest';
 import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
@@ -26,19 +26,6 @@ const CLIENT_COMMENT = {
   body: 'A message the client may read.',
   comment_type: 'client',
   posted_at: '2026-09-23T01:00:00.000Z',
-};
-
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
 };
 
 const json = (body: unknown, status = 200): Response =>

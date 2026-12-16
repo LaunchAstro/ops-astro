@@ -13,7 +13,7 @@
 // The route cards and Next up are drawn by `card-routes.tsx`.
 
 import { useId, type ReactElement, type ReactNode } from 'react';
-import { Icon } from '@launchastro/ui';
+import { Button, Icon } from '@launchastro/ui';
 import type {
   ClientRecordView,
   RecordFieldView,
@@ -88,17 +88,12 @@ function EditControls(props: CardHeadProps): ReactElement | null {
   }
   return (
     <span className="clcard__acts" data-editing>
-      <button
-        className="btn btn--text btn--sm"
-        type="button"
-        disabled={edit.busy}
-        onClick={props.onCancel}
-      >
+      <Button variant="text" disabled={edit.busy} onClick={props.onCancel}>
         Cancel
-      </button>
-      <button className="btn btn--primary btn--sm" type="submit" disabled={edit.busy}>
+      </Button>
+      <Button variant="primary" type="submit" disabled={edit.busy}>
         Save
-      </button>
+      </Button>
     </span>
   );
 }

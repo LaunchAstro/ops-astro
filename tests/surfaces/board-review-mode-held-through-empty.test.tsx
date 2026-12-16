@@ -10,28 +10,7 @@ import { expect, it } from 'vitest';
 import { ProjectsBoard } from '../../packages/ui/src/surfaces/ProjectsBoard.tsx';
 import type { ProjectRow } from '../../packages/ui/src/board/project-row.ts';
 import { mount } from './mount.tsx';
-
-const row = (id: string, over: Partial<ProjectRow> = {}): ProjectRow => ({
-  id,
-  key: id,
-  name: id,
-  client: null,
-  rank: { number: null, calc: '' },
-  starred: false,
-  assignee: null,
-  due: null,
-  completed: false,
-  stage: null,
-  status: 'Active',
-  statusPosition: 1,
-  waitReason: null,
-  category: null,
-  awaitingDecision: false,
-  estimate: null,
-  actual: null,
-  comments: { client: 0, mentions: 0, latest: null },
-  ...over,
-});
+import { plainRow as row } from './project-row-fixture.ts';
 
 const board = (rows: readonly ProjectRow[]) => (
   <ProjectsBoard

@@ -202,9 +202,9 @@ export function unknownVerb(verb: string): CliAnswer {
   return { status: 404, body, text: JSON.stringify(body) };
 }
 
-export function createCli(options: CliOptions): {
-  readonly run: (verb: string, payload: Readonly<Record<string, unknown>>) => Promise<CliAnswer>;
-} {
+export type Run = (verb: string, payload: Readonly<Record<string, unknown>>) => Promise<CliAnswer>;
+
+export function createCli(options: CliOptions): { readonly run: Run } {
   return {
     run: async (verb, payload) => {
       if (!accepts(verb)) return unknownVerb(verb);

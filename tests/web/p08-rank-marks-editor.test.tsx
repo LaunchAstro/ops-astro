@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+import { act } from 'react';
 import { expect, it } from 'vitest';
+import { press } from './perspective-support.tsx';
 import { realm } from './task-timer-recovery-support.tsx';
 import { draftTab } from './projects-draft-app-support.tsx';
 import { chooseMark, KEY, marksWorld } from './p08-rank-marks-support.tsx';
@@ -29,6 +31,61 @@ it('page and panel use independently labelled house menus with exactly nullable 
   expect(server.unexpected).toEqual([]);
 });
 
+it('keeps priority marks beside Rank and dismisses them before the task panel', async () => {
+  const server = marksWorld();
+  const { view } = await realm(server.fetch, draftTab(), '/task/' + KEY);
+  await view.click('main [data-panel-door="open"]');
+  const slider = '.mstrip [aria-label="Priority marks"]';
+  const trigger = view.host.querySelector(slider);
+  const scores = trigger?.closest('details');
+  expect(scores?.previousElementSibling).toBe(view.find('[data-task-panel] [data-fact="rank"]'));
+  await view.click(slider);
+  expect(scores?.open).toBe(true);
+  expect(scores?.textContent).not.toContain('impact 7 × confidence 9');
+  expect(view.find('[data-calc]')?.textContent).toContain('impact 7 × confidence 9');
+  await view.click(slider);
+  expect(scores?.open).toBe(false);
+  await view.click(slider);
+  await view.click('#panel-score-confidence button');
+  await press(view, '#panel-score-confidence button', 'Escape');
+  expect(scores?.open).toBe(true);
+  await press(view, '#panel-score-confidence button', 'Escape');
+  expect(scores?.open).toBe(false);
+  expect(document.activeElement).toBe(trigger);
+  expect(view.find('[data-task-panel]')).not.toBeNull();
+  expect(server.writes()).toEqual([]);
+});
+
+it('dismisses priority marks on a tap in the panel or a click elsewhere without stealing focus', async () => {
+  const server = marksWorld();
+  const { view } = await realm(server.fetch, draftTab(), '/task/' + KEY);
+  await view.click('main [data-panel-door="open"]');
+  const slider = '.mstrip [aria-label="Priority marks"]';
+  const scores = view.host.querySelector(slider)?.closest('details');
+  await view.click(slider);
+  await view.click('#panel-score-impact button');
+  expect(scores?.open).toBe(true);
+  expect(scores?.querySelector('[role="listbox"]')).not.toBeNull();
+  await act(() => {
+    view
+      .find('[data-task-panel] .mstrip')
+      ?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+  });
+  expect(scores?.open).toBe(false);
+  await view.click(slider);
+  expect(scores?.querySelector('[role="listbox"]')).toBeNull();
+  await view.click('#panel-score-ease button');
+  const page = view.host.querySelector<HTMLButtonElement>('#page-score-confidence button');
+  page?.focus();
+  await view.click('#page-score-confidence button');
+  expect(scores?.open).toBe(false);
+  expect(page?.getAttribute('aria-expanded')).toBe('true');
+  expect(document.activeElement).toBe(page);
+  await view.click(slider);
+  expect(scores?.querySelector('[role="listbox"]')).toBeNull();
+  expect(server.writes()).toEqual([]);
+});
+
 it('unsaved task title keeps score controls disabled without discarding the draft', async () => {
   const server = marksWorld();
   const app = await realm(server.fetch, draftTab(), '/task/' + KEY);
@@ -54,6 +111,9 @@ it.each(['missing', 'delegated'] as const)(
     const app = await realm(fetch, draftTab(), '/task/' + KEY);
     expect(app.view.text()).toContain('Budget pacing fix');
     expect(app.view.find('#page-score-impact button')).toBeNull();
+    await app.view.click('main [data-panel-door="open"]');
+    expect(app.view.find('[data-task-panel] [data-fact="rank"]')).not.toBeNull();
+    expect(app.view.find('[data-task-panel] [aria-label="Priority marks"]')).toBeNull();
     expect(server.writes()).toEqual([]);
     expect(server.unexpected).toEqual([]);
   },

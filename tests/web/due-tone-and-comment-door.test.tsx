@@ -2,21 +2,19 @@
 //
 // Final review round 1, lane FR1-WEB-B: the non-DOM items.
 //
-// #36/#47  The board's Overdue and Today tones are judged against the viewer's
-//          own calendar day, not the UTC one (packages/ui/src/surfaces/Board.tsx
-//          :198-205; apps/web/src/screens/task/DetailsForm.tsx:59-67).
+// #36/#47  The board judges due dates against the viewer's own calendar day.
 // #43      Layer 6 reads only tokens layer 1 declares and overrides no ported
 //          rule (apps/web/src/styles/6-slice.css:9-14).
 // #48      The web comments describe the two-code door (docs/local/WEB.md:40-48).
 
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { dueTone } from '../../apps/web/src/screens/projects-row.ts';
+import { dueWords } from '../../packages/ui/src/board/project-words.ts';
 
 const read = (path: string): string =>
   readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-describe('dueTone in the viewer’s day', () => {
+describe('board due dates in the viewer’s time zone', () => {
   let tz: string | undefined;
   beforeEach(() => {
     tz = process.env['TZ'];
@@ -29,20 +27,20 @@ describe('dueTone in the viewer’s day', () => {
   it('08:00 in Brisbane on the 25th: the 24th is overdue and the 25th is today', () => {
     process.env['TZ'] = 'Australia/Brisbane';
     const now = new Date('2026-09-24T22:00:00Z');
-    expect(dueTone('2026-09-24T00:00:00.000Z', now)).toBe('past');
-    expect(dueTone('2026-09-25T00:00:00.000Z', now)).toBe('today');
-    expect(dueTone('2026-09-26T00:00:00.000Z', now)).toBe('later');
+    expect(dueWords('2026-09-24T00:00:00.000Z', false, now).tone).toBe('overdue');
+    expect(dueWords('2026-09-25T00:00:00.000Z', false, now).tone).toBe('today');
+    expect(dueWords('2026-09-26T00:00:00.000Z', false, now).tone).toBe('plain');
   });
 
   it('22:00 in Sydney on the 24th: the 24th is today', () => {
     process.env['TZ'] = 'Australia/Sydney';
     const now = new Date('2026-09-24T12:00:00Z');
-    expect(dueTone('2026-09-24T00:00:00.000Z', now)).toBe('today');
-    expect(dueTone('2026-09-23T00:00:00.000Z', now)).toBe('past');
+    expect(dueWords('2026-09-24T00:00:00.000Z', false, now).tone).toBe('today');
+    expect(dueWords('2026-09-23T00:00:00.000Z', false, now).tone).toBe('overdue');
   });
 
   it('no due date is no tone', () => {
-    expect(dueTone(null, new Date())).toBeNull();
+    expect(dueWords(null, false, new Date()).tone).toBe('none');
   });
 });
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ReactElement } from 'react';
+import { BoardRecovery } from './BoardRecovery.tsx';
 import type { AssignmentCustody, AssignmentHold } from './assignment-custody.ts';
 
 export function AssignmentRecovery(props: {
@@ -72,13 +73,17 @@ export function AssignmentRecoveries(props: {
       {props.tasks.map((task) => {
         const hold = props.custody.snapshot().holds.get(task.id);
         return hold === undefined ? null : (
-          <AssignmentRecovery
-            key={task.id}
-            custody={props.custody}
-            hold={hold}
-            recordId={task.id}
-            label={task.title ?? task.key}
-          />
+          <BoardRecovery
+            key={hold.pending?.operationId ?? task.id}
+            busy={hold.busy && !hold.uncertain}
+          >
+            <AssignmentRecovery
+              custody={props.custody}
+              hold={hold}
+              recordId={task.id}
+              label={task.title ?? task.key}
+            />
+          </BoardRecovery>
         );
       })}
     </>

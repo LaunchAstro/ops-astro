@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // MP-4-2: the task page's facts block (TP-08 to TP-10): the strip (whose
-// move, rank, the Ad hoc and Client access marks), the calc line and the
+// move, the Ad hoc and Client access marks, rank), the calc line and the
 // ten-field band, each drawn from `task.read` as the stand-in answers it. The
 // marks here are inert: the ticks that change them are MP-4-10's, in the dock
 // panel. The harness captures (`MP-4-2 visual match`) wait on MP-1-7.
@@ -87,9 +87,9 @@ describe('MP-4-2 facts content', () => {
   it('the rank is #N with its calc line, or "not ranked" naming the missing marks', async () => {
     const ranked = await withFacts();
     expect(text(ranked, '[data-fact="rank"] output')).toBe('#4');
-    expect(ranked.find('[data-fact="rank"]')?.getAttribute('title')).toBe(
-      'impact 7 × confidence 9 × ease 8 = 504 · derived',
-    );
+    const calc = 'impact 7 × confidence 9 × ease 8 = 504';
+    expect(ranked.find('[data-fact="rank"]')?.getAttribute('title')).toBe(calc);
+    expect(text(ranked, '[data-calc]')).toBe(calc);
     await ranked.unmount();
     const unranked = await withFacts({
       rank: { number: null, score: null, calc: 'not ranked: missing ease' },
@@ -116,6 +116,22 @@ describe('MP-4-2 facts content', () => {
     expect(text(neither, '[data-field="handling"] dd')).toBe('Neither ad hoc nor client-visible');
     await neither.unmount();
   });
+});
+
+it('keeps the inherited source and puts Rank last after completion', async () => {
+  const calc = 'impact 7 × confidence 9 × ease 8 = 504 · inherited from Client feedback';
+  const view = await withFacts({
+    completedAt: '2026-09-20T00:00:00.000Z',
+    rank: { number: 4, score: 504, calc },
+  });
+  expect(view.all('.mstrip__k').map((label) => label.textContent)).toEqual([
+    'Ad hoc',
+    'Client access',
+    'Rank',
+  ]);
+  expect(view.find('[data-fact="rank"]')?.getAttribute('title')).toBe(calc);
+  expect(text(view, '[data-calc]')).toBe(calc);
+  await view.unmount();
 });
 
 describe('MP-4-2 ten-field band', () => {

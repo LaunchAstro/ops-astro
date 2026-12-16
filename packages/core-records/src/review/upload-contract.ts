@@ -11,9 +11,20 @@
 // refuses the completion: the store's word is checked, never trusted.
 
 import type { ObjectTransfers } from './storage.ts';
-import type { DeclaredAsset, MediaKind } from './media.ts';
 import { probeMp4, type MediaProbe } from './mp4-probe.ts';
 import { DOCUMENT_TYPES, sniffDocument } from './document-kinds.ts';
+
+export const MEDIA_KINDS = ['video', 'audio', 'image', 'pdf'] as const;
+export type MediaKind = (typeof MEDIA_KINDS)[number];
+
+export interface DeclaredAsset {
+  readonly kind: MediaKind;
+  readonly type: string;
+  readonly byteCount: number;
+  readonly codec: string | null;
+  /** `sha256:` and the hex digest of the whole file. */
+  readonly digest: string;
+}
 
 export type UploadDeclaration = Omit<DeclaredAsset, 'kind'> & {
   readonly kind: MediaKind | 'document';

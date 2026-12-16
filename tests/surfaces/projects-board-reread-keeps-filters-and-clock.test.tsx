@@ -12,31 +12,10 @@ import { ProjectsBoard } from '../../packages/ui/src/surfaces/ProjectsBoard.tsx'
 import type { ProjectRow } from '../../packages/ui/src/board/project-row.ts';
 import { viewerFacetId } from '../../packages/ui/src/board/project-facets.ts';
 import { mount } from './mount.tsx';
+import { plainRow as row } from './project-row-fixture.ts';
 
 afterEach(() => {
   vi.useRealTimers();
-});
-
-const row = (id: string, over: Partial<ProjectRow> = {}): ProjectRow => ({
-  id,
-  key: id,
-  name: id,
-  client: null,
-  rank: { number: null, calc: '' },
-  starred: false,
-  assignee: null,
-  due: null,
-  completed: false,
-  stage: null,
-  status: 'Active',
-  statusPosition: 1,
-  waitReason: null,
-  category: null,
-  awaitingDecision: false,
-  estimate: null,
-  actual: null,
-  comments: { client: 0, mentions: 0, latest: null },
-  ...over,
 });
 
 const ben = { id: 'p-ben', name: 'Ben', agent: false };

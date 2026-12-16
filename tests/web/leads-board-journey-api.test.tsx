@@ -28,6 +28,7 @@ describe.skipIf(serverUrl === undefined)('a Lead becomes a client on the mounted
 async function creationJourney(): Promise<void> {
   const api = leadBoardApi();
   const page = await mount(<LeadBoardWalk client={api.client} />);
+  await act(vi.dynamicImportSettled);
   expect(page.find('#clients-tab-leads'), 'the product mounts its Leads tab').not.toBeNull();
   await until('Leads is read', () => page.find('.leads') !== null);
   const name = `Journey Clinic ${randomUUID().slice(0, 6)}`;

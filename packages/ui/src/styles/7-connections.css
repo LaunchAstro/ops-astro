@@ -49,6 +49,7 @@
 }
 .conn__scroll {
   overflow-x: auto;
+  scroll-padding-inline: min(35%, 7rem);
 }
 .conn__row {
   border-bottom: 1px solid var(--border);

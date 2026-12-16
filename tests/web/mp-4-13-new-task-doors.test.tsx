@@ -14,8 +14,8 @@ import { SessionStore, type Session, type StorageLike } from '../../apps/web/src
 import { task, tick } from './task-page-stub.tsx';
 import { json, mount, typeInto, unmountAll } from './perspective-support.tsx';
 import { store, type Sent } from './draft-support.tsx';
-afterEach(() => {
-  unmountAll();
+afterEach(async () => {
+  await unmountAll();
   sent.length = 0;
   vi.restoreAllMocks();
 });

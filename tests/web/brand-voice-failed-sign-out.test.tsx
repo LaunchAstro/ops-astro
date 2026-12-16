@@ -95,6 +95,7 @@ async function open(kind: StorageKind = 'working', stalledEnd = false) {
     );
   }
   const page = await mount(<Page />);
+  await act(vi.dynamicImportSettled);
   await settle();
   await page.click(SECTION);
   return {

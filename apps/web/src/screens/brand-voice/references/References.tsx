@@ -4,20 +4,34 @@ import { Banner, Button, Card } from '@launchastro/ui';
 import { tabOwnerGeneration } from '../../../session/token.ts';
 import type { ReferencesApi, ReferenceSummary } from './api.ts';
 import { ReferenceNotesFields, noteLabels, type NoteField } from './notes.tsx';
+import {
+  finishUpload,
+  nextUploadAttempt,
+  referenceNeedsRefresh,
+  uploadFailure,
+  uploadMessages,
+  type UploadAttempt,
+  type UploadControls,
+  type UploadStatus,
+} from './upload.ts';
 import { useReferenceNotes } from './use-notes.ts';
 /* oxlint-disable max-lines-per-function -- one file card keeps its confirmation and asynchronous actions beside its controls */
 
-export interface ReferenceListProps {
+export interface ReferenceListProps extends UploadControls {
   readonly references: readonly ReferenceSummary[];
   readonly api: ReferencesApi;
   readonly editable: boolean;
   readonly storage: Storage | null;
   readonly storageKey: string;
   readonly ownerKey: string;
-  readonly newOperationId: () => string;
   readonly onChanged: () => void;
   readonly onResume?: (reference: ReferenceSummary) => void;
+  readonly resumeId?: string | null;
+  readonly availableDuringUpload?: ReadonlySet<string> | null;
 }
+type FileAction = 'download' | 'finish' | 'remove';
+type FileFailure =
+  FileAction | 'unavailable' | 'rejected' | 'denied' | 'removal-unavailable' | 'removal-denied';
 const words = (value: string) => (value === 'partly' ? 'Partly keep' : value.replaceAll('_', ' '));
 
 function ReadOnlyNotes(props: { readonly reference: ReferenceSummary }): ReactElement {
@@ -40,40 +54,73 @@ function ReadOnlyNotes(props: { readonly reference: ReferenceSummary }): ReactEl
 function ReferenceCard(
   props: ReferenceListProps & { readonly reference: ReferenceSummary },
 ): ReactElement {
-  const { api, reference } = props;
+  const { api, reference, onStatus } = props;
+  const pending = reference.status === 'pending';
+  const removing = reference.status === 'removing';
+  const editableNotes = props.editable && !removing;
   const notes = useReferenceNotes({
     referenceId: reference.referenceId,
     ownerKey: props.ownerKey,
     storage: props.storage,
     storageKey: props.storageKey,
     notes: reference,
-    enabled: props.editable,
+    enabled: editableNotes,
     newOperationId: props.newOperationId,
-    save: (field, value, operationId) =>
-      api.annotate(reference.referenceId, field, value, operationId),
+    save: async (field, value, operationId) => {
+      const result = await api.annotate(reference.referenceId, field, value, operationId);
+      if (owned() && referenceNeedsRefresh(result)) props.onChanged();
+      return result;
+    },
   });
   const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [busy, setBusy] = useState<FileAction | null>(null);
+  const [failure, setFailure] = useState<FileFailure | null>(null);
+  const uploadStatus = props.uploadStatus?.get(reference.referenceId);
+  const disabled =
+    busy !== null ||
+    uploadStatus === 'busy' ||
+    (pending &&
+      (props.refreshing === true ||
+        props.availableDuringUpload?.has(reference.referenceId) === false));
+  const outcome = props.uploadStatus ? uploadStatus : failure;
+  const unavailable = pending && outcome === 'unavailable';
+  const uploadProblem =
+    pending &&
+    (outcome === 'denied' || outcome === 'rejected' || (unavailable && failure === outcome))
+      ? outcome
+      : null;
+  const stopped = unavailable || outcome === 'rejected' || uploadStatus === 'closed';
+  const canFinish = props.editable && pending && !stopped;
+  const canRetry =
+    failure === 'finish' ? canFinish : failure === 'remove' || failure === 'download';
+  const status = {
+    ready: 'Ready',
+    pending: unavailable ? 'Pending · Upload unavailable' : 'Pending',
+    removing: 'Removing',
+  }[reference.status];
   const removeId = useRef<string | null>(null);
-  const finishId = useRef<string | null>(null);
+  const finish = useRef<UploadAttempt | null>(null);
   const alive = useRef(true);
   const generation = useRef(tabOwnerGeneration());
-  const owned = () => alive.current && generation.current === tabOwnerGeneration();
+  const sameOwner = () => generation.current === tabOwnerGeneration();
+  const owned = () => alive.current && sameOwner();
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
     };
   }, []);
-  // The keyed card retires its outstanding button answers on departure.
-  const action = async (kind: 'download' | 'finish' | 'remove'): Promise<void> => {
-    if (busy !== null || !owned()) return;
+  const action = async (kind: FileAction): Promise<void> => {
+    if (disabled || !owned()) return;
+    let finishStatus: UploadStatus | null = null;
     setBusy(kind);
+    if (kind === 'finish') onStatus?.(reference.referenceId, 'busy');
     setFailure(null);
     try {
       if (kind === 'download') {
         const result = await api.signRead(reference.referenceId);
+        if (!owned()) return;
+        if (referenceNeedsRefresh(result)) return props.onChanged();
         if (!('ok' in result)) throw new Error('Download did not arrive. Try again.');
         const url = new URL(result.value.url);
         if (
@@ -87,7 +134,6 @@ function ReferenceCard(
         ) {
           throw new Error('The download link could not be checked. Try again.');
         }
-        if (!owned()) return;
         const link = document.createElement('a');
         link.href = url.href;
         link.download = reference.originalName;
@@ -99,27 +145,46 @@ function ReferenceCard(
       } else {
         if (!props.editable || (kind === 'finish' && !(await notes.flush())))
           throw new Error('Save your notes before continuing. Retry the notes first.');
-        const intent = kind === 'remove' ? removeId : finishId;
-        intent.current ??= props.newOperationId();
-        const result =
-          kind === 'remove'
-            ? await api.remove(reference.referenceId, intent.current)
-            : await api.complete(reference.referenceId, intent.current);
-        if (!('ok' in result))
-          throw new Error(
-            kind === 'remove'
-              ? 'The file was not removed. Try again.'
-              : 'The file is still pending. Resume the upload or try Finish again.',
-          );
         if (!owned()) return;
+        let result;
+        if (kind === 'remove') {
+          removeId.current ??= props.newOperationId();
+          result = await api.remove(reference.referenceId, removeId.current);
+        } else {
+          finish.current =
+            props.attemptFor?.(reference.referenceId) ??
+            nextUploadAttempt(props.newOperationId, finish.current);
+          result = await finishUpload(api, reference.referenceId, finish.current);
+        }
+        if (!sameOwner()) return;
+        const problem = kind === 'finish' && 'refused' in result ? uploadFailure(result) : null;
+        // A failed list read can unmount this card while its owner's Finish is in flight.
+        if (problem === 'unavailable' || problem === 'rejected' || problem === 'denied') {
+          finishStatus = problem;
+          if (alive.current && props.resumeId !== reference.referenceId) setFailure(problem);
+          if (problem === 'denied' && alive.current) props.onChanged();
+          return;
+        }
+        const settled = 'ok' in result || problem === 'closed';
+        if (!alive.current && (kind !== 'finish' || !settled)) return;
+        if (kind === 'remove' && 'refused' in result) {
+          removeId.current = null;
+          setConfirm(false);
+          if (result.code === 'MEDIA_STORE_OFF') return setFailure('removal-unavailable');
+          if (result.code === 'SCOPE_NOT_GRANTED') setFailure('removal-denied');
+          if (result.code === 'STORE_REFUSED' || referenceNeedsRefresh(result))
+            return props.onChanged();
+        }
+        if (!settled) return setFailure(kind);
         if (kind === 'remove') notes.discard();
-        setConfirm(false);
+        else finishStatus = 'closed';
+        if (alive.current) setConfirm(false);
         props.onChanged();
       }
     } catch {
-      if (owned())
-        setFailure('The file could not be updated. Retry the notes or try the action again.');
+      if (owned()) setFailure(kind);
     } finally {
+      if (kind === 'finish' && sameOwner()) onStatus?.(reference.referenceId, finishStatus);
       if (owned()) setBusy(null);
     }
   };
@@ -127,10 +192,10 @@ function ReferenceCard(
     <article data-reference={reference.referenceId}>
       <Card
         title={reference.originalName}
-        sub={`${reference.type} · ${String(reference.byteCount)} bytes · ${reference.status === 'ready' ? 'Ready' : 'Pending'}`}
+        sub={`${reference.type} · ${String(reference.byteCount)} bytes · ${status}`}
       >
         <div className="stack">
-          {props.editable ? (
+          {editableNotes ? (
             <>
               <ReferenceNotesFields
                 notes={notes.notes}
@@ -150,34 +215,47 @@ function ReferenceCard(
           ) : (
             <ReadOnlyNotes reference={reference} />
           )}
-          {failure === null ? null : (
-            <Banner tone="bad" lead="Try again.">
-              {failure}
+          {failure === 'removal-unavailable' || failure === 'removal-denied' ? (
+            <Banner tone="bad" lead="File not removed.">
+              {failure === 'removal-denied'
+                ? "You don't have permission to remove this file."
+                : 'File storage is unavailable.'}
             </Banner>
-          )}
+          ) : uploadProblem ? (
+            <Banner tone="bad" lead="Not uploaded.">
+              {uploadMessages[uploadProblem]}
+            </Banner>
+          ) : canRetry ? (
+            <Banner tone="bad" lead="Try again.">
+              The file could not be updated. Retry the notes or try the action again.
+            </Banner>
+          ) : null}
           <div className="form__actions">
             {reference.status === 'ready' ? (
               <span data-reference-download>
-                <Button disabled={busy !== null} onClick={() => void action('download')}>
+                <Button disabled={disabled} onClick={() => void action('download')}>
                   Download
                 </Button>
               </span>
-            ) : props.editable ? (
+            ) : canFinish ? (
               <span data-reference-finish>
-                <Button disabled={busy !== null} onClick={() => void action('finish')}>
+                <Button disabled={disabled} onClick={() => void action('finish')}>
                   Finish
                 </Button>
               </span>
             ) : null}
-            {reference.status === 'pending' && props.editable && props.onResume !== undefined ? (
-              <Button disabled={busy !== null} onClick={() => props.onResume?.(reference)}>
+            {canFinish && props.onResume !== undefined ? (
+              <Button
+                disabled={disabled || !!props.availableDuringUpload}
+                onClick={() => props.onResume?.(reference)}
+              >
                 Resume upload
               </Button>
             ) : null}
             {props.editable ? (
               <span data-reference-remove>
-                <Button disabled={busy !== null} onClick={() => setConfirm(true)}>
-                  Remove
+                <Button disabled={disabled} onClick={() => setConfirm(true)}>
+                  {removing ? 'Retry removal' : 'Remove'}
                 </Button>
               </span>
             ) : null}
@@ -187,11 +265,11 @@ function ReferenceCard(
               <p>Remove this file and its notes? This cannot be undone.</p>
               <div className="form__actions">
                 <span data-reference-confirm>
-                  <Button disabled={busy !== null} onClick={() => void action('remove')}>
+                  <Button disabled={disabled} onClick={() => void action('remove')}>
                     Remove file
                   </Button>
                 </span>
-                <Button disabled={busy !== null} onClick={() => setConfirm(false)}>
+                <Button disabled={disabled} onClick={() => setConfirm(false)}>
                   Keep file
                 </Button>
               </div>

@@ -35,6 +35,7 @@ function storage(seed: Record<string, string> = {}): StorageLike {
 }
 
 const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const BOARD_ROWS = 'tr[data-row]';
 
 const signedIn = (): SessionStore =>
   new SessionStore(storage({ 'ops-astro.session': JSON.stringify(SESSION) }));
@@ -152,6 +153,7 @@ describe('the six read outcomes, in the mounted app', () => {
     expect(view.find('[data-outcome="ready"]')).not.toBeNull();
     expect(view.text()).toContain('Wire the board to the API');
     expect(view.find('a.cbd__nm')?.getAttribute('href')).toBe('/task/TSK-1');
+    expect(view.all(BOARD_ROWS)).toHaveLength(1);
     // The board read is the contract's: task.board with an explicit null board.
     expect(calls[0]).toBe('/api/b/alpha/task/board');
     await view.unmount();
@@ -247,7 +249,7 @@ describe('a failed read never becomes sample data', () => {
     const view = await open(fetch);
     await settle();
     expect(view.all('.cbd__tbl')).toHaveLength(0);
-    expect(view.all('tr[data-taskrow]')).toHaveLength(0);
+    expect(view.all(BOARD_ROWS)).toHaveLength(0);
     await view.unmount();
   });
 });

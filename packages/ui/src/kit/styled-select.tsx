@@ -46,14 +46,16 @@ function useNativeSelect(props: StyledSelectProps) {
   useEffect(() => {
     const page = native.current?.ownerDocument;
     if (!page) return;
-    // A reset restores the select after its event, without a render or change event.
-    // It bubbles, so the page hears it from whichever form owns the select now.
+    // Capture resets from the current form owner before it can stop propagation.
     const reset = (event: Event): void => {
       if (event.target !== native.current?.form) return;
-      setTimeout(() => setValue(native.current?.value ?? ''));
+      // The native value resets after the event unless the form cancels it.
+      setTimeout(() => {
+        if (native.current !== null) setValue(native.current.value);
+      });
     };
-    page.addEventListener('reset', reset);
-    return () => page.removeEventListener('reset', reset);
+    page.addEventListener('reset', reset, true);
+    return () => page.removeEventListener('reset', reset, true);
   }, []);
   const choose = (next: string): void => {
     if (native.current === null || next === native.current.value) return;

@@ -10,28 +10,10 @@
 import { describe, expect, it } from 'vitest';
 import { projectColumns, type ProjectRow } from '../../packages/ui/src/board/projects.ts';
 import { nextSort, sortRows } from '../../packages/ui/src/board/sort.ts';
+import { row as projectRow } from './project-row-fixture.ts';
 
-const row = (id: string, over: Partial<ProjectRow> = {}): ProjectRow => ({
-  id,
-  key: `TSK-${id}`,
-  name: `Task ${id}`,
-  rank: { number: null, calc: 'not ranked: missing ease' },
-  starred: false,
-  client: null,
-  assignee: null,
-  due: null,
-  completed: false,
-  stage: null,
-  status: 'To do',
-  statusPosition: null,
-  waitReason: null,
-  category: null,
-  awaitingDecision: false,
-  estimate: null,
-  actual: null,
-  comments: { client: 0, mentions: 0, latest: null },
-  ...over,
-});
+const row = (id: string, over: Partial<ProjectRow> = {}): ProjectRow =>
+  projectRow(id, { status: 'To do', statusPosition: null, ...over });
 
 const columns = projectColumns({ stages: ['Brief', 'Build', 'Launch'] });
 const specOf = (key: string) => {

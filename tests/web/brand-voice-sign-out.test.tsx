@@ -79,6 +79,7 @@ async function open() {
     );
   }
   const page = await mount(<Page />);
+  await act(vi.dynamicImportSettled);
   await settle();
   await page.click(SECTION);
   await page.click('.who__trigger');

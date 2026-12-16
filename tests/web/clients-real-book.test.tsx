@@ -7,7 +7,7 @@
 // so none reaches production.
 
 import { act } from 'react';
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
 import { json, open } from './mp-2-1-support.tsx';
 import { ClientsScreen } from '../../apps/web/src/screens/Clients.tsx';
@@ -128,6 +128,7 @@ describe('the application draws the business’s own clients, never a made-up bo
     const api = server();
     const { view } = await open('/clients/', { fetch: api.fetch });
     live.push(view);
+    await act(vi.dynamicImportSettled);
     await settle();
     expect(api.sent.map((one) => one.to)).toContain('/client/board');
     expect(

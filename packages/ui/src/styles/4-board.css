@@ -87,10 +87,6 @@
   outline: none;
   box-shadow: none;
 }
-.cbd__wrap {
-  overflow-x: auto;
-  max-width: 100%;
-}
 .cbd__tbl {
   /* type-exception R20261012: the reference table uses 14px at 1.55. */
   width: 100%;
@@ -320,6 +316,9 @@ a.cbd__nm:hover {
 @media (width < 1280px) {
   .cbd__tbl [data-hide-below='1280'] {
     display: none;
+  }
+  .cbd__tbl [data-key='assignee'] .cbd__name {
+    justify-content: center;
   }
   .cbd__tbl .av + .cbd__nm {
     position: absolute;

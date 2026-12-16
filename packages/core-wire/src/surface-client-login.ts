@@ -25,9 +25,6 @@
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';
 
-export type ClientLoginCommandName =
-  'client_login.invite' | 'client_login.resend' | 'client_login.revoke' | 'client_login.get';
-
 const AT_CLIENT = {
   collection: 'access',
   targetsExistingRecord: false,

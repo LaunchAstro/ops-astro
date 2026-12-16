@@ -13,7 +13,7 @@
 // **The menu's Escape is the menu's.** It closes the menu and is marked
 // handled, so the panel around it stays open (TR-A3-3).
 
-import { useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Chip } from '@launchastro/ui';
 import {
   isRefusal,
@@ -28,6 +28,7 @@ import type {
   TagView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { useCommand } from '../../records/use-command.ts';
+import { TagPicker, useTagPicker } from '../tags/TagPicker.tsx';
 import { tagRows, type TagRow } from './tag-rows.ts';
 
 export interface TagFieldProps {
@@ -60,48 +61,10 @@ function useVocabulary(client: OperationsClient) {
   return { tags, load, forget: () => setTags(null) };
 }
 
-/** What is typed, whether the menu is open, and its marked row, which typing resets. */
-function useFieldState() {
-  const [typed, setTyped] = useState('');
-  const [open, setOpen] = useState(false);
-  const [marked, mark] = useState(0);
-  const type = (text: string): void => {
-    setTyped(text);
-    mark(0);
-  };
-  return { typed, type, open, setOpen, marked, mark };
-}
-
-interface Menu {
-  readonly open: boolean;
-  readonly rows: readonly TagRow[];
-  readonly marked: number;
-  readonly mark: (index: number) => void;
-  readonly choose: (row: TagRow) => void;
-  readonly close: () => void;
-}
-
-/** ↑ and ↓ move the marked row, Enter chooses it, and Escape closes only the menu. */
-function onMenuKey(event: KeyboardEvent<HTMLInputElement>, menu: Menu): void {
-  if (event.key === 'Escape' && menu.open) {
-    event.preventDefault();
-    event.stopPropagation();
-    menu.close();
-  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    event.preventDefault();
-    const step = event.key === 'ArrowDown' ? 1 : -1;
-    menu.mark(Math.min(Math.max(menu.marked + step, 0), Math.max(menu.rows.length - 1, 0)));
-  } else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-    event.preventDefault();
-    const row = menu.rows[menu.marked];
-    if (row !== undefined) menu.choose(row);
-  }
-}
-
 /** The three writes: add a chosen tag, create a new one and add it, remove one. */
 function useTagWrites(
   props: TagFieldProps,
-  field: ReturnType<typeof useFieldState>,
+  field: ReturnType<typeof useTagPicker>,
   vocabulary: ReturnType<typeof useVocabulary>,
 ) {
   const { client, task } = props;
@@ -112,7 +75,6 @@ function useTagWrites(
     props.onChanged();
   };
   const choose = (row: TagRow): void => {
-    field.setOpen(false);
     if (row.kind === 'tag') {
       run(() => client.mutate('task.add_tag', { recordId: task.id, tagId: row.tag.id }), landed);
     } else {
@@ -128,34 +90,29 @@ function useTagWrites(
 export function TagField(props: TagFieldProps): ReactElement {
   const { task } = props;
   const vocabulary = useVocabulary(props.client);
-  const field = useFieldState();
+  const field = useTagPicker();
   const { busy, because, choose, remove } = useTagWrites(props, field, vocabulary);
   const rows =
     field.open && vocabulary.tags !== null ? tagRows(vocabulary.tags, task.tags, field.typed) : [];
-  const menu: Menu = { ...field, rows, choose, close: () => field.setOpen(false) };
   return (
     <div className="tf__tags" data-panel-field="tags">
       <div className="tf__row">
         <label className="tf__k" htmlFor="panel-tag-input">
           Tags
         </label>
-        <TagInput
-          placeholder={task.tags.length === 0 ? 'Add a tag…' : 'Add another…'}
+        <TagPicker
+          prefix="panel-tag"
+          menuLabel="Tags"
+          field={field}
+          empty={task.tags.length === 0}
           busy={busy}
-          typed={field.typed}
-          expanded={rows.length > 0}
-          onFocus={() => {
-            field.setOpen(true);
-            void vocabulary.load();
-          }}
-          onBlur={() => field.setOpen(false)}
-          onType={(text) => {
-            field.type(text);
-            field.setOpen(true);
-          }}
-          onKeyDown={(event) => onMenuKey(event, menu)}
+          onFocus={() => void vocabulary.load()}
+          options={rows.map((row) => ({
+            id: row.kind === 'tag' ? row.tag.id : 'new',
+            label: row.kind === 'tag' ? row.tag.name : `New tag “${row.name}”`,
+            onSelect: () => choose(row),
+          }))}
         />
-        <TagMenu {...menu} />
       </div>
       {props.children}
       <div className="tf__tag-chips">
@@ -167,37 +124,6 @@ export function TagField(props: TagFieldProps): ReactElement {
         </p>
       )}
     </div>
-  );
-}
-
-/** The combobox itself; what its focus, typing and keys do is the field's. */
-function TagInput(props: {
-  readonly placeholder: string;
-  readonly busy: boolean;
-  readonly typed: string;
-  readonly expanded: boolean;
-  readonly onFocus: () => void;
-  readonly onBlur: () => void;
-  readonly onType: (text: string) => void;
-  readonly onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
-}): ReactElement {
-  return (
-    <input
-      id="panel-tag-input"
-      className="input"
-      role="combobox"
-      aria-label="Add a tag"
-      aria-expanded={props.expanded}
-      aria-controls="panel-tag-menu"
-      aria-autocomplete="list"
-      placeholder={props.placeholder}
-      disabled={props.busy}
-      value={props.typed}
-      onFocus={props.onFocus}
-      onBlur={props.onBlur}
-      onChange={(event) => props.onType(event.target.value)}
-      onKeyDown={props.onKeyDown}
-    />
   );
 }
 
@@ -220,31 +146,5 @@ function TagChips(props: {
         />
       ))}
     </>
-  );
-}
-
-/** The suggestions and the "new tag" row; hidden when there is nothing to offer. */
-function TagMenu(props: Menu): ReactElement | null {
-  if (props.rows.length === 0) return null;
-  return (
-    <ul id="panel-tag-menu" className="menu menu--select" role="listbox" aria-label="Tags">
-      {props.rows.map((row, index) => (
-        <li
-          key={row.kind === 'tag' ? row.tag.id : 'new'}
-          className="menu__opt"
-          role="option"
-          aria-selected={index === props.marked}
-          data-tag-row={row.kind === 'tag' ? row.tag.id : 'new'}
-          // The field keeps focus through the press, so its blur does not
-          // close the menu before the click chooses; the keys are the
-          // field's (↑, ↓, Enter).
-          onMouseDown={(event) => event.preventDefault()}
-          // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
-          onClick={() => props.choose(row)}
-        >
-          {row.kind === 'tag' ? row.tag.name : `New tag “${row.name}”`}
-        </li>
-      ))}
-    </ul>
   );
 }

@@ -8,7 +8,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { EdgeGrip } from '../../../../../packages/ui/src/surfaces/EdgeGrip.tsx';
+import { EdgeGrip } from '@launchastro/ui';
 import type { Layout, LayoutStore } from '../../shell/layout-store.ts';
 import './task-split.css';
 

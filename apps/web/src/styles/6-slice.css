@@ -246,6 +246,28 @@
   overflow-wrap: anywhere;
 }
 
+[data-website-file] {
+  overflow-wrap: anywhere;
+}
+
+/* Centre the hit area on each small task control without resizing its focus ring. */
+.tpr__crumb button[data-copy='address'],
+.cbd__name > input.cbd__tick,
+.todos button.sbbox,
+.todos button.tl__cmtb {
+  position: relative;
+  overflow: visible;
+}
+
+.tpr__crumb button[data-copy='address']::before,
+.cbd__name > input.cbd__tick::before,
+.todos button.sbbox::before,
+.todos button.tl__cmtb::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% - var(--s-3));
+}
+
 /* The Projects dock panel's to-dos (MP-7-1), drawn as the mockup's Projects
    panel list (PJ-02 to PJ-12, `assets/app.css` .tsearch and .tl). The list is
    its own container, so the priority column yields first when the list is
@@ -392,7 +414,6 @@
   width: 0.95rem;
   height: 0.95rem;
   padding: 0;
-  overflow: hidden;
   border: 1px solid var(--border-strong);
   background: var(--bg);
   color: transparent;

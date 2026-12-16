@@ -11,6 +11,7 @@ import {
 } from 'react';
 import type { OperationsClient } from '../../operations/client.ts';
 import { tabOwnerGeneration, type StorageLike } from '../../session/token.ts';
+import { BoardRecovery } from '../task/BoardRecovery.tsx';
 import { useRereadOn } from '../task/reread-on.ts';
 import { BoardEditCustody } from './board-edit-custody.ts';
 const Edits = createContext<BoardEditCustody | null>(null);
@@ -79,26 +80,28 @@ export function BoardEditRecoveries(props: {
       {props.tasks.map((task) => {
         const hold = state.holds.get(task.id);
         return hold === undefined ? null : (
-          <div key={task.id} role="status" data-board-edit-held={task.id} data-board-edit-recovery>
-            <p>
-              {task.title ?? 'Task'}:{' '}
-              {hold.notice ??
-                (hold.entry.knowledge === 'answered'
-                  ? 'The answer is known; only cleanup remains.'
-                  : 'The change may already have been applied. Retry keeps the original change.')}
-            </p>
-            <button
-              className="btn"
-              type="button"
-              disabled={hold.busy}
-              data-board-edit-retry={task.id}
-              onClick={() => {
-                void props.custody.retry(task.id);
-              }}
-            >
-              Retry
-            </button>
-          </div>
+          <BoardRecovery key={hold.entry.attempt.operationId} busy={hold.busy}>
+            <div role="status" data-board-edit-held={task.id} data-board-edit-recovery>
+              <p>
+                {task.title ?? 'Task'}:{' '}
+                {hold.notice ??
+                  (hold.entry.knowledge === 'answered'
+                    ? 'The answer is known; only cleanup remains.'
+                    : 'The change may already have been applied. Retry keeps the original change.')}
+              </p>
+              <button
+                className="btn"
+                type="button"
+                disabled={hold.busy}
+                data-board-edit-retry={task.id}
+                onClick={() => {
+                  void props.custody.retry(task.id);
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          </BoardRecovery>
         );
       })}
     </>

@@ -6,7 +6,7 @@
 // own event, as a person makes them, so React settles each before the next.
 
 import { act, useState, type ReactElement } from 'react';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore } from '../../apps/web/src/session/token.ts';
 import type { Mounted } from '../surfaces/mount.tsx';
@@ -17,11 +17,6 @@ import { sessionIdFor, signInStandIn } from './sign-in-stand-in.ts';
 
 const HIT = { id: 'task-1', key: 'ABC-1', title: 'Acme brochure' };
 const BOX = '.appbar .appbar__search';
-
-const pages: Mounted[] = [];
-afterEach(async () => {
-  await Promise.all(pages.splice(0).map((page) => page.unmount()));
-});
 
 /** Answers `task.search` with one hit and holds every other call. */
 const searching: typeof globalThis.fetch = async (input) =>
@@ -48,7 +43,6 @@ async function pickHit(view: Mounted): Promise<void> {
 
 it('a hit picked after Escape and ⌘K reopened search leaves focus off the box', async () => {
   const { view, seen } = await open('/projects/', { fetch: searching });
-  pages.push(view);
   await view.click(BOX);
   await press(document.activeElement ?? document.body, 'Escape');
   await press(document.body, 'k', { metaKey: true });
@@ -62,7 +56,6 @@ it('a hit picked after Escape and ⌘K reopened search leaves focus off the box'
 
 it('a hit that navigates gives no focus back to the box', async () => {
   const { view, seen } = await open('/projects/', { fetch: searching });
-  pages.push(view);
   await view.click(BOX);
   await pickHit(view);
   expect(seen.at(-1)).toBe('/task/ABC-1');
@@ -110,7 +103,6 @@ async function signedIn(): Promise<Mounted> {
     );
   }
   const page = await mount(<Harness />);
-  pages.push(page);
   await page.type('#signin-email', 'person@example.test');
   await page.type('#signin-password', 'made-up-password');
   await page.click('form.signin__form button[type="submit"]');

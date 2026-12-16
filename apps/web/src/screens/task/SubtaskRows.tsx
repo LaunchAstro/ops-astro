@@ -52,7 +52,7 @@ export function StepRow(props: {
     <li className="sb__step" data-step={step.id} data-done={step.done}>
       {step.archived === null ? (
         <span
-          className="tpr__tick"
+          className="check tpr__tick"
           role="checkbox"
           tabIndex={0}
           data-step-tick={step.id}

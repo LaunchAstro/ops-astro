@@ -17,6 +17,7 @@ import { Projects } from '../../apps/web/src/screens/Projects.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { SCREENS, type TaskPanelHost } from '../../apps/web/src/screen-registry.tsx';
 import { mount, settle, type Mounted } from './mount.tsx';
+import { row as projectRow } from './project-row-fixture.ts';
 
 let mounted: Mounted | undefined;
 afterEach(async () => {
@@ -183,27 +184,8 @@ describe('MP-5-8 open beside, from the Projects screen', () => {
   });
 });
 
-const row = (id: string, over: Partial<ProjectRow> = {}): ProjectRow => ({
-  id,
-  key: `TSK-${id}`,
-  name: `Task ${id}`,
-  rank: { number: null, calc: 'not ranked: missing ease' },
-  starred: false,
-  client: null,
-  assignee: null,
-  due: null,
-  completed: false,
-  stage: null,
-  status: 'Active',
-  statusPosition: 2000,
-  waitReason: null,
-  category: null,
-  awaitingDecision: false,
-  estimate: null,
-  actual: null,
-  comments: { client: 2, mentions: 1, latest: null },
-  ...over,
-});
+const row = (id: string, over: Partial<ProjectRow> = {}): ProjectRow =>
+  projectRow(id, { comments: { client: 2, mentions: 1, latest: null }, ...over });
 
 describe('MP-5-8 comment badge door, beside the board', () => {
   it('pressing the badge opens that task on its conversation, and marks it as the door', async () => {

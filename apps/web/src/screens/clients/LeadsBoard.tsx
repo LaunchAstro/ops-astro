@@ -7,6 +7,7 @@ import type { CallResult } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import type { ClientsBoardProps } from './ClientsBoard.tsx';
 import { Leads } from './Leads.tsx';
+import { ReloadLeads } from './NewLead.tsx';
 
 function boardOrUnavailable(answer: CallResult<ClientBoardResult>): CallResult<ClientBoardResult> {
   if (!('ok' in answer) || Array.isArray(answer.value.clients)) return answer;
@@ -28,16 +29,15 @@ export function LeadsBoard(props: ClientsBoardProps): ReactElement {
   return (
     <RecordState state={state} subject="leads" onRetry={reload} keep>
       {(answer) => (
-        <Leads
-          rows={answer.clients}
-          client={props.client}
-          grantKey={props.grantKey}
-          onOpen={props.openClient}
-          onCreated={(id) => {
-            reload();
-            props.openClient(id);
-          }}
-        />
+        <ReloadLeads value={reload}>
+          <Leads
+            rows={answer.clients}
+            client={props.client}
+            grantKey={props.grantKey}
+            onOpen={props.openClient}
+            onCreated={props.openClient}
+          />
+        </ReloadLeads>
       )}
     </RecordState>
   );

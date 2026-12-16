@@ -102,6 +102,7 @@ const DECLARED: readonly Declared[] = [
   {
     key: 'client',
     label: 'Client',
+    conditional: true,
     share: 13.5,
     min: 110,
     labelWidth: 104,
@@ -113,6 +114,7 @@ const DECLARED: readonly Declared[] = [
     label: 'Assignee',
     share: 11,
     min: 52,
+    compactBelow: 1280,
     labelWidth: 118,
     icon: 'person',
     align: 'start',

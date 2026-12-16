@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
-/* oxlint-disable no-await-in-loop, unicorn/prefer-dom-node-dataset -- Sol's proof, kept as written */
+/* oxlint-disable unicorn/prefer-dom-node-dataset -- Sol's proof, kept as written */
 
 import { act } from 'react';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore, type Session } from '../../apps/web/src/session/token.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
@@ -15,10 +15,6 @@ const MIA: Session = {
   sessionId: 'mia-session',
 };
 const pending: typeof fetch = () => new Promise<Response>(() => {});
-const pages: Mounted[] = [];
-afterEach(async () => {
-  for (const page of pages.splice(0)) await page.unmount();
-});
 
 function memory(): Storage {
   const values = new Map<string, string>();
@@ -56,7 +52,6 @@ async function app(): Promise<Mounted> {
       storage={storage}
     />,
   );
-  pages.push(page);
   return page;
 }
 

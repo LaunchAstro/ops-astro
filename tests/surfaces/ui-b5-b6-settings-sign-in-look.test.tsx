@@ -18,13 +18,8 @@ import { SettingsScreen } from '../../apps/web/src/screens/Settings.tsx';
 import { SettingsGeneralScreen } from '../../apps/web/src/screens/SettingsGeneral.tsx';
 import { SessionStore, tabStorage, type StorageLike } from '../../apps/web/src/session/token.ts';
 import { BUILD_SELECTOR } from '../browser/served-build.ts';
+import { json } from './json-response.ts';
 import { mount, settle } from './mount.tsx';
-
-const json = (body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
 
 const answered = ((url: string | URL) =>
   Promise.resolve(

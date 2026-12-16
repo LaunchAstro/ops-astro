@@ -6,9 +6,9 @@
 
 // @vitest-environment jsdom
 import type { ReactElement } from 'react';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { useKeptScroll, type Scroller } from '../../apps/web/src/shell/kept-scroll.ts';
-import { mount, type Mounted } from './mount.tsx';
+import { mount } from './mount.tsx';
 
 /** A page that scrolls: its height grows when the test says the content has arrived. */
 function page() {
@@ -53,14 +53,8 @@ function Probe(props: { path: string; grantKey: string; scroller: Scroller }): R
   return <p>{props.path}</p>;
 }
 
-const views: Mounted[] = [];
-afterEach(async () => {
-  await Promise.all(views.splice(0).map((view) => view.unmount()));
-});
-
 async function open(tab: ReturnType<typeof page>, path: string, grantKey = 'alpha:ada:0') {
   const view = await mount(<Probe path={path} grantKey={grantKey} scroller={tab.scroller} />);
-  views.push(view);
   return async (to: string, key = grantKey) => {
     await view.render(<Probe path={to} grantKey={key} scroller={tab.scroller} />);
   };

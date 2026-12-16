@@ -22,6 +22,7 @@
 // server has them.
 
 import type { KeyboardEvent, ReactElement } from 'react';
+import { Icon } from '@launchastro/ui';
 import type { OperationsClient } from '../../operations/client.ts';
 import { useCommand } from '../../records/use-command.ts';
 
@@ -50,10 +51,10 @@ function TickBox(props: {
     press();
   };
   return (
-    <span className="tpr__fact">
-      <span className="tf__k">{props.label}</span>
+    <span className="mstrip__c">
+      <span className="mstrip__k">{props.label}</span>
       <span
-        className="tpr__tick"
+        className="check tpr__tick"
         role="checkbox"
         tabIndex={0}
         data-tick={props.name}
@@ -63,7 +64,7 @@ function TickBox(props: {
         onClick={press}
         onKeyDown={onKeyDown}
       >
-        {props.on ? '✓' : ''}
+        {props.on ? <Icon name="check" size="sm" /> : null}
       </span>
     </span>
   );
@@ -94,7 +95,7 @@ export function HandlingTicks(props: {
   };
 
   return (
-    <div className="tpr__strip">
+    <>
       <TickBox name="adhoc" label="Ad hoc" on={task.adHoc} busy={busy} onTurn={turnAdHoc} />
       <TickBox
         name="client-access"
@@ -108,6 +109,6 @@ export function HandlingTicks(props: {
           {because}
         </p>
       )}
-    </div>
+    </>
   );
 }

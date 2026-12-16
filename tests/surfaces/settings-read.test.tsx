@@ -26,24 +26,11 @@
 //    the row as the server holds it, not the command's echo and not the typed
 //    number.
 
-import { act } from 'react';
+import { tick } from '../support/react-tick.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SettingsScreen } from '../../apps/web/src/screens/Settings.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount } from './mount.tsx';
-
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

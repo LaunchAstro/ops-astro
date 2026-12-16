@@ -7,22 +7,17 @@
 // viewers until that page's cleanup runs a moment later.
 
 import { useLayoutEffect, type ReactElement } from 'react';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import type { PresenceView } from '../../apps/web/src/data/presence.ts';
 import {
   PagePresenceProvider,
   StripPresence,
   useShowOnPage,
 } from '../../apps/web/src/views/presence.tsx';
-import { mount, type Mounted } from './mount.tsx';
+import { mount } from './mount.tsx';
 
 const ANA: PresenceView = { personId: 'p-ana', name: 'Ana Alpha', state: 'viewing', field: null };
 const NOBODY: readonly PresenceView[] = [];
-
-const pages: Mounted[] = [];
-afterEach(async () => {
-  await Promise.all(pages.splice(0).map((page) => page.unmount()));
-});
 
 function Page(props: { readonly seen: readonly PresenceView[] }): null {
   useShowOnPage(props.seen);
@@ -54,7 +49,6 @@ function Frame(props: {
 it('a business switch draws the strip with nobody from its first drawing', async () => {
   const drawn: (string | null)[] = [];
   const page = await mount(<Frame owner="alpha:mia" seen={[ANA]} into={drawn} />);
-  pages.push(page);
   expect(page.find('[data-presence="page"]')?.textContent).toBe('AA');
   drawn.length = 0;
   await page.render(<Frame owner="bravo:mia" seen={NOBODY} into={drawn} />);
@@ -65,7 +59,6 @@ it('a business switch draws the strip with nobody from its first drawing', async
 it('the same owner keeps its page viewers drawn', async () => {
   const drawn: (string | null)[] = [];
   const page = await mount(<Frame owner="alpha:mia" seen={[ANA]} into={drawn} />);
-  pages.push(page);
   await page.render(<Frame owner="alpha:mia" seen={[ANA]} into={drawn} />);
   expect(drawn.at(-1)).toBe('AA');
 });

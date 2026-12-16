@@ -5,21 +5,28 @@
 // the client type's fields in its layout, some set and some not, with the
 // history of billing email and lifecycle, and the services it takes, picked
 // from the business's own (`service.list`), its tags, picked from the
-// business's client tags (`client_tag.list`), and its brand voice: two answers,
-// one changed twice, and one submission (`questionnaire.get`). Every name and
-// address is made up.
+// business's client tags (`client_tag.list`), a writing reference and separate
+// brand voice and website questionnaires. Every name and address is made up.
 
+import type { ReferenceListResult } from '../../packages/core-commands/src/reads/references-read.ts';
 import type {
   ClientListResult,
   ClientTagListResult,
   QuestionnaireGetResult,
   RecordGetResult,
   ServiceListResult,
+  WebsiteQuestionnaireGetResult,
 } from '../../packages/core-wire/src/index.ts';
 import {
   VOICE_V5,
+  WEBSITE_V1,
+  followupShows,
   voiceProgress,
   voiceReadiness,
+  websiteOffers,
+  websiteProgress,
+  websiteQuestionShows,
+  websiteReadiness,
 } from '../../packages/core-records/src/voice/index.ts';
 import { HARBOUR, MERIDIAN, MIA, NATHAN } from './made-up-access.ts';
 import { CONTACTS } from './made-up-client-contacts.ts';
@@ -83,6 +90,48 @@ const HARBOUR_ANSWERS = {
   q_218b8b512372: said('opt_8ae520644a07', 'Mostly locals and weekend athletes'),
 };
 
+const websiteQuestion = (source: string) =>
+  WEBSITE_V1.questions.find((q) => q.sourceId === source)!;
+const websiteAnswers = {
+  [websiteQuestion('w-facts-days').code]: said(
+    websiteQuestion('w-facts-days')
+      .options.filter((o) => ['Monday', 'Tuesday'].includes(o.text))
+      .map((o) => o.code),
+  ),
+  [websiteQuestion('w-facts-hours-mon').code]: said([
+    'Opens: 8:30am\nCloses: 12pm',
+    'Opens: 1pm\nCloses: 5pm',
+  ]),
+  [websiteQuestion('w-facts-hours-tue').code]: said(['Opens: 9am\nCloses: 4pm']),
+  [websiteQuestion('w-link-logo').code]: said('https://harbour.sharepoint.com/website/logo'),
+  [websiteQuestion('w-look-style').code]: said(websiteQuestion('w-look-style').options[0]!.code),
+};
+const codes = WEBSITE_V1.questions.map((q) => q.code);
+const { required, remaining, ready, missingLinks } = websiteReadiness(WEBSITE_V1, websiteAnswers);
+
+export const HARBOUR_WEBSITE: WebsiteQuestionnaireGetResult = {
+  ok: true,
+  questionnaire: {
+    clientId: HARBOUR.clientId,
+    form: 'website_onboarding',
+    version: WEBSITE_V1.version,
+    archived: false,
+    recordId: 'r-harbour-website',
+    answers: websiteAnswers,
+    shows: codes.filter((code) => websiteQuestionShows(WEBSITE_V1, websiteAnswers, code)),
+    followups: codes.filter((code) => followupShows(WEBSITE_V1, websiteAnswers, code)),
+    progress: {
+      ...websiteProgress(WEBSITE_V1, websiteAnswers),
+      required,
+      remaining,
+      ready,
+      missingLinks,
+    },
+    offers: websiteOffers(WEBSITE_V1, VOICE_V5, HARBOUR_ANSWERS, websiteAnswers, {}),
+    submissions: [],
+  },
+};
+
 const HARBOUR_VOICE: QuestionnaireGetResult = {
   ok: true,
   questionnaire: {
@@ -137,6 +186,23 @@ const HARBOUR_VOICE: QuestionnaireGetResult = {
   },
 };
 
+export const WRITING_EXAMPLE = {
+  referenceId: 'example-a',
+  originalName: 'Writing examples.pdf',
+  type: 'application/pdf',
+  byteCount: 2048,
+  status: 'ready',
+  uploadedBy: 'made-up-person',
+  createdAt: '2026-12-01T00:00:00Z',
+  updatedAt: '2026-12-01T00:00:00Z',
+  kind: 'writing',
+  direction: 'keep',
+  currentFit: 'current',
+  likes: 'Direct language and a welcoming tone.',
+  dislikes: 'Long introductions.',
+  desiredChanges: 'Use shorter headings.',
+} as const;
+
 /** The client reads the harness answers. */
 export const CLIENT_READS: {
   readonly 'client.list': ClientListResult;
@@ -144,6 +210,7 @@ export const CLIENT_READS: {
   readonly 'service.list': ServiceListResult;
   readonly 'client_tag.list': ClientTagListResult;
   readonly 'questionnaire.get': QuestionnaireGetResult;
+  readonly 'reference.list': ReferenceListResult;
 } = {
   // A team member's book: each client's industry and its open tasks beside its name.
   'client.list': {
@@ -164,4 +231,11 @@ export const CLIENT_READS: {
     ],
   },
   'questionnaire.get': HARBOUR_VOICE,
+  'reference.list': {
+    ok: true,
+    clientId: HARBOUR.clientId,
+    references: [
+      { ...WRITING_EXAMPLE, clientId: HARBOUR.clientId, digest: `sha256:${'a'.repeat(64)}` },
+    ],
+  },
 };

@@ -16,7 +16,8 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
-import { SessionStore, tabStorage, type StorageLike } from '../../apps/web/src/session/token.ts';
+import { SessionStore, tabStorage } from '../../apps/web/src/session/token.ts';
+import { memoryStorage as storage } from '../surfaces/memory-storage.ts';
 import { task, tick } from './task-page-stub.tsx';
 import { json, mount, typeInto, unmountAll } from './perspective-support.tsx';
 
@@ -32,19 +33,6 @@ const DOOR = '#perspective-panel-team [data-panel-door="log"]';
 const NEW_KEY = 'Proj-New-Brief';
 const CREATED_ID = '99999999-9999-4999-8999-999999999999';
 const CREATED = { recordId: CREATED_ID, revision: 1, detail: { key: NEW_KEY } };
-
-function storage(seed: Record<string, string>): StorageLike {
-  const held = new Map(Object.entries(seed));
-  return {
-    getItem: (key) => held.get(key) ?? null,
-    setItem: (key, value) => {
-      held.set(key, value);
-    },
-    removeItem: (key) => {
-      held.delete(key);
-    },
-  };
-}
 
 /** A server whose top-level `task.create` waits for `land`; every read names its task by key. */
 function server() {

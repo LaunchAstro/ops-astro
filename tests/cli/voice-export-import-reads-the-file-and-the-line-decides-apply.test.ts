@@ -7,25 +7,27 @@
 // cannot be read, parsed or recognised is refused before anything is sent, in words that quote
 // none of it. Each server answer lands in the receipt: a refusal skips its space with exit 1, a
 // failure with exit 4, no answer with exit 3, and the other spaces still go. A space an earlier
-// run copied is listed as copied earlier, not skipped, and leaves the exit as it was. `--file`
-// and `--apply` belong to `questionnaire.import` alone. Every name and answer is made up.
+// run copied is listed as copied earlier, not skipped, and leaves the exit as it was.
+// Every name and answer is made up.
 
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { main } from '../../apps/cli/main.ts';
-import type { CliAnswer } from '../../apps/cli/client.ts';
+import type { CliAnswer, Run } from '../../apps/cli/client.ts';
 import {
   VOICE_EXPORT_FORMAT,
   VoiceExportUnreadable,
   importVoiceExport,
 } from '../../apps/cli/voice-import.ts';
+import { run as runCli } from './preset-stand-in.ts';
 
 const CANARY = `CANARY-voice-export-${randomUUID().slice(0, 8)}`;
 const folder = mkdtempSync(join(tmpdir(), 'cli-voice-export-'));
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
+afterEach(() => vi.unstubAllGlobals());
 
 const written = (name: string, text: string): string => {
   const path = join(folder, name);
@@ -58,7 +60,7 @@ const ok = (body: Readonly<Record<string, unknown>>): CliAnswer => ({
 describe('the command line import of a voice app export', () => {
   it('sends each space’s own fields with the line’s apply and a fresh operation, never the file’s or another field', async () => {
     const sent: Record<string, unknown>[] = [];
-    const run = async (verb: string, payload: Readonly<Record<string, unknown>>) => {
+    const run: Run = async (verb, payload) => {
       sent.push({ verb, ...payload });
       return await Promise.resolve(
         ok({ clientId: payload['clientId'], spaceCode: payload['spaceCode'] }),
@@ -189,6 +191,18 @@ describe('the command line import of a voice app export', () => {
       expect(sent).toBe(0);
     },
   );
+
+  it.each(['--json', '--body-file'])('reads the voice file even with %s', async (flag) => {
+    const space = spaceOf(randomUUID());
+    const path = written('one.json', exportOf([space]));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(ok(space).body)));
+    const result = await runCli(['questionnaire.import', '--file', path, flag, 'ignored'], {
+      OPS_ASTRO_BUSINESS: 'alpha',
+      OPS_ASTRO_TOKEN: 'made-up-cli-token',
+    });
+    expect(result.code, result.err).toBe(0);
+    expect(JSON.parse(result.out)).toMatchObject({ applied: false, totals: { copied: 1 } });
+  });
 
   it('--apply without --file, and --file on another operation, are usage refusals', async () => {
     for (const argv of [

@@ -10,7 +10,7 @@
 // #2581 (owner, register 31): a page lives in a folder, so with no folder yet New document
 // says "Make a folder first" with the button that opens New folder beside it, and sends nothing.
 
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import type { DocsTreeResult } from '../../../../../packages/core-wire/src/index.ts';
 import type { DocsSend, DocsWriteName } from './docs-write.ts';
 import { SendRow } from './PageEditor.tsx';
@@ -97,6 +97,7 @@ function FolderChoice(props: {
   readonly act: DocsAct;
   readonly folders: readonly Folder[];
   readonly value: string;
+  readonly disabled: boolean;
   readonly onChoose: (folder: string) => void;
 }): ReactElement {
   const { act, folders } = props;
@@ -111,6 +112,7 @@ function FolderChoice(props: {
         className="input"
         data-docs-field="folder"
         value={props.value}
+        disabled={props.disabled}
         onChange={(event) => props.onChoose(event.target.value)}
       >
         {act.kind === 'move-folder' ? <option value={TOP}>Top level</option> : null}
@@ -130,6 +132,7 @@ function TextField(props: {
   readonly field: 'name' | 'title';
   readonly label: string;
   readonly value: string;
+  readonly readOnly: boolean;
   readonly onType: (value: string) => void;
 }): ReactElement {
   return (
@@ -143,6 +146,7 @@ function TextField(props: {
         type="text"
         data-docs-field={props.field}
         value={props.value}
+        readOnly={props.readOnly}
         onChange={(event) => props.onType(event.target.value)}
       />
     </div>
@@ -154,6 +158,7 @@ function ActFields(props: {
   readonly act: DocsAct;
   readonly folders: readonly Folder[];
   readonly typed: Typed;
+  readonly busy: boolean;
   readonly onType: (typed: Typed) => void;
 }): ReactElement {
   const { act, typed, onType } = props;
@@ -165,6 +170,7 @@ function ActFields(props: {
           field="name"
           label="Name"
           value={typed.name}
+          readOnly={props.busy}
           onType={(name) => onType({ ...typed, name })}
         />
       ) : null}
@@ -173,6 +179,7 @@ function ActFields(props: {
           field="title"
           label="Title"
           value={typed.title}
+          readOnly={props.busy}
           onType={(title) => onType({ ...typed, title })}
         />
       ) : null}
@@ -181,6 +188,7 @@ function ActFields(props: {
           act={act}
           folders={props.folders}
           value={typed.folder}
+          disabled={props.busy}
           onChoose={(folder) => onType({ ...typed, folder })}
         />
       )}
@@ -246,26 +254,30 @@ function ActForm(props: {
   const [typed, setTyped] = useState<Typed>(() => startOf(act, folders));
   const [words, setWords] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
   const press = async () => {
+    if (pending.current) return;
     const [name, body] = requestOf(act, typed);
+    pending.current = true;
     setBusy(true);
     const answer = await send(intentOf(act), name, body);
+    pending.current = false;
     setBusy(false);
     if (answer.kind === 'done') props.onDone();
     if (answer.kind === 'refused') setWords(answer.words);
   };
   return (
-    <section className="card stack" aria-label={LABELS[act.kind]}>
+    <form
+      className="card stack"
+      aria-label={LABELS[act.kind]}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void press();
+      }}
+    >
       <h3>{LABELS[act.kind]}</h3>
-      <ActFields act={act} folders={folders} typed={typed} onType={setTyped} />
-      <SendRow
-        words={words}
-        busy={busy}
-        label={LABELS[act.kind]}
-        act="send"
-        onSend={() => void press()}
-        onCancel={props.onCancel}
-      />
-    </section>
+      <ActFields act={act} folders={folders} typed={typed} busy={busy} onType={setTyped} />
+      <SendRow words={words} busy={busy} label={LABELS[act.kind]} onCancel={props.onCancel} />
+    </form>
   );
 }

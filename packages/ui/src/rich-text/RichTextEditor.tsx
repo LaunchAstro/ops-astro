@@ -28,6 +28,8 @@ export interface RichTextEditorProps {
   /** A host with explicit Save retains unsaved Markdown across editor remounts. */
   readonly onChange?: (markdown: string) => void;
   readonly saveOnBlur?: boolean;
+  /** Opt in to focus on mount. Leaving the loading placeholder cancels the request. */
+  readonly focusOnMount?: boolean;
   readonly placeholder?: string;
   readonly ariaLabel: string;
 }
@@ -141,6 +143,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   };
   useEffect(() => {
     if (editor === null) return;
+    if (latest.current.focusOnMount) editor.view.focus();
     baseline.current = { ...baseline.current, doc: editor.state.doc };
     const notify = (): void => actions.current.notify();
     editor.on('update', notify);
@@ -189,7 +192,11 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
       return;
     }
     const loaded = canonicaliseRichText(baseline.current.value, latest.current.surface);
-    if (latest.current.onChange === undefined && loaded.ok && loaded.markdown === checked.markdown) {
+    if (
+      latest.current.onChange === undefined &&
+      loaded.ok &&
+      loaded.markdown === checked.markdown
+    ) {
       baseline.current = { ...baseline.current, doc: editor.state.doc };
       actions.current.notify();
       return;
