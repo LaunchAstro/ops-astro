@@ -61,6 +61,7 @@ async function saveChoice(): Promise<void> {
   expect(page.text()).toContain('AI use is off.');
   await page.click('[role="switch"]');
   await settle();
+  expect(page.find('[role="status"]')?.textContent).toBe('Your choice is saved.');
   expect(page.text()).toContain('AI use is on.');
   await page.click('[role="switch"]');
   await settle();
@@ -69,30 +70,20 @@ async function saveChoice(): Promise<void> {
   expect(api.writes.every((body) => !('providers' in body))).toBe(true);
 }
 
-async function retainRefusal(): Promise<void> {
+async function retainRefusal(fixes: readonly string[] | undefined, message: string): Promise<void> {
   const api = stand({
     write: () =>
       Promise.resolve(
-        json(
-          {
-            refused: true,
-            code: 'PROVIDER_NOT_ASSESSED',
-            names: [],
-            fixes: [
-              'This request cannot turn AI use on until the team has assessed each AI service. Your request is recorded.',
-            ],
-          },
-          409,
-        ),
+        json({ refused: true, code: 'PROVIDER_NOT_ASSESSED', names: [], fixes }, 409),
       ),
   });
   const page = await mount(view(api.client));
   await settle();
   await page.click('[role="switch"]');
   await settle();
-  expect(page.text()).toContain(
-    'This request cannot turn AI use on until the team has assessed each AI service.',
-  );
+  expect(page.find('[role="status"]')?.textContent).toBe(message);
+  expect(page.text()).not.toContain('PROVIDER_NOT_ASSESSED');
+  expect(page.text()).not.toContain('Retry saving choice');
   expect(page.find('[role="switch"]')?.getAttribute('aria-checked')).toBe('false');
 }
 
@@ -104,6 +95,8 @@ async function retryLostChoice(): Promise<void> {
   await settle();
   await page.click('[role="switch"]');
   await settle();
+  expect(page.find('[role="status"]')?.textContent).toBe('Failed to fetch');
+  expect(page.text()).toContain('Retry saving choice');
   expect((page.find('[role="switch"]') as HTMLButtonElement).disabled).toBe(true);
   await page.click('button:not([role="switch"])');
   await settle();
@@ -141,7 +134,20 @@ describe('the client AI permission control', () => {
     'uses the exact choice label, links the policy and shows the saved state after each request',
     saveChoice,
   );
-  it('keeps a refused request in plain words after re-reading the unchanged state', retainRefusal);
+  it('keeps a refused request in plain words after re-reading the unchanged state', () => {
+    const fix =
+      'This request cannot turn AI use on until the team has assessed each AI service. Your request is recorded.';
+    return retainRefusal([fix], fix);
+  });
+  it('shows every fix in the order the server gave them', () =>
+    retainRefusal(
+      ['AI use is still off.', 'Please contact the team.'],
+      'AI use is still off. Please contact the team.',
+    ));
+  it.each([{ fixes: [] }, { fixes: ['   '] }, { fixes: undefined }])(
+    'says the choice was not applied when a refusal has no explanation ($fixes)',
+    ({ fixes }) => retainRefusal(fixes, 'We could not apply your choice.'),
+  );
   it(
     'retries a lost answer with the same operation, without allowing a second intent',
     retryLostChoice,
