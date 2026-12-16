@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ReactElement } from 'react';
-import type { ContactCard } from './ClientContacts.tsx';
+import type { ContactCard } from './contact-boxes.tsx';
 
 function Chip(props: {
   readonly card: ContactCard;

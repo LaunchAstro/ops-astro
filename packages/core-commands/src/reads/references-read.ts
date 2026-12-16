@@ -10,31 +10,16 @@ import {
   type Session,
   type TenantQuery,
   type CommandRefusal,
-  type ReferenceSummary,
 } from '../../../core-records/src/index.ts';
 import { deploymentMediaStore } from '../commands/context.ts';
 import { invalid } from '../commands/operands.ts';
+import type { ReferenceListResult, ReferenceSignedResult } from './client-read-operands.ts';
 import { referenceAccess, referenceStillAllowed } from './reference-access.ts';
 import type { ReadRow } from './read-row.ts';
 
 const failed = () => refuseCommand('STORE_REFUSED', [], ['Try downloading the reference again.']);
 
-export interface ReferenceReadOperands {
-  readonly 'reference.list': { readonly clientId: string };
-  readonly 'reference.sign_read': { readonly referenceId: string };
-}
-export type ReferenceListResult = {
-  readonly ok: true;
-  readonly clientId: string;
-  readonly references: readonly ReferenceSummary[];
-};
-export type ReferenceSignedResult = {
-  readonly ok: true;
-  readonly referenceId: string;
-  readonly url: string;
-  readonly method: 'GET';
-  readonly expiresAt: string;
-};
+export type { ReferenceListResult, ReferenceSignedResult };
 
 export async function serveReferenceList(
   tx: TenantQuery,

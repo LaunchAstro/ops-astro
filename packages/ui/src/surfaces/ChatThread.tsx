@@ -1,11 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useRef, useState } from 'react';
-import type { ChatPageProps } from './ChatPage.tsx';
-import { ChatMessages } from './ChatMessages.tsx';
-import { ChatComposer } from './ChatComposer.tsx';
+import { ChatMessages, type ChatTask } from './ChatMessages.tsx';
+import { ChatComposer, type ChatComposerProps } from './ChatComposer.tsx';
+import type { ReactToMessage } from './ChatReactions.tsx';
 import type { TeamMessage } from '../state/team.ts';
 
-export function useThread(props: ChatPageProps) {
+export interface ChatThreadProps extends ChatComposerProps {
+  readonly threadId?: string | null;
+  readonly onThread?: (id: string | null) => void;
+  readonly conversationId: string;
+  readonly me: string;
+  readonly messages: readonly TeamMessage[];
+  readonly lastRead: string | null;
+  readonly tasks: ReadonlyMap<string, ChatTask>;
+  readonly target: string | null;
+  readonly canSend: boolean;
+  readonly onReact?: ReactToMessage | undefined;
+  readonly reactionPending?: boolean;
+  readonly onOpenTask: (key: string) => void;
+}
+
+export function useThread(props: ChatThreadProps) {
   const [opened, setOpened] = useState<string | null>(null);
   const host = useRef<HTMLElement>(null);
   const previous = useRef<string | null>(null);
@@ -54,7 +69,7 @@ function ThreadComposer({
   props,
   rootId,
 }: {
-  readonly props: ChatPageProps;
+  readonly props: ChatThreadProps;
   readonly rootId: string;
 }) {
   return (
@@ -81,7 +96,7 @@ export function ChatThread({
   onClose,
   onCopy,
 }: {
-  readonly props: ChatPageProps;
+  readonly props: ChatThreadProps;
   readonly root: TeamMessage;
   readonly onClose: () => void;
   readonly onCopy: (id: string) => void;

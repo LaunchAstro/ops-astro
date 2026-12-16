@@ -4,32 +4,18 @@ import { createPortal } from 'react-dom';
 import { usePageTitle, usePageToolbar } from './PageToolbar.tsx';
 import { Button } from '../kit/controls.tsx';
 import { Icon } from '../primitives/Icon.tsx';
-import type { TeamMessage } from '../state/team.ts';
-import { ChatComposer, type ChatComposerProps } from './ChatComposer.tsx';
-import { ChatAvatar, ChatMessages, type ChatTask } from './ChatMessages.tsx';
-import type { ReactToMessage } from './ChatReactions.tsx';
-import { ChatThread, replyCounts, useThread } from './ChatThread.tsx';
+import { ChatComposer } from './ChatComposer.tsx';
+import { ChatAvatar, ChatMessages } from './ChatMessages.tsx';
+import { ChatThread, replyCounts, useThread, type ChatThreadProps } from './ChatThread.tsx';
 import { Toast } from './ChatDialog.tsx';
 
-export interface ChatPageProps extends ChatComposerProps {
-  readonly threadId?: string | null;
-  readonly onThread?: (id: string | null) => void;
-  readonly conversationId: string;
+export interface ChatPageProps extends ChatThreadProps {
   readonly kind: 'direct' | 'group' | 'channel';
   readonly about?: string | null;
   readonly startedBy?: string | null;
   readonly createdAt?: string | null;
   readonly onDescription?: (() => void) | null;
-  readonly me: string;
-  readonly messages: readonly TeamMessage[];
-  readonly lastRead: string | null;
-  readonly tasks: ReadonlyMap<string, ChatTask>;
-  readonly target: string | null;
-  readonly canSend: boolean;
   readonly onRead: () => void;
-  readonly onReact?: ReactToMessage | undefined;
-  readonly reactionPending?: boolean;
-  readonly onOpenTask: (key: string) => void;
   readonly onPeople: (() => void) | null;
   readonly copyLink: (id: string) => Promise<void>;
 }
