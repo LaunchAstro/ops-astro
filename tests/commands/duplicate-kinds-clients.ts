@@ -3,10 +3,8 @@
 // A client's own writes in `duplicate-kinds.ts`'s table (C60, #2316, #2209, #2642, #2644, #2715, #2736, #2748),
 // spread into `DECLARED`, which is at its line cap. None is task content.
 
-import type { Carry } from './duplicate-kinds.ts';
-
 export const CLIENT_KINDS: Readonly<
-  Record<string, { readonly carry: Carry; readonly plant: string }>
+  Record<string, { readonly carry: 'not carried'; readonly plant: string }>
 > = {
   'reference.upload_start': { carry: 'not carried', plant: 'a private client reference' },
   'reference.upload_parts': { carry: 'not carried', plant: 'a private client reference' },

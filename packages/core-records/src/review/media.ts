@@ -25,10 +25,9 @@ import {
   type ReviewWriter,
 } from './reviews.ts';
 import type { ObjectTransfers } from './storage.ts';
-import { refusalAtStart } from './upload-contract.ts';
+import { refusalAtStart, type DeclaredAsset } from './upload-contract.ts';
 
-export const MEDIA_KINDS = ['video', 'audio', 'image', 'pdf'] as const;
-export type MediaKind = (typeof MEDIA_KINDS)[number];
+export { MEDIA_KINDS, type MediaKind, type DeclaredAsset } from './upload-contract.ts';
 
 /** The preset a camera original is sent back to: what every browser plays. */
 export const REVIEW_RENDER_PRESET = 'review render: H.264 or HEVC video in an MP4 file';
@@ -39,15 +38,6 @@ const REVIEW_RENDER_CODEC = /^(?:avc1|hvc1|hev1)(?:\.[0-9A-Za-z.]+)?$/u;
 export const PART_LIFE_SECONDS = 300;
 /** The most part URLs one ask signs. */
 export const MOST_PARTS_SIGNED = 16;
-
-export interface DeclaredAsset {
-  readonly kind: MediaKind;
-  readonly type: string;
-  readonly byteCount: number;
-  readonly codec: string | null;
-  /** `sha256:` and the hex digest of the whole file. */
-  readonly digest: string;
-}
 
 export type MediaRefusal = {
   readonly code:

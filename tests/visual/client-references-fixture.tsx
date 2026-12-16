@@ -2,7 +2,7 @@
 // Made-up files, drawn by the production components with the shared kit.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@launchastro/ui';
+import '../../packages/ui/src/index.ts';
 import '../../apps/web/src/screens/brand-voice/references/references.css';
 import '../../apps/web/src/styles/6-slice.css';
 import { ReferencesList } from '../../apps/web/src/screens/brand-voice/references/References.tsx';

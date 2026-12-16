@@ -2,8 +2,7 @@
 // One contact, with in-place editing. Done sends changed lines at the read
 // revision; a refused or unanswered write leaves the draft open for retry.
 import { useState, type ReactElement } from 'react';
-import { ContactBoxes, changedLines, type Draft } from './contact-boxes.tsx';
-import type { ContactCard } from './ClientContacts.tsx';
+import { ContactBoxes, changedLines, type ContactCard, type Draft } from './contact-boxes.tsx';
 import type { ContactWrite } from './contact-write.ts';
 
 /** The card as boxes start: every line's current value, or empty. */

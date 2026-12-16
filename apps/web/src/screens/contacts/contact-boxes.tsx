@@ -7,6 +7,23 @@
 
 import type { ReactElement } from 'react';
 
+/** One contact as the client's record lists them. */
+export interface ContactCard {
+  readonly personId: string;
+  readonly name: string;
+  readonly role: string | null;
+  readonly isMain: boolean;
+  readonly email: string | null;
+  readonly phone: string | null;
+  readonly revision: number;
+  /** The person type's lines, in the card's order. */
+  readonly lines: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly value: string | null;
+  }[];
+}
+
 export interface CardLine {
   readonly key: string;
   readonly label: string;

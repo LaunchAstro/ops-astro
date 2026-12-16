@@ -4,29 +4,12 @@
 import { useState, type ReactElement } from 'react';
 import { Button } from '@launchastro/ui';
 import '../../styles/client-contacts.css';
-import { ContactBoxes, filledLines, type Draft } from './contact-boxes.tsx';
+import { ContactBoxes, filledLines, type ContactCard, type Draft } from './contact-boxes.tsx';
 import { PersonCard } from './PersonCard.tsx';
 import { ContactChips } from './contact-chips.tsx';
 import { useContactWrite, type ContactSend, type ContactWrite } from './contact-write.ts';
 
-export type { ContactSend } from './contact-write.ts';
-
-/** One contact as the client's record lists them. */
-export interface ContactCard {
-  readonly personId: string;
-  readonly name: string;
-  readonly role: string | null;
-  readonly isMain: boolean;
-  readonly email: string | null;
-  readonly phone: string | null;
-  readonly revision: number;
-  /** The person type's lines, in the card's order. */
-  readonly lines: readonly {
-    readonly key: string;
-    readonly label: string;
-    readonly value: string | null;
-  }[];
-}
+export type { ContactCard, ContactSend };
 
 /** The person type's line labels: from any card, or the core three before the first contact. */
 function typeLines(contacts: readonly ContactCard[]): readonly { key: string; label: string }[] {
