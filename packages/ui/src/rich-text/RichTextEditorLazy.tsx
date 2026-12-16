@@ -11,8 +11,13 @@ const Editor = lazy(async () => {
 /** Mount when editing starts, keyed by task/page owner to keep drafts scoped. */
 export function RichTextEditorLazy(props: RichTextEditorProps): ReactElement {
   const [cancelled, setCancelled] = useState(false);
+  const [focusOnMount, setFocusOnMount] = useState(props.focusOnMount === true);
   const fallback = (
     <div
+      ref={(node) => {
+        if (focusOnMount) node?.focus();
+      }}
+      onBlur={() => setFocusOnMount(false)}
       tabIndex={0}
       aria-label={props.ariaLabel}
       aria-busy={!cancelled}
@@ -32,7 +37,7 @@ export function RichTextEditorLazy(props: RichTextEditorProps): ReactElement {
     fallback
   ) : (
     <Suspense fallback={fallback}>
-      <Editor {...props} />
+      <Editor {...props} focusOnMount={focusOnMount} />
     </Suspense>
   );
 }
