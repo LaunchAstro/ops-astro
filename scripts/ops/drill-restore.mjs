@@ -148,8 +148,11 @@ export async function restoreDrill({
       record.sourceMajor = Number(/Dumped from database version: (\d+)/u.exec(listed)?.[1]);
       // Database dumps retain policies that name roles, but omit the cluster's
       // role definitions. They must exist before pg_restore creates the policies.
-      // Both stay unprivileged and cannot sign in to this isolated target.
-      await psql(`create role ${APP_ROLE} nologin`, 'create role ops_astro_forwarder nologin');
+      await psql(
+        `create role ${APP_ROLE} nologin`,
+        'create role ops_astro_forwarder nologin',
+        'create role ops_astro_mail nologin',
+      );
       // The archive makes its own public schema; the empty one would collide.
       await psql('drop schema public');
       const flags = ['--exit-on-error', '--single-transaction', '--no-owner', '--no-privileges'];
