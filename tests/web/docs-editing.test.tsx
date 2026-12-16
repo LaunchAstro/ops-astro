@@ -277,8 +277,10 @@ it('Rename and Move send the 4a commands, and a page moves as a save of its vers
   expect(writesOf(sent, 'docs.tree').length).toBeGreaterThan(3);
 });
 
-it('a refused act shows the server’s words and keeps what was typed', async () => {
-  const page = await openPage([], ['read', 'write'], { 'docs.create_folder': taken });
+it('a refused act keeps the name and shows the server’s words until corrected', async () => {
+  const create = (body: Sent['body']) =>
+    body['name'] === 'Recipes' ? json({ ok: true, detail: { folderId: 'f-new' } }) : taken();
+  const page = await openPage([], ['read', 'write'], { 'docs.create_folder': create });
   await page.view.click('[data-docs-act="new-folder"]');
   await page.view.type('input[data-docs-field="name"]', 'Handbook');
   await page.view.click('[data-docs-act="send"]');
@@ -287,4 +289,8 @@ it('a refused act shows the server’s words and keeps what was typed', async ()
   expect((page.view.find('input[data-docs-field="name"]') as HTMLInputElement | null)?.value).toBe(
     'Handbook',
   );
+  await page.view.type('input[data-docs-field="name"]', 'Recipes');
+  await page.view.click('[data-docs-act="send"]');
+  await settle();
+  expect(page.view.find('input[data-docs-field="name"]')).toBeNull();
 });
