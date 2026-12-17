@@ -14,15 +14,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const TIMEOUT_MS = 5000;
 const MAX_BYTES = 1024 * 1024;
 
-async function call(
-  run: Run,
+/** One admin API call to GOTRUE_URL with SUPABASE_SERVICE_KEY; the staff tool's too. */
+export async function providerCall(
+  env: Readonly<Record<string, string>>,
   method: string,
   path: string,
   body?: unknown,
 ): Promise<{ status: number; body?: unknown }> {
-  const base = new URL(run.env['GOTRUE_URL'] ?? '');
+  const base = new URL(env['GOTRUE_URL'] ?? '');
   const url = new URL(`${base.pathname.replace(/\/+$/u, '')}${path}`, base);
-  const key = run.env['SUPABASE_SERVICE_KEY'] ?? '';
+  const key = env['SUPABASE_SERVICE_KEY'] ?? '';
   let response: Response;
   try {
     response = await fetch(url, {
@@ -48,14 +49,16 @@ async function call(
 export async function providerUser(run: Run, act: Act, password: string): Promise<string> {
   const app_metadata = { ops_astro_login_act: act.id };
   const asked = { email: act.email, password, email_confirm: true, app_metadata };
-  const made = await call(run, 'POST', '/admin/users', asked);
+  const call = async (method: string, path: string, body?: unknown) =>
+    await providerCall(run.env, method, path, body);
+  const made = await call('POST', '/admin/users', asked);
   let user = made.status === 200 || made.status === 201 ? made.body : undefined;
   if (user === undefined) {
     if (made.status !== 422) throw new Refusal(`the provider refused the user (${made.status})`);
-    const id = await listedId(async (path, method) => await call(run, method, path), act.email);
+    const id = await listedId(async (path, method) => await call(method, path), act.email);
     if (typeof id !== 'string' || !UUID.test(id))
       throw new Refusal('the provider holds the address but lists no user for it');
-    user = (await call(run, 'GET', `/admin/users/${id}`)).body;
+    user = (await call('GET', `/admin/users/${id}`)).body;
   }
   const {
     id,

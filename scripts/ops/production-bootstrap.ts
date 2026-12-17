@@ -111,6 +111,25 @@ function ownerFrom(args: readonly string[]): Owner {
   return { businessKey, businessName, ownerName, ownerSubject };
 }
 
+/**
+ * Refused unless the database address in setting `name` is on production's
+ * project, not staging's, and requires TLS: named by setting, never by value.
+ * The staff tool (`add-staff.ts`) asks the same of both its addresses.
+ */
+export function requireProductionDatabase(environment: Environment, name: string): void {
+  const { ref, otherRef } = projectRefs(environment, true);
+  const value = environment[name] ?? '';
+  if (value === '') throw new Refusal(`${name} is not set`);
+  const project = databaseProject(name, value);
+  if (project === otherRef) throw new Refusal(`${name} reaches staging's project`);
+  if (project !== ref) throw new Refusal(`${name} is not production's project`);
+  // Named once: postgres.js takes the last of a repeated parameter, this the first.
+  const query = new URL(value).searchParams;
+  const modes = query.getAll('sslmode');
+  if (modes.length !== 1 || !TLS_MODES.has(modes[0] ?? '') || query.has('ssl'))
+    throw new Refusal(`${name} does not require TLS (add ?sslmode=require or stricter)`);
+}
+
 /** The owner to make, or the refusal made before connecting, named by setting and never by value. */
 export function bootstrapInput(
   environment: Environment,
@@ -118,19 +137,7 @@ export function bootstrapInput(
 ): { owner: Owner } | { refusal: string } {
   try {
     const owner = ownerFrom(args);
-    const { ref, otherRef } = projectRefs(environment, true);
-    const adminUrl = environment['DATABASE_ADMIN_URL'] ?? '';
-    if (adminUrl === '') throw new Refusal('DATABASE_ADMIN_URL is not set');
-    const project = databaseProject('DATABASE_ADMIN_URL', adminUrl);
-    if (project === otherRef) throw new Refusal("DATABASE_ADMIN_URL reaches staging's project");
-    if (project !== ref) throw new Refusal("DATABASE_ADMIN_URL is not production's project");
-    // Named once: postgres.js takes the last of a repeated parameter, this the first.
-    const query = new URL(adminUrl).searchParams;
-    const modes = query.getAll('sslmode');
-    if (modes.length !== 1 || !TLS_MODES.has(modes[0] ?? '') || query.has('ssl'))
-      throw new Refusal(
-        'DATABASE_ADMIN_URL does not require TLS (add ?sslmode=require or stricter)',
-      );
+    requireProductionDatabase(environment, 'DATABASE_ADMIN_URL');
     return { owner };
   } catch (error) {
     if (error instanceof Refusal) return { refusal: error.message };
