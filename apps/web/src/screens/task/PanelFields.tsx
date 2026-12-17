@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The dock task panel's field edits (MP-4-8): the name, the assignee, the due
-// date (`PanelDue.tsx`), the estimate and the stage; no project (#2585);
-// the category is `CategoryField.tsx`, the status
-// `StatusField.tsx`, the client and its duplicate `ClientField.tsx` (reads
-// through `client-seam.ts`) and the tags `TagField.tsx` (MP-4-11).
+// date (`PanelDue.tsx`) and the estimate; no project (#2585), and no stage or
+// category (tags group the work now; the stored values are left as they are);
+// the status `StatusField.tsx`, the client and its duplicate `ClientField.tsx`
+// (reads through `client-seam.ts`) and the tags `TagField.tsx` (MP-4-11).
 //
 // **Each field through its own command, at the revision the panel read.** The
 // name, the due date and the estimate go out through `task.update`
-// (`task:write`), the stage through `task.set_stage` (`task:write`), the
-// assignee through `task.assign` (`task:assign`). A change that lands asks the
+// (`task:write`), naming only the field changed, and the assignee through
+// `task.assign` (`task:assign`). A change that lands asks the
 // host to count it (`onChanged`), so the panel and the page read the task
 // again and draw what the server holds; a refusal is quoted in the server's
 // words and nothing is drawn as changed.
@@ -20,10 +20,9 @@
 import { StyledSelect } from '@launchastro/ui';
 import { useState, type KeyboardEvent, type ReactElement } from 'react';
 import type { OperationsClient } from '../../operations/client.ts';
-import {
-  TASK_STAGES,
-  type InternalTaskDetail as Task,
-  type TaskStateView,
+import type {
+  InternalTaskDetail as Task,
+  TaskStateView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { AssigneeField } from './AssigneeField.tsx';
 import { useFieldWrite } from './panel-field-write.ts';
@@ -36,7 +35,6 @@ import { AssignToAI } from './AssignToAI.tsx';
 import { StatusField } from './StatusField.tsx';
 import { ClientField } from './ClientField.tsx';
 import type { ClientSeams } from './client-seam.ts';
-import { CategoryField } from './CategoryField.tsx';
 import { PageLink } from './PageLink.tsx';
 
 export interface PanelFieldsProps extends ClientSeams {
@@ -141,14 +139,7 @@ export function PanelFields(props: PanelFieldsProps): ReactElement {
       <div className="tf__row">
         <EstimateField {...props} {...field} />
       </div>
-      <FilingFields
-        {...props}
-        stage={
-          <div className="tf__row">
-            <StageField {...props} {...field} />
-          </div>
-        }
-      />
+      <FilingFields {...props} />
       <AssignToAI
         client={props.client}
         task={props.task}
@@ -203,46 +194,9 @@ function EstimateField(props: FieldProps): ReactElement {
   );
 }
 
-/** The stage, from the task stage list the board reads; one stored off it stays as itself. */
-function StageField(props: FieldProps): ReactElement {
-  const stage = props.task.stage;
-  const stages = TASK_STAGES.list();
-  const off = stage !== null && !stages.some((each) => each.id === stage);
+function FilingFields(props: PanelFieldsProps): ReactElement {
   return (
     <>
-      <label className="tf__k" htmlFor="panel-field-stage">
-        Stage
-      </label>
-      <StyledSelect
-        id="panel-field-stage"
-        className="input"
-        disabled={props.busy}
-        value={stage ?? ''}
-        onChange={(event) =>
-          props.write('task.set_stage', {
-            stage: event.target.value === '' ? null : event.target.value,
-          })
-        }
-      >
-        <option value="">Not set</option>
-        {stages.map((each) => (
-          <option key={each.id} value={each.id}>
-            {each.label}
-          </option>
-        ))}
-        {off ? <option value={stage}>{stage}</option> : null}
-      </StyledSelect>
-    </>
-  );
-}
-
-function FilingFields(props: PanelFieldsProps & { readonly stage: ReactElement }): ReactElement {
-  return (
-    <>
-      <div className="tf__row">
-        <CategoryField client={props.client} task={props.task} onChanged={props.onChanged} />
-      </div>
-      {props.stage}
       <div className="tf__row">
         <StatusField
           client={props.client}
@@ -252,11 +206,10 @@ function FilingFields(props: PanelFieldsProps & { readonly stage: ReactElement }
           onChanged={props.onChanged}
         />
       </div>
-      <TagField client={props.client} task={props.task} onChanged={props.onChanged}>
-        <div className="tf__row">
-          <PageLink client={props.client} task={props.task} onChanged={props.onChanged} />
-        </div>
-      </TagField>
+      <div className="tf__row">
+        <PageLink client={props.client} task={props.task} onChanged={props.onChanged} />
+      </div>
+      <TagField client={props.client} task={props.task} onChanged={props.onChanged} />
     </>
   );
 }

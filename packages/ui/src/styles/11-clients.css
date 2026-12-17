@@ -495,3 +495,108 @@ button.clbook__door {
   gap: 0.3rem;
   margin-top: var(--s-4);
 }
+/* The mockup's boxless edit (`crm__ed`, `crm__edsel`): while the pencil is
+   on, each fact's box keeps the fact's own size under a dotted accent rule,
+   with a placeholder saying what goes in it, so the grid does not move. */
+.clcard__ed,
+.clcard__tagedit .input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 2ch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dotted var(--accent);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: none;
+  outline: none;
+}
+.clcard__ed::placeholder,
+.clcard__tagedit .input::placeholder {
+  color: var(--text-dim);
+}
+.clcard__ed:focus-visible,
+.clcard__tagedit .input:focus-visible {
+  border-bottom-style: solid;
+}
+textarea.clcard__ed {
+  resize: vertical;
+}
+.clcard__edsel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  padding: 0 1.1rem 0 0;
+  border: 0;
+  border-bottom: 1px dotted var(--accent);
+  border-radius: 0;
+  background: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 9px) 55%,
+    calc(100% - 5px) 55%;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+  color: inherit;
+  font: inherit;
+  appearance: none;
+  cursor: pointer;
+}
+.clcard__none {
+  color: var(--text-dim);
+}
+/* The website's box sits in its chip, the globe before it. */
+.clcard__chip--edit {
+  flex: 1 1 14rem;
+}
+.clcard__chip--edit .clcard__ed {
+  flex: 1;
+}
+/* The tags fact: chips under its label, or the type-ahead box above them. */
+.clcard__fact--tags .tf__tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.clcard__tagedit {
+  position: relative;
+  display: grid;
+  gap: var(--s-2);
+}
+.clcard__tagedit .tf__row {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+/* The activity kinds fill the row, as the mockup's kind bar does. */
+.clcard__kinds .btn {
+  justify-content: center;
+  min-width: 0;
+}
+.clbook__contacts {
+  margin-top: var(--s-3);
+}
+.clbook__contacts .contact-chip--add {
+  color: var(--text-muted);
+}
+/* The AI permission, folded to one quiet line on the card. */
+.clcard__ai {
+  margin-top: var(--s-6);
+  color: var(--text-muted);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+}
+.clcard__ai > summary {
+  cursor: pointer;
+}
+.clcard__ai > .stack {
+  margin-top: var(--s-2);
+  color: var(--text);
+}

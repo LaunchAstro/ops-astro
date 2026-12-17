@@ -17,6 +17,11 @@
 .clientboard__tabs {
   margin-left: auto;
 }
+/* In the page's title row New client sits after the search and icons, as New task does. */
+.topbar__bar > .clientboard__tabs {
+  order: 4;
+  flex: none;
+}
 .clientboard .clbook__add {
   margin: var(--s-4) 0 0;
 }

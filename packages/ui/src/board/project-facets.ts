@@ -2,7 +2,8 @@
 //
 // The Projects board's facets (MP-5-8, B-06): the facts of the rows a person
 // can filter by, built only from the rows the reader was handed, so no facet
-// names a client, person or stage outside the reader's scope.
+// names a client or person outside the reader's scope. Stage offers no
+// filter: the board has no Stage column now.
 
 import { TASK_CATEGORIES } from '../../../core-wire/src/index.ts';
 import type { Facet } from './types.ts';
@@ -75,7 +76,7 @@ function byAssignee(
 }
 
 /**
- * The facets these rows offer: client, assignee, stage, status, category and
+ * The facets these rows offer: client, assignee, status, category and
  * overdue. The nine task categories stay offered even without matching rows.
  * `viewer` is the signed-in person, whose filter is always offered.
  * `clients` are the names of the clients the reader reaches (`client.list`),
@@ -93,7 +94,6 @@ export function projectFacets(
   return [
     ...byField('Client', rows, (row) => row.client, clients),
     ...byAssignee(rows, viewer),
-    ...byField('Stage', rows, (row) => row.stage),
     ...byField('Status', rows, (row) => row.status),
     ...byField(
       'Category',

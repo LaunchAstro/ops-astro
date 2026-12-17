@@ -50,9 +50,9 @@ const iso = (y: number, m: number, d: number) =>
 
 const ranked = (number: number) => ({ number, calc: `calc for #${String(number)}` });
 
-const columns = projectColumns({ stages: ['Brief', 'Build', 'Launch'] });
+const columns = projectColumns({});
 const columnKeys = (rows: readonly ProjectRow[], clientFilters: number) =>
-  projectColumns({ stages: [], rows, clientFilters }).map((column) => column.key);
+  projectColumns({ rows, clientFilters }).map((column) => column.key);
 const specOf = (key: string) => {
   const spec = columns.find((column) => column.key === key);
   if (spec === undefined) throw new Error(`no ${key} column`);
@@ -64,13 +64,13 @@ const order = (rows: readonly ProjectRow[], key: string, presses = 1): readonly 
   return sortRows(rows, sort, columns).map((each) => each.id);
 };
 
-describe('MP-5-8 nine columns', () => {
+describe('MP-5-8 the columns', () => {
   it('draws Client comments and no State column (R72)', () => {
     expect(PROJECT_COLUMNS.map((column) => column.label)).not.toContain('State');
     expect(specOf('comments').label).toBe('Client comments');
   });
 
-  it('draws all nine columns in order with their declared shares, floors and breakpoints', () => {
+  it('draws every column in order, with no Stage column, with their declared shares, floors and breakpoints', () => {
     const declared = PROJECT_COLUMNS.map((c) => [c.key, c.share, c.min, c.hideBelow ?? null]);
     expect(declared).toStrictEqual([
       ['rank', 2, 44, null],
@@ -79,7 +79,6 @@ describe('MP-5-8 nine columns', () => {
       ['client', 13.5, 110, null],
       ['assignee', 11, 52, null],
       ['due', 12, 118, null],
-      ['stage', 8.45, 84, 900],
       ['estimate', 2, 48, 1280],
       ['actual', 9.5, 104, 1280],
     ]);
@@ -208,14 +207,13 @@ describe('MP-5-8 work order sort', () => {
 });
 
 describe('CS-5.10 sort by each column’s natural order', () => {
-  it('names A to Z, stages in stage order, due earliest first with blanks last', () => {
+  it('names A to Z, due earliest first with blanks last', () => {
     const rows = [
-      row('b', { name: 'Beta', stage: 'Launch', due: '2026-10-09T00:00:00.000Z' }),
-      row('a', { name: 'alpha', stage: 'Brief', due: null }),
-      row('c', { name: 'Gamma', stage: 'Build', due: '2026-10-02T00:00:00.000Z' }),
+      row('b', { name: 'Beta', due: '2026-10-09T00:00:00.000Z' }),
+      row('a', { name: 'alpha', due: null }),
+      row('c', { name: 'Gamma', due: '2026-10-02T00:00:00.000Z' }),
     ];
     expect(order(rows, 'name')).toStrictEqual(['a', 'b', 'c']);
-    expect(order(rows, 'stage')).toStrictEqual(['a', 'c', 'b']);
     expect(order(rows, 'due')).toStrictEqual(['c', 'b', 'a']);
   });
 
@@ -260,12 +258,12 @@ const nameToDue = (layout: Layout) => cell(layout, 'name').px / cell(layout, 'du
 describe('avatar-only assignees', () => {
   const defaults = Object.fromEntries(columns.map((column) => [column.key, column.min]));
   const saved = { ...defaults, name: 500, client: 160, assignee: 200 };
-  const portrait = { viewport: 1279, available: 1002 };
+  const portrait = { viewport: 1279, available: 918 };
   const layout = layoutColumns(columns, portrait, saved);
   it('uses the floor and shares out the remaining space, then restores wide widths', () => {
     expect(cell(layout, 'assignee')).toMatchObject({ tight: true, align: 'center', px: 52 });
     expect(cell(layout, 'name').px).toBeCloseTo(500);
-    const wide = layoutColumns(columns, { viewport: 1280, available: 1302 }, saved);
+    const wide = layoutColumns(columns, { viewport: 1280, available: 1218 }, saved);
     expect(cell(wide, 'assignee').px).toBeCloseTo(200);
   });
 
@@ -280,17 +278,17 @@ describe('avatar-only assignees', () => {
 });
 
 it('keeps a first narrow Name resize when the board widens and reloads', () => {
-  const oneClient = projectColumns({ stages: [], clientFilters: 1 });
+  const oneClient = projectColumns({ clientFilters: 1 });
   const narrow = { viewport: 1080, available: 766 };
   const wide = { viewport: 1480, available: 1166 };
-  const saved = widthsAfterDrag(oneClient, layoutColumns(oneClient, narrow), null, 'name', 63);
+  const saved = widthsAfterDrag(oneClient, layoutColumns(oneClient, narrow), null, 'name', 40);
   const stored = JSON.stringify(widthsToPreference('projects', {}, saved));
   const reloaded = widthsFromPreference('projects', oneClient, JSON.parse(stored));
   const dragged = layoutColumns(oneClient, narrow, reloaded);
   const defaults = layoutColumns(oneClient, wide);
   const widened = layoutColumns(oneClient, wide, saved);
 
-  expect(cell(dragged, 'name').px).toBeCloseTo(423, 0);
+  expect(cell(dragged, 'name').px).toBeCloseTo(479, 0);
   expect(layoutColumns(oneClient, wide, reloaded)).toEqual(widened);
   expect(cell(widened, 'name').px).toBeGreaterThan(cell(defaults, 'name').px);
   expect(nameToDue(widened)).toBeCloseTo(nameToDue(dragged));

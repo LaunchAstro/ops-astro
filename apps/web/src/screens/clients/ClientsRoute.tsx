@@ -38,7 +38,6 @@ export function ClientsRoute(props: ClientsRouteProps): ReactElement {
     <ClientPages
       client={props.client}
       grantKey={props.grantKey}
-      navigate={props.navigate}
       {...(props.address === undefined ? {} : { address: props.address })}
       openClient={(clientId, beside = false) => {
         const place = `/clients/?${new URLSearchParams({ client: clientId, view: 'card' }).toString()}`;

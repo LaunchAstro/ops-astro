@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The client card's head (DOCK.md section 3, CR-01 to CR-15): the
-// identity row (initials, name, "industry · package" and the pencil), the
-// website chip, three route cards, Next up, and Type, Package, Services and
-// Client since in two pairs, then More details (`card-details.tsx`).
+// The client card's head (DOCK.md section 3, CR-01 to CR-15), in the Hub
+// mockup's shape: the identity row (initials, name, industry and the pencil),
+// the website chip, three route cards, Next up, and Engagement, Industry,
+// Client since and the tags in two pairs, then More details
+// (`card-details.tsx`). Package and the services are not drawn here (the
+// owner moved them to tags); their stored values are left as they are.
 //
-// The pencil turns every fact into its box where it stands (`edit-facts.tsx`):
-// Industry on the line under the name, offering the industries the book
-// already has; the website in its chip; Package beside its monthly value.
-// Services are changed in the Services section below, not here.
+// The pencil turns every fact into its box where it stands (`edit-facts.tsx`),
+// each under its label, the same height as the fact it replaces: Engagement a
+// choice, Industry offering the industries the book already has, the website
+// in its chip. The tags change in place as soon as one is chosen.
 //
 // The route cards and Next up are drawn by `card-routes.tsx`.
 
@@ -17,18 +19,15 @@ import { Button, Icon } from '@launchastro/ui';
 import type {
   ClientRecordView,
   RecordFieldView,
-  RecordServiceView,
   TeamMemberView,
 } from '../../../../../packages/core-wire/src/index.ts';
-import { ValueOf } from './record-values.tsx';
 import { FactBox, type FactEdit } from './edit-facts.tsx';
 import type { ClientWork } from './card-reads.ts';
 import { NextUp, Routes } from './card-routes.tsx';
-import { fieldOf, industryLine, initials, monthOf, packageLine, siteOf } from './card-facts.ts';
+import { fieldOf, industryLine, initials, monthOf, siteOf } from './card-facts.ts';
 
 export interface CardHeadProps {
   readonly record: ClientRecordView;
-  readonly services: readonly RecordServiceView[];
   readonly team: readonly TeamMemberView[];
   readonly work: ClientWork;
   readonly industries: readonly string[];
@@ -36,6 +35,8 @@ export interface CardHeadProps {
   readonly edit: FactEdit | null;
   readonly onEdit: () => void;
   readonly onCancel: () => void;
+  /** The Tags fact, drawn by the record (`tags/ClientTags.tsx`). */
+  readonly tags: ReactNode;
 }
 
 /** One field's box while editing, else what `draw` makes of it. */
@@ -98,7 +99,7 @@ function EditControls(props: CardHeadProps): ReactElement | null {
   );
 }
 
-function Identity(props: CardHeadProps & { readonly offers: string }): ReactElement {
+function Identity(props: CardHeadProps): ReactElement {
   const { record, edit } = props;
   const line = industryLine(record);
   return (
@@ -108,14 +109,8 @@ function Identity(props: CardHeadProps & { readonly offers: string }): ReactElem
       </span>
       <div className="clcard__who">
         <h2 className="clcard__nm">{record.name}</h2>
-        <Boxed
-          field={fieldOf(record, 'industry')}
-          edit={edit}
-          team={props.team}
-          offers={props.offers}
-        >
-          {line === null ? null : <p className="clcard__ind">{line}</p>}
-        </Boxed>
+        {/* While the pencil is on, Industry is changed in its fact below. */}
+        {line === null || edit !== null ? null : <p className="clcard__ind">{line}</p>}
       </div>
       <EditControls {...props} />
     </div>
@@ -128,15 +123,21 @@ function SiteChip(props: CardHeadProps): ReactElement | null {
   if (edit === null && site === null) return null;
   return (
     <div className="clcard__chips" data-field="website">
-      <Boxed field={fieldOf(record, 'website')} edit={edit} team={props.team}>
-        {site === null ? null : (
-          <a className="clcard__chip" href={site.href} target="_blank" rel="noopener noreferrer">
-            <Icon name="globe" size="xs" />
-            <span className="clcard__site">{site.label}</span>
-            <Icon name="arrow-up-right-from-square" size="xs" />
-          </a>
-        )}
-      </Boxed>
+      {edit === null ? null : (
+        <span className="clcard__chip clcard__chip--edit">
+          <Icon name="globe" size="xs" />
+          <Boxed field={fieldOf(record, 'website')} edit={edit} team={props.team}>
+            {null}
+          </Boxed>
+        </span>
+      )}
+      {edit !== null || site === null ? null : (
+        <a className="clcard__chip" href={site.href} target="_blank" rel="noopener noreferrer">
+          <Icon name="globe" size="xs" />
+          <span className="clcard__site">{site.label}</span>
+          <Icon name="arrow-up-right-from-square" size="xs" />
+        </a>
+      )}
     </div>
   );
 }
@@ -154,44 +155,36 @@ function Fact(props: {
   );
 }
 
-const notSet = <span className="card__sub">Not set</span>;
+const notSet = <span className="clcard__none">not set</span>;
 
-/** Type, Package with its monthly value, Services and Client since, in two pairs. */
-function HeadFacts(props: CardHeadProps): ReactElement {
+/** Engagement, Industry, Client since and the tags, in two pairs, each its box while editing. */
+function HeadFacts(props: CardHeadProps & { readonly offers: string }): ReactElement {
   const { record, edit, team } = props;
   const type = fieldOf(record, 'client_type');
   const since = fieldOf(record, 'client_since');
-  const box = (key: string, children: ReactNode) => (
-    <Boxed field={fieldOf(record, key)} edit={edit} team={team}>
+  const box = (key: string, children: ReactNode, offers?: string) => (
+    <Boxed field={fieldOf(record, key)} edit={edit} team={team} offers={offers}>
       {children}
     </Boxed>
   );
-  const names = props.services.map((service) => service.name).join(' · ');
   return (
     <div className="clcard__facts">
       <div className="clcard__pair">
-        <Fact fieldKey="client_type" label={type?.label ?? 'Type'}>
+        <Fact fieldKey="client_type" label="Engagement">
           {box(
             'client_type',
-            type === undefined ? (
-              notSet
-            ) : (
-              <ValueOf format={type.format} value={type.value} team={team} />
-            ),
+            typeof type?.value === 'string' && type.value.trim() !== '' ? type.value : notSet,
           )}
         </Fact>
-        <Fact fieldKey="package" label={fieldOf(record, 'package')?.label ?? 'Package'}>
-          {box('package', packageLine(record) ?? notSet)}
-          {edit === null ? null : box('monthly_value', null)}
+        <Fact fieldKey="industry" label={fieldOf(record, 'industry')?.label ?? 'Industry'}>
+          {box('industry', industryLine(record) ?? notSet, props.offers)}
         </Fact>
       </div>
       <div className="clcard__pair">
-        <Fact fieldKey="services" label="Services">
-          {names === '' ? notSet : names}
-        </Fact>
         <Fact fieldKey="client_since" label={since?.label ?? 'Client since'}>
           {box('client_since', monthOf(since?.value) ?? notSet)}
         </Fact>
+        {props.tags}
       </div>
     </div>
   );
@@ -202,7 +195,7 @@ export function CardHead(props: CardHeadProps): ReactElement {
   const offers = useId();
   return (
     <>
-      <Identity {...props} offers={offers} />
+      <Identity {...props} />
       <datalist id={offers}>
         {props.industries.map((industry) => (
           <option key={industry} value={industry} />
@@ -216,7 +209,7 @@ export function CardHead(props: CardHeadProps): ReactElement {
       <SiteChip {...props} />
       <Routes record={props.record} work={props.work} />
       <NextUp work={props.work} />
-      <HeadFacts {...props} />
+      <HeadFacts {...props} offers={offers} />
     </>
   );
 }

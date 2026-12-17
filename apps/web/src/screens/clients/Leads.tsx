@@ -12,6 +12,10 @@ export interface LeadsProps {
   readonly grantKey: string;
   readonly onOpen: (clientId: string) => void;
   readonly onCreated: (clientId: string) => void;
+  /** The page's title row, where the search and New lead go while Leads shows. */
+  readonly toolbar?: HTMLElement | null;
+  /** No title row to draw into: the search and New lead stay in the filter row. */
+  readonly inline?: boolean;
 }
 export function Leads(props: LeadsProps): ReactElement {
   return <LeadsOf key={props.grantKey} {...props} />;
@@ -53,6 +57,8 @@ function LeadsOf(props: LeadsProps): ReactElement {
         filtered={filtered}
         client={props.client}
         onCreated={props.onCreated}
+        toolbar={props.toolbar ?? null}
+        inline={props.inline ?? true}
       />
       {filtered ? <p className="leads__reading">Reading this as {reading}</p> : null}
       {rows.length === 0 ? (

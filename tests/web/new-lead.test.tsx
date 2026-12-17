@@ -31,10 +31,18 @@ async function board(reply?: (attempt: number) => Promise<Response>) {
         return reply?.(sent.length) ?? answer.response;
       },
     });
+  let navigate: ((address: string) => void) | undefined;
   function Page({ client }: { client: OperationsClient }) {
-    const [address, navigate] = useState('/clients/#leads');
-    const route = { address, navigate, openClient };
-    return <ClientPages client={client} grantKey={client.businessKey} {...route} />;
+    const [address, setAddress] = useState('/clients/leads/');
+    navigate = setAddress;
+    return (
+      <ClientPages
+        client={client}
+        grantKey={client.businessKey}
+        address={address}
+        openClient={openClient}
+      />
+    );
   }
   const page = await mount(<Page client={clientFor('alpha')} />);
   await page.click(toggle);
@@ -42,7 +50,9 @@ async function board(reply?: (attempt: number) => Promise<Response>) {
   read.mockClear();
   const finish = () => act(() => answer.release(created));
   const switchBusiness = () => page.render(<Page client={clientFor('bravo')} />);
-  return { page, form, sent, read, openClient, finish, switchBusiness };
+  // The section's tab row is the frame's: a tab is its address.
+  const go = (address: string) => act(() => navigate?.(address));
+  return { page, form, sent, read, openClient, finish, switchBusiness, go };
 }
 
 it('two lead submissions in the same turn send one request and open one card', async () => {
@@ -59,16 +69,16 @@ it('two lead submissions in the same turn send one request and open one card', a
 });
 
 it('a lead saved after switching to Clients refreshes Leads without opening a card', async () => {
-  const { page, form, read, openClient, finish } = await board();
+  const { page, form, read, openClient, finish, go } = await board();
   await page.type(field, 'New Clinic');
   await act(() => form.requestSubmit());
-  await page.click('#clients-tab-clients');
-  expect(page.find('#clients-tab-clients')?.getAttribute('aria-selected')).toBe('true');
+  await go('/clients/');
+  expect(page.find('[data-client-board]')?.closest('[hidden]')).toBeNull();
   expect(read).not.toHaveBeenCalled();
   await finish();
   expect(read).toHaveBeenCalledOnce();
   expect(openClient).not.toHaveBeenCalled();
-  await page.click('#clients-tab-leads');
+  await go('/clients/leads/');
   expect(page.find('.leads__new')).toBeNull();
 });
 

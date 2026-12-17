@@ -2,8 +2,9 @@
 //
 // The task page's facts block (MP-4-2, TP-08 to TP-10), inside the band's
 // frame the header ticket built (DS-TASK-11): the fact strip (DS-TASK-1,
-// read-only), the calc line and the ten-field grid (TP-10, DS-COMP-26 inline
-// form) in the mockup's order. Every value is `task.read`'s, and nothing here
+// read-only), the calc line and the field grid (TP-10, DS-COMP-26 inline
+// form) in the mockup's order, without Category and Stage (tags group the
+// work now). Every value is `task.read`'s, and nothing here
 // changes anything. No field is a sample any more, so none carries the mock
 // label: the sample module's own rule was that a field a read carries leaves
 // the samples, and its mock label goes with it, so the module has gone.
@@ -22,18 +23,13 @@
 // **A field with nothing in it reads "not set"**, and Page link "nothing
 // yet". The page link (MP-4-12) reads as words here, like every mark in the
 // band; the panel draws it as a door. The estimate reads as the panel's words
-// (`estimateWords`), and the category by its label (`TASK_CATEGORIES`, a
-// value off the list as stored). Client says only whether one is set until
+// (`estimateWords`). Client says only whether one is set until
 // the client model names it.
 
 import type { ReactElement } from 'react';
 import { Chip, Icon } from '@launchastro/ui';
 import { estimateWords } from './estimates.ts';
-import {
-  TASK_CATEGORIES,
-  TASK_STAGES,
-  type InternalTaskDetail,
-} from '../../../../../packages/core-wire/src/index.ts';
+import type { InternalTaskDetail } from '../../../../../packages/core-wire/src/index.ts';
 
 type Move = 'Review' | 'Agent' | 'Team';
 
@@ -152,11 +148,6 @@ export function TaskFactStrip(props: {
   );
 }
 
-function categoryOf(task: InternalTaskDetail): string | undefined {
-  const category = task.category ?? null;
-  return category === null ? undefined : TASK_CATEGORIES.labelOf(category);
-}
-
 function estimateOf(task: InternalTaskDetail): string | undefined {
   const minutes = task.estimateMinutes ?? null;
   return minutes === null ? undefined : estimateWords(minutes);
@@ -182,8 +173,6 @@ export function TaskFacts(props: { readonly task: InternalTaskDetail }): ReactEl
     ['client', 'Client', clientWords(task)],
     ['due', 'Due date', orNotSet(task.due?.slice(0, 10))],
     ['estimate', 'Estimate', orNotSet(estimateOf(task))],
-    ['category', 'Category', orNotSet(categoryOf(task))],
-    ['stage', 'Stage', orNotSet(task.stage === null ? null : TASK_STAGES.labelOf(task.stage))],
     ['status', 'Status', orNotSet(task.state?.label)],
     ['page-link', 'Page link', <PageAddress value={task.pageLink} key="page-link" />],
     ['handling', 'Handling', <Handling key="handling" task={task} />],

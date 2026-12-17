@@ -4,6 +4,7 @@
 // P-28, P-36). Pure; the column declarations are in `projects.ts`.
 
 import type { Actual, Estimate, ProjectRow } from './project-row.ts';
+import { shownActual, shownEstimate } from './project-rollup.ts';
 
 const NOT_RANKED = 'Not ranked yet — it is in the review queue';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -105,11 +106,14 @@ export function burnOf(estimate: Estimate | null, actual: Actual | null): Burn {
   };
 }
 
+/** The Actual column's sort: actual over estimate, of the totals on a row with subtasks. */
 export const burnRatio = (row: ProjectRow): number | null => {
-  const burn = burnOf(row.estimate, row.actual);
-  return burn.fill === null || row.estimate === null || row.actual === null
+  const estimate = shownEstimate(row);
+  const actual = shownActual(row);
+  const burn = burnOf(estimate, actual);
+  return burn.fill === null || estimate === null || actual === null
     ? null
-    : amount(row.actual) / amount(row.estimate);
+    : amount(actual) / amount(estimate);
 };
 
 export const waiting = (row: ProjectRow): number => row.comments.client + row.comments.mentions;

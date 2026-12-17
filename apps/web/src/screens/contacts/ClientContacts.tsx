@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Contact chips and one open card, with the existing contact commands.
+// Contact chips and one open card, with the existing contact commands, as the
+// Hub mockup's people row: the chips, Show more, and Add contact at the end of
+// the row (on its own when there are none). Add contact opens its boxes below
+// the row, where a chosen contact's card opens. A login slot draws in each
+// card, and a chip for a login holder the list leaves out.
 // An unanswered write keeps its operation id through useContactWrite.
-import { useState, type ReactElement } from 'react';
-import { Button } from '@launchastro/ui';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import '../../styles/client-contacts.css';
 import { ContactBoxes, filledLines, type ContactCard, type Draft } from './contact-boxes.tsx';
 import { PersonCard } from './PersonCard.tsx';
@@ -31,7 +34,7 @@ function AddContact(props: {
 }): ReactElement {
   const [draft, setDraft] = useState<Draft>({});
   return (
-    <div className="taskform" data-contact-new>
+    <div className="contact-card contact-card__edit" data-contact-new>
       <ContactBoxes
         scope="new"
         lines={props.lines}
@@ -41,9 +44,9 @@ function AddContact(props: {
           setDraft((before) => ({ ...before, [key]: value }));
         }}
       />
-      <div className="form__actions">
+      <div className="contact-card__actions">
         <button
-          className="btn btn--secondary btn--sm"
+          className="contact-card__action"
           type="button"
           data-contact-save
           disabled={props.write.busy}
@@ -61,43 +64,11 @@ function AddContact(props: {
         >
           Save contact
         </button>
-        <Button variant="text" onClick={props.onClose}>
+        <button className="contact-card__action" type="button" onClick={props.onClose}>
           Cancel
-        </Button>
+        </button>
       </div>
     </div>
-  );
-}
-
-/** Add contact, or its boxes once pressed. */
-function AddArea(props: {
-  readonly clientId: string;
-  readonly contacts: readonly ContactCard[];
-  readonly write: ContactWrite;
-  readonly onChanged: () => void;
-}): ReactElement {
-  const [adding, setAdding] = useState(false);
-  return adding ? (
-    <AddContact
-      clientId={props.clientId}
-      lines={typeLines(props.contacts)}
-      write={props.write}
-      onClose={() => {
-        setAdding(false);
-      }}
-      onChanged={props.onChanged}
-    />
-  ) : (
-    <button
-      className="btn btn--secondary btn--sm"
-      type="button"
-      data-contact-add
-      onClick={() => {
-        setAdding(true);
-      }}
-    >
-      Add contact
-    </button>
   );
 }
 
@@ -108,17 +79,112 @@ interface ContactsProps {
   readonly send: ContactSend;
   readonly newOperationId: () => string;
   readonly onChanged: () => void;
+  /** The client login's line in a contact's card, if the reader may see it. */
+  readonly loginFor?: (card: ContactCard) => ReactNode;
+  /** A login holder the contacts list leaves out, drawn as one more chip. */
+  readonly loginHolder?: { readonly name: string; readonly body: ReactNode } | null;
+}
+
+const HOLDER = 'login-holder';
+
+/** After the contacts: a login holder the list leaves out, then Add contact. */
+function MoreChips(props: {
+  readonly holder: ContactsProps['loginHolder'];
+  readonly holderOpen: boolean;
+  readonly archived: boolean;
+  readonly adding: boolean;
+  readonly busy: boolean;
+  readonly onHolder: () => void;
+  readonly onAdd: () => void;
+}): ReactElement {
+  return (
+    <>
+      {props.holder === null || props.holder === undefined ? null : (
+        <button
+          className="contact-chip"
+          type="button"
+          data-login-holder
+          aria-pressed={props.holderOpen}
+          onClick={props.onHolder}
+        >
+          {props.holder.name}
+        </button>
+      )}
+      {props.archived ? null : (
+        <button
+          className="contact-chip contact-chip--add"
+          type="button"
+          data-contact-add
+          aria-expanded={props.adding}
+          disabled={props.busy}
+          onClick={props.onAdd}
+        >
+          + Add contact
+        </button>
+      )}
+    </>
+  );
+}
+
+/** Below the chips: the chosen contact's card, the login holder's, Add contact's boxes, a refusal. */
+function OpenCards(
+  props: ContactsProps & {
+    readonly write: ContactWrite;
+    readonly selected: string | null;
+    readonly visible: readonly ContactCard[];
+    readonly adding: boolean;
+    readonly onAdded: () => void;
+  },
+): ReactElement {
+  const { write } = props;
+  const card = props.visible.find((each) => each.personId === props.selected);
+  const holder = props.loginHolder ?? null;
+  return (
+    <>
+      {card === undefined ? null : (
+        <PersonCard
+          key={`${card.personId}:${String(card.revision)}`}
+          clientId={props.clientId}
+          card={card}
+          archived={props.archived}
+          write={write}
+          onChanged={props.onChanged}
+          login={props.loginFor?.(card)}
+        />
+      )}
+      {holder === null || props.selected !== HOLDER ? null : (
+        <article className="contact-card" aria-label={holder.name}>
+          <h4 className="contact-card__name">{holder.name}</h4>
+          {holder.body}
+        </article>
+      )}
+      {props.adding && !props.archived ? (
+        <AddContact
+          clientId={props.clientId}
+          lines={typeLines(props.contacts)}
+          write={write}
+          onClose={props.onAdded}
+          onChanged={props.onChanged}
+        />
+      ) : null}
+      {write.because === null ? null : (
+        <p className="card__sub" role="alert">
+          {write.because}
+        </p>
+      )}
+    </>
+  );
 }
 
 function ContactsBody(props: ContactsProps): ReactElement {
   const write = useContactWrite(props.send, props.newOperationId);
   const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  // Add contact's boxes stay open beside a chosen card, so a typed draft is never dropped.
+  const [adding, setAdding] = useState(false);
   const visible = expanded ? props.contacts : props.contacts.slice(0, 3);
-  const selectedCard = visible.find((card) => card.personId === selected);
   return (
     <section className="clbook__contacts" aria-label="Contacts" data-client-contacts>
-      {props.contacts.length === 0 ? <p className="card__sub">No contacts yet.</p> : null}
       <ContactChips
         contacts={visible}
         selected={selected}
@@ -132,30 +198,31 @@ function ContactsBody(props: ContactsProps): ReactElement {
           }
           setExpanded(!expanded);
         }}
-      />
-      {selectedCard === undefined ? null : (
-        <PersonCard
-          key={`${selectedCard.personId}:${String(selectedCard.revision)}`}
-          clientId={props.clientId}
-          card={selectedCard}
+      >
+        <MoreChips
+          holder={props.loginHolder ?? null}
+          holderOpen={selected === HOLDER}
           archived={props.archived}
-          write={write}
-          onChanged={props.onChanged}
+          adding={adding}
+          busy={write.busy}
+          onHolder={() => {
+            setSelected(selected === HOLDER ? null : HOLDER);
+          }}
+          onAdd={() => {
+            setAdding(!adding);
+          }}
         />
-      )}
-      {write.because === null ? null : (
-        <p className="card__sub" role="alert">
-          {write.because}
-        </p>
-      )}
-      {props.archived ? null : (
-        <AddArea
-          clientId={props.clientId}
-          contacts={props.contacts}
-          write={write}
-          onChanged={props.onChanged}
-        />
-      )}
+      </ContactChips>
+      <OpenCards
+        {...props}
+        write={write}
+        selected={selected}
+        visible={visible}
+        adding={adding}
+        onAdded={() => {
+          setAdding(false);
+        }}
+      />
     </section>
   );
 }

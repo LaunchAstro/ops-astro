@@ -29,6 +29,8 @@ export function canonicalOf(address: string): string | null {
   // My dashboard took Inbox's and My to-dos' places (#2595): their old addresses still land.
   const mine = MINE[path];
   if (mine !== undefined) return `${mine}${url.search}${url.hash}`;
+  // Leads was a fragment of Clients until it took its own tab: a remembered address still lands.
+  if (path === '/clients/' && url.hash === '#leads') return pathTo('agency:leads');
   const client = url.searchParams.get('client');
   const task = url.searchParams.get('task');
   if (path === '/agency/task/')

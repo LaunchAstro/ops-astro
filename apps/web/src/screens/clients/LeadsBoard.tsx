@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ReactElement } from 'react';
+import { usePageToolbar } from '@launchastro/ui';
 import type { ClientBoardResult } from '../../../../../packages/core-wire/src/index.ts';
 import { useRead } from '../../data/use-read.ts';
 import { tabRollupFloor } from '../../data/rollup-floor.ts';
@@ -19,6 +20,7 @@ function boardOrUnavailable(answer: CallResult<ClientBoardResult>): CallResult<C
 
 /** The same authorised client read as Clients, refreshed on the agency rollup floor. */
 export function LeadsBoard(props: ClientsBoardProps): ReactElement {
+  const toolbar = usePageToolbar();
   const { state, reload } = useRead<ClientBoardResult>({
     grantKey: props.grantKey,
     run: async () =>
@@ -36,6 +38,8 @@ export function LeadsBoard(props: ClientsBoardProps): ReactElement {
             grantKey={props.grantKey}
             onOpen={props.openClient}
             onCreated={props.openClient}
+            toolbar={props.hidden === true ? null : toolbar}
+            inline={toolbar === null}
           />
         </ReloadLeads>
       )}

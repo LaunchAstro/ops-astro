@@ -29,6 +29,7 @@ import type { OperationsClient } from '../operations/client.ts';
 import { assignmentSender, boardEditSender } from './projects/board-settlement.ts';
 import { titleOf } from '../views/task-title.ts';
 import { ESTIMATE_CHOICES } from './task/estimates.ts';
+import { AI_ASSIGN_HIDDEN } from './task/AssignToAI.tsx';
 import {
   TASK_STAGES,
   TASK_CATEGORIES,
@@ -135,10 +136,14 @@ function cellActions(
           onAssign: (row, assignee) => {
             assign(row, { assignee });
           },
-          // Assign to AI: one of the reader's own agents the row offers.
-          onAssignAgent: (row, agent) => {
-            assign(row, { agent });
-          },
+          // Assign to AI: one of the reader's own agents the row offers (hidden for now).
+          ...(AI_ASSIGN_HIDDEN
+            ? {}
+            : {
+                onAssignAgent: (row: ProjectRow, agent: string) => {
+                  assign(row, { agent });
+                },
+              }),
         }),
     onDue: (row, due) =>
       send(row, { command: 'task.update', body: { recordId: row.id, fields: { due } } }),

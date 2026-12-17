@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '@launchastro/ui';
 import type { OperationsClient } from '../../operations/client.ts';
 import { NewLead } from './NewLead.tsx';
@@ -74,38 +75,66 @@ function LeadFacetButtons(props: {
   );
 }
 
+function ClearAll(props: { readonly filtered: boolean; readonly onClear: () => void }) {
+  return (
+    <button
+      className="btn btn--primary btn--sm leads__clear"
+      type="button"
+      data-lead-clear
+      disabled={!props.filtered}
+      onClick={props.onClear}
+    >
+      Clear all
+    </button>
+  );
+}
+
 export function LeadFilters(props: {
   readonly value: LeadFacets;
   readonly change: (value: LeadFacets) => void;
   readonly filtered: boolean;
   readonly client: OperationsClient;
   readonly onCreated: (clientId: string) => void;
+  /** The page's title row; null while Leads is not showing there. */
+  readonly toolbar: HTMLElement | null;
+  /** No title row: the search and New lead stay in this row. */
+  readonly inline: boolean;
 }): ReactElement {
   const { value, change } = props;
+  const search = (
+    <LeadSearch
+      value={value.query}
+      change={(query) => {
+        change({ ...value, query });
+      }}
+    />
+  );
+  const action = (
+    <div className="leads__action">
+      <NewLead client={props.client} onCreated={props.onCreated} />
+    </div>
+  );
   return (
     <div className="leads__filters">
-      <LeadSearch
-        value={value.query}
-        change={(query) => {
-          change({ ...value, query });
-        }}
-      />
+      {props.inline ? search : null}
       <span className="leads__filter-label">Filter</span>
-      <button
-        className="btn btn--primary btn--sm leads__clear"
-        type="button"
-        data-lead-clear
-        disabled={!props.filtered}
-        onClick={() => {
+      <ClearAll
+        filtered={props.filtered}
+        onClear={() => {
           change(EMPTY_LEAD_FACETS);
         }}
-      >
-        Clear all
-      </button>
+      />
       <LeadFacetButtons value={value} change={change} />
-      <div className="leads__action">
-        <NewLead client={props.client} onCreated={props.onCreated} />
-      </div>
+      {props.inline ? action : null}
+      {props.inline || props.toolbar === null
+        ? null
+        : createPortal(
+            <>
+              {search}
+              {action}
+            </>,
+            props.toolbar,
+          )}
     </div>
   );
 }
