@@ -70,7 +70,9 @@ describe('subtask totals on the Tasks board', () => {
     expect(byId(rows, 's1').rollup).toBeUndefined();
     expect(shownEstimate(byId(rows, 's1'))).toStrictEqual(est(60));
   });
+});
 
+describe('subtask totals on the Tasks board: nesting and missing estimates', () => {
   it('counts nested subtasks once in every total above them', () => {
     const rows = withSubtaskTotals([
       row('p', { estimate: est(60) }),
@@ -102,7 +104,9 @@ describe('subtask totals on the Tasks board', () => {
     expect(shownEstimate(byId(none, 'p'))).toBeNull();
     expect(shownActual(byId(none, 'p'))).toBeNull();
   });
+});
 
+describe('subtask totals on the Tasks board: bars, sorting and edges', () => {
   it('draws actual over estimate from the totals', () => {
     const rows = withSubtaskTotals([
       row('p', { estimate: est(60), actual: act(30) }),

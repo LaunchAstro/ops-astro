@@ -82,13 +82,7 @@ export function useTaskDock(dock: DockModel, task: TaskDock | null, agency: bool
       document.removeEventListener('click', onClick);
     };
   }, [file]);
-  // The task's own full page is open: the panel would show the same task
-  // again beside it, so it closes.
-  const here = typeof window === 'undefined' ? '' : window.location.pathname;
-  const door = task?.door ?? null;
-  useEffect(() => {
-    if (open && door !== null && samePath(door, here)) closeTask?.();
-  }, [open, door, here, closeTask]);
+  useClosedOnOwnPage(open, task?.door ?? null, closeTask);
   // A layout effect: the task panel's own close runs in the commit the dock
   // drops the panel in, before the page paints.
   useLayoutEffect(() => {
@@ -108,6 +102,21 @@ export function useTaskDock(dock: DockModel, task: TaskDock | null, agency: bool
       if (!closed) change((state) => openByGesture(state, 'task', true));
     }
   }, [open, docked, taskBeside, change, closeTask, file]);
+}
+
+/**
+ * The task's own full page is open: the panel would show the same task again
+ * beside it, so it closes.
+ */
+function useClosedOnOwnPage(
+  open: boolean,
+  door: string | null,
+  closeTask: (() => boolean) | undefined,
+): void {
+  const here = typeof window === 'undefined' ? '' : window.location.pathname;
+  useEffect(() => {
+    if (open && door !== null && samePath(door, here)) closeTask?.();
+  }, [open, door, here, closeTask]);
 }
 
 const rank = (id: string): number => PANEL_RANK.indexOf(id as PanelId);
