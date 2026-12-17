@@ -9,6 +9,12 @@
 // an answer lost on the way keeps its `operationId` until an answer comes
 // back, so Save again replays rather than writing twice. While a save is on
 // its way the boxes take no typing, so nothing typed after it is dropped.
+//
+// The boxes are the Hub mockup's boxless edit: each keeps the fact's own size
+// under a dotted accent rule, with a placeholder saying what goes in it.
+// Engagement (the stored Type) is a choice of the mockup's engagements; a
+// stored value outside them stays offered, so opening the pencil never changes
+// it. A field with no box here is never sent, so Save cannot blank it.
 
 import { useRef, useState, type ReactElement } from 'react';
 import type {
@@ -19,6 +25,7 @@ import type {
 import { isUnavailable, type OperationsClient } from '../../operations/client.ts';
 import { useCommand } from '../../records/use-command.ts';
 import { draftOf } from './record-values.tsx';
+import { ENGAGEMENTS } from './card-facts.ts';
 
 const INPUT_TYPE: Partial<Record<RecordFieldView['format'], string>> = {
   email: 'email',
@@ -36,6 +43,51 @@ export interface FactBoxProps {
   readonly offers?: string | undefined;
 }
 
+/** What each box asks for, as its placeholder; any other field asks for its label. */
+const PLACEHOLDERS: Readonly<Record<string, string>> = {
+  industry: 'Industry (e.g. Fitness)',
+  website: 'Website address (e.g. example.com.au)',
+  trading_name: 'Trading name (e.g. Apex Fitness)',
+  legal_name: 'Legal name (e.g. Apex Fitness Pty Ltd)',
+  abn: 'ABN (11 digits)',
+  address: 'Street address, suburb, state and postcode',
+  phone: 'Phone (e.g. 07 4700 0000)',
+  billing_email: 'Billing email address',
+  tier: 'Tier (e.g. Gold)',
+  lifecycle: 'Lifecycle (e.g. Lead or Active)',
+  source: 'Where they came from (e.g. Referral)',
+  monthly_value: 'Monthly value in dollars (e.g. 2700)',
+};
+
+export const placeholderOf = (field: RecordFieldView): string =>
+  PLACEHOLDERS[field.key] ?? field.label;
+
+/** Engagement: the mockup's engagements, and the stored value if it is none of them. */
+function EngagementBox(props: FactBoxProps & { readonly id: string }): ReactElement {
+  const stored = props.value.trim();
+  const options =
+    stored === '' || ENGAGEMENTS.includes(stored) ? ENGAGEMENTS : [...ENGAGEMENTS, stored];
+  return (
+    <select
+      className="clcard__edsel"
+      id={props.id}
+      aria-label="Engagement"
+      value={props.value}
+      disabled={props.disabled}
+      onChange={(event) => {
+        props.onChange(event.target.value);
+      }}
+    >
+      <option value="">Choose an engagement</option>
+      {options.map((option) => (
+        <option key={option} value={option}>
+          {option}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 /** A choice of fixed options: yes or no, or a team member. */
 function ChoiceBox(props: FactBoxProps & { readonly id: string }): ReactElement {
   const options =
@@ -47,7 +99,7 @@ function ChoiceBox(props: FactBoxProps & { readonly id: string }): ReactElement 
       : props.team.map((person) => ({ value: person.personId, name: person.name }));
   return (
     <select
-      className="tf"
+      className="clcard__edsel"
       id={props.id}
       aria-label={props.field.label}
       value={props.value}
@@ -56,7 +108,7 @@ function ChoiceBox(props: FactBoxProps & { readonly id: string }): ReactElement 
         props.onChange(event.target.value);
       }}
     >
-      <option value="">Not set</option>
+      <option value="">{`${props.field.label}: not set`}</option>
       {options.map((option) => (
         <option key={option.value} value={option.value}>
           {option.name}
@@ -75,10 +127,11 @@ function TypedBox(props: FactBoxProps & { readonly id: string }): ReactElement {
   if (field.format === 'long_text') {
     return (
       <textarea
-        className="tf"
+        className="clcard__ed"
         id={id}
         aria-label={field.label}
-        rows={3}
+        placeholder={placeholderOf(field)}
+        rows={2}
         value={value}
         disabled={disabled}
         onChange={change}
@@ -88,9 +141,10 @@ function TypedBox(props: FactBoxProps & { readonly id: string }): ReactElement {
   const numeric = field.format === 'money' || field.format === 'number';
   return (
     <input
-      className="tf"
+      className="clcard__ed"
       id={id}
       aria-label={field.label}
+      placeholder={placeholderOf(field)}
       type={INPUT_TYPE[field.format] ?? 'text'}
       inputMode={numeric ? 'decimal' : field.format === 'url' ? 'url' : undefined}
       list={props.offers}
@@ -105,6 +159,7 @@ function TypedBox(props: FactBoxProps & { readonly id: string }): ReactElement {
 /** One fact's box, where the fact stands; its id is `client-field-<key>`. */
 export function FactBox(props: FactBoxProps): ReactElement {
   const id = `client-field-${props.field.key}`;
+  if (props.field.key === 'client_type') return <EngagementBox {...props} id={id} />;
   const choice = props.field.format === 'flag' || props.field.format === 'person';
   return choice ? <ChoiceBox {...props} id={id} /> : <TypedBox {...props} id={id} />;
 }

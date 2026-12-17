@@ -15,8 +15,21 @@
 // comes (`contacts/contact-write.ts`). An applied one reads the record and the
 // tag list again. An archived client's tags read and offer no control. The
 // menu's Escape is the menu's, so the panel around it stays open.
+//
+// On the client card the tags are one of the facts up front: read as chips
+// (or "none tagged") until the pencil is on, then this box in the same place.
+// The card's facts are a form while the pencil is on, so an Enter typed here
+// is kept from saving them.
 
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { TagPicker, useTagPicker } from './TagPicker.tsx';
 import { ClientTagManagement } from './ClientTagManager.tsx';
 import { Chip } from '@launchastro/ui';
@@ -88,6 +101,8 @@ export interface ClientTagsProps {
   readonly tags: readonly RecordTagView[];
   readonly archived: boolean;
   readonly onChanged: () => void;
+  /** Read as chips only, as the card's facts read until the pencil is on. */
+  readonly readOnly?: boolean;
 }
 
 /** What is typed, whether the menu is open, its marked row, and the writes. */
@@ -130,12 +145,33 @@ function useTagBox(props: ClientTagsProps) {
   return { write, field, options, loadIfMissing, remove, business, changed };
 }
 
+/** The Tags fact: its label above the chips, or above the box while it can change. */
+function TagsFact(props: { readonly children: ReactNode }): ReactElement {
+  return (
+    <div
+      className="clcard__fact clcard__fact--tags"
+      role="group"
+      aria-label="Tags"
+      data-client-tags
+      data-field="tags"
+    >
+      <span className="clcard__fk">Tags</span>
+      <div className="clcard__fv">{props.children}</div>
+    </div>
+  );
+}
+
+/** An Enter in a box here is the box's own, never the card's Save. */
+const keepEnter = (event: KeyboardEvent<HTMLDivElement>): void => {
+  const typing = event.target instanceof HTMLInputElement && !event.nativeEvent.isComposing;
+  if (event.key === 'Enter' && typing) event.preventDefault();
+};
+
 export function ClientTags(props: ClientTagsProps): ReactElement {
-  if (props.archived) {
+  if (props.archived || props.readOnly === true) {
     return (
-      <section className="tf__tags" aria-label="Tags" data-client-tags>
-        <h3 className="card__title">Tags</h3>
-        {props.tags.length === 0 ? <p className="card__sub">No tags.</p> : null}
+      <TagsFact>
+        {props.tags.length === 0 ? <span className="clcard__none">none tagged</span> : null}
         <div className="tf__tag-chips">
           {props.tags.map((tag) => (
             <span className="chip chip--soft chip--tag" key={tag.recordId}>
@@ -143,7 +179,7 @@ export function ClientTags(props: ClientTagsProps): ReactElement {
             </span>
           ))}
         </div>
-      </section>
+      </TagsFact>
     );
   }
   return <EditableTags {...props} />;
@@ -153,44 +189,46 @@ function EditableTags(props: ClientTagsProps): ReactElement {
   const box = useTagBox(props);
   const { busy, because } = box.write;
   return (
-    <section className="tf__tags" aria-label="Tags" data-client-tags>
-      <h3 className="card__title">Tags</h3>
-      <div className="tf__row">
-        <TagPicker
-          prefix="client-tag"
-          menuLabel="Client tags"
-          field={box.field}
-          empty={props.tags.length === 0}
-          busy={busy}
-          onFocus={box.loadIfMissing}
-          onType={box.loadIfMissing}
-          options={box.options}
-        />
-      </div>
-      <div className="tf__tag-chips">
-        {props.tags.map((tag) => (
-          <Chip
-            key={tag.recordId}
-            kind="tag"
-            id={tag.recordId}
-            name={tag.name}
-            disabled={busy}
-            onRemove={() => box.remove(tag)}
+    <TagsFact>
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only stops a submit */}
+      <div className="clcard__tagedit" onKeyDown={keepEnter}>
+        <div className="tf__row">
+          <TagPicker
+            prefix="client-tag"
+            menuLabel="Client tags"
+            field={box.field}
+            empty={props.tags.length === 0}
+            busy={busy}
+            onFocus={box.loadIfMissing}
+            onType={box.loadIfMissing}
+            options={box.options}
           />
-        ))}
+        </div>
+        <div className="tf__tag-chips">
+          {props.tags.map((tag) => (
+            <Chip
+              key={tag.recordId}
+              kind="tag"
+              id={tag.recordId}
+              name={tag.name}
+              disabled={busy}
+              onRemove={() => box.remove(tag)}
+            />
+          ))}
+        </div>
+        {box.business.canManage ? (
+          <ClientTagManagement
+            tags={box.business.tags ?? []}
+            write={box.write}
+            onChanged={box.changed}
+          />
+        ) : null}
+        {because === null ? null : (
+          <p className="field__error" role="alert">
+            {because}
+          </p>
+        )}
       </div>
-      {box.business.canManage ? (
-        <ClientTagManagement
-          tags={box.business.tags ?? []}
-          write={box.write}
-          onChanged={box.changed}
-        />
-      ) : null}
-      {because === null ? null : (
-        <p className="field__error" role="alert">
-          {because}
-        </p>
-      )}
-    </section>
+    </TagsFact>
   );
 }

@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// MP-5-12: the Projects board's viewer preset, category chips and Review
-// mode, pure. The viewer preset narrows to the signed-in person's own tasks,
-// one click away (off at load, #2347); the nine categories are always
-// offered, flagged (never counted) when a client or a mention waits there.
+// MP-5-12: the Projects board's viewer preset and Review mode, pure. The
+// viewer preset narrows to the signed-in person's own tasks, one click away
+// (off at load, #2347). The category chips are gone: tags group the work.
 // The Review mode counts rows waiting on the viewer's decision, and opening
 // it drops every assignee filter (P-10, `gateRule`). Synthetic rows only.
 
@@ -86,53 +85,20 @@ describe('MP-5-12 the viewer preset narrows to the signed-in person (off at load
   });
 });
 
-describe('MP-5-12 category chips are flagged by an unanswered client signal or open mention, with no count', () => {
-  it('draws one uncounted chip per category, flagged only where a client or a mention waits', () => {
-    const chips = projectPresets(ROWS, ME).filter((preset) => preset.variant === 'cat');
-    expect(chips.map((chip) => [chip.label, chip.uncounted, chip.flag ?? null])).toStrictEqual([
-      ['Admin', true, 'A client or a mention is waiting here'],
-      ['Branding', true, 'A client or a mention is waiting here'],
-      ['Content', true, null],
-      ['Dev & Integrations', true, null],
-      ['Paid Ads', true, null],
-      ['Reporting', true, null],
-      ['SEO', true, null],
-      ['Videography', true, null],
-      ['Website Edits', true, null],
+describe('the category chips and the Stage filter are gone (tags group the work)', () => {
+  it('draws All tasks and the viewer chip only, whatever categories the rows hold', () => {
+    const own = row('own', { category: 'Own legacy work', stage: 'Build' });
+    expect(projectPresets([...ROWS, own], ME).map((preset) => preset.id)).toStrictEqual([
+      'all',
+      `who-${ME}`,
     ]);
-    expect(chips.map((chip) => chip.facetIds)).toStrictEqual([
-      ['category:"Admin"'],
-      ['category:"Branding"'],
-      ['category:"Content"'],
-      ['category:"Dev & Integrations"'],
-      ['category:"Paid Ads"'],
-      ['category:"Reporting"'],
-      ['category:"SEO"'],
-      ['category:"Videography"'],
-      ['category:"Website Edits"'],
-    ]);
+    expect(projectPresets(ROWS, null)).toStrictEqual([]);
   });
 
-  it('offers the nine even without matching tasks, and any other stored labels from the supplied rows', () => {
-    const standard = [
-      'Admin',
-      'Branding',
-      'Content',
-      'Dev & Integrations',
-      'Paid Ads',
-      'Reporting',
-      'SEO',
-      'Videography',
-      'Website Edits',
-    ];
-    const labels = (rows: readonly ProjectRow[]) =>
-      projectPresets(rows, ME)
-        .filter((preset) => preset.variant === 'cat')
-        .map((preset) => preset.label);
-    expect(labels(ROWS.filter((each) => each.category === 'SEO'))).toStrictEqual(standard);
-    expect(labels([row('bare')])).toStrictEqual(standard);
-    const own = row('own', { category: 'Own legacy work' });
-    expect(labels([own])).toStrictEqual([...standard, 'Own legacy work']);
+  it('offers no Stage filter', () => {
+    const own = row('own', { stage: 'Build' });
+    const kinds = new Set(projectFacets([...ROWS, own], NOW, ME).map((facet) => facet.kind));
+    expect(kinds.has('Stage')).toBe(false);
   });
 });
 

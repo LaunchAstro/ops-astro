@@ -79,10 +79,11 @@ agency | Agency
 agency | Tasks
   projects | Tasks | @agency:projects-board | MP-5-8 | /agency/projects/
   maps | Maps | @agency:maps | 1552
-  reviews | Reviews | tasks/reviews/ | MP-8-1
+  ~reviews | Reviews | tasks/reviews/ | MP-8-1
   ~review-workspace | Review workspace | @agency:review-workspace | C35-2105
 agency | Clients
   clients | Clients | @agency:clients | MP-8-5 | /agency/clients/
+  leads | Leads | @agency:leads | MP-8-5
   forms | Forms | clients/forms/ | MP-12-6
 agency | Connections & signal
   connections | Connections & signal | @agency:connections | MP-14-7 | /agency/connections-and-signal/

@@ -12,6 +12,16 @@ export type Actual =
   | { readonly kind: 'time'; readonly minutes: number }
   | { readonly kind: 'tokens'; readonly tokens: number; readonly runs: number };
 
+/** A parent's totals: its own minutes and every subtask's below it (`project-rollup.ts`). */
+export interface Rollup {
+  /** Null when neither the task nor any subtask has a time estimate. */
+  readonly estimate: Estimate | null;
+  /** Null when no time is logged on the task or any subtask. */
+  readonly actual: Actual | null;
+  /** How many subtasks, at every level, the totals include. */
+  readonly subtasks: number;
+}
+
 export interface ProjectRow {
   readonly id: string;
   readonly key: string;
@@ -38,6 +48,12 @@ export interface ProjectRow {
   readonly awaitingDecision: boolean;
   readonly estimate: Estimate | null;
   readonly actual: Actual | null;
+  /**
+   * The totals the Estimates and Actual cells draw on a row with subtasks;
+   * absent, the row draws its own `estimate` and `actual`. The estimate
+   * editor always edits the task's own estimate.
+   */
+  readonly rollup?: Rollup;
   /**
    * The in-product address the hover door goes to, the task's page link
    * (MP-4-12), already checked as one; absent, the door is the task's own page.

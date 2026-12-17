@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// MP-5-12: the Projects board's viewer preset, category chips and Review
-// mode drawn, on synthetic rows. Every board opens on All tasks (#2347): the
-// viewer's chip is off at load, and a plain click narrows to their own.
-// The nine service chips are always offered, carry no count, and are
-// flagged where a client or a mention waits. The Review chip carries the
+// MP-5-12: the Projects board's viewer preset and Review mode drawn, on
+// synthetic rows. Every board opens on All tasks (#2347): the viewer's chip is
+// off at load, and a plain click narrows to their own. The category chips are
+// gone: tags group the work now. The Review chip carries the
 // live count of tasks waiting on the viewer's decision; pressing it narrows
 // the table to them and drops every assignee filter. The last suite draws it
 // from `task.board` through the Projects screen.
@@ -90,60 +89,9 @@ describe('the viewer preset, one click away, while every board opens on All task
   });
 });
 
-describe('MP-5-12 category chips are flagged by an unanswered client signal or open mention, with no count', () => {
-  it('draws all nine service chips in reference order, flagged only where a client waits, with no count', async () => {
-    const board = await open();
-    const chips = board.all('.cbd__preset--cat');
-    expect(chips.map((chip) => chip.textContent)).toStrictEqual([
-      'Admin',
-      'Branding',
-      'Content',
-      'Dev & Integrations',
-      'Paid Ads',
-      'Reporting',
-      'SEO',
-      'Videography',
-      'Website Edits',
-    ]);
-    expect(
-      chips.filter((chip) => chip.classList.contains('is-flagged')).map((chip) => chip.textContent),
-    ).toStrictEqual(['Branding']);
-    expect(chips[1]?.getAttribute('title')).toContain('A client or a mention is waiting here');
-    expect(board.all('.cbd__preset--cat .cbd__count')).toStrictEqual([]);
-  });
-
-  it('offers a service with no matching task and selects an empty list', async () => {
-    const board = await open({ rows: ROWS.filter((each) => each.category === 'SEO') });
-    expect(board.all('.cbd__preset--cat')).toHaveLength(9);
-    await board.click('[data-preset="cat-admin"]');
-    expect(drawn(board)).toStrictEqual([]);
-    expect(board.find('[data-preset="cat-admin"]')?.getAttribute('aria-pressed')).toBe('true');
-    expect(board.text()).toContain('No task matches that.');
-  });
-
-  it('pressing a chip narrows to the category', async () => {
-    const board = await open();
-    await board.click('.cbd__preset--cat[data-preset="cat-seo"]');
-    expect(drawn(board)).toStrictEqual(['m1', 'a2']);
-  });
-});
-
-it('uses the reference icon for each service', async () => {
+it('draws no category chips: tags group the work now', async () => {
   const board = await open();
-  expect(
-    board.all('.cbd__preset--cat .cbd__presi').map((icon) => (icon as HTMLElement).dataset['icon']),
-  ).toStrictEqual([
-    'folder',
-    'palette',
-    'document',
-    'code-simple',
-    'megaphone',
-    'stats',
-    'search',
-    'video-camera-alt',
-    'browser',
-  ]);
-  expect(board.all('.cbd__preset--cat svg')).toHaveLength(9);
+  expect(board.all('.cbd__preset--cat')).toStrictEqual([]);
 });
 
 describe('MP-5-12 Review mode drops assignee filters', () => {
@@ -154,9 +102,14 @@ describe('MP-5-12 Review mode drops assignee filters', () => {
     await board.click(REVIEW);
     expect(board.find('[data-overview]')?.textContent).toBe('Task m2, Task a1');
     expect(board.find('tbody')).toBeNull();
-    await board.click('.cbd__preset--cat[data-preset="cat-seo"]');
-    expect(board.find('[data-overview]')?.textContent).toBe('');
-    expect(board.text()).toContain('0 of them');
+    await board.unmount();
+    const seo = await open({
+      address: new URLSearchParams({ f: 'category:"SEO"' }).toString(),
+      review: (rows) => <div data-overview>{rows.map((each) => each.name).join(', ')}</div>,
+    });
+    await seo.click(REVIEW);
+    expect(seo.find('[data-overview]')?.textContent).toBe('');
+    expect(seo.text()).toContain('0 of them');
   });
 
   it('carries the live count, and narrows to the tasks waiting on the viewer with the viewer preset dropped', async () => {

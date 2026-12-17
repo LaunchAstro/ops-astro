@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, it } from 'vitest';
-import { projectColumns, type ProjectRow } from '../../packages/ui/src/board/projects.ts';
+import type { ProjectRow } from '../../packages/ui/src/board/projects.ts';
 import { projectFacets } from '../../packages/ui/src/board/project-facets.ts';
-import { nextSort, sortRows } from '../../packages/ui/src/board/sort.ts';
 import { suggest } from '../../packages/ui/src/board/typeahead.ts';
 import { initialMachine, reduceBoard } from '../../packages/ui/src/board/machine.ts';
 import type { BoardContext } from '../../packages/ui/src/board/types.ts';
@@ -26,33 +25,6 @@ const row = (id: string, stage: string | null, name = id): ProjectRow => ({
   estimate: null,
   actual: null,
   comments: { client: 0, mentions: 0, latest: null },
-});
-
-// Sol OW-102.1 criterion correctness, retitled by what it proves; its body is Sol's.
-it('reversed Stage keeps unknown stages after the vocabulary', () => {
-  const rows = [
-    row('brief', 'Brief'),
-    row('custom', 'Custom'),
-    row('launch', 'Launch'),
-    row('blank', null),
-  ];
-  const columns = projectColumns({ stages: ['Brief', 'Launch'] });
-  const column = columns.find((one) => one.key === 'stage');
-  if (column === undefined) throw new Error('Stage column missing');
-  const first = nextSort(null, column);
-  expect(sortRows(rows, first, columns).map((one) => one.id)).toEqual([
-    'brief',
-    'launch',
-    'custom',
-    'blank',
-  ]);
-  const reversed = nextSort(first, column);
-  expect(sortRows(rows, reversed, columns).map((one) => one.id)).toEqual([
-    'launch',
-    'brief',
-    'custom',
-    'blank',
-  ]);
 });
 
 // Sol OW-102.2 criterion correctness, retitled by what it proves; its body is Sol's.

@@ -255,8 +255,8 @@ function cardNavigation(): void {
     await page.click(toggle);
     await page.type(nameField, 'First client');
     await page.click(submit);
-    await page.render(screen('/clients/#leads'));
-    expect(page.find('[role="tab"][aria-selected="true"]')?.textContent).toBe('Leads');
+    await page.render(screen('/clients/leads/'));
+    expect(page.find('[data-client-board]')?.closest('[hidden]')).not.toBeNull();
     const before = calls.length;
     await finish();
     expect(opened).toEqual([]);

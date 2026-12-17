@@ -6,7 +6,8 @@ import { HARBOUR, MERIDIAN, MIA } from './made-up-access.ts';
 import { DETAIL, STATE } from './made-up-rows.ts';
 
 const SHARED_FIELDS = ['estimate', 'category', 'stage', 'status'];
-export const PANEL_FIELDS: readonly string[] = ['assignee', ...SHARED_FIELDS];
+// The panel has no Category or Stage select now; the draft keeps both.
+export const PANEL_FIELDS: readonly string[] = ['assignee', 'estimate', 'status'];
 const DRAFT_FIELDS = ['owner', 'client', ...SHARED_FIELDS];
 export const PRIORITY_MARKS: readonly string[] = ['Impact', 'Confidence', 'Ease'];
 const EDITOR_MENUS = [...PRIORITY_MARKS, 'Status', 'Assignee', 'Assign to AI'];

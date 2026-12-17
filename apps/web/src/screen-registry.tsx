@@ -163,6 +163,7 @@ export const SCREENS: {
     />
   ),
   'agency:clients': (context) => <ClientsPage {...context} />,
+  'agency:leads': (context) => <ClientsPage {...context} />,
   'agency:chat': (context) => (
     <ChatScreen
       client={context.client}

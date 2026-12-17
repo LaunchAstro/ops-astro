@@ -76,13 +76,12 @@ const order = (board: Mounted): readonly (string | null)[] =>
 const cellOf = (board: Mounted, id: string, key: string): Element | null =>
   board.find(`tbody tr[data-row="${id}"] td[data-key="${key}"]`);
 
-describe('MP-5-8 nine columns, drawn', () => {
+describe('MP-5-8 the columns, drawn, with no Stage column', () => {
   const phone = ['rank', 'name', 'comments', 'client', 'assignee', 'due'];
-  const tablet = [...phone, 'stage'];
   it.each([
     { viewport: 390, width: 390, keys: phone },
-    { viewport: 900, width: 900, keys: tablet },
-    { viewport: 1480, width: 1400, keys: [...tablet, 'estimate', 'actual'] },
+    { viewport: 900, width: 900, keys: phone },
+    { viewport: 1480, width: 1400, keys: [...phone, 'estimate', 'actual'] },
   ])('aligns columns and cells at $viewport pixels', async ({ viewport, width, keys }) => {
     const board = await open({ width, viewport });
     expect(heads(board)).toStrictEqual(keys);
@@ -125,13 +124,13 @@ describe('MP-5-8 every cell as specified, drawn', () => {
     ]);
   });
 
-  it('due words and tones, the stage chip, time and token estimates', async () => {
+  it('due words and tones, no stage cell, time and token estimates', async () => {
     const board = await open();
     expect(cellOf(board, 'quiet', 'due')?.textContent).toBe('Overdue · 18 Jul');
     expect(cellOf(board, 'quiet', 'due')?.querySelector('[data-tone="overdue"]')).not.toBeNull();
     expect(cellOf(board, 'waiting', 'due')?.textContent).toBe('Today');
     expect(cellOf(board, 'unranked', 'due')?.textContent).toBe('—');
-    expect(cellOf(board, 'quiet', 'stage')?.querySelector('.cbd__chip')?.textContent).toBe('Build');
+    expect(cellOf(board, 'quiet', 'stage')).toBeNull();
     expect(cellOf(board, 'quiet', 'estimate')?.textContent).toBe('4h');
     const tokens = cellOf(board, 'waiting', 'estimate');
     expect(tokens?.textContent).toBe('100ktokens');
@@ -234,7 +233,7 @@ const BOARD_TASKS = [
 ];
 
 describe('MP-5-8 column read-back, drawn from task.board', () => {
-  it('shows the stored rank and calculation, stage, assignee and task link', async () => {
+  it('shows the stored rank and calculation, assignee and task link, and no stage', async () => {
     const fetch = (() =>
       Promise.resolve(
         json({
@@ -259,7 +258,7 @@ describe('MP-5-8 column read-back, drawn from task.board', () => {
       '4',
       'impact 8 × confidence 5 × ease 8 × priority 1 × age 1 = 320 · derived',
     ]);
-    expect(mounted.find('tbody tr td[data-key="stage"] .cbd__chip')?.textContent).toBe('Launch');
+    expect(mounted.find('tbody tr td[data-key="stage"]')).toBeNull();
     const assignee = mounted.find('tbody tr td[data-key="assignee"] .cbd__name');
     expect(assignee?.getAttribute('title')).toBe('Noah Reid');
     expect(assignee?.querySelector('.av.av--person')?.textContent).toBe('NR');

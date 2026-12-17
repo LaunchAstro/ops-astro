@@ -245,6 +245,7 @@
 }
 .dtp__fields .tf__tags > .tf__row {
   position: relative;
+  grid-column: 1 / -1;
 }
 .dtp__fields .tf__tags .menu {
   position: absolute;

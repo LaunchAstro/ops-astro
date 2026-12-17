@@ -32,7 +32,11 @@ const row: ProjectRow = {
 
 it('clicking an open cell editor does not open the task panel', async () => {
   const opened = vi.fn();
-  const actions: RowActions = { onOpen: opened, onStage: vi.fn() };
+  const actions: RowActions = {
+    onOpen: opened,
+    onAssign: vi.fn(),
+    people: [{ id: '22222222-2222-4222-8222-222222222222', name: 'Ana' }],
+  };
   const view = await mount(
     <ProjectsBoard
       rows={[row]}
@@ -44,12 +48,12 @@ it('clicking an open cell editor does not open the task panel', async () => {
       actions={actions}
     />,
   );
-  await view.click('tr[data-row] td[data-key="stage"] .cbd__edb');
-  const face = view.find('tr[data-row] td[data-key="stage"] .cbd__ed .sel__btn');
+  await view.click('tr[data-row] td[data-key="assignee"] .cbd__edb');
+  const face = view.find('tr[data-row] td[data-key="assignee"] .cbd__ed .sel__btn');
   expect(face).not.toBeNull();
   await act(() => {
     face?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   });
-  expect(view.find('tr[data-row] td[data-key="stage"] [role="listbox"]')).not.toBeNull();
+  expect(view.find('tr[data-row] td[data-key="assignee"] [role="listbox"]')).not.toBeNull();
   expect(opened).not.toHaveBeenCalled();
 });

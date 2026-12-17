@@ -100,8 +100,8 @@ describe('the All tasks chip shows every task', () => {
   });
 
   it('pressing it turns every filter off and draws the task nobody holds', async () => {
-    const board = await open();
-    await stack(board, '.cbd__preset--cat[data-preset="cat-seo"]');
+    const board = await open(new URLSearchParams({ f: 'category:"SEO"' }).toString());
+    expect(drawn(board)).toStrictEqual(['5']);
     expect(one(board, ALL)?.classList.contains('is-on')).toBe(false);
     await board.click(ALL);
     expect(one(board, ALL)?.classList.contains('is-on')).toBe(true);

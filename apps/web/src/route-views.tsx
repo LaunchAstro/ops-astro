@@ -37,6 +37,12 @@ const SECTION_OF_ROUTE: Readonly<Record<string, string>> = {
   'agency:review-workspace': 'agency:projects',
 };
 
+/**
+ * Sections left off the rail for now. Their addresses still open when typed,
+ * and their tabs still draw there.
+ */
+const HIDDEN_FROM_RAIL: ReadonlySet<string> = new Set(['agency:dashboard', 'agency:connections']);
+
 const namespaceSections = (namespace: Section['namespace']): readonly Section[] =>
   SECTIONS.filter((each) => each.namespace === namespace && each.navigable);
 
@@ -93,8 +99,10 @@ export function railFor(
 ): readonly RailEntry[] {
   if (refused) return [];
   const namespace = lit?.namespace ?? at?.page.namespace ?? 'agency';
-  const offered = namespaceSections(namespace).filter((each) =>
-    mayOffer(held, SECTION_KEYS[`${namespace}:${each.id}`]),
+  const offered = namespaceSections(namespace).filter(
+    (each) =>
+      !HIDDEN_FROM_RAIL.has(`${namespace}:${each.id}`) &&
+      mayOffer(held, SECTION_KEYS[`${namespace}:${each.id}`]),
   );
   const rail = offered.map((each): RailEntry => {
     const href = fill(each.path, at?.client ?? null);

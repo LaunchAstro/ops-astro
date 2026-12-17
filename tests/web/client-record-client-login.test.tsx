@@ -2,20 +2,22 @@
 // @vitest-environment jsdom
 /* eslint-disable max-lines-per-function -- one suite on one stand-in, its cases in order */
 //
-// A client's record on the Clients panel shows who has the client's one login, from
-// `client_login.get`: with none, Give login to one contact with an email address; an invitation
-// waiting names its contact and when the link lapses, with Send again and End login; a login in
-// use names its contact, with End login. End login sends nothing until it is confirmed. An
-// archived client is given no new login and no new link, and its login can still be ended. A
-// reader refused the read sees no card at all. A refusal shows in the server's words, and a
-// write whose answer was lost keeps its operation id when it is sent again. A server stand-in
-// answers; every name and address is made up.
+// A client's login is given, resent and ended from the card of the contact it is for, from
+// `client_login.get`: with none, Give login in the card of a contact with an email address, and
+// a sentence in the card of one without; an invitation waiting names its contact and when the
+// link lapses, with Send again and End login; a login in use names its contact, with End login.
+// End login sends nothing until it is confirmed. An archived client is given no new login and no
+// new link, and its login can still be ended. A reader refused the read sees no login line at
+// all. A refusal shows in the server's words, and a write whose answer was lost keeps its
+// operation id when it is sent again. A server stand-in answers; every name and address is made
+// up.
 
 import { describe, expect, it } from 'vitest';
 import {
   CLIENT,
   DAY,
   LAPSES,
+  LEE,
   RUTH,
   RUTH_EMAIL,
   applied,
@@ -24,6 +26,7 @@ import {
   loginOf,
   loginReads,
   opened,
+  openContact,
   press,
   refused,
   standIn,
@@ -33,19 +36,14 @@ import {
 import { json } from './mp-2-1-support.tsx';
 
 describe("a client's login on the client record", () => {
-  it('with no login, Give login offers only contacts with an email address and invites the one chosen', async () => {
+  it('with no login, Give login in a contact’s card with an email address invites that contact', async () => {
     const stand = standIn({
       logins: [() => json(loginOf('none')), () => json(loginOf('pending'))],
     });
     const page = await opened(stand);
+    expect(page.find('section[aria-label="Client login"]')).toBeNull();
     expect(stateOf(page)).toBe('none');
-    const offered = page
-      .all('#client-login-pick option')
-      .map((option) => (option as HTMLOptionElement).value)
-      .filter((value) => value !== '');
-    expect(offered).toEqual([RUTH]);
-    expect(button(page, '[data-login-give]')?.disabled).toBe(true);
-    await page.choose('#client-login-pick', RUTH);
+    expect(page.find(`[data-contact="${RUTH}"] [data-login-give]`)).not.toBeNull();
     await press(page, '[data-login-give]');
     expect(writesOf(stand)).toEqual([
       {
@@ -63,8 +61,11 @@ describe("a client's login on the client record", () => {
   });
 
   it('with no contact holding an email address, it says to add one and offers no Give login', async () => {
-    const page = await opened(standIn({ logins: [() => json(loginOf('none'))], emails: false }));
-    expect(card(page)?.textContent).toContain('Add an email address to a contact');
+    const page = await opened(
+      standIn({ logins: [() => json(loginOf('none'))], emails: false }),
+      LEE,
+    );
+    expect(card(page)?.textContent).toContain('Add an email address to this contact');
     expect(button(page, '[data-login-give]')).toBeNull();
   });
 
@@ -84,6 +85,17 @@ describe("a client's login on the client record", () => {
       },
     ]);
     expect(loginReads(stand)).toBe(2);
+  });
+
+  it('a login holder the contacts list leaves out gets a chip of their own, whose card holds the login', async () => {
+    const stand = standIn({ logins: [() => json(loginOf('pending'))], emails: false });
+    const page = await opened(stand, LEE);
+    expect(card(page)).toBeNull();
+    expect(page.find('[data-login-holder]')?.textContent).toBe('Ruth Park');
+    await press(page, '[data-login-holder]');
+    expect(stateOf(page)).toBe('pending');
+    await press(page, '[data-login-resend]');
+    expect(writesOf(stand).map((write) => write.act)).toEqual(['client_login.resend']);
   });
 
   it('a login in use names its contact and offers End login alone', async () => {
@@ -125,7 +137,7 @@ describe("a client's login on the client record", () => {
     const none = await opened(standIn({ logins: [() => json(loginOf('none'))], archived: true }));
     expect(card(none)).not.toBeNull();
     expect(button(none, '[data-login-give]')).toBeNull();
-    expect(none.find('#client-login-pick')).toBeNull();
+    expect(none.find('[data-login-give]')).toBeNull();
     const stand = standIn({ logins: [() => json(loginOf('pending'))], archived: true });
     const pending = await opened(stand);
     expect(button(pending, '[data-login-resend]')).toBeNull();
@@ -138,7 +150,7 @@ describe("a client's login on the client record", () => {
     ['SCOPE_NOT_GRANTED', 403, []],
     ['NOT_FOUND', 404, ['clientId']],
   ])(
-    'a reader refused the read (%s) sees no Client login card, while the rest of the record draws',
+    'a reader refused the read (%s) sees no login line, while the rest of the record draws',
     async (code, status, names) => {
       const page = await opened(standIn({ logins: [() => refused(code, names, [], status)] }));
       expect(page.find('[data-client-record] h2')?.textContent).toBe(CLIENT.name);
@@ -155,7 +167,6 @@ describe("a client's login on the client record", () => {
       writes: [() => refused('LOGIN_HELD_ELSEWHERE', ['contactRecordId'], [fix])],
     });
     const page = await opened(stand);
-    await page.choose('#client-login-pick', RUTH);
     await press(page, '[data-login-give]');
     const alert = page.find('[data-client-login] [role="alert"]');
     expect(alert?.textContent).toBe(`LOGIN_HELD_ELSEWHERE (contactRecordId). ${fix}`);
@@ -213,6 +224,7 @@ describe("a client's login on the client record", () => {
     await press(page, '[data-client-edit] .clcard__acts .btn--text');
     expect(card(page)).toBeNull();
     await press(page, '[data-client-record] [data-outcome="unavailable"] button');
+    await openContact(page, RUTH);
     await press(page, '[data-login-resend]');
     const ids = writesOf(stand).map((write) => write.body['operationId']);
     expect(ids).toHaveLength(2);

@@ -10,28 +10,33 @@ import { chooseHouse } from './p08-rank-marks-select-support.tsx';
 import { mount, typeInto, unmountAll } from './perspective-support.tsx';
 import { task, tick } from './task-page-stub.tsx';
 import { APPLIED, REQUEST, buttons, livePage } from './delete-request-support.tsx';
+import { AI_ASSIGN_HIDDEN } from '../../apps/web/src/screens/task/AssignToAI.tsx';
 
 afterEach(unmountAll);
 
-it('the task page holds the answers while another control’s write is in flight (S2405-1)', async () => {
-  const mine = [{ agentId: 'd-mine-2', name: 'Inbox triage' }];
-  const { view, sent, release } = await livePage(
-    [task({ deleteRequest: REQUEST, myAgents: mine })],
-    APPLIED,
-    'task.assign',
-  );
-  expect(buttons(view)).toStrictEqual([false, false]);
-  await view.choose('#page-assign-ai', 'd-mine-2');
-  await tick();
-  expect(sent).toContain('task.assign');
-  expect(buttons(view), 'held while the assignment is in flight').toStrictEqual([true, true]);
-  await view.click('[data-act="confirm-delete"] button');
-  await tick();
-  expect(sent).not.toContain('task.confirm_delete');
-  release();
-  await tick();
-  expect(buttons(view), 'free once it settles').toStrictEqual([false, false]);
-});
+// Assign to AI is hidden for now (AI_ASSIGN_HIDDEN); this runs again when it is back.
+it.skipIf(AI_ASSIGN_HIDDEN)(
+  'the task page holds the answers while another control’s write is in flight (S2405-1)',
+  async () => {
+    const mine = [{ agentId: 'd-mine-2', name: 'Inbox triage' }];
+    const { view, sent, release } = await livePage(
+      [task({ deleteRequest: REQUEST, myAgents: mine })],
+      APPLIED,
+      'task.assign',
+    );
+    expect(buttons(view)).toStrictEqual([false, false]);
+    await view.choose('#page-assign-ai', 'd-mine-2');
+    await tick();
+    expect(sent).toContain('task.assign');
+    expect(buttons(view), 'held while the assignment is in flight').toStrictEqual([true, true]);
+    await view.click('[data-act="confirm-delete"] button');
+    await tick();
+    expect(sent).not.toContain('task.confirm_delete');
+    release();
+    await tick();
+    expect(buttons(view), 'free once it settles').toStrictEqual([false, false]);
+  },
+);
 
 const AGENT = {
   agent: {

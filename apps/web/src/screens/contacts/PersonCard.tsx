@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // One contact, with in-place editing. Done sends changed lines at the read
 // revision; a refused or unanswered write leaves the draft open for retry.
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { ContactBoxes, changedLines, type ContactCard, type Draft } from './contact-boxes.tsx';
 import type { ContactWrite } from './contact-write.ts';
 
@@ -174,6 +174,8 @@ export function PersonCard(props: {
   readonly archived: boolean;
   readonly write: ContactWrite;
   readonly onChanged: () => void;
+  /** The client login's line for this contact: who holds it, or Give login. */
+  readonly login?: ReactNode;
 }): ReactElement {
   const { card, clientId, write } = props;
   const [editing, setEditing] = useState(false);
@@ -191,6 +193,7 @@ export function PersonCard(props: {
           props.onChanged();
         }}
       />
+      {editing ? null : props.login}
       {props.archived || editing ? null : (
         <CardControls
           card={card}

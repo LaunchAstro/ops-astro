@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The board model's fixes for REVIEW-BATCH #305 findings 4, 5, 14 and 15,
+// The board model's fixes for REVIEW-BATCH #305 findings 4, 5 and 14,
 // beside the reviewer's proofs: an earlier slugged facet id fails closed,
-// names with the address's own characters round-trip, category chips stay
-// apart, Clear all survives a reload, a width for a column not drawn cannot
-// be changed, and a punctuated custom stage still sorts after the vocabulary.
+// names with the address's own characters round-trip, Clear all survives a
+// reload, and a width for a column not drawn cannot be changed. (Finding 15,
+// the Stage column's sort, went with the column.)
 // Synthetic rows only.
 
 import { describe, expect, it } from 'vitest';
@@ -14,7 +14,6 @@ import { initialMachine, reduceBoard } from '../../packages/ui/src/board/machine
 import { clientFiltersIn, projectFacets } from '../../packages/ui/src/board/project-facets.ts';
 import { projectPresets, REVIEW_MODE } from '../../packages/ui/src/board/project-presets.ts';
 import { projectColumns, type ProjectRow } from '../../packages/ui/src/board/projects.ts';
-import { nextSort, sortRows } from '../../packages/ui/src/board/sort.ts';
 import type { BoardContext } from '../../packages/ui/src/board/types.ts';
 import { row } from './project-row-fixture.ts';
 
@@ -54,14 +53,6 @@ describe('REVIEW-BATCH #305 4: facet ids', () => {
     expect(shown(back.ids)).toStrictEqual(['c']);
     expect(clientFiltersIn(writeView(back))).toBe(1);
   });
-
-  it('two categories whose words match get two chips, each narrowing to its own rows', () => {
-    const chips = CONTEXT.presets.filter(
-      (one) => one.variant === 'cat' && one.label.startsWith('Smith'),
-    );
-    expect(chips.map((chip) => chip.id)).toStrictEqual(['cat-smith-co', 'cat-smith-co-2']);
-    expect(chips.map((chip) => shown(chip.facetIds))).toStrictEqual([['a'], ['b']]);
-  });
 });
 
 describe('REVIEW-BATCH #305 5: the viewer preset after a reload', () => {
@@ -76,7 +67,7 @@ describe('REVIEW-BATCH #305 5: the viewer preset after a reload', () => {
 
 describe('REVIEW-BATCH #305 14: widths of columns not drawn', () => {
   it('a resize that changes the width of a column the board does not draw is refused', () => {
-    const columns = projectColumns({ stages: [], clientFilters: 1 });
+    const columns = projectColumns({ clientFilters: 1 });
     const context: BoardContext<ProjectRow> = { facets: [], columns, presets: [], modes: [] };
     const machine = initialMachine({
       ...initialMachine().view,
@@ -88,21 +79,5 @@ describe('REVIEW-BATCH #305 14: widths of columns not drawn', () => {
       context,
     );
     expect(moved).toBe(machine);
-  });
-});
-
-describe('REVIEW-BATCH #305 15: stages outside the vocabulary', () => {
-  it('a stage starting with punctuation still sorts after the vocabulary, by its words', () => {
-    const columns = projectColumns({ stages: ['Brief', 'Build'] });
-    const stage = columns.find((column) => column.key === 'stage');
-    if (stage === undefined) throw new Error('no stage column');
-    const rows = [
-      row('hold', { stage: '(Hold)' }),
-      row('build', { stage: 'Build' }),
-      row('extra', { stage: 'Extra' }),
-      row('brief', { stage: 'Brief' }),
-    ];
-    const order = sortRows(rows, nextSort(null, stage), columns).map((one) => one.id);
-    expect(order).toStrictEqual(['brief', 'build', 'hold', 'extra']);
   });
 });

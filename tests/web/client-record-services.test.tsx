@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
-/* eslint-disable max-lines-per-function -- one suite on one stand-in, its cases in order */
 //
-// A client record shows its services (CS-7.7, R-CRM-4): the record view lists
-// them as `record.get` answers and offers the business's services from
-// `service.list` alone. Their writes go through the record view's own
-// operations client, each with its operation id, and after an applied write
-// (a service made whose link's answer is lost included) the record and the
-// business's services read again. An archived client's
-// services read with no control, and a business or person switch drops them
-// from the screen. A server stand-in answers; every name is made up.
+// A client record no longer shows or changes its services or its package (the
+// owner moved both to tags, 17 December 2026): the record view draws no
+// Services section and no service control, asks no `service.list`, and a save
+// of the facts sends neither the services nor the package, so what is stored
+// stays as it is. The services card itself is `client-services-card.test.tsx`.
+// A server stand-in answers; every name is made up.
 
 import { describe, expect, it } from 'vitest';
 import { ClientsScreen } from '../../apps/web/src/screens/Clients.tsx';
@@ -30,7 +27,12 @@ function recordWith(services: readonly unknown[], archived = false) {
       name: CLIENT.name,
       revision: 2,
       archived,
-      fields: [{ key: 'abn', label: 'ABN', format: 'abn', value: null }],
+      externalIds: [],
+      fields: [
+        { key: 'abn', label: 'ABN', format: 'abn', value: null },
+        { key: 'package', label: 'Package', format: 'text', value: 'Scale' },
+        { key: 'monthly_value', label: 'Monthly value', format: 'money', value: 2700 },
+      ],
     },
     contacts: [],
     services,
@@ -55,6 +57,7 @@ function standIn(record: () => unknown, lost: readonly string[] = []): Stand {
     '/service/list': () => ({ ok: true, services: [HOSTING, SEO] }),
     '/record/link': () => ({ ok: true, detail: { linked: true } }),
     '/record/create': () => ({ ok: true, detail: { recordId: MADE.recordId, type: 'service' } }),
+    '/record/update': () => ({ ok: true, recordId: CLIENT.clientId, revision: 3 }),
   };
   const client = new OperationsClient({
     origin: 'http://api.test',
@@ -88,111 +91,37 @@ async function opened(stand: Stand): Promise<Mounted> {
   return page;
 }
 
-const serviceRows = (page: Mounted): (string | undefined)[] =>
-  page
-    .all('[data-client-record] [data-service]')
-    .map((row) => (row as HTMLElement).dataset['service']);
+const writes = (stand: Stand) =>
+  stand.sent.filter((each) => /\/record\/(link|unlink|create|update)$/u.test(each.path));
 
-const count = (stand: Stand, end: string): number =>
-  stand.sent.filter((each) => each.path.endsWith(end)).length;
-
-describe("a client record's services on the Clients panel", () => {
-  it('the record lists its services as record.get answers and offers service.list only', async () => {
-    const stand = standIn(() => recordWith([SEO]));
+describe('a client record and its services', () => {
+  it('draws no Services section or service control, and asks no service list', async () => {
+    const stand = standIn(() => recordWith([SEO, HOSTING]));
     const page = await opened(stand);
-    expect(serviceRows(page)).toEqual([SEO.recordId]);
-    expect(count(stand, '/service/list')).toBe(1);
-    const offered = page
-      .all('#service-pick option')
-      .map((option) => (option as HTMLOptionElement).value)
-      .filter((value) => value !== '');
-    expect(offered).toEqual([HOSTING.recordId]);
+    expect(page.find('[data-client-record] [data-client-services]')).toBeNull();
+    expect(
+      page.find('[data-client-record] [data-service-remove], #service-pick, #service-new'),
+    ).toBeNull();
+    expect(page.find('[data-client-record] [data-field="services"]')).toBeNull();
+    expect(page.find('[data-client-record] [data-field="package"]')).toBeNull();
+    expect(stand.sent.some((each) => each.path.endsWith('/service/list'))).toBe(false);
   });
 
-  it('Add on the record sends record.link with its operation id, then reads the record and the services again', async () => {
-    let services: readonly unknown[] = [SEO];
-    const stand = standIn(() => recordWith(services));
+  it('a save of the facts sends only the changed line: never the services, the package or its value', async () => {
+    const stand = standIn(() => recordWith([SEO, HOSTING]));
     const page = await opened(stand);
-    const [records, catalogues] = [count(stand, '/record/get'), count(stand, '/service/list')];
-    services = [HOSTING, SEO];
-    await page.choose('#service-pick', HOSTING.recordId);
-    await page.click('[data-client-record] [data-service-add]');
+    await page.click(`[aria-label="Edit ${CLIENT.name}'s facts"]`);
+    await page.click('.clcard__more > button');
+    await page.type('#client-field-abn', '12100000691');
+    await page.click('[data-client-edit] button[type="submit"]');
     await settle();
-    const links = stand.sent.filter((each) => each.path.endsWith('/record/link'));
-    expect(links).toHaveLength(1);
-    expect(links[0]?.body).toMatchObject({
-      recordId: CLIENT.clientId,
-      serviceRecordId: HOSTING.recordId,
-    });
-    expect(typeof links[0]?.body['operationId']).toBe('string');
-    expect(count(stand, '/record/get')).toBe(records + 1);
-    expect(count(stand, '/service/list')).toBe(catalogues + 1);
-    expect(serviceRows(page)).toEqual([HOSTING.recordId, SEO.recordId]);
-  });
-
-  it("an applied make reads the record and the business's services again, even when its link's answer is lost", async () => {
-    const stand = standIn(() => recordWith([SEO]), ['/record/link']);
-    const page = await opened(stand);
-    const [records, catalogues] = [count(stand, '/record/get'), count(stand, '/service/list')];
-    await page.type('#service-new', 'Websites');
-    await page.click('[data-client-record] [data-service-make]');
-    await settle();
-    expect(count(stand, '/record/create')).toBe(1);
-    expect(count(stand, '/record/link')).toBe(1);
-    expect(page.text()).toContain('The connection dropped.');
-    expect(count(stand, '/record/get')).toBe(records + 1);
-    expect(count(stand, '/service/list')).toBe(catalogues + 1);
-  });
-
-  it("a made service whose link's answer and the record's read again are both lost is only linked on the next Make", async () => {
-    let reads = 0;
-    const record = () => {
-      reads += 1;
-      if (reads === 2) throw new Error('The record read dropped.');
-      return recordWith([]);
-    };
-    const stand = standIn(record, ['/record/link']);
-    const page = await opened(stand);
-    await page.type('#service-new', 'Websites');
-    await page.click('[data-client-record] [data-service-make]');
-    await settle();
-    await page.click('[data-client-record] [data-outcome="unavailable"] button');
-    await settle();
-    await page.type('#service-new', 'Websites');
-    await page.click('[data-client-record] [data-service-make]');
-    await settle();
-    expect(count(stand, '/record/create')).toBe(1);
-    const links = stand.sent.filter((each) => each.path.endsWith('/record/link'));
-    expect(links).toHaveLength(2);
-    expect(links[1]?.body['serviceRecordId']).toBe(MADE.recordId);
-    expect(links[1]?.body['operationId']).toBe(links[0]?.body['operationId']);
-  });
-
-  it("an archived client's record lists its services and offers no service control", async () => {
-    const page = await opened(standIn(() => recordWith([SEO], true)));
-    expect(serviceRows(page)).toEqual([SEO.recordId]);
-    for (const control of ['[data-service-remove]', '#service-pick', '#service-new']) {
-      expect(page.all(control), control).toHaveLength(0);
-    }
-  });
-
-  it("a business or person switch drops the client's services from the screen", async () => {
-    const stand = standIn(() => recordWith([SEO]));
-    const page = await opened(stand);
-    expect(serviceRows(page)).toEqual([SEO.recordId]);
-    await page.render(<ClientsScreen client={stand.client} grantKey="bravo:bea" />);
-    expect(page.find('[data-service]')).toBeNull();
-    expect(page.find('#service-pick')).toBeNull();
-  });
-
-  it('a record.get answer with no services list is not drawn as a record', async () => {
-    const page = await opened(
-      standIn(() => {
-        const { services: _dropped, ...rest } = recordWith([]);
-        return rest;
-      }),
-    );
-    expect(page.text()).toContain('could not read');
-    expect(page.find('[data-client-facts]')).toBeNull();
+    expect(
+      writes(stand).map((each) => [each.path.split('/').slice(-2).join('.'), each.body]),
+    ).toEqual([
+      [
+        'record.update',
+        expect.objectContaining({ recordId: CLIENT.clientId, fields: { abn: '12100000691' } }),
+      ],
+    ]);
   });
 });
