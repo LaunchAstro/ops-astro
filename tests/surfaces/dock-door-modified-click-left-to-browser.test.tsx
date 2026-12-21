@@ -8,13 +8,14 @@
 // The panel head's page door leaves every modified click to the browser too.
 
 import { act } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 import type { PanelRegistry } from '../../apps/web/src/panels.ts';
 import { SessionStore, type StorageLike } from '../../apps/web/src/session/token.ts';
 import { Dock, type DockPanel } from '../../packages/ui/src/surfaces/Dock.tsx';
 import { dockOf } from './dock-props.ts';
 import { mount, type Mounted } from './mount.tsx';
+import { memoryStorage } from './memory-storage.ts';
 
 const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 const REGISTRY: PanelRegistry = {
@@ -22,26 +23,7 @@ const REGISTRY: PanelRegistry = {
   settings: { label: 'Settings', ariaLabel: 'Business settings', route: 'agency:settings' },
 };
 
-function memory(): StorageLike {
-  const held = new Map([['ops-astro.session', JSON.stringify(SESSION)]]);
-  return {
-    getItem: (key) => held.get(key) ?? null,
-    setItem: (key, value) => {
-      held.set(key, value);
-    },
-    removeItem: (key) => {
-      held.delete(key);
-    },
-  };
-}
-
-const live: Mounted[] = [];
-afterEach(async () => {
-  for (const page of live.splice(0)) {
-    // eslint-disable-next-line no-await-in-loop -- one act() scope at a time
-    await page.unmount();
-  }
-});
+const memory = (): StorageLike => memoryStorage({ 'ops-astro.session': JSON.stringify(SESSION) });
 
 async function app(): Promise<Mounted> {
   const storage = memory();
@@ -57,7 +39,6 @@ async function app(): Promise<Mounted> {
       panels={REGISTRY}
     />,
   );
-  live.push(page);
   return page;
 }
 
@@ -80,9 +61,7 @@ async function clickWith(target: Element | null, modifier?: Modifier): Promise<b
   };
   document.addEventListener('click', hear);
   try {
-    await act(() => {
-      target.dispatchEvent(click);
-    });
+    await act(() => Promise.resolve(target.dispatchEvent(click)));
   } finally {
     document.removeEventListener('click', hear);
   }
@@ -141,7 +120,6 @@ describe("a dock panel head's page door", () => {
     const page = await mount(
       <Dock {...dockOf([])} panels={[panel]} onDoor={(href) => visited.push(href)} />,
     );
-    live.push(page);
     const door = page.find('[data-act="door"]');
     const cancelled: Record<string, boolean> = {};
     for (const modifier of ['metaKey', 'ctrlKey', 'shiftKey', 'altKey'] as const) {

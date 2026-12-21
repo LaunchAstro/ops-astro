@@ -69,10 +69,8 @@ const shared = async (taskId: string): Promise<CommandResult> => {
 };
 
 /**
- * Every task-content kind in the catalogue (S0-5's derivation: each write but
- * task.create, task.duplicate, task.set_party and map.scope), declared once: what a duplicate carries of
- * it, and how this test plants its canary. A kind this base cannot plant on a
- * plain task says why; a new kind with no row fails the first case.
+ * S0-5 covers every write except task.create, task.duplicate, task.set_party and map.scope.
+ * Each row plants a canary on a plain task or says why it can't. A missing row fails the first case.
  */
 export const DECLARED: Readonly<
   Record<string, { readonly carry: Carry; readonly plant?: Plant | string }>
@@ -241,6 +239,7 @@ export const DECLARED: Readonly<
   'chat.change_members': { carry: 'not carried', plant: 'a team group’s member rows' },
   'chat.leave': { carry: 'not carried', plant: 'the caller’s own member row' },
   'chat.join': { carry: 'not carried', plant: 'the caller’s own member row of a channel, no task' },
+  'chat.react': { carry: 'not carried', plant: 'a reaction to a team chat message' },
   // C33: an automation of the business, carrying no task.
   'activation.change': { carry: 'not carried', plant: 'an automation, not task content' },
   'definition.release': { carry: 'not carried', plant: 'an automation, not task content' },

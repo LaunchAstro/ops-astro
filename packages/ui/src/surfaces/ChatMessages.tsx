@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { AddReaction, ReactionCounts, type ReactToMessage } from './ChatReactions.tsx';
+import { Avatar } from '../kit/marks.tsx';
 import { IconButton } from '../kit/controls.tsx';
 import { Icon } from '../primitives/Icon.tsx';
 import { Spill } from '../primitives/Status.tsx';
@@ -28,18 +29,6 @@ export function TaskChip(props: {
       <span className="tchip__t">{props.task.title}</span>
       <Spill state={props.task.state} />
     </button>
-  );
-}
-
-export function ChatAvatar(props: { readonly name: string }): ReactElement {
-  return (
-    <span className="av av--person" aria-hidden="true">
-      {props.name
-        .split(/\s+/u)
-        .slice(0, 2)
-        .map((part) => part[0])
-        .join('')}
-    </span>
   );
 }
 
@@ -212,7 +201,7 @@ function Message({
           <time dateTime={message.at}>{clock.format(new Date(message.at))}</time>
         </span>
       ) : (
-        <ChatAvatar name={message.author} />
+        <Avatar name={message.author} personId={message.authorId} decorative />
       )}
       <div>
         {continuation ? null : (

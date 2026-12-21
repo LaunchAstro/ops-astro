@@ -13,6 +13,7 @@ import { facetId } from '../../packages/ui/src/board/project-facets.ts';
 import { ProjectsBoard } from '../../packages/ui/src/surfaces/ProjectsBoard.tsx';
 import type { ProjectRow } from '../../packages/ui/src/board/project-row.ts';
 import { mount, type Mounted } from './mount.tsx';
+import { plainRow } from './project-row-fixture.ts';
 
 let view: Mounted | undefined;
 afterEach(async () => {
@@ -23,26 +24,8 @@ afterEach(async () => {
 const ANA = { id: 'p-ana', name: 'Ana', agent: false };
 const BEN = { id: 'p-ben', name: 'Ben', agent: false };
 
-const launch = (assignee: ProjectRow['assignee']): ProjectRow => ({
-  id: 'task-1',
-  key: 'task-1',
-  name: 'Launch',
-  client: null,
-  rank: { number: null, calc: '' },
-  starred: false,
-  assignee,
-  due: null,
-  completed: false,
-  stage: null,
-  status: 'Active',
-  statusPosition: 1,
-  waitReason: null,
-  category: null,
-  awaitingDecision: false,
-  estimate: null,
-  actual: null,
-  comments: { client: 0, mentions: 0, latest: null },
-});
+const launch = (assignee: ProjectRow['assignee']): ProjectRow =>
+  plainRow('task-1', { name: 'Launch', assignee });
 
 const board = (rows: readonly ProjectRow[], address = 'f=') => (
   <ProjectsBoard

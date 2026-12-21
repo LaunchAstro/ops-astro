@@ -89,7 +89,12 @@ const rankOf = (host: HTMLElement, id: string): string | undefined =>
 it('a priority stages change in another session re-ranks the open board and task panel at once', async () => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1700 });
   const world = server();
-  const app = await nestedAppHost({ reply: world.reply });
+  const app = await nestedAppHost({ path: '/tasks/', reply: world.reply });
+  function expectPanelRank(number: string, calculation: string) {
+    const rank = app.view.find('.dpanel[data-panel-id="task"] [data-mstrip-fact="rank"]');
+    expect(rank?.querySelector('output')?.textContent).toBe(number);
+    expect(rank?.getAttribute('title')).toBe(calculation);
+  }
   await tick();
   expect(rankOf(app.view.host, TRUST)).toBe('2');
   expect(rankOf(app.view.host, OTHER)).toBe('1');
@@ -99,8 +104,7 @@ it('a priority stages change in another session re-ranks the open board and task
       ?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   });
   await tick();
-  const panel = app.view.find(`.dpanel[data-panel-id="task"]`);
-  expect(panel?.textContent).toContain(ordinary);
+  expectPanelRank('#2', 'impact 7 × confidence 9 × ease 8 = 504');
   const boards = app.sent.filter((one) => one.path === '/task/board').length;
   const reads = app.sent.filter((one) => one.path === '/task/read').length;
 
@@ -114,5 +118,5 @@ it('a priority stages change in another session re-ranks the open board and task
   expect(app.sent.filter((one) => one.path === '/task/read').length).toBeGreaterThan(reads);
   expect(rankOf(app.view.host, TRUST)).toBe('1');
   expect(rankOf(app.view.host, OTHER)).toBe('2');
-  expect(app.view.find(`.dpanel[data-panel-id="task"]`)?.textContent).toContain(prioritised);
+  expectPanelRank('#1', 'impact 7 × confidence 9 × ease 8 = 504 × priority 1.25 = 630');
 });

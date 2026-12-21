@@ -9,7 +9,7 @@
 // control, and a business or person switch drops them from the screen. A
 // server stand-in answers; every name is made up.
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ClientsScreen } from '../../apps/web/src/screens/Clients.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
@@ -82,17 +82,8 @@ function standIn(record: () => unknown): Stand {
   return { client, sent };
 }
 
-const live: Mounted[] = [];
-afterEach(async () => {
-  for (const page of live.splice(0)) {
-    // eslint-disable-next-line no-await-in-loop -- one act() scope at a time
-    await page.unmount();
-  }
-});
-
 async function opened(stand: Stand): Promise<Mounted> {
   const page = await mount(<ClientsScreen client={stand.client} grantKey="alpha:ada" />);
-  live.push(page);
   await settle();
   await page.click(`[aria-label="Open ${CLIENT.name}'s record"]`);
   await settle();

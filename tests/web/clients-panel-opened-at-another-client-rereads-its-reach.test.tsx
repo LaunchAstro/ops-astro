@@ -6,7 +6,7 @@
 // so a client whose grant was withdrawn in between is said in a sentence and
 // never named from the earlier answer, not even while the new read is out.
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ClientsScreen } from '../../apps/web/src/screens/Clients.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
@@ -14,14 +14,6 @@ import { json } from './mp-2-1-support.tsx';
 
 const SUMMIT = { clientId: 'c-summit', name: 'Summit Allied' };
 const REVOKED = { clientId: 'c-revoked', name: 'Revoked Proof Client' };
-
-const live: Mounted[] = [];
-afterEach(async () => {
-  for (const page of live.splice(0)) {
-    // eslint-disable-next-line no-await-in-loop -- one act() scope at a time
-    await page.unmount();
-  }
-});
 
 /** A server whose first `client.list` reaches both clients, and whose later ones wait to be answered. */
 function withdrawing() {
@@ -55,7 +47,6 @@ describe('CS-7.29 Clients panel opened at another client', () => {
       <ClientsScreen client={client} grantKey="alpha:ada" at={clientId} />
     );
     const page = await mount(at(SUMMIT.clientId));
-    live.push(page);
     await settle();
     expect(page.find('.clbook__opened .clbook__name')?.textContent).toBe('Summit Allied');
 

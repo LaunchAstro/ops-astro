@@ -13,18 +13,19 @@
 // meanwhile is refused as stale and nothing is written; Cancel reads the
 // record again and shows theirs.
 //
-// Under the facts, its tags (`tags/ClientTags.tsx`), one type-ahead box over
-// the business's client tags, outside the facts' form so its Enter is its own.
-// Then its contacts (`contacts/ClientContacts.tsx`), as
-// `record.get` lists them; below them the activity kinds, drawn and not
-// pressable until the activity log comes (R56); and its services
-// (`services/ClientServices.tsx`), with the business's services from
-// `service.list` to pick from. Their writes go through this view's operations
-// client, and an applied one reads the record (and the services) again.
-// Below them, the client's brand voice, read only (`brand-voice-section.tsx`),
-// on its own read: absent for a reader not granted it. Between the contacts and
-// the services, the client's one login (`client-login.tsx`), on its own read
-// and drawn only for a teammate who may share the client.
+// The tags are one of the facts up front (`tags/ClientTags.tsx`), read as
+// chips until the pencil is on, then one type-ahead box over the business's
+// client tags whose choices apply at once. Below the facts, the activity kinds,
+// drawn and not pressable until the activity log comes (R56), then the
+// contacts as the mockup's chip row ending in Add contact
+// (`contacts/ClientContacts.tsx`). The client's one login (`client-login.tsx`)
+// is given, resent and ended from the card of the contact it is for, and only
+// for a teammate who may share the client. Package and the services are not
+// drawn or changed here (the owner moved them to tags); what is stored stays.
+// Their writes go through this view's operations client, and an applied one
+// reads the record again. Below them, the client's brand voice, read only
+// (`brand-voice-section.tsx`), on its own read: absent for a reader not
+// granted it, with the AI permission folded into one line above it.
 //
 // An archived client's card reads and offers no pencil. The panel is keyed on
 // the grant (`Clients.tsx`), so after a business or person switch nothing of
@@ -35,7 +36,6 @@ import type {
   ClientRecordView,
   RecordContactView,
   RecordGetResult,
-  RecordServiceView,
   TeamMemberView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import type { ReadState } from '../../data/authorised-read.ts';
@@ -48,16 +48,10 @@ import { BackRow, CardHead } from './client-card.tsx';
 import { ActivityKinds, MoreDetails } from './card-details.tsx';
 import { useCardReads, type ClientWork } from './card-reads.ts';
 import { ClientContacts } from '../contacts/ClientContacts.tsx';
-import {
-  ClientServices,
-  useServiceWrites,
-  type ServiceWrites,
-} from '../services/ClientServices.tsx';
-import { useServiceCatalogue, type ServiceCatalogue } from '../services/service-catalogue.ts';
 import { ClientTags } from '../tags/ClientTags.tsx';
 import { BrandVoiceSection } from './brand-voice-section.tsx';
 import { useLoginIds, type LoginIds } from './client-login-acts.ts';
-import { ClientLogin } from './client-login.tsx';
+import { ContactLogin, useClientLogin } from './client-login.tsx';
 
 /** An answer with no record, or no contacts or services list, in it is not drawn as one. */
 function recordOrUnavailable(answer: CallResult<RecordGetResult>): CallResult<RecordGetResult> {
@@ -78,10 +72,7 @@ interface BodyProps {
   readonly grantKey: string;
   readonly record: ClientRecordView;
   readonly contacts: readonly RecordContactView[];
-  readonly services: readonly RecordServiceView[];
   readonly tags: RecordGetResult['tags'];
-  readonly catalogue: ServiceCatalogue | null;
-  readonly serviceWrites: ServiceWrites;
   readonly loginIds: LoginIds;
   readonly team: readonly TeamMemberView[];
   readonly work: ClientWork;
@@ -123,7 +114,7 @@ function FactsFrame(props: {
 }
 
 /** The card's facts, read or, while the pencil is on, each its box in place. */
-function Facts(props: BodyProps): ReactElement {
+function Facts(props: BodyProps & { readonly tagsFact: ReactNode }): ReactElement {
   const { record } = props;
   const editing = props.editing && !record.archived;
   const edit = useFactEdit(props.client, record, () => {
@@ -135,7 +126,7 @@ function Facts(props: BodyProps): ReactElement {
     <FactsFrame editing={editing} onSave={edit.save}>
       <CardHead
         record={record}
-        services={props.services}
+        tags={props.tagsFact}
         team={props.team}
         work={props.work}
         industries={props.industries}
@@ -161,60 +152,73 @@ function Facts(props: BodyProps): ReactElement {
   );
 }
 
-/** The card, its tags, contacts, the activity kinds, login, services and brand voice. */
+/** The contacts, each card carrying the client login's line for its contact. */
+function Contacts(props: BodyProps): ReactElement {
+  const { record, client } = props;
+  const read = useClientLogin({
+    client,
+    grantKey: props.grantKey,
+    clientId: record.recordId,
+    archived: record.archived,
+    ids: props.loginIds,
+  });
+  const login = read?.login ?? null;
+  const listed = props.contacts.some((contact) => contact.personId === login?.personId);
+  return (
+    <ClientContacts
+      clientId={record.recordId}
+      contacts={props.contacts}
+      archived={record.archived}
+      send={async (name, body, options) => await client.mutate(name, body, options)}
+      newOperationId={() => client.newOperationId()}
+      onChanged={props.onReload}
+      {...(read === null
+        ? {}
+        : {
+            loginFor: (card) => (
+              <ContactLogin read={read} personId={card.personId} hasEmail={card.email !== null} />
+            ),
+            loginHolder:
+              login === null || login.state === 'none' || login.personId === null || listed
+                ? null
+                : {
+                    name: login.name ?? 'Client login',
+                    body: <ContactLogin read={read} personId={login.personId} hasEmail />,
+                  },
+          })}
+    />
+  );
+}
+
+/** The card with its tags, the activity kinds, the contacts and brand voice. */
 function RecordBody(props: BodyProps): ReactElement {
   const { record, client } = props;
+  const editing = props.editing && !record.archived;
   return (
     <section aria-label={`${record.name}'s record`}>
       {record.archived ? (
         <p className="card__sub">This client is archived: its record reads and does not change.</p>
       ) : null}
       {/* Keep a mounted edit through remote revisions; a new edit starts with fresh facts. */}
-      <Facts key={`${record.recordId} ${String(props.editing && !record.archived)}`} {...props} />
-      <ClientTags
-        client={client}
-        clientId={record.recordId}
-        tags={props.tags}
-        archived={record.archived}
-        onChanged={props.onReload}
-      />
-      <ClientContacts
-        clientId={record.recordId}
-        contacts={props.contacts}
-        archived={record.archived}
-        send={async (name, body, options) => await client.mutate(name, body, options)}
-        newOperationId={() => client.newOperationId()}
-        onChanged={props.onReload}
+      <Facts
+        key={`${record.recordId} ${String(editing)}`}
+        {...props}
+        tagsFact={
+          <ClientTags
+            client={client}
+            clientId={record.recordId}
+            tags={props.tags}
+            archived={record.archived}
+            readOnly={!editing}
+            onChanged={props.onReload}
+          />
+        }
       />
       <ActivityKinds />
-      <ClientLogin
-        client={client}
-        grantKey={props.grantKey}
-        clientId={record.recordId}
-        contacts={props.contacts}
-        archived={record.archived}
-        ids={props.loginIds}
-      />
-      <ClientServices
-        clientId={record.recordId}
-        services={props.services}
-        catalogue={props.catalogue}
-        archived={record.archived}
-        writes={props.serviceWrites}
-        onChanged={props.onReload}
-      />
+      <Contacts {...props} />
       <BrandVoiceSection client={client} grantKey={props.grantKey} clientId={record.recordId} />
     </section>
   );
-}
-
-/** The service writes and login ids held above the record's read, so a failed read again keeps them. */
-function useHeldWrites(client: OperationsClient) {
-  const serviceWrites = useServiceWrites(
-    async (name, body, options) => await client.mutate(name, body, options),
-    () => client.newOperationId(),
-  );
-  return { serviceWrites, loginIds: useLoginIds() };
 }
 
 /** The name the card draws, kept beside the back chevron while the record is read again. */
@@ -238,8 +242,8 @@ export function ClientRecord(props: ClientRecordProps): ReactElement {
   // Each write the card makes reads the client's open work again.
   const [changes, setChanges] = useState(0);
   const reads = useCardReads(client, props.grantKey, recordId, changes);
-  const services = useServiceCatalogue(client, props.grantKey);
-  const held = useHeldWrites(client);
+  // The login writes' ids are held above the record's read, so a failed read again keeps them.
+  const loginIds = useLoginIds();
   const { state, reload, refresh } = useRead<RecordGetResult>({
     grantKey: props.grantKey,
     run: async () =>
@@ -251,24 +255,21 @@ export function ClientRecord(props: ClientRecordProps): ReactElement {
     <div className="clbook" data-client-record={recordId}>
       <BackRow name={nameOf(state)} onBack={props.onBack} />
       <RecordState state={state} subject="client record" onRetry={reload} keep>
-        {({ record, contacts, services: taken, tags }) => (
+        {({ record, contacts, tags }) => (
           <RecordBody
             {...reads}
-            {...held}
+            loginIds={loginIds}
             client={client}
             grantKey={props.grantKey}
             record={record}
             contacts={contacts}
-            services={taken}
             tags={tags}
-            catalogue={services.catalogue}
             editing={editing}
             onEditing={setEditing}
             moreOpen={moreOpen}
             onMoreOpen={setMoreOpen}
             onReload={() => {
               reload();
-              services.reload();
               setChanges((count) => count + 1);
             }}
           />

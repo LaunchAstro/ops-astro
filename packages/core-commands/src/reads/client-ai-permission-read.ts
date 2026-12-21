@@ -9,17 +9,10 @@ import {
   readClientAiPermission,
   subjectsOf,
 } from '../../../core-records/src/index.ts';
-import type { ClientAiPermissionResult } from '../../../core-wire/src/index.ts';
 import { invalid } from '../commands/operands.ts';
 import { refuseNotFound } from '../commands/refusal.ts';
 import type { ReadRow } from './read-row.ts';
 import { isInternalReader } from './tasks.ts';
-
-export interface ClientAiPermissionOperands {
-  readonly 'client.ai_permission': { readonly clientId: string };
-}
-
-export type { ClientAiPermissionResult };
 
 export const CLIENT_AI_PERMISSION_READS: {
   readonly 'client.ai_permission': ReadRow<'client.ai_permission'>;

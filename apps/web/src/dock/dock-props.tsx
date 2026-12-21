@@ -102,10 +102,14 @@ export const shellDock = (
   dock: screen === null ? null : dockProps({ registry, dock, layout, screen, task, counts, agent }),
   railCollapsed: nav.collapsed,
   railWidth: nav.width,
-  railOwner: nav.owner,
-  onRailFold: nav.fold,
-  onRailResize: nav.resize,
-  onRailResizeEnd: nav.keep,
+  ...(nav.owner === grantKeyOf(null)
+    ? {}
+    : {
+        railOwner: nav.owner,
+        onRailFold: nav.fold,
+        onRailResize: nav.resize,
+        onRailResizeEnd: nav.keep,
+      }),
   dockWidth: layout.geometry.mode === 'seated' ? layout.geometry.groupWidth : 0,
   dockSheetHeight: layout.sheetHeight,
 });

@@ -15,25 +15,13 @@
 // inlines the frame fails here rather than passing without checking anything
 // (THERMO-RECHECK-4 R4W2).
 
-import { act, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SettingsScreen } from '../../apps/web/src/screens/Settings.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { SessionStore, grantKeyOf, type Session } from '../../apps/web/src/session/token.ts';
 import { mount, type Mounted } from './mount.tsx';
-
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
+import { tick } from '../support/react-tick.ts';
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

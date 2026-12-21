@@ -12,6 +12,7 @@ import type { PanelRegistry } from '../../apps/web/src/panels.ts';
 import type { RailPreference } from '../../apps/web/src/shell/use-rail.ts';
 import { SessionStore, layoutKey, type StorageLike } from '../../apps/web/src/session/token.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
+import { memoryStorage } from '../surfaces/memory-storage.ts';
 
 const live: Mounted[] = [];
 
@@ -29,18 +30,7 @@ const REGISTRY: PanelRegistry = {
   settings: { label: 'Settings', ariaLabel: 'Business settings', route: 'agency:settings' },
 };
 
-function memory(): StorageLike {
-  const held = new Map([['ops-astro.session', JSON.stringify(SESSION)]]);
-  return {
-    getItem: (key) => held.get(key) ?? null,
-    setItem: (key, value) => {
-      held.set(key, value);
-    },
-    removeItem: (key) => {
-      held.delete(key);
-    },
-  };
-}
+const memory = (): StorageLike => memoryStorage({ 'ops-astro.session': JSON.stringify(SESSION) });
 
 export function app(input: {
   readonly width?: number;

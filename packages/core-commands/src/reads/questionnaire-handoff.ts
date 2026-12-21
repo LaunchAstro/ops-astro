@@ -10,7 +10,7 @@ import {
   type Session,
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
-import type { HandoffForm, QuestionnaireHandoffResult } from '../../../core-wire/src/index.ts';
+import type { QuestionnaireHandoffResult } from '../../../core-wire/src/index.ts';
 import { invalid } from '../commands/operands.ts';
 import {
   isCommandRefusal,
@@ -18,21 +18,13 @@ import {
   refuseNotFound,
   type CommandRefusal,
 } from '../commands/refusal.ts';
+import type { HandoffOperands } from './client-read-operands.ts';
 import { readHandoffReferences, type HandoffReferencesReader } from './handoff-references.ts';
 import { submittedSnapshot } from './handoff-snapshot.ts';
 import { readQuestionnaire } from './questionnaire-read.ts';
 import { readWebsiteQuestionnaire } from './questionnaire-website-read.ts';
 import type { ReadRow } from './read-row.ts';
 import { isInternalReader } from './tasks.ts';
-
-export interface HandoffOperands {
-  readonly clientId: string;
-  readonly form: HandoffForm;
-}
-
-export interface HandoffReadOperands {
-  readonly 'questionnaire.handoff': HandoffOperands;
-}
 
 const KEY = { collection: 'questionnaire', action: 'manage' } as const;
 const NO_GRANT = refuseCommand(

@@ -69,7 +69,7 @@ describe('S0-6 session cookie', () => {
     // Sign out from the person menu (C23), the header's one place for it.
     await settle();
     await page.click('.appbar .who__trigger');
-    await page.click('.who__menu button[role="menuitem"]');
+    await page.click('.who__menu .who__sign-out');
     expect(finishOldSignOut).toBeDefined();
     expect(page.find('#signin-email')).not.toBeNull();
 

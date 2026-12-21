@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import type { ColumnSpec, Facet } from '@launchastro/ui';
 import type { ClientBoardRow } from '../../../../../packages/core-wire/src/index.ts';
+import { initials } from './card-facts.ts';
 
 export const CLIENT_COLUMNS: readonly ColumnSpec<ClientBoardRow>[] = [
   { key: 'name', label: 'Client', share: 34, min: 180, labelWidth: 90, align: 'start' },
@@ -37,8 +38,8 @@ export const CLIENT_COLUMNS: readonly ColumnSpec<ClientBoardRow>[] = [
 ];
 
 const normal = (value: string): string => value.trim().toLowerCase();
-export const isLead = (row: ClientBoardRow): boolean =>
-  (row.lifecycle ?? '').replaceAll(/\s/gu, '').toLowerCase() === 'lead';
+export const isLead = (row: Pick<ClientBoardRow, 'lifecycle'>): boolean =>
+  row.lifecycle?.replaceAll(/\s/gu, '').toLowerCase() === 'lead';
 export const clientWords = (row: ClientBoardRow): string =>
   [row.name, row.mainContact, row.industry, row.type, ...row.tags, ...row.services]
     .filter(Boolean)
@@ -63,14 +64,6 @@ export function clientFacets(rows: readonly ClientBoardRow[]): readonly Facet<Cl
   );
 }
 
-const initials = (name: string): string =>
-  name
-    .replaceAll('&', ' ')
-    .split(/\s+/u)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase())
-    .join('');
 const dollars = new Intl.NumberFormat('en-AU', {
   style: 'currency',
   currency: 'AUD',

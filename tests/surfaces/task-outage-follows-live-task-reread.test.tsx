@@ -10,6 +10,7 @@ import { act } from 'react';
 import { expect, it } from 'vitest';
 import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { json } from './json-response.ts';
 import { mount } from './mount.tsx';
 
 const TASK_ID = '33333333-3333-4333-8333-333333333333';
@@ -27,12 +28,6 @@ async function until(say: string, check: () => boolean, deadline: number): Promi
   });
   return until(say, check, deadline);
 }
-
-const json = (body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
 
 const run = (taskId: string, reactivated: boolean) => ({
   taskId,

@@ -1,24 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A CLIENT'S LOGIN (C39-C), below its contacts: who has the client's one login
-// to its questionnaire, or the invitation waiting, and **Give login** to one
-// contact with an email address. **Send again** owes a new link and the older
-// one dies; **End login** waits on a confirmation, then ends the invitation or
-// the login, with its sessions. A refusal shows in the server's words.
+// A CLIENT'S LOGIN (C39-C), in the card of the contact it is for: who has the
+// client's one login to its questionnaire, or the invitation waiting, and
+// **Give login** in the card of a contact with an email address. **Send
+// again** owes a new link and the older one dies; **End login** waits on a
+// confirmation, then ends the invitation or the login, with its sessions. A
+// refusal shows in the server's words.
 //
 // It reads `client_login.get`, which answers only a teammate holding
-// `access:share` at this client: anyone else is refused, and the card is not
-// drawn. The read names the contact, never the address, and so does the card:
-// a contact given a login leaves the contacts list above, so this is where that
-// person is named. Its writes (`client-login-acts.ts`) go one at a time; an
-// answered one reads the login again. An archived client is given no new login
-// or link, and its login can still be ended.
+// `access:share` at this client: anyone else is refused, and no login line is
+// drawn. The read names the contact, never the address, and so does the card.
+// A contact given a login can leave the contacts list (it lists people outside
+// the team only), so the record draws a chip for them beside the contacts.
+// Its writes (`client-login-acts.ts`) go one at a time; an answered one reads
+// the login again. An archived client is given no new login or link, and its
+// login can still be ended.
 
 import { useState, type ReactElement } from 'react';
 import type {
   ClientLoginGetResult,
   ClientLoginView,
-  RecordContactView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRead } from '../../data/use-read.ts';
@@ -40,51 +41,6 @@ function loginOrUnavailable(
     unavailable: true,
     because: 'The API answered with something this screen could not read.',
   };
-}
-
-function GiveLogin(props: {
-  readonly contacts: readonly RecordContactView[];
-  readonly busy: boolean;
-  readonly onGive: (contactRecordId: string) => void;
-}): ReactElement {
-  const reachable = props.contacts.filter((contact) => contact.email !== null);
-  const [chosen, setChosen] = useState('');
-  const picked = reachable.some((contact) => contact.personId === chosen) ? chosen : '';
-  if (reachable.length === 0) {
-    return <p className="card__sub">Add an email address to a contact to give them a login.</p>;
-  }
-  return (
-    <div className="form__actions">
-      <select
-        className="tf"
-        id="client-login-pick"
-        aria-label="Contact to give a login"
-        value={picked}
-        disabled={props.busy}
-        onChange={(event) => {
-          setChosen(event.target.value);
-        }}
-      >
-        <option value="">Choose a contact</option>
-        {reachable.map((contact) => (
-          <option key={contact.personId} value={contact.personId}>
-            {contact.name}
-          </option>
-        ))}
-      </select>
-      <button
-        className="btn btn--primary btn--sm"
-        type="button"
-        data-login-give
-        disabled={props.busy || picked === ''}
-        onClick={() => {
-          props.onGive(picked);
-        }}
-      >
-        Give login
-      </button>
-    </div>
-  );
 }
 
 function EndConfirm(props: {
@@ -200,27 +156,22 @@ function LiveLogin(props: LoginActs & { readonly login: ClientLoginView }): Reac
   );
 }
 
-/** The login as read: Give login with none (never on an archived client), else who has it. */
-function LoginBody(
-  props: LoginActs & {
-    readonly login: ClientLoginView;
-    readonly contacts: readonly RecordContactView[];
-  },
-): ReactElement {
-  const { login } = props;
-  if (login.state !== 'none') return <LiveLogin key={login.state} {...props} />;
-  if (props.archived) return <p className="card__sub">No one has a login to this client.</p>;
-  return <GiveLogin contacts={props.contacts} busy={props.busy} onGive={props.onGive} />;
+/** The client's login as read, with its writes; null while unread or for a reader refused it. */
+export interface ClientLoginRead {
+  /** The login, or null when the read did not arrive (`problem` then says so). */
+  readonly login: ClientLoginView | null;
+  readonly problem: ReactElement | null;
+  readonly because: string | null;
+  readonly acts: LoginActs;
 }
 
-export function ClientLogin(props: {
+export function useClientLogin(props: {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly clientId: string;
-  readonly contacts: readonly RecordContactView[];
   readonly archived: boolean;
   readonly ids: LoginIds;
-}): ReactElement | null {
+}): ClientLoginRead | null {
   const { client, clientId } = props;
   const { state, reload, refresh } = useRead<ClientLoginGetResult>({
     grantKey: props.grantKey,
@@ -235,23 +186,68 @@ export function ClientLogin(props: {
   // The state drawn: the answer, or while it is read again the one kept on screen.
   const shown =
     state.outcome === 'ready' ? state.value : state.outcome === 'loading' ? state.previous : null;
-  return (
-    <section
-      className="clbook__login"
-      aria-label="Client login"
-      data-client-login={shown?.login.state}
-    >
-      <h3 className="card__title">Client login</h3>
-      <RecordState state={state} subject="client login" onRetry={reload} keep>
-        {({ login }) => (
-          <LoginBody login={login} contacts={props.contacts} archived={props.archived} {...acts} />
-        )}
+  const problem =
+    shown === null ? (
+      <RecordState state={state} subject="client login" onRetry={reload}>
+        {() => null}
       </RecordState>
-      {because === null ? null : (
+    ) : null;
+  return {
+    login: shown?.login ?? null,
+    problem,
+    because,
+    acts: { ...acts, archived: props.archived },
+  };
+}
+
+/**
+ * The login line in one contact's card: who holds the login and its writes in
+ * the holder's card; Give login in the card of a contact with an email address
+ * while no one holds it; nothing in any other card.
+ */
+export function ContactLogin(props: {
+  readonly read: ClientLoginRead;
+  readonly personId: string;
+  readonly hasEmail: boolean;
+}): ReactElement | null {
+  const { read } = props;
+  const { login, acts } = read;
+  let body: ReactElement | null;
+  if (login === null) body = read.problem;
+  else if (login.state !== 'none') {
+    body =
+      login.personId === props.personId ? (
+        <LiveLogin key={login.state} login={login} {...acts} />
+      ) : null;
+  } else if (acts.archived) body = <p className="card__sub">No one has a login to this client.</p>;
+  else if (props.hasEmail) {
+    body = (
+      <div className="form__actions">
+        <button
+          className="contact-card__action"
+          type="button"
+          data-login-give
+          disabled={acts.busy}
+          onClick={() => {
+            acts.onGive(props.personId);
+          }}
+        >
+          Give login
+        </button>
+      </div>
+    );
+  } else {
+    body = <p className="card__sub">Add an email address to this contact to give them a login.</p>;
+  }
+  if (body === null) return null;
+  return (
+    <div className="contact-card__login" aria-label="Client login" data-client-login={login?.state}>
+      {body}
+      {read.because === null ? null : (
         <p className="card__sub" role="alert">
-          {because}
+          {read.because}
         </p>
       )}
-    </section>
+    </div>
   );
 }

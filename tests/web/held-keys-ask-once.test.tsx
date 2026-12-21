@@ -5,21 +5,13 @@
 // client. Leaving for the client face and coming back does not ask again. A
 // refused read is kept per owner too: refused-reads-per-owner.test.tsx (#2617).
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { act, createElement, type ReactElement } from 'react';
 import { useHeldKeys } from '../../apps/web/src/data/held-keys.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
-import { mount, type Mounted } from '../surfaces/mount.tsx';
+import { mount } from '../surfaces/mount.tsx';
 
 const SESSION_ID = 's-1';
-
-const live: Mounted[] = [];
-afterEach(async () => {
-  for (const page of live.splice(0)) {
-    // eslint-disable-next-line no-await-in-loop
-    await page.unmount();
-  }
-});
 
 function clientOf(answer: (path: string) => Promise<Response>) {
   const asked: string[] = [];
@@ -57,7 +49,6 @@ describe('the frame asks one client for its keys once', () => {
       return createElement('output');
     }
     const page = await mount(createElement(Probe, { agency: true }));
-    live.push(page);
     await settle();
     await page.render(createElement(Probe, { agency: false }));
     await settle();

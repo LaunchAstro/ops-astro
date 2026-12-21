@@ -5,9 +5,9 @@
 // listing it as an exception, as it does any other ruled override.
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterAll, expect, it } from 'vitest';
 
 const scratch = mkdtempSync(join(tmpdir(), 'type-census-options-'));
@@ -15,6 +15,33 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 const census = (...args: string[]) =>
   spawnSync(process.execPath, ['scripts/type-census.mjs', ...args], { encoding: 'utf8' });
+
+it('rejects an unruled font in a nested screen by default and honours named files alone', () => {
+  const root = join(scratch, 'product');
+  const sheet = 'apps/web/src/screens/example/detail/card.css';
+  const tokens = 'packages/ui/src/styles/1-tokens.css';
+  for (const dir of [
+    'scripts',
+    'packages/ui/src/styles',
+    'apps/web/src/styles',
+    'apps/web/src/screens/example/detail',
+  ])
+    mkdirSync(join(root, dir), { recursive: true });
+  for (const file of ['scripts/type-census.mjs', 'scripts/style-sources.ts'])
+    copyFileSync(file, join(root, file));
+  symlinkSync(resolve('node_modules'), join(root, 'node_modules'), 'dir');
+  writeFileSync(join(root, tokens), ':root {}');
+  writeFileSync(join(root, sheet), '.card { font-size: 99px }');
+  const run = (...args: string[]) =>
+    spawnSync(process.execPath, ['scripts/type-census.mjs', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+  const all = run();
+  expect(all.status, all.stderr).toBe(1);
+  expect(all.stderr).toContain(`${sheet}: .card: font-size: 99px`);
+  expect(run('--css', tokens).status).toBe(0);
+});
 
 it('scans a component file named alone, with no sheet named', () => {
   const file = join(scratch, 'inline.tsx');

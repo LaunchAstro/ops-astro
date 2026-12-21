@@ -37,6 +37,7 @@ export {
 export { siteRunnerPorts, type SitePortDependencies } from './commands/live-correction-ports.ts';
 export { runLivePublish, type PassOptions } from './commands/live-correction-runner.ts';
 export type { CorrectionRun, RunnerPorts, RunResult } from './commands/live-correction-run.ts';
+export { listStaffProfiles, saveOwnProfile } from './commands/profiles.ts';
 export { setOwnAvailability } from './commands/availability.ts';
 export {
   callerAudit,

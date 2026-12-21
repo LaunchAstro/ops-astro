@@ -8,7 +8,7 @@
 
 import type { ReactElement } from 'react';
 import { act } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { SCREENS } from '../../apps/web/src/screen-registry.tsx';
 import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
@@ -38,14 +38,6 @@ const alpha: typeof globalThis.fetch = (url) => {
   return new Promise<Response>(() => {});
 };
 
-const live: Mounted[] = [];
-afterEach(async () => {
-  for (const page of live.splice(0)) {
-    // eslint-disable-next-line no-await-in-loop -- one act() scope at a time
-    await page.unmount();
-  }
-});
-
 async function settled(): Promise<void> {
   for (let turn = 0; turn < 4; turn += 1) {
     // eslint-disable-next-line no-await-in-loop -- each answer lands before the next read
@@ -68,7 +60,6 @@ const row = (page: Mounted): Element | null => page.find('.content .nt__row');
 
 async function inbox(): Promise<{ page: Mounted; seen: string[] }> {
   const { view, seen } = await open('/inbox/', { fetch: alpha });
-  live.push(view);
   await settled();
   await press(view.find('.dock__tab[data-panel="clients"]'));
   return { page: view, seen };
@@ -116,7 +107,6 @@ describe('CS-7.29 an inbox task row where there is no dock', () => {
         },
       }) ?? <p />,
     );
-    live.push(page);
     await settled();
     await press(page.find('.nt__row'));
     await press(page.find('.nt__row'), true);

@@ -5,6 +5,8 @@
 import { randomUUID } from 'node:crypto';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { pageAt } from '../../apps/web/src/manifest.ts';
+import { pathTo } from '../../apps/web/src/routes.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { useClientsWorld } from '../authority/c32-clients-world.ts';
 import { fieldOf, recordOf, type RecordOnWire } from '../records/client-record-world.ts';
@@ -28,7 +30,10 @@ describe.skipIf(serverUrl === undefined)('a Lead becomes a client on the mounted
 async function creationJourney(): Promise<void> {
   const api = leadBoardApi();
   const page = await mount(<LeadBoardWalk client={api.client} />);
-  expect(page.find('#clients-tab-leads'), 'the product mounts its Leads tab').not.toBeNull();
+  await act(vi.dynamicImportSettled);
+  expect(pageAt(pathTo('agency:leads'))?.page.label, 'the product has its Leads page').toBe(
+    'Leads',
+  );
   await until('Leads is read', () => page.find('.leads') !== null);
   const name = `Journey Clinic ${randomUUID().slice(0, 6)}`;
   await press(page, '.leads', 'New lead');

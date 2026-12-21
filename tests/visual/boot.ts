@@ -18,6 +18,17 @@ import type { Page, Request } from 'playwright';
 const NETWORK_CHANGED = 'net::ERR_NETWORK_CHANGED';
 const TRIES = 3;
 
+/** The client fallback and initial reads announce loading. A refresh that keeps rows does not. */
+export function screenReady(): boolean {
+  if (document.querySelector('#app [data-client-screen-error]') !== null)
+    throw new Error('The client screen module did not load.');
+  return (
+    document.querySelector(
+      '#app:empty, #app [data-client-screen] [role="status"][data-outcome="loading"]:not([hidden] *)',
+    ) === null
+  );
+}
+
 export async function boot(page: Page, url: string, clock: string): Promise<Page> {
   const watched = watch(page);
   await page.clock.setFixedTime(new Date(clock));
@@ -25,7 +36,7 @@ export async function boot(page: Page, url: string, clock: string): Promise<Page
     const before = watched.changes();
     const drawn = page
       .goto(url, { waitUntil: 'load' })
-      .then(() => page.waitForFunction(() => document.querySelector('#app:empty') === null))
+      .then(() => page.waitForFunction(screenReady))
       .then(() => 'drawn' as const);
     const outcome = await Promise.race([drawn, watched.nextChange()]).catch((error: unknown) => {
       if (watched.changes() > before) return 'changed' as const;
@@ -47,6 +58,7 @@ export async function boot(page: Page, url: string, clock: string): Promise<Page
  * measured in its unselected ink on a slow runner.
  */
 export async function settled(page: Page): Promise<void> {
+  await page.waitForFunction(screenReady);
   await page.evaluate(async () => {
     const running = document.getAnimations().filter((a) => a instanceof CSSTransition);
     await Promise.allSettled(running.map(async (a) => await a.finished));

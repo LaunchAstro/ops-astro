@@ -101,7 +101,7 @@ function Row(props: {
       data-audience={comment.audience}
     >
       <span className="msg__avatar" aria-hidden="true">
-        <Avatar name={author} />
+        <Avatar name={author} actorId={comment.authorName ? comment.author : undefined} />
       </span>
       <div className="msg__body">
         <RowMeta comment={comment} author={author} />

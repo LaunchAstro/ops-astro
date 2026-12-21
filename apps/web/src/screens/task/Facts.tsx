@@ -2,8 +2,9 @@
 //
 // The task page's facts block (MP-4-2, TP-08 to TP-10), inside the band's
 // frame the header ticket built (DS-TASK-11): the fact strip (DS-TASK-1,
-// read-only), the calc line and the ten-field grid (TP-10, DS-COMP-26 inline
-// form) in the mockup's order. Every value is `task.read`'s, and nothing here
+// read-only), the calc line and the field grid (TP-10, DS-COMP-26 inline
+// form) in the mockup's order, without Category and Stage (tags group the
+// work now). Every value is `task.read`'s, and nothing here
 // changes anything. No field is a sample any more, so none carries the mock
 // label: the sample module's own rule was that a field a read carries leaves
 // the samples, and its mock label goes with it, so the module has gone.
@@ -22,18 +23,13 @@
 // **A field with nothing in it reads "not set"**, and Page link "nothing
 // yet". The page link (MP-4-12) reads as words here, like every mark in the
 // band; the panel draws it as a door. The estimate reads as the panel's words
-// (`estimateWords`), and the category by its label (`TASK_CATEGORIES`, a
-// value off the list as stored). Client says only whether one is set until
+// (`estimateWords`). Client says only whether one is set until
 // the client model names it.
 
 import type { ReactElement } from 'react';
 import { Chip, Icon } from '@launchastro/ui';
 import { estimateWords } from './estimates.ts';
-import {
-  TASK_CATEGORIES,
-  TASK_STAGES,
-  type InternalTaskDetail,
-} from '../../../../../packages/core-wire/src/index.ts';
+import type { InternalTaskDetail } from '../../../../../packages/core-wire/src/index.ts';
 
 type Move = 'Review' | 'Agent' | 'Team';
 
@@ -58,14 +54,8 @@ const NOT_SET = 'not set';
 const orNotSet = (value: string | null | undefined): string =>
   value === null || value === undefined || value.trim() === '' ? NOT_SET : value;
 
-/** A derived cell's label, with the calculation-source word after it. */
-function Derived(props: { readonly label: string }): ReactElement {
-  return (
-    <span className="mstrip__k">
-      {props.label}
-      <span className="mcalc__src">derived</span>
-    </span>
-  );
+function rankCalculation(calc: string): string {
+  return calc.includes(' · inherited from ') ? calc : calc.replace(/ · derived$/u, '');
 }
 
 /** A handling tick on the page: a picture of the record's state, not a control. */
@@ -105,17 +95,19 @@ function Handling(props: { readonly task: InternalTaskDetail }): ReactElement {
 }
 
 /**
- * DS-TASK-1, the page's read-only variant: two derived cells and two ticks
- * drawn as pictures of a state (no pointer, nothing to press).
+ * DS-TASK-1. Editable views supply their own controls. The read-only page
+ * draws the handling flags as pictures.
  */
 export function TaskFactStrip(props: {
   readonly task: InternalTaskDetail;
   readonly handling?: ReactElement;
+  readonly priorityMarks?: ReactElement;
 }): ReactElement {
   const { task } = props;
   const move = whoseMove(task);
+  const moveIcon = move === 'Review' ? 'eye' : move === 'Agent' ? 'sparkles' : 'users';
   return (
-    <div className="mstrip" role="group" aria-label="Derived task facts and handling">
+    <div className="mstrip" role="group" aria-label="Task facts and handling">
       {move === null ? null : (
         <span
           className="mstrip__c"
@@ -123,42 +115,37 @@ export function TaskFactStrip(props: {
           data-fact="move"
           title="Worked out from the task, not set"
         >
-          <Derived label="Whose move" />
+          <span className="mstrip__k">Whose move</span>
           <output className="mstrip__v mstrip__bucket">
-            <Icon
-              name={move === 'Review' ? 'eye' : move === 'Agent' ? 'sparkles' : 'users'}
-              size="xs"
-            />
+            <Icon name={moveIcon} size="xs" />
             {move}
           </output>
         </span>
       )}
-      <span
-        className="mstrip__c"
-        data-mstrip-fact="rank"
-        data-fact="rank"
-        title={task.rank.calc || 'Worked out from the marks, not set'}
-      >
-        <Derived label="Rank" />
-        {task.rank.number === null ? (
-          <output className="mstrip__v mstrip__v--none">not ranked</output>
-        ) : (
-          <output className="mstrip__v mstrip__rank">#{task.rank.number}</output>
-        )}
-      </span>
       {props.handling ?? (
         <>
           <Mark name="adhoc" label="Ad hoc" on={task.adHoc} />
           <Mark name="client-access" label="Client access" on={task.clientAccess} />
         </>
       )}
+      <div className="mstrip__priority">
+        <span
+          className="mstrip__c"
+          data-mstrip-fact="rank"
+          data-fact="rank"
+          title={rankCalculation(task.rank.calc) || 'Worked out from the marks, not set'}
+        >
+          <span className="mstrip__k">Rank</span>
+          {task.rank.number === null ? (
+            <output className="mstrip__v mstrip__v--none">not ranked</output>
+          ) : (
+            <output className="mstrip__v mstrip__rank">#{task.rank.number}</output>
+          )}
+        </span>
+        {props.priorityMarks}
+      </div>
     </div>
   );
-}
-
-function categoryOf(task: InternalTaskDetail): string | undefined {
-  const category = task.category ?? null;
-  return category === null ? undefined : TASK_CATEGORIES.labelOf(category);
 }
 
 function estimateOf(task: InternalTaskDetail): string | undefined {
@@ -186,8 +173,6 @@ export function TaskFacts(props: { readonly task: InternalTaskDetail }): ReactEl
     ['client', 'Client', clientWords(task)],
     ['due', 'Due date', orNotSet(task.due?.slice(0, 10))],
     ['estimate', 'Estimate', orNotSet(estimateOf(task))],
-    ['category', 'Category', orNotSet(categoryOf(task))],
-    ['stage', 'Stage', orNotSet(task.stage === null ? null : TASK_STAGES.labelOf(task.stage))],
     ['status', 'Status', orNotSet(task.state?.label)],
     ['page-link', 'Page link', <PageAddress value={task.pageLink} key="page-link" />],
     ['handling', 'Handling', <Handling key="handling" task={task} />],
@@ -197,7 +182,7 @@ export function TaskFacts(props: { readonly task: InternalTaskDetail }): ReactEl
       <TaskFactStrip task={task} />
       {task.rank.calc === '' ? null : (
         <p className="tpr__calc" data-calc>
-          {task.rank.calc}
+          {rankCalculation(task.rank.calc)}
         </p>
       )}
       <div className="taskform">

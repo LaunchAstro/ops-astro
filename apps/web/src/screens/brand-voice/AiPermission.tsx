@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Button, Switch } from '@launchastro/ui';
 import type { ClientAiPermissionResult } from '../../../../../packages/core-wire/src/index.ts';
 import { useRead } from '../../data/use-read.ts';
-import { isUnavailable, type OperationsClient } from '../../operations/client.ts';
-import { describeFailure } from '../../records/submit.ts';
+import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
 
 interface Props {
@@ -13,6 +12,8 @@ interface Props {
   readonly clientId: string;
   readonly grantKey: string;
   readonly readOnly?: boolean;
+  /** One quiet line that opens to the whole choice, as on the client card. */
+  readonly compact?: boolean;
 }
 
 type Permission = ClientAiPermissionResult['permission'];
@@ -59,11 +60,14 @@ function useChoice(
     if (!live.current || owner.current !== client) return;
     inFlight.current = false;
     setBusy(false);
-    props.notice(describeFailure(result) ?? 'Your choice is saved.');
-    if (!isUnavailable(result)) {
-      setPending(null);
-      props.reload();
+    if (isUnavailable(result)) {
+      props.notice(result.because);
+      return;
     }
+    const message = isRefusal(result) ? result.fixes?.join(' ') : 'Your choice is saved.';
+    props.notice(message?.trim() ? message : 'We could not apply your choice.');
+    setPending(null);
+    props.reload();
   };
   return { pending, busy, send };
 }
@@ -78,9 +82,8 @@ function Choice(
   const { value, client } = props;
   const { pending, busy, send } = useChoice(props);
   const writable = value.canChange && !props.readOnly;
-  return (
-    <section className="card stack" aria-label="AI permission" data-ai-permission>
-      <h3 className="card__title">AI permission</h3>
+  const body = (
+    <>
       <p>{LABEL}</p>
       {writable ? (
         <Switch
@@ -97,18 +100,51 @@ function Choice(
         {value.modelEgress ? 'AI use is on.' : 'AI use is off.'} Named services: Anthropic and
         OpenAI.
       </p>
-      <a
-        href="https://voice.agencyastro.com/ai-services-policy"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        AI services policy
-      </a>
+      <PolicyLink />
       {writable && pending !== null && !busy ? (
         <Button onClick={() => void send(pending)}>Retry saving choice</Button>
       ) : null}
       <RequestHistory value={value} />
+    </>
+  );
+  return (
+    <ChoiceFrame compact={props.compact === true} on={value.modelEgress}>
+      {body}
+    </ChoiceFrame>
+  );
+}
+
+/** The choice as its own card, or folded to one line that opens to it. */
+function ChoiceFrame(props: {
+  readonly compact: boolean;
+  readonly on: boolean;
+  readonly children: ReactNode;
+}): ReactElement {
+  if (props.compact) {
+    return (
+      <details className="clcard__ai" aria-label="AI permission" data-ai-permission>
+        <summary>AI permission · {props.on ? 'on' : 'off'}</summary>
+        <div className="stack">{props.children}</div>
+      </details>
+    );
+  }
+  return (
+    <section className="card stack" aria-label="AI permission" data-ai-permission>
+      <h3 className="card__title">AI permission</h3>
+      {props.children}
     </section>
+  );
+}
+
+function PolicyLink(): ReactElement {
+  return (
+    <a
+      href="https://voice.agencyastro.com/ai-services-policy"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      AI services policy
+    </a>
   );
 }
 

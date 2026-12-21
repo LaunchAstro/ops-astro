@@ -6,7 +6,7 @@ import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 const CHECK = readFileSync(
   new URL(
-    '../../migrations/20261214231151_api_roles_outside_public_policies_live_receiver_check.sql',
+    '../../migrations/20261214065303_api_roles_outside_public_policies_live_domains_check.sql',
     import.meta.url,
   ),
   'utf8',

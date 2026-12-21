@@ -23,6 +23,7 @@ import { load, openSide, shoot, type Catalogue } from '../visual/capture.ts';
 import { comparePng } from '../visual/compare.ts';
 import { fetchAssets, MODE, readAssets, readPacket, themesOf } from '../visual/packet.ts';
 import type { Packet, Theme } from '../visual/packet.ts';
+import * as person from './person-menu-harness-steps.ts';
 
 const scratch = mkdtempSync(join(tmpdir(), 'mp-2-8-'));
 const WIDTHS = [1480, 900, 390] as const;
@@ -262,9 +263,10 @@ it('C1 harness leg: Ctrl+K opens the search palette, focused and inside the view
   });
 }, 600_000);
 
-it("C23 harness leg: the person circle round and 22 across at the strip's far right; its menu under the strip, inside the viewport, with the name, Your settings and Sign out", async () => {
+it('C23 harness leg: the person circle opens its menu over the Tasks tabs and toolbar', async () => {
   await each(async (width, theme, at) => {
-    const page = await open('/dashboard/', width, theme);
+    const page = await open('/tasks/', width, theme);
+    await person.answerProfile(page);
     await page.waitForSelector('.who__trigger[aria-label="Mia Hart, signed in"]');
     const [circle, strip] = [await box(page, '.who__trigger .av'), await box(page, '.appbar')];
     expect([circle.width, circle.height], `circle at ${at}`).toEqual([22, 22]);
@@ -277,8 +279,8 @@ it("C23 harness leg: the person circle round and 22 across at the strip's far ri
     expect(menu.left >= 0 && menu.right <= width, `menu inside at ${at}`).toBe(true);
     expect(menu.top, `menu under the strip at ${at}`).toBeGreaterThanOrEqual(strip.bottom - 1);
     expect(await page.locator('.who__name').textContent()).toBe('Mia Hart');
-    const items = await page.locator('.who__menu [role="menuitem"]').allTextContents();
-    expect(items).toEqual(['Your settings', 'Sign out']);
+    await person.menuItemsAreReachable(page);
+    await person.editNameThenSave(page);
     await page.close();
   });
 }, 600_000);
@@ -294,3 +296,5 @@ it('MP-2-10 harness leg: a reserved address (/docs/snippets/) draws the one shar
     await page.close();
   });
 }, 600_000);
+
+person.describeProfileEditing(() => open('/tasks/', 900, 'light'));

@@ -437,6 +437,34 @@
       "ruling": "R20261012"
     },
     {
+      "selector": ".clientboard .cbdm__search",
+      "ruling": "R20261012"
+    },
+    {
+      "selector": ".clientboard .cbd__tbl th",
+      "ruling": "R20261012"
+    },
+    {
+      "selector": ".clientboard .cbd__tbl td",
+      "ruling": "R20261012"
+    },
+    {
+      "selector": ".clientboard .cbd__read",
+      "ruling": "R20261012"
+    },
+    {
+      "selector": ".clientboard__initials",
+      "ruling": "R20261012"
+    },
+    {
+      "selector": ".clientboard__name",
+      "ruling": "R20261012"
+    },
+    {
+      "selector": ".clientboard__chip",
+      "ruling": "R20261012"
+    },
+    {
       "selector": ".leads__search input",
       "ruling": "R20261012"
     },

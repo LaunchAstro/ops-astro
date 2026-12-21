@@ -34,14 +34,6 @@
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';
 
-export type QuestionnaireCommandName =
-  | 'questionnaire.answer'
-  | 'questionnaire.get'
-  | 'questionnaire.handoff'
-  | 'questionnaire.submit'
-  | 'questionnaire.upgrade'
-  | 'questionnaire.import';
-
 export const QUESTIONNAIRE_COLLECTION = 'questionnaire';
 
 export const QUESTIONNAIRE_SURFACE: readonly CommandDeclaration[] = [

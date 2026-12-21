@@ -12,6 +12,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Projects } from '../../apps/web/src/screens/Projects.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { json } from './json-response.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
 
 let mounted: Mounted | undefined;
@@ -23,12 +24,6 @@ afterEach(async () => {
   mounted = undefined;
   window.history.replaceState(null, '', '/');
 });
-
-const json = (body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
 
 const MINE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const THEIRS = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';

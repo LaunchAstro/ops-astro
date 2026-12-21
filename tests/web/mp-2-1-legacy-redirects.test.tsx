@@ -70,6 +70,11 @@ describe('MP-2-1 legacy redirects, address by address', () => {
     expect(canonicalOf('/agency/brief/')).toBe('/clients/');
   });
 
+  it('sends the old Leads fragment to the Leads tab’s own address', () => {
+    expect(canonicalOf('/clients/#leads')).toBe('/clients/leads/');
+    expect(canonicalOf('/clients/')).toBeNull();
+  });
+
   it('answers nothing for a canonical address or an unknown one', () => {
     expect(canonicalOf('/dashboard/portfolio/')).toBeNull();
     expect(canonicalOf('/agency/never-was/')).toBeNull();

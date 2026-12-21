@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@launchastro/ui';
+import '../../packages/ui/src/index.ts';
 import '../../apps/web/src/styles/6-slice.css';
 import { ClientFrame } from '../../apps/web/src/client-frame.tsx';
 import { matchRoute } from '../../apps/web/src/routes.ts';

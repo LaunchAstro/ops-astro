@@ -2,13 +2,15 @@
 // @vitest-environment jsdom
 /* oxlint-disable no-await-in-loop -- each filter changes the same mounted board in sequence. */
 import { act } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AddClient } from '../../apps/web/src/screens/clients/add-client.tsx';
 import { SCREENS } from '../../apps/web/src/screen-registry.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import type { ClientBoardRow } from '../../packages/core-wire/src/views-client-board.ts';
 import { mount, settle } from '../surfaces/mount.tsx';
+import { press } from './frame-support.tsx';
 import { json, open } from './mp-2-1-support.tsx';
+import { held } from './work-log-stand-in.tsx';
 
 const clients: readonly ClientBoardRow[] = [
   {
@@ -52,9 +54,15 @@ const clients: readonly ClientBoardRow[] = [
   },
 ];
 
-async function board(create?: () => Promise<Response>) {
+const createdClient = { ok: true, detail: { clientId: '10000000-0000-4000-8000-000000000004' } };
+const toggle = '.clientboard__tabs button';
+const nameField = '[data-client-add] input';
+const submit = '[data-client-add] button[type="submit"]';
+
+async function board() {
   const calls: string[] = [];
   const opened: string[] = [];
+  const create = held();
   const client = new OperationsClient({
     origin: 'http://api.test',
     businessKey: 'alpha',
@@ -62,17 +70,14 @@ async function board(create?: () => Promise<Response>) {
     fetch: (input) => {
       const path = new URL(String(input)).pathname;
       calls.push(path);
-      if (path.endsWith('/client/create'))
-        return (
-          create?.() ??
-          Promise.resolve(json({ ok: true, detail: { clientId: clients[0]?.clientId } }))
-        );
+      if (path.endsWith('/client/create')) return create.response;
       return Promise.resolve(json({ ok: true, clients }));
     },
   });
-  const page = await mount(
+  const screen = (address = '/clients/') =>
     SCREENS['agency:clients']({
       client,
+      address,
       grantKey: 'alpha:ada',
       params: {},
       notice: null,
@@ -84,26 +89,18 @@ async function board(create?: () => Promise<Response>) {
         opened.push(place);
         return true;
       },
-    }),
-  );
+    });
+  const page = await mount(screen());
+  await act(vi.dynamicImportSettled);
   await settle();
-  return { page, calls, opened };
+  const finish = () => act(() => create.release(createdClient));
+  return { page, calls, opened, finish, screen };
 }
 
 const names = (page: Awaited<ReturnType<typeof board>>['page']) =>
   page.all('.clientboard__name').map((node) => node.textContent);
 
 describe('the Clients board', () => {
-  case1();
-  case2();
-  case3();
-  case4();
-  case5();
-  case6();
-  case7();
-});
-
-function case1(): void {
   it('draws six columns from one list read and excludes leads regardless of case and whitespace', async () => {
     const { page, calls } = await board();
     expect(page.all('thead th').map((cell) => cell.textContent?.trim())).toEqual([
@@ -119,26 +116,51 @@ function case1(): void {
     expect(page.text()).toContain('$2,700');
     expect(calls).toEqual(['/api/b/alpha/client/board']);
   });
-}
 
-function case2(): void {
+  searchSuggestions();
+  tableActions();
+  formChangesDuringCreation();
+  cardNavigation();
+});
+
+function searchSuggestions(): void {
   it('search suggests clients, tags, services, types and industries, then explains and clears a reading', async () => {
     const { page } = await board();
+    const field = page.host.querySelector<HTMLInputElement>('[data-board-search]')!;
+    field.focus();
+    await page.type('[data-board-search]', 'De');
+    await press(field, 'Escape');
+    expect(field.value).toBe('De');
+    expect(page.find('[role="listbox"]')).toBeNull();
     await page.type('[data-board-search]', 'Dent');
     expect(page.find('[role="option"]')?.textContent).toContain('Example Dental');
-    await act(() => {
-      page
-        .find('[data-board-search]')
-        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    });
+    await press(field, 'Enter');
     expect(names(page)).toEqual(['Example Dental']);
     expect(page.text()).toContain('Reading this as');
     await page.click('.cbd__clear');
     expect(names(page)).toHaveLength(2);
   });
+
+  it('replaces old suggestions and applies the new tag only on click, keeping focus', async () => {
+    const { page } = await board();
+    const field = page.host.querySelector<HTMLInputElement>('[data-board-search]')!;
+    field.focus();
+    await page.type('[data-board-search]', 'Dent');
+    await page.type('[data-board-search]', 'Loc');
+    expect(page.all('[role="option"]')).toHaveLength(1);
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    await act(() => {
+      page.find('[role="option"]')?.dispatchEvent(down);
+    });
+    expect(down.defaultPrevented).toBe(true);
+    expect(names(page)).toHaveLength(2);
+    await page.click('[role="option"]');
+    expect(document.activeElement).toBe(field);
+    expect(names(page)).toEqual(['Example Charity']);
+  });
 }
 
-function case3(): void {
+function tableActions(): void {
   it('each facet narrows the table and a search with no match gives the honest sentence', async () => {
     const { page } = await board();
     for (const [kind, value] of [
@@ -155,106 +177,112 @@ function case3(): void {
       await page.click('.cbd__clear');
     }
     await page.type('[data-board-search]', 'unmatched');
-    await act(() => {
-      page
-        .find('[data-board-search]')
-        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    });
+    await press(page.find('[data-board-search]')!, 'Enter');
     expect(page.text()).toContain('No client matches that.');
     expect(page.text()).toContain('Drop a filter to widen the book.');
   });
-}
 
-function case4(): void {
-  it('opens a row and a newly created client in the side panel', async () => {
-    const { page, opened } = await board();
+  it.each(['A new made-up client', '  "Metro"  '])('two clicks open %s once', async (name) => {
+    const { page, opened, calls, finish } = await board();
     await page.click('tbody tr');
     expect(opened).toEqual([`/clients/?client=${clients[0]?.clientId}&view=card`]);
-    await page.click('.clientboard__tabs button');
-    await page.type('[aria-label="New client\'s name"]', 'A new made-up client');
+    const newClient = page.host.querySelector<HTMLButtonElement>(toggle)!;
+    expect(newClient.type).toBe('button');
+    expect(newClient.textContent).toBe('New client');
+    await page.click(toggle);
+    expect(newClient.getAttribute('aria-expanded')).toBe('true');
+    await page.type('[aria-label="New client\'s name"]', name);
+    const button = page.host.querySelector<HTMLButtonElement>(submit)!;
+    expect(button.textContent).toBe('Create client');
     await act(() => {
-      page
-        .find('[data-client-add]')
-        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      button.click();
+      button.click();
     });
-    await settle();
+    expect(calls.filter((path) => path.endsWith('/client/create'))).toHaveLength(1);
+    expect(button.disabled).toBe(true);
+    await finish();
+    expect(newClient.getAttribute('aria-expanded')).toBe('false');
+    expect(page.find('[data-client-add]')).toBeNull();
     expect(opened).toHaveLength(2);
-    expect(opened[1]).toBe(`/clients/?client=${clients[0]?.clientId}&view=card`);
+    expect(opened[1]).toBe(`/clients/?client=${createdClient.detail.clientId}&view=card`);
+    expect(calls.filter((path) => path.endsWith('/client/board'))).toHaveLength(2);
   });
 }
 
-function case5(): void {
+function formChangesDuringCreation(): void {
   it('notifies creation without opening a client after its form has unmounted', async () => {
-    let answer: ((value: Response) => void) | undefined;
-    const opened: string[] = [];
+    const create = held();
+    const onAdded = vi.fn();
+    const onCreated = vi.fn();
     const client = new OperationsClient({
       origin: 'http://api.test',
       businessKey: 'alpha',
       signedIn: true,
-      fetch: () =>
-        new Promise<Response>((resolve) => {
-          answer = resolve;
-        }),
+      fetch: () => create.response,
     });
-    const page = await mount(
-      <AddClient
-        client={client}
-        onAdded={() => {
-          opened.push('reload');
-        }}
-        onCreated={(id) => {
-          opened.push(id);
-        }}
-      />,
-    );
+    const page = await mount(<AddClient client={client} onAdded={onAdded} onCreated={onCreated} />);
     await page.type('input', 'Delayed client');
-    await act(() => {
-      page.find('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    });
+    await page.click(submit);
     await page.render(<p>Another business</p>);
-    await act(() => {
-      answer?.(json({ ok: true, detail: { clientId: clients[0]?.clientId } }));
-    });
-    await settle();
-    expect(opened).toEqual(['reload']);
+    await act(() => create.release(createdClient));
+    expect(onAdded).toHaveBeenCalledOnce();
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { sent: 'First client', edits: ['Second client'] },
+    { sent: 'Metro', edits: ['Metro '] },
+    { sent: 'Metro', edits: ['', 'Metro'] },
+  ])('keeps $edits typed after sending "$sent" and refreshes once', async ({ sent, edits }) => {
+    const { page, calls, opened, finish } = await board();
+    await page.click(toggle);
+    await page.type(nameField, sent);
+    await page.click(submit);
+    const field = page.host.querySelector<HTMLInputElement>(nameField)!;
+    field.focus();
+    for (const edit of edits) await page.type(nameField, edit);
+    await finish();
+    expect(page.host.querySelector<HTMLInputElement>(nameField)?.value).toBe(edits.at(-1));
+    expect(document.activeElement).toBe(field);
+    expect(opened).toEqual([]);
+    expect(calls.filter((path) => path.endsWith('/client/board'))).toHaveLength(2);
   });
 }
 
-function case6(): void {
+function cardNavigation(): void {
+  it('refreshes without opening a card after the person switches to Leads', async () => {
+    const { page, calls, opened, finish, screen } = await board();
+    await page.click(toggle);
+    await page.type(nameField, 'First client');
+    await page.click(submit);
+    await page.render(screen('/clients/leads/'));
+    expect(page.find('[data-client-board]')?.closest('[hidden]')).not.toBeNull();
+    const before = calls.length;
+    await finish();
+    expect(opened).toEqual([]);
+    expect(calls.slice(before)).toEqual(['/api/b/alpha/client/board']);
+  });
+
   it.each([false, true])(
     'refreshes a closed form’s board only while its scope remains mounted (left=%s)',
     async (left) => {
-      let answer: ((value: Response) => void) | undefined;
-      const { page, calls, opened } = await board(
-        () =>
-          new Promise<Response>((resolve) => {
-            answer = resolve;
-          }),
-      );
-      await page.click('.clientboard__tabs button');
-      await page.type('[aria-label="New client\'s name"]', 'Delayed closed form client');
-      await act(() => {
-        page
-          .find('[data-client-add]')
-          ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-      });
-      await page.click('.clientboard__tabs button');
+      const { page, calls, opened, finish } = await board();
+      await page.click(toggle);
+      await page.type(nameField, 'Delayed closed form client');
+      await page.click(submit);
+      await page.click(toggle);
       expect(page.find('[data-client-add]')).toBeNull();
       if (left) await page.render(<p>Another business</p>);
-      await act(() => {
-        answer?.(json({ ok: true, detail: { clientId: clients[0]?.clientId } }));
-      });
-      await settle();
+      await finish();
       expect(calls.filter((path) => path.endsWith('/client/board'))).toHaveLength(left ? 1 : 2);
       expect(opened).toEqual([]);
     },
   );
-}
 
-function case7(): void {
   it('opens a direct card link on the page with its explicit view', async () => {
     const id = clients[0]?.clientId;
     const { view } = await open(`/clients/?client=${id}&view=card`);
+    await act(vi.dynamicImportSettled);
     expect(
       view.host.querySelector<HTMLElement>('.content [data-client-record]')?.dataset[
         'clientRecord'

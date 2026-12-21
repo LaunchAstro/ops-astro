@@ -283,6 +283,7 @@
 }
 .form__actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--s-2);
 }
@@ -906,6 +907,7 @@
   gap: var(--s-6);
   padding: var(--s-5) var(--pad-x);
 }
+.record-title,
 .gallery__title {
   margin: 0;
   font: var(--type-title);
@@ -962,8 +964,15 @@
   max-width: 40rem;
 }
 .gallery__host--popover {
-  min-height: 9rem;
-  min-width: min(352px, 100%);
+  max-width: 100%;
+}
+.gallery__host--popover > .popover {
+  position: static;
+  max-width: 100%;
+}
+/* Keep room for the three options so dismissing the menu cannot move the next click target. */
+.gallery__open-select {
+  padding-bottom: calc(var(--s-8) * 2);
 }
 .gallery__list {
   margin: 0;

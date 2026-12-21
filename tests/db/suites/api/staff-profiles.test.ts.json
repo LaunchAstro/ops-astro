@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Staff edit only their own profile. The Team read stays inside one business and excludes clients and guests. Presence requires live board connections."
+}

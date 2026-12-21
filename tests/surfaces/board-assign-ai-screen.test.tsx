@@ -10,7 +10,9 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Projects } from '../../apps/web/src/screens/Projects.tsx';
+import { AI_ASSIGN_HIDDEN } from '../../apps/web/src/screens/task/AssignToAI.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { json } from './json-response.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
 
 let mounted: Mounted | undefined;
@@ -18,12 +20,6 @@ afterEach(async () => {
   await mounted?.unmount();
   mounted = undefined;
 });
-
-const json = (body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
 
 const OFFERED = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const HELD = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -90,7 +86,8 @@ const server = (sent: Sent): typeof globalThis.fetch =>
 const HELD_BY = `AI: ${AGENT.name}`;
 const CELL = (id: string, key: string): string => `tr[data-row="${id}"] td[data-key="${key}"]`;
 
-describe('Assign to AI from the Projects screen', () => {
+// Assign to AI is hidden for now (AI_ASSIGN_HIDDEN); this runs again when it is back.
+describe.skipIf(AI_ASSIGN_HIDDEN)('Assign to AI from the Projects screen', () => {
   it('offers the reader’s own agent on the row and sends task.assign with agent at its revision', async () => {
     const sent: Sent = [];
     const client = new OperationsClient({

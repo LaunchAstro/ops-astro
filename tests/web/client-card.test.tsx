@@ -5,11 +5,12 @@
 // The client card in the side panel, in the Hub mockup's shape (DOCK.md
 // section 3): the identity row, the website chip, three route cards with
 // Portal and Docs drawn but not pressable, Next up from the client's open task
-// due soonest, and Type, Package with its monthly value, Services and Client
-// since. More details holds every other fact, and the Xero contact id for a
-// reader holding billing:manage. Every fact is edited in place with the pencil,
-// one version per save, and a stale save is refused in a clear sentence.
-// Industry offers the industries the book already has. Every name is made up.
+// due soonest, and Engagement, Industry, Client since and the tags. Package and
+// the services are not drawn, and a save never sends them. More details holds
+// every other fact, and the Xero contact id for a reader holding
+// billing:manage. Every fact is edited in place with the pencil, one version
+// per save, and a stale save is refused in a clear sentence. Industry offers
+// the industries the book already has. Every name is made up.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { settle, type Mounted } from '../surfaces/mount.tsx';
@@ -39,11 +40,11 @@ const EDIT = `[aria-label="Edit ${CLIENT.name}'s facts"]`;
 const MORE = '.clcard__more > button';
 
 describe('the client card on the Clients panel', () => {
-  it('shows the identity row, the website chip, three route cards, Next up and four facts', async () => {
+  it('shows the identity row, the website chip, three route cards, Next up and the facts', async () => {
     const page = await openCard(standIn({ record: () => recordAt(3, MERIDIAN) }), live);
     expect(textOf(page, '.clcard__av')).toBe('MD');
     expect(textOf(page, '.clcard__nm')).toBe(CLIENT.name);
-    expect(textOf(page, '.clcard__ind')).toBe('Dental · Scale');
+    expect(textOf(page, '.clcard__ind')).toBe('Dental');
     const site = page.find('[data-field="website"] a');
     expect(site?.getAttribute('href')).toBe(MERIDIAN.website);
     expect(site?.getAttribute('target')).toBe('_blank');
@@ -68,12 +69,14 @@ describe('the client card on the Clients panel', () => {
     expect(textOf(page, '[data-open-count]')).toBe('3');
     expect(textOf(page, '.clcard__nextv')).toBe('Fix the booking form — Tue 15 Dec');
     expect(page.find('[data-next-up] a')?.getAttribute('href')).toContain('T-9');
+    expect(textOf(page, '[data-field="client_type"] .clcard__fk')).toBe('Engagement');
     expect(textOf(page, '[data-field="client_type"] .clcard__fv')).toBe('Retainer');
-    expect(textOf(page, '[data-field="package"] .clcard__fv')).toBe('Scale — $2,700/mo');
-    expect(textOf(page, '[data-field="services"] .clcard__fv')).toBe(
-      'SEO retainers · Google Ads mgmt',
-    );
+    expect(textOf(page, '[data-field="industry"] .clcard__fv')).toBe('Dental');
     expect(textOf(page, '[data-field="client_since"] .clcard__fv')).toBe('March 2025');
+    expect(textOf(page, '[data-field="tags"] .clcard__fv')).toBe('none tagged');
+    expect(page.find('[data-field="package"]')).toBeNull();
+    expect(page.find('[data-field="services"]')).toBeNull();
+    expect(page.find('[data-client-services]')).toBeNull();
     expect(page.all('.clcard__pair')).toHaveLength(2);
   });
 
@@ -102,27 +105,28 @@ describe('the client card on the Clients panel', () => {
     ).toEqual([]);
   });
 
-  it('the activity kind bar sits below the facts and the contacts', async () => {
+  it('the activity kind bar sits below the facts, and the contacts below it', async () => {
     const page = await openCard(standIn({ record: () => recordAt(3, MERIDIAN) }), live);
     const facts = page.find('[data-client-facts]');
     const kinds = page.find('[data-activity-kinds]');
     const contacts = page.find('[data-client-contacts]');
-    expect(facts?.compareDocumentPosition(contacts as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(contacts?.compareDocumentPosition(kinds as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(facts?.compareDocumentPosition(kinds as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(kinds?.compareDocumentPosition(contacts as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(page.text()).not.toContain('No contacts yet');
+    expect(textOf(page, '[data-client-contacts] [data-contact-add]')).toBe('+ Add contact');
   });
 
-  it('the client’s tags sit under the facts, above the contacts', async () => {
+  it('the client’s tags read as a fact, and become the tag box while the pencil is on', async () => {
     const tags = [{ recordId: '7a3c1f0e-0000-4000-8000-0000000000a1', name: 'Dental' }];
     const page = await openCard(
       standIn({ record: () => recordAt(3, { ...MERIDIAN, tags }) }),
       live,
     );
-    const facts = page.find('[data-client-facts]');
-    const row = page.find('[data-client-tags]');
-    const contacts = page.find('[data-client-contacts]');
+    expect(page.find('[data-client-facts] [data-client-tags]')).not.toBeNull();
     expect(textOf(page, '[data-client-tags] .chip--tag')).toContain('Dental');
-    expect(facts?.compareDocumentPosition(row as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(row?.compareDocumentPosition(contacts as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(page.find('#client-tag-input')).toBeNull();
+    await page.click(EDIT);
+    expect(page.find('[data-client-facts] #client-tag-input')).not.toBeNull();
   });
 
   it('More details shows the remaining facts; the Xero id shows only to billing:manage', async () => {
@@ -163,7 +167,7 @@ describe('the client card on the Clients panel', () => {
     let revision = 3;
     const stand = standIn({
       record: () =>
-        recordAt(revision, revision === 3 ? MERIDIAN : { ...MERIDIAN, package: 'Grow' }),
+        recordAt(revision, revision === 3 ? MERIDIAN : { ...MERIDIAN, industry: 'Physiotherapy' }),
       onUpdate: () => {
         revision = 4;
         return json({ ok: true, recordId: CLIENT.clientId, revision: 4 });
@@ -172,7 +176,10 @@ describe('the client card on the Clients panel', () => {
     const page = await openCard(stand, live);
     await page.click(EDIT);
     expect(page.find('form[data-client-edit]')).not.toBeNull();
-    await page.type('#client-field-package', 'Grow');
+    // No box for Package or the monthly value: the save cannot send them.
+    expect(page.find('#client-field-package')).toBeNull();
+    expect(page.find('#client-field-monthly_value')).toBeNull();
+    await page.type('#client-field-industry', 'Physiotherapy');
     await page.click(MORE);
     await page.type('#client-field-abn', '');
     await page.click('[data-client-edit] button[type="submit"]');
@@ -181,11 +188,41 @@ describe('the client card on the Clients panel', () => {
       expect.objectContaining({
         recordId: CLIENT.clientId,
         expectedRevision: 3,
-        fields: { package: 'Grow', abn: null },
+        fields: { industry: 'Physiotherapy', abn: null },
       }),
     ]);
     expect(page.find('[data-client-edit]')).toBeNull();
-    expect(textOf(page, '[data-field="package"] .clcard__fv')).toBe('Grow — $2,700/mo');
+    expect(textOf(page, '[data-field="industry"] .clcard__fv')).toBe('Physiotherapy');
+  });
+
+  it('every box says what goes in it, and Engagement offers the engagements', async () => {
+    const page = await openCard(standIn({ record: () => recordAt(3, MERIDIAN) }), live);
+    await page.click(EDIT);
+    const hint = (key: string) =>
+      page.find(`#client-field-${key}`)?.getAttribute('placeholder') ?? null;
+    expect(hint('industry')).toBe('Industry (e.g. Fitness)');
+    expect(hint('website')).toBe('Website address (e.g. example.com.au)');
+    await page.click(MORE);
+    expect(hint('abn')).toBe('ABN (11 digits)');
+    const offered = page
+      .all('#client-field-client_type option')
+      .map((option) => (option as HTMLOptionElement).value);
+    expect(offered).toEqual(['', 'Retainer', 'Hosting & maintenance', 'Ad hoc']);
+    expect((page.find('#client-field-client_type') as HTMLSelectElement | null)?.value).toBe(
+      'Retainer',
+    );
+  });
+
+  it('a stored engagement outside the list stays offered, so the pencil never changes it', async () => {
+    const stand = standIn({ record: () => recordAt(3, { ...MERIDIAN, client_type: 'Project' }) });
+    const page = await openCard(stand, live);
+    await page.click(EDIT);
+    expect((page.find('#client-field-client_type') as HTMLSelectElement | null)?.value).toBe(
+      'Project',
+    );
+    await page.click('[data-client-edit] button[type="submit"]');
+    await settle();
+    expect(updatesOf(stand)).toEqual([]);
   });
 
   it('a stale save is refused with a clear message, nothing is written and the boxes stay', async () => {
@@ -206,14 +243,14 @@ describe('the client card on the Clients panel', () => {
     });
     const page = await openCard(stand, live);
     await page.click(EDIT);
-    await page.type('#client-field-client_type', 'Project');
+    await page.choose('#client-field-client_type', 'Ad hoc');
     await page.click('[data-client-edit] button[type="submit"]');
     await settle();
     expect(page.find('[role="alert"]')?.textContent).toContain(
       'Someone saved this record since you opened it',
     );
-    expect((page.find('#client-field-client_type') as HTMLInputElement | null)?.value).toBe(
-      'Project',
+    expect((page.find('#client-field-client_type') as HTMLSelectElement | null)?.value).toBe(
+      'Ad hoc',
     );
   });
 

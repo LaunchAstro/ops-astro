@@ -4,21 +4,10 @@
 // the row moves under the caller when asked, a read can be made to fail, and a
 // write can be refused for a stale money sign-in or left unanswered.
 
-import { act } from 'react';
+import { tick } from '../support/react-tick.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-export const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
+export { tick };
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

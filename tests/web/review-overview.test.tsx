@@ -191,3 +191,62 @@ it('refreshes the overview on a new board read even when the task revision is un
   expect(view.text()).not.toContain('First description');
   expect(view.text()).not.toContain('1 built and staged');
 });
+
+it('keeps the focused review during a background board refresh and drops refused details', async () => {
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  let first = true;
+  const fetch: typeof globalThis.fetch = () => {
+    if (!first) return pending;
+    first = false;
+    return Promise.resolve(json({ ok: true, task: task({ description: 'Keep my place' }) }));
+  };
+  const client = new OperationsClient({ origin: '', businessKey: 'alpha', signedIn: true, fetch });
+  const overview = () => (
+    <ReviewOverview
+      rows={[row]}
+      client={client}
+      grantKey="alpha:member"
+      changes={0}
+      snapshot={{ ...snapshot }}
+      taskPanel={undefined}
+    />
+  );
+  const view = await mount(overview());
+  await tick();
+  const discuss = view.host.querySelector<HTMLButtonElement>('.rec button:not([disabled])');
+  expect(discuss).toBeTruthy();
+  discuss?.focus();
+  await view.render(overview());
+  expect(view.text()).toContain('Keep my place');
+  expect(document.activeElement).toBe(discuss);
+  finish(
+    json({ refused: true, code: 'NOT_FOUND', names: ['task'], fixes: ['check the address'] }, 404),
+  );
+  await tick();
+  expect(view.text()).not.toContain('Keep my place');
+  expect(view.find('[role="alert"]')).not.toBeNull();
+});
+
+it('clears the previous review when the board removes that task during refresh', async () => {
+  const { client } = reader({ ok: true, task: task({ description: 'Previous decision' }) });
+  const show = (rows: readonly ProjectRow[]) => (
+    <ReviewOverview
+      rows={rows}
+      client={client}
+      grantKey="alpha:member"
+      changes={0}
+      snapshot={{ ...snapshot }}
+      taskPanel={undefined}
+    />
+  );
+  const view = await mount(show([row]));
+  await tick();
+  expect(view.text()).toContain('Previous decision');
+  await view.render(show([]));
+  expect(view.text()).not.toContain('Previous decision');
+  await tick();
+  expect(view.text()).toContain('Nothing is waiting for your decision');
+});

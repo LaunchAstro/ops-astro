@@ -1,40 +1,58 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useId, useRef, type ReactElement, type ReactNode } from 'react';
-import { Button } from '../kit/controls.tsx';
+import { Button, IconButton } from '../kit/controls.tsx';
 import { StartGroup } from './TeamGroupForms.tsx';
 import { GroupMembers } from './TeamGroups.tsx';
 import type { GroupAction, GroupThread, Teammate } from '../state/team.ts';
 
-export function Dialog(props: {
+interface DialogProps {
   readonly title: string;
   readonly closeLabel?: string | null;
+  readonly closeIconLabel?: string;
+  readonly focusFirstField?: boolean;
   readonly onClose: () => void;
   readonly children: ReactNode;
-}): ReactElement {
+}
+
+export function Dialog(props: DialogProps): ReactElement {
   const box = useRef<HTMLDialogElement>(null);
   const title = useId();
   useEffect(() => {
     const dialog = box.current;
     const origin = document.activeElement;
     dialog?.showModal();
+    if (props.focusFirstField)
+      dialog?.querySelector<HTMLInputElement>('input[type="text"]')?.focus();
     return () => {
       dialog?.close();
       if (origin instanceof HTMLElement && origin.isConnected) origin.focus();
     };
-  }, []);
+  }, [props.focusFirstField]);
   return (
     <dialog
       ref={box}
       className="card chat-dialog"
       aria-labelledby={title}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') event.stopPropagation();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         props.onClose();
       }}
     >
-      <h2 id={title}>{props.title}</h2>
+      {props.closeIconLabel ? (
+        <header className="card__head">
+          <h2 className="card__title" id={title}>
+            {props.title}
+          </h2>
+          <IconButton icon="cross-small" label={props.closeIconLabel} onClick={props.onClose} />
+        </header>
+      ) : (
+        <h2 id={title}>{props.title}</h2>
+      )}
       {props.children}
-      {props.closeLabel === null ? null : (
+      {props.closeIconLabel || props.closeLabel === null ? null : (
         <Button variant="ghost" onClick={props.onClose}>
           {props.closeLabel ?? 'Close'}
         </Button>

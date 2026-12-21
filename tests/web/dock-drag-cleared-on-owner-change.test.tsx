@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
-/* oxlint-disable no-await-in-loop -- Sol's proof, kept as written */
 
 import { type ReactElement } from 'react';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { useDockShell } from '../../apps/web/src/dock/dock-props.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { layoutKey, type Session, type StorageLike } from '../../apps/web/src/session/token.ts';
-import { mount, type Mounted } from '../surfaces/mount.tsx';
+import { mount } from '../surfaces/mount.tsx';
 
 const MIA: Session = {
   portal: null,
@@ -16,10 +15,6 @@ const MIA: Session = {
   sessionId: 'mia-session',
 };
 const pending: typeof fetch = () => new Promise<Response>(() => {});
-const pages: Mounted[] = [];
-afterEach(async () => {
-  for (const page of pages.splice(0)) await page.unmount();
-});
 
 function memory(): Storage {
   const values = new Map<string, string>();
@@ -90,7 +85,6 @@ it.each([
     const page = await mount(
       <LayoutProbe session={MIA} storage={storage} client={clientFor(MIA)} />,
     );
-    pages.push(page);
     await page.click('[data-move]');
     expect(page.find('output')?.textContent).toBe('613');
     await page.render(<LayoutProbe session={next} storage={storage} client={clientFor(next)} />);

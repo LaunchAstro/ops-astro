@@ -3,7 +3,7 @@
 // A CLIENT'S TAGS: the tags the client carries, as
 // `record.get` lists them, each a chip whose × removes it (`record.unlink`),
 // and one type-ahead box. Mount reads the business's client tags
-// (`client_tag.list`, never the task tags) and opens the menu; typing
+// (`client_tag.list`, never the task tags). Focus opens the menu. Typing
 // filters it, whatever its case, and sends nothing; ↑ and ↓ move the marked
 // row and Enter or a press chooses it. A tag the business has goes on by its
 // id (`record.link`); the "Add" row, offered for a name the business does not
@@ -15,6 +15,11 @@
 // comes (`contacts/contact-write.ts`). An applied one reads the record and the
 // tag list again. An archived client's tags read and offer no control. The
 // menu's Escape is the menu's, so the panel around it stays open.
+//
+// On the client card the tags are one of the facts up front: read as chips
+// (or "none tagged") until the pencil is on, then this box in the same place.
+// The card's facts are a form while the pencil is on, so an Enter typed here
+// is kept from saving them.
 
 import {
   useCallback,
@@ -23,7 +28,9 @@ import {
   useState,
   type KeyboardEvent,
   type ReactElement,
+  type ReactNode,
 } from 'react';
+import { TagPicker, useTagPicker } from './TagPicker.tsx';
 import { ClientTagManagement } from './ClientTagManager.tsx';
 import { Chip } from '@launchastro/ui';
 import type {
@@ -88,38 +95,14 @@ function useBusinessTags(client: OperationsClient) {
   return { tags: value?.tags ?? null, canManage: value?.canManage === true, load };
 }
 
-interface Menu {
-  readonly open: boolean;
-  readonly rows: readonly Row[];
-  readonly marked: number;
-  readonly mark: (index: number) => void;
-  readonly choose: (row: Row) => void;
-  readonly close: () => void;
-}
-
-/** ↑ and ↓ move the marked row, Enter chooses it, and Escape closes only the menu. */
-function onMenuKey(event: KeyboardEvent<HTMLInputElement>, menu: Menu): void {
-  if (event.key === 'Escape' && menu.open) {
-    event.preventDefault();
-    event.stopPropagation();
-    menu.close();
-  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    event.preventDefault();
-    const step = event.key === 'ArrowDown' ? 1 : -1;
-    menu.mark(Math.min(Math.max(menu.marked + step, 0), Math.max(menu.rows.length - 1, 0)));
-  } else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-    event.preventDefault();
-    const row = menu.rows[menu.marked];
-    if (row !== undefined) menu.choose(row);
-  }
-}
-
 export interface ClientTagsProps {
   readonly client: OperationsClient;
   readonly clientId: string;
   readonly tags: readonly RecordTagView[];
   readonly archived: boolean;
   readonly onChanged: () => void;
+  /** Read as chips only, as the card's facts read until the pencil is on. */
+  readonly readOnly?: boolean;
 }
 
 /** What is typed, whether the menu is open, its marked row, and the writes. */
@@ -130,20 +113,13 @@ function useTagBox(props: ClientTagsProps) {
     async (name, body, options) => await client.mutate(name, body, options),
     () => client.newOperationId(),
   );
-  const [typed, setTyped] = useState('');
-  const [open, setOpen] = useState(false);
-  const [marked, mark] = useState(0);
-  const type = (text: string): void => {
-    setTyped(text);
-    mark(0);
-  };
+  const field = useTagPicker();
   const changed = (): void => {
-    type('');
+    field.type('');
     void business.load();
     props.onChanged();
   };
   const choose = (row: Row): void => {
-    setOpen(false);
     if (row.kind === 'tag') {
       write.send('record.link', { recordId: clientId, tagRecordId: row.tag.recordId }, changed);
       return;
@@ -155,24 +131,47 @@ function useTagBox(props: ClientTagsProps) {
     write.send('record.unlink', { recordId: clientId, tagRecordId: tag.recordId }, changed);
   };
   const rows =
-    open && business.tags !== null
-      ? clientTagRows(business.tags, props.tags, typed, business.canManage)
+    field.open && business.tags !== null
+      ? clientTagRows(business.tags, props.tags, field.typed, business.canManage)
       : [];
-  const menu: Menu = { open, rows, marked, mark, choose, close: () => setOpen(false) };
-  /** Opens the menu, reading the business's client tags the first time. */
-  const show = (): void => {
-    setOpen(true);
+  const options = rows.map((row) => ({
+    id: row.kind === 'tag' ? row.tag.recordId : 'new',
+    label: row.kind === 'tag' ? row.tag.name : `Add “${row.name}”`,
+    onSelect: () => choose(row),
+  }));
+  const loadIfMissing = (): void => {
     if (business.tags === null) void business.load();
   };
-  return { write, typed, type, show, menu, remove, business, changed };
+  return { write, field, options, loadIfMissing, remove, business, changed };
 }
 
+/** The Tags fact: its label above the chips, or above the box while it can change. */
+function TagsFact(props: { readonly children: ReactNode }): ReactElement {
+  return (
+    <div
+      className="clcard__fact clcard__fact--tags"
+      role="group"
+      aria-label="Tags"
+      data-client-tags
+      data-field="tags"
+    >
+      <span className="clcard__fk">Tags</span>
+      <div className="clcard__fv">{props.children}</div>
+    </div>
+  );
+}
+
+/** An Enter in a box here is the box's own, never the card's Save. */
+const keepEnter = (event: KeyboardEvent<HTMLDivElement>): void => {
+  const typing = event.target instanceof HTMLInputElement && !event.nativeEvent.isComposing;
+  if (event.key === 'Enter' && typing) event.preventDefault();
+};
+
 export function ClientTags(props: ClientTagsProps): ReactElement {
-  if (props.archived) {
+  if (props.archived || props.readOnly === true) {
     return (
-      <section className="tf__tags" aria-label="Tags" data-client-tags>
-        <h3 className="card__title">Tags</h3>
-        {props.tags.length === 0 ? <p className="card__sub">No tags.</p> : null}
+      <TagsFact>
+        {props.tags.length === 0 ? <span className="clcard__none">none tagged</span> : null}
         <div className="tf__tag-chips">
           {props.tags.map((tag) => (
             <span className="chip chip--soft chip--tag" key={tag.recordId}>
@@ -180,7 +179,7 @@ export function ClientTags(props: ClientTagsProps): ReactElement {
             </span>
           ))}
         </div>
-      </section>
+      </TagsFact>
     );
   }
   return <EditableTags {...props} />;
@@ -190,92 +189,46 @@ function EditableTags(props: ClientTagsProps): ReactElement {
   const box = useTagBox(props);
   const { busy, because } = box.write;
   return (
-    <section className="tf__tags" aria-label="Tags" data-client-tags>
-      <h3 className="card__title">Tags</h3>
-      <TagPicker box={box} empty={props.tags.length === 0} />
-      <div className="tf__tag-chips">
-        {props.tags.map((tag) => (
-          <Chip
-            key={tag.recordId}
-            kind="tag"
-            id={tag.recordId}
-            name={tag.name}
-            disabled={busy}
-            onRemove={() => box.remove(tag)}
+    <TagsFact>
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only stops a submit */}
+      <div className="clcard__tagedit" onKeyDown={keepEnter}>
+        <div className="tf__row">
+          <TagPicker
+            prefix="client-tag"
+            menuLabel="Client tags"
+            field={box.field}
+            empty={props.tags.length === 0}
+            busy={busy}
+            onFocus={box.loadIfMissing}
+            onType={box.loadIfMissing}
+            options={box.options}
           />
-        ))}
+        </div>
+        <div className="tf__tag-chips">
+          {props.tags.map((tag) => (
+            <Chip
+              key={tag.recordId}
+              kind="tag"
+              id={tag.recordId}
+              name={tag.name}
+              disabled={busy}
+              onRemove={() => box.remove(tag)}
+            />
+          ))}
+        </div>
+        {box.business.canManage ? (
+          <ClientTagManagement
+            tags={box.business.tags ?? []}
+            write={box.write}
+            onChanged={box.changed}
+          />
+        ) : null}
+        {because === null ? null : (
+          <p className="field__error" role="alert">
+            {because}
+          </p>
+        )}
       </div>
-      {box.business.canManage ? (
-        <ClientTagManagement
-          tags={box.business.tags ?? []}
-          write={box.write}
-          onChanged={box.changed}
-        />
-      ) : null}
-      {because === null ? null : (
-        <p className="field__error" role="alert">
-          {because}
-        </p>
-      )}
-    </section>
-  );
-}
-
-/** The matching client tags and the "Add" row; hidden when there is nothing to offer. */
-function TagMenu(props: Menu): ReactElement | null {
-  if (props.rows.length === 0) return null;
-  return (
-    <ul id="client-tag-menu" className="menu menu--select" role="listbox" aria-label="Client tags">
-      {props.rows.map((row, index) => (
-        <li
-          key={row.kind === 'tag' ? row.tag.recordId : 'new'}
-          className="menu__opt"
-          role="option"
-          aria-selected={index === props.marked}
-          data-client-tag-row={row.kind === 'tag' ? row.tag.recordId : 'new'}
-          // The box keeps focus through the press, so its blur does not close
-          // the menu before the click chooses; the keys are the box's.
-          onMouseDown={(event) => event.preventDefault()}
-          // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
-          onClick={() => props.choose(row)}
-        >
-          {row.kind === 'tag' ? row.tag.name : `Add “${row.name}”`}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** The type-ahead input and matching choices share one keyboard interaction. */
-function TagPicker({
-  box,
-  empty,
-}: {
-  readonly box: ReturnType<typeof useTagBox>;
-  readonly empty: boolean;
-}): ReactElement {
-  return (
-    <div className="tf__row">
-      <input
-        id="client-tag-input"
-        className="input"
-        role="combobox"
-        aria-label="Add a tag"
-        aria-expanded={box.menu.rows.length > 0}
-        aria-controls="client-tag-menu"
-        aria-autocomplete="list"
-        placeholder={empty ? 'Add a tag…' : 'Add another…'}
-        disabled={box.write.busy}
-        value={box.typed}
-        onFocus={box.show}
-        onBlur={box.menu.close}
-        onChange={(event) => {
-          box.type(event.target.value);
-          box.show();
-        }}
-        onKeyDown={(event) => onMenuKey(event, box.menu)}
-      />
-      <TagMenu {...box.menu} />
-    </div>
+    </TagsFact>
   );
 }

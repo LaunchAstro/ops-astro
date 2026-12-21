@@ -16,6 +16,7 @@ import { dockGeometry } from '../../apps/web/src/dock/geometry.ts';
 import type { PanelRegistry } from '../../apps/web/src/panels.ts';
 import { SessionStore, type StorageLike } from '../../apps/web/src/session/token.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
+import { memoryStorage } from '../surfaces/memory-storage.ts';
 import {
   dockGrip,
   drag,
@@ -40,18 +41,7 @@ const REGISTRY: PanelRegistry = {
   settings: { label: 'Settings', ariaLabel: 'Business settings', route: 'agency:settings' },
 };
 
-function memory(): StorageLike {
-  const held = new Map([['ops-astro.session', JSON.stringify(SESSION)]]);
-  return {
-    getItem: (key) => held.get(key) ?? null,
-    setItem: (key, value) => {
-      held.set(key, value);
-    },
-    removeItem: (key) => {
-      held.delete(key);
-    },
-  };
-}
+const memory = (): StorageLike => memoryStorage({ 'ops-astro.session': JSON.stringify(SESSION) });
 
 /** The bodies of every `@media` block whose query is exactly `query`, joined. */
 function media(query: string): string {

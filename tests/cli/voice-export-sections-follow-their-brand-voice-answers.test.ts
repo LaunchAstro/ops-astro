@@ -13,7 +13,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import type { CliAnswer } from '../../apps/cli/client.ts';
+import type { CliAnswer, Run } from '../../apps/cli/client.ts';
 import { VOICE_EXPORT_FORMAT, importVoiceExport } from '../../apps/cli/voice-import.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'cli-voice-sections-'));
@@ -53,10 +53,10 @@ const refusal = (code: string): CliAnswer => ({
 /** A stand-in server answering brand voice calls by `brandVoice` and sections calls with counts. */
 function standIn(brandVoice: (clientId: string) => CliAnswer): {
   readonly sent: Record<string, unknown>[];
-  readonly run: (verb: string, payload: Readonly<Record<string, unknown>>) => Promise<CliAnswer>;
+  readonly run: Run;
 } {
   const sent: Record<string, unknown>[] = [];
-  const run = async (verb: string, payload: Readonly<Record<string, unknown>>) => {
+  const run: Run = async (verb, payload) => {
     sent.push({ verb, ...payload });
     const clientId = String(payload['clientId']);
     if (payload['roadmap'] === undefined && payload['consents'] === undefined)

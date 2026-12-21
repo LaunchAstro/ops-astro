@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ReactElement } from 'react';
-import type { ContactCard } from './ClientContacts.tsx';
+import type { ReactElement, ReactNode } from 'react';
+import type { ContactCard } from './contact-boxes.tsx';
 
 function Chip(props: {
   readonly card: ContactCard;
@@ -39,6 +39,8 @@ export function ContactChips(props: {
   readonly busy: boolean;
   readonly onSelect: (id: string | null) => void;
   readonly onFold: () => void;
+  /** Chips after the contacts and Show more: Add contact, and a login holder's. */
+  readonly children?: ReactNode;
 }): ReactElement {
   return (
     <div className="contact-chips" aria-label="Choose a contact">
@@ -63,6 +65,7 @@ export function ContactChips(props: {
           {props.expanded ? 'Show fewer' : 'Show more'}
         </button>
       ) : null}
+      {props.children}
     </div>
   );
 }

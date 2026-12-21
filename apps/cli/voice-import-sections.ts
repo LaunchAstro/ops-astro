@@ -12,8 +12,15 @@
 // server's; this file only sends, reads and counts, and prints no answer or receipt text.
 
 import { randomUUID } from 'node:crypto';
-import type { CliAnswer } from './client.ts';
-import type { Run, SkippedSpace } from './voice-import-types.ts';
+import type { CliAnswer, Run } from './client.ts';
+
+export interface SkippedSpace {
+  /** The space's client id and code as the file gives them, when they have their shape. */
+  readonly clientId: string | null;
+  readonly spaceCode: string | null;
+  readonly code: string;
+  readonly why: readonly string[];
+}
 
 export type Named = Pick<SkippedSpace, 'clientId' | 'spaceCode'>;
 

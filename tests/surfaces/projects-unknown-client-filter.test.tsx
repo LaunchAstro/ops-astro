@@ -5,27 +5,9 @@ import { ProjectsBoard } from '../../packages/ui/src/surfaces/ProjectsBoard.tsx'
 import type { ProjectRow } from '../../packages/ui/src/board/project-row.ts';
 import { facetId } from '../../packages/ui/src/board/project-facets.ts';
 import { mount } from './mount.tsx';
+import { plainRow } from './project-row-fixture.ts';
 
-const row = (id: string, client: string): ProjectRow => ({
-  id,
-  key: id,
-  name: id,
-  client,
-  rank: { number: null, calc: '' },
-  starred: false,
-  assignee: null,
-  due: null,
-  completed: false,
-  stage: null,
-  status: 'Active',
-  statusPosition: 1,
-  waitReason: null,
-  category: null,
-  awaitingDecision: false,
-  estimate: null,
-  actual: null,
-  comments: { client: 0, mentions: 0, latest: null },
-});
+const row = (id: string, client: string): ProjectRow => plainRow(id, { client });
 
 // Sol OW-101.3 criterion correctness, retitled by what it proves; its body is Sol's.
 it('an unknown client filter cannot hide Client while both clients remain shown', async () => {

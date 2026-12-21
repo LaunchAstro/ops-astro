@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// MP-5-8: the Projects board drawn on the board machine, its nine columns and
-// their cells, on synthetic rows (never a real client). Values the product
-// does not store yet (client names, estimates, actuals, comment counts) are
-// drawn here from the rows handed in; the screen's mapping from `task.board`
-// is the last suite.
+// MP-5-8 covers the Projects board's columns and cells. The last suite
+// checks the Projects screen's mapping from `task.board`.
 
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -13,31 +10,14 @@ import { ProjectsBoard } from '../../packages/ui/src/surfaces/ProjectsBoard.tsx'
 import type { ProjectRow } from '../../packages/ui/src/board/projects.ts';
 import { Projects } from '../../apps/web/src/screens/Projects.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { json } from './json-response.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
+import { row as projectRow } from './project-row-fixture.ts';
 
 const NOW = new Date(2026, 8, 30, 10, 0);
 
-const row = (id: string, over: Partial<ProjectRow> = {}): ProjectRow => ({
-  id,
-  key: `TSK-${id}`,
-  name: `Task ${id}`,
-  rank: { number: null, calc: 'not ranked: missing ease' },
-  starred: false,
-  client: 'Acme Advocacy',
-  assignee: null,
-  due: null,
-  completed: false,
-  stage: null,
-  status: 'In progress',
-  statusPosition: null,
-  waitReason: null,
-  category: null,
-  awaitingDecision: false,
-  estimate: null,
-  actual: null,
-  comments: { client: 0, mentions: 0, latest: null },
-  ...over,
-});
+const row = (id: string, over: Partial<ProjectRow> = {}): ProjectRow =>
+  projectRow(id, { client: 'Acme Advocacy', status: 'In progress', statusPosition: null, ...over });
 
 const ROWS: readonly ProjectRow[] = [
   row('quiet', {
@@ -96,27 +76,36 @@ const order = (board: Mounted): readonly (string | null)[] =>
 const cellOf = (board: Mounted, id: string, key: string): Element | null =>
   board.find(`tbody tr[data-row="${id}"] td[data-key="${key}"]`);
 
-describe('MP-5-8 nine columns, drawn', () => {
-  it('draws the nine heads in order at 1480, with no State column', async () => {
-    const board = await open();
-    expect(heads(board)).toStrictEqual([
-      'rank',
-      'name',
-      'comments',
-      'client',
-      'assignee',
-      'due',
-      'stage',
-      'estimate',
-      'actual',
-    ]);
+describe('MP-5-8 the columns, drawn, with no Stage column', () => {
+  const phone = ['rank', 'name', 'comments', 'client', 'assignee', 'due'];
+  it.each([
+    { viewport: 390, width: 390, keys: phone },
+    { viewport: 900, width: 900, keys: phone },
+    { viewport: 1480, width: 1400, keys: [...phone, 'estimate', 'actual'] },
+  ])('aligns columns and cells at $viewport pixels', async ({ viewport, width, keys }) => {
+    const board = await open({ width, viewport });
+    expect(heads(board)).toStrictEqual(keys);
     expect(board.text()).not.toMatch(/\bState\b/u);
+    expect(board.all('colgroup col')).toHaveLength(keys.length);
+    const cells = board.host.querySelectorAll<HTMLTableCellElement>('tr[data-row="quiet"] td');
+    expect(Array.from(cells, (cell) => cell.dataset['key'])).toStrictEqual(keys);
+    const group = board.find('tr[data-grp="In progress"] td');
+    expect(group?.getAttribute('colspan')).toBe(String(keys.length));
   });
 
   it('opens on the work order, the arrow under Rank (P-20)', async () => {
     const board = await open();
     expect(order(board)).toStrictEqual(['waiting', 'quiet', 'unranked']);
     expect(board.find('thead th[data-key="rank"]')?.getAttribute('aria-sort')).toBe('ascending');
+  });
+
+  it('shows the day and short month for both a timestamp and a date', async () => {
+    const board = await open({
+      now: new Date(2026, 0, 1),
+      rows: [row('a', { due: '2026-09-30T00:00:00.000Z' }), row('b', { due: '2026-10-07' })],
+    });
+    expect(cellOf(board, 'a', 'due')?.textContent).toBe('30 Sep');
+    expect(cellOf(board, 'b', 'due')?.textContent).toBe('7 Oct');
   });
 });
 
@@ -135,13 +124,13 @@ describe('MP-5-8 every cell as specified, drawn', () => {
     ]);
   });
 
-  it('due words and tones, the stage chip, time and token estimates', async () => {
+  it('due words and tones, no stage cell, time and token estimates', async () => {
     const board = await open();
     expect(cellOf(board, 'quiet', 'due')?.textContent).toBe('Overdue · 18 Jul');
     expect(cellOf(board, 'quiet', 'due')?.querySelector('[data-tone="overdue"]')).not.toBeNull();
     expect(cellOf(board, 'waiting', 'due')?.textContent).toBe('Today');
     expect(cellOf(board, 'unranked', 'due')?.textContent).toBe('—');
-    expect(cellOf(board, 'quiet', 'stage')?.querySelector('.cbd__chip')?.textContent).toBe('Build');
+    expect(cellOf(board, 'quiet', 'stage')).toBeNull();
     expect(cellOf(board, 'quiet', 'estimate')?.textContent).toBe('4h');
     const tokens = cellOf(board, 'waiting', 'estimate');
     expect(tokens?.textContent).toBe('100ktokens');
@@ -200,6 +189,7 @@ describe('MP-5-8 client column drops for one client, drawn', () => {
     const board = await open({ address: 'f=client:"Beta Bakery"' });
     expect(heads(board)).not.toContain('client');
     expect(order(board)).toStrictEqual(['waiting', 'unranked']);
+    expect(board.find('.cbd__read')?.textContent).toMatch(/\b2 of them$/u);
   });
 
   it('drops it when every row shown is one client’s', async () => {
@@ -219,12 +209,6 @@ describe('CS-5.10 open the row’s record, drawn', () => {
     expect(link?.textContent).toBe('Logo refresh');
   });
 });
-
-const json = (body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
 
 const BOARD_TASKS = [
   {
@@ -249,7 +233,7 @@ const BOARD_TASKS = [
 ];
 
 describe('MP-5-8 column read-back, drawn from task.board', () => {
-  it('draws the stored rank with its calc line, the stage and the due from the read', async () => {
+  it('shows the stored rank and calculation, assignee and task link, and no stage', async () => {
     const fetch = (() =>
       Promise.resolve(
         json({
@@ -274,10 +258,11 @@ describe('MP-5-8 column read-back, drawn from task.board', () => {
       '4',
       'impact 8 × confidence 5 × ease 8 × priority 1 × age 1 = 320 · derived',
     ]);
-    expect(mounted.find('tbody tr td[data-key="stage"] .cbd__chip')?.textContent).toBe('Launch');
-    // The mockup draws the short name; the whole name is its title (P-24).
-    expect(mounted.find('tbody tr td[data-key="assignee"]')?.textContent).toContain('Noah');
-    expect(mounted.find('tbody tr td[data-key="assignee"] [title="Noah Reid"]')).not.toBeNull();
+    expect(mounted.find('tbody tr td[data-key="stage"]')).toBeNull();
+    const assignee = mounted.find('tbody tr td[data-key="assignee"] .cbd__name');
+    expect(assignee?.getAttribute('title')).toBe('Noah Reid');
+    expect(assignee?.querySelector('.av.av--person')?.textContent).toBe('NR');
+    expect(assignee?.querySelector('.cbd__nm')?.textContent).toBe('Noah');
     expect(mounted.find('tbody tr td[data-key="name"] a')?.getAttribute('href')).toContain('TSK-7');
   });
 });

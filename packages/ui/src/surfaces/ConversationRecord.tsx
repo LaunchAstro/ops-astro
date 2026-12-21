@@ -92,7 +92,9 @@ export function ConversationRecord(props: ConversationRecordProps): ReactElement
   return (
     <article className="convrec">
       <header className="convrec__head">
-        <h1 data-conversation="title">{props.title}</h1>
+        <h1 className="record-title" data-conversation="title">
+          {props.title}
+        </h1>
         {props.subject === null ? null : <p className="convrec__subject">{props.subject}</p>}
       </header>
       {props.messages === null ? (

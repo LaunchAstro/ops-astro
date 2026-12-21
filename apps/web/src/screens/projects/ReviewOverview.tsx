@@ -22,6 +22,7 @@ import { describeRefusal } from '../../records/submit.ts';
 import { pathTo } from '../../routes.ts';
 import { clientsAt } from '../../client-address.ts';
 import type { BoardPanelHost } from '../projects-row.ts';
+import { useRereadOn } from '../task/reread-on.ts';
 import { reviewSummary } from './review-summary.ts';
 
 interface Entry {
@@ -50,7 +51,12 @@ export function ReviewOverview(props: Props): ReactElement {
         })),
       ),
     }),
-    deps: [props.client, identity, props.changes, props.snapshot],
+    deps: [props.client, identity, props.changes],
+  });
+  // A new board answer can change proposals without changing a task revision.
+  // A different reader or set of rows already starts its own fresh read.
+  useRereadOn(props.snapshot, () => {
+    if (read.own) read.reload();
   });
   if (!read.own)
     return (
@@ -59,7 +65,7 @@ export function ReviewOverview(props: Props): ReactElement {
       </p>
     );
   return (
-    <RecordState state={read.state} subject="review details" onRetry={read.reload}>
+    <RecordState state={read.state} subject="review details" onRetry={read.reload} keep>
       {(entries) => <ReviewList entries={entries} taskPanel={props.taskPanel} />}
     </RecordState>
   );
@@ -172,7 +178,7 @@ function ReviewLead({
           A
         </span>
       ) : (
-        <Avatar name={row.assignee?.name ?? 'Unassigned'} />
+        <Avatar name={row.assignee?.name ?? 'Unassigned'} personId={row.assignee?.id} />
       )}
       {task?.client ? (
         <a className="chip chip--outline" href={clientsAt(task.client)}>
