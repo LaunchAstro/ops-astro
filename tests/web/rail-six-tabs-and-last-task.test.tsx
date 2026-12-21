@@ -47,6 +47,7 @@ afterEach(async () => {
 });
 
 async function at(path: string, storage: StorageLike): Promise<Mounted> {
+  window.history.replaceState(null, '', path);
   const page = await mount(
     <App
       path={path}
@@ -106,6 +107,16 @@ describe('the right-hand rail is one fixed list', () => {
 });
 
 describe('the Task tab brings back the last task opened', () => {
+  it.each([
+    ['/task/TSK-7/?tab=team', false],
+    ['/task/TSK-70', true],
+  ] as const)('at %s the restored TSK-7 panel stays open: %s', async (path, open) => {
+    const storage = memory();
+    storage.setItem(OPEN, JSON.stringify({ taskKey: 'TSK-7', door: 'open', tab: null }));
+    const page = await at(path, storage);
+    expect(openIds(page).includes('task')).toBe(open);
+  });
+
   it('says plainly that no task was opened yet', async () => {
     const page = await at('/tasks/', memory());
     await press(page, 'task');
