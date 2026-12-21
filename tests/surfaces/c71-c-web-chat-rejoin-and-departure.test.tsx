@@ -42,10 +42,10 @@ interface ServerState {
   held: (() => void)[] | null;
 }
 
-function teamList(): Response {
+function teamList(you: string): Response {
   return Response.json({
     ok: true,
-    you: 'p-me',
+    you,
     people: [
       { personId: 'p-me', name: 'Ana Bell', availability: null },
       { personId: 'p-bo', name: 'Bo Reyes', availability: null },
@@ -84,7 +84,8 @@ async function messages(state: ServerState): Promise<Response> {
   return answer;
 }
 
-function server() {
+function server(you = 'p-me') {
+  const availability: unknown[] = [];
   let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
   const state: ServerState = {
     window: 'first',
@@ -92,7 +93,7 @@ function server() {
     messageReads: 0,
     held: null,
   };
-  const answer = async (at: string): Promise<Response> => {
+  const answer = async (at: string, init?: RequestInit): Promise<Response> => {
     if (at.includes('/live?')) {
       return new Response(
         new ReadableStream<Uint8Array>({
@@ -103,14 +104,20 @@ function server() {
         { headers: { 'content-type': 'text/event-stream' } },
       );
     }
-    if (at.endsWith('/team/list')) return teamList();
+    if (at.endsWith('/team/list')) return teamList(you);
     if (at.endsWith('/chat/conversations')) return conversations(state);
     if (at.endsWith('/chat/messages')) return await messages(state);
+    if (at.endsWith('/account/availability')) {
+      const body: unknown = JSON.parse(String(init?.body));
+      availability.push(body);
+      return Response.json({ availability: body });
+    }
     throw new Error(`unexpected ${at}`);
   };
-  const fetch: typeof globalThis.fetch = async (input) =>
-    await Promise.resolve().then(async () => await answer(String(input)));
+  const fetch: typeof globalThis.fetch = async (input, init) =>
+    await Promise.resolve().then(async () => await answer(String(input), init));
   return {
+    availability,
     state,
     client: new OperationsClient({ origin: '', businessKey: 'alpha', signedIn: true, fetch }),
     signal(event: string, topic: string): void {
@@ -119,6 +126,60 @@ function server() {
     },
   };
 }
+
+it('the first unread opens without interrupting an Away reason or submitting it twice', async () => {
+  const api = server();
+  const held: (() => void)[] = [];
+  api.state.held = held;
+  const page = await mount(<TeamScreen client={api.client} grantKey="alpha:ana" />);
+  await flush();
+  expect(held).toHaveLength(1);
+  expect(page.find('.tmc__conv [data-message="m1"]')).toBeNull();
+  await page.click('.tmc__set');
+  const field = 'input[name="reason"]';
+  const reason = page.host.querySelector<HTMLInputElement>(field);
+  reason?.focus();
+  await page.type(field, 'Back at two');
+  expect(document.activeElement).toBe(reason);
+
+  await act(() => {
+    for (const release of held) release();
+  });
+  await flush();
+  expect(page.find('.tmc__conv [data-message="m1"]')).not.toBeNull();
+  expect(page.find('.tmc__glist .cbadge')?.textContent).toBe('1');
+  expect(page.host.querySelector(field)).toBe(reason);
+  expect(document.activeElement).toBe(reason);
+  expect(reason?.value).toBe('Back at two');
+  expect(api.availability).toEqual([]);
+  await page.click('.tmc__me button[type="submit"]');
+  await flush();
+  expect(api.availability).toEqual([{ state: 'away', reason: 'Back at two' }]);
+});
+
+it('a late chat read cannot carry an Away draft to another reader', async () => {
+  const ana = server();
+  const held: (() => void)[] = [];
+  ana.state.held = held;
+  const page = await mount(<TeamScreen client={ana.client} grantKey="alpha:ana" />);
+  await flush();
+  expect(held).toHaveLength(1);
+  await page.click('.tmc__set');
+  await page.type('input[name="reason"]', 'Back at two');
+
+  const cy = server('p-cy');
+  await page.render(<TeamScreen client={cy.client} grantKey="alpha:cy" />);
+  await flush();
+  expect(page.find('input[name="reason"]')).toBeNull();
+  await page.click('.tmc__set');
+  await act(() => {
+    for (const release of held) release();
+  });
+  await flush();
+  expect(page.host.querySelector<HTMLInputElement>('input[name="reason"]')?.value).toBe('');
+  expect(ana.availability).toEqual([]);
+  expect(cy.availability).toEqual([]);
+});
 
 it('recovery from an unavailable first message read opens the first unread conversation', async () => {
   const api = server();

@@ -16,7 +16,7 @@
 // mounted, so neither writes its words over the other's.
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { TeamConversations, Unsent } from '@launchastro/ui';
+import type { ChatBinding, TeamConversations, Unsent } from '@launchastro/ui';
 import {
   isRefusal,
   isUnavailable,
@@ -39,16 +39,18 @@ export interface Entry extends Unsent {
   readonly kind: 'direct' | 'group' | 'channel';
 }
 
+type StoredEntry = Omit<Entry, 'mentionRanges'> & { readonly mentionRanges?: unknown };
+
 interface Kept {
   readonly version: 1;
   readonly owner: string;
-  readonly entries: readonly Entry[];
+  readonly entries: readonly StoredEntry[];
 }
 
 const KEY = 'ops-astro.chat-unsent';
 const STATES: ReadonlySet<unknown> = new Set(['sending', 'refused', 'unanswered']);
 
-const isEntry = (value: unknown): value is Entry =>
+const isEntry = (value: unknown): value is StoredEntry =>
   isRecord(value) &&
   isOperationId(value['id']) &&
   typeof value['to'] === 'string' &&
@@ -61,6 +63,27 @@ const isEntry = (value: unknown): value is Entry =>
   (value['kind'] === 'direct' || value['kind'] === 'group' || value['kind'] === 'channel');
 
 const withState = (entry: Entry, state: Entry['state']): Entry => ({ ...entry, state });
+
+function restoreEntry({ mentionRanges, ...entry }: StoredEntry): Entry {
+  const restored = entry.state === 'sending' ? withState(entry, 'unanswered') : entry;
+  if (mentionRanges === undefined) return restored;
+  // A bad range must neither erase pending words nor trigger a guess from the text.
+  const valid = (range: unknown): range is Omit<ChatBinding, 'name'> =>
+    isRecord(range) &&
+    typeof range['id'] === 'string' &&
+    typeof range['start'] === 'number' &&
+    typeof range['end'] === 'number' &&
+    Number.isSafeInteger(range['start']) &&
+    Number.isSafeInteger(range['end']) &&
+    range['start'] >= 0 &&
+    range['start'] < range['end'] &&
+    range['end'] <= entry.body.length;
+  const ranges =
+    Array.isArray(mentionRanges) && mentionRanges.every((range) => valid(range))
+      ? mentionRanges
+      : [];
+  return { ...restored, mentionRanges: ranges };
+}
 
 const isKept = (value: unknown): value is Kept =>
   isRecord(value) &&
@@ -100,10 +123,7 @@ export class ChatOutbox {
     this.#storage = storage;
     this.#slot = jsonSlot(storage, KEY, isKept);
     const kept = this.#slot.read();
-    this.#entries =
-      kept?.owner === owner
-        ? kept.entries.map((one) => (one.state === 'sending' ? withState(one, 'unanswered') : one))
-        : [];
+    this.#entries = kept?.owner === owner ? kept.entries.map(restoreEntry) : [];
   }
 
   snapshot = (): readonly Entry[] => this.#entries;
@@ -193,28 +213,15 @@ type Run = (
 function sendThrough(outbox: ChatOutbox, run: Run, entry: Entry): void {
   outbox.sending(entry);
   const options = { operationId: entry.id };
+  const fields = {
+    body: entry.body,
+    ...(entry.mentions === undefined ? {} : { mentions: entry.mentions }),
+    ...(entry.parentId === undefined ? {} : { parentId: entry.parentId }),
+  };
   const sent =
     entry.kind === 'direct'
-      ? run(
-          'chat.send_direct',
-          {
-            teammateId: entry.to,
-            body: entry.body,
-            ...(entry.mentions === undefined ? {} : { mentions: entry.mentions }),
-            ...(entry.parentId === undefined ? {} : { parentId: entry.parentId }),
-          },
-          options,
-        )
-      : run(
-          'chat.send_group',
-          {
-            conversationId: entry.to,
-            body: entry.body,
-            ...(entry.mentions === undefined ? {} : { mentions: entry.mentions }),
-            ...(entry.parentId === undefined ? {} : { parentId: entry.parentId }),
-          },
-          options,
-        );
+      ? run('chat.send_direct', { teammateId: entry.to, ...fields }, options)
+      : run('chat.send_group', { conversationId: entry.to, ...fields }, options);
   void sent.then((answer) => {
     outbox.answered(entry.id, sentOf(answer));
     return answer;
@@ -268,7 +275,7 @@ export function useChatOutbox(
       kind: Entry['kind'],
       to: string,
       body: string,
-      mentions: readonly string[],
+      bindings: readonly ChatBinding[],
       parentId?: string,
     ) => {
       sendThrough(outbox, run, {
@@ -276,7 +283,8 @@ export function useChatOutbox(
         kind,
         to,
         body,
-        mentions,
+        mentions: [...new Set(bindings.map((token) => token.id))],
+        mentionRanges: bindings.map(({ id, start, end }) => ({ id, start, end })),
         ...(parentId === undefined ? {} : { parentId }),
         state: 'sending',
       });
