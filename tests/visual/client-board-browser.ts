@@ -39,6 +39,7 @@ const proof = await withSignedInApp(
         );
         assert.equal(overflow, false, 'The table scrolls inside its frame, never the page.');
         await page.screenshot({ path: `${out}/${width}-${theme}.png`, animations: 'disabled' });
+        await checkClientFacts(page);
         await searchAndClear(page, `${width}-${theme}`);
         await openCard(page);
         assert.deepEqual(errors, []);
@@ -57,6 +58,30 @@ const proof = await withSignedInApp(
 );
 writeFileSync(`${out}/browser.json`, `${JSON.stringify(proof, null, 2)}\n`);
 console.log(`client-board browser: ${proof.length} width/theme cases passed`);
+
+async function checkClientFacts(page: Page): Promise<void> {
+  const table = page.locator('[data-client-board] table');
+  const headers = await table.locator('th .cbd__thl').allTextContents();
+  assert.ok(headers.includes('Engagement') && headers.includes('Tags'));
+  assert.ok(!headers.includes('Type') && !headers.includes('Services'));
+  const row = table.locator('tbody tr').first();
+  assert.equal(await row.locator('[data-key="engagement"]').textContent(), 'Retainer');
+  const tags = row.locator('[data-key="tags"] .chip');
+  assert.deepEqual(await tags.allTextContents(), ['Allied health']);
+  await tags.scrollIntoViewIfNeeded();
+  assert.ok(
+    await tags.evaluate((chip) => {
+      const box = chip.getBoundingClientRect();
+      return (
+        box.width > 0 &&
+        box.left >= 0 &&
+        box.right <= innerWidth &&
+        chip.scrollWidth <= chip.clientWidth
+      );
+    }),
+    'The tag fits the visible part of the board after scrolling.',
+  );
+}
 
 async function searchAndClear(page: Page, name: string): Promise<void> {
   await page.locator('[data-board-search]').fill('Har');
@@ -98,4 +123,12 @@ async function openCard(page: Page): Promise<void> {
   );
   await panel.locator('.clcard__backt').waitFor({ state: 'visible' });
   assert.equal(await panel.locator('.clcard__backt').textContent(), 'Harbour Physio');
+  assert.equal(
+    await panel.locator('[data-field="client_type"] .clcard__fv').textContent(),
+    'Retainer',
+  );
+  assert.deepEqual(await panel.locator('[data-client-tags] .chip').allTextContents(), [
+    'Allied health',
+  ]);
+  assert.equal(await panel.locator('[data-client-services], [data-field="package"]').count(), 0);
 }

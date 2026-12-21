@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
-// The business's services a client's services card picks from (#2703):
-// `service.list` for the grant, kept on screen while it is read again, and
-// what the card is handed of it (moved out of `ClientServices.tsx` for its
-// line cap).
+// The business's service catalogue remains separate from client tags.
 
 import type {
   RecordServiceView,

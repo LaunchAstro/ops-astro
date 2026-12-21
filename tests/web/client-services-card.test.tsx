@@ -1,226 +1,242 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
-/* eslint-disable max-lines-per-function -- one suite on one stand-in, its cases in order */
-//
-// #2703: a client record's services card (CS-7.7, R-CRM-4). It lists the
-// client's services by name, as `record.get` answers them, each with Remove
-// (`record.unlink`). Add picks one of the business's services the client does
-// not take, from `service.list` alone, so another business's service is never
-// offered (`record.link`), and a pick the latest list no longer offers adds
-// nothing; or makes a new one by name (`record.create` of type service), then
-// links it. A lost answer keeps its operation id, so pressing
-// again replays rather than writing twice; a made service whose link was lost
-// is linked, not made again. A refusal shows in the server's words. An
-// archived client's services read and offer no control. Every name is made up.
+import { act } from 'react';
+import { expect, it, vi } from 'vitest';
+import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { ClientsRoute } from '../../apps/web/src/screens/clients/ClientsRoute.tsx';
+import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
+import { CLIENT_BOARD } from '../visual/made-up-client-board.ts';
+import { CLIENT_READS } from '../visual/made-up-client-record.ts';
+import { HARBOUR, MERIDIAN } from '../visual/made-up-access.ts';
+import { json, open, silent } from './mp-2-1-support.tsx';
 
-import { afterEach, describe, expect, it } from 'vitest';
-import type { ComponentProps, ReactElement } from 'react';
-import {
-  ClientServices,
-  useServiceWrites,
-} from '../../apps/web/src/screens/services/ClientServices.tsx';
-import type { ServiceCatalogue } from '../../apps/web/src/screens/services/service-catalogue.ts';
-import type { ContactSend } from '../../apps/web/src/screens/contacts/contact-write.ts';
-import type { CallResult } from '../../apps/web/src/operations/client.ts';
-import { mount, type Mounted } from '../surfaces/mount.tsx';
-import { CLIENT, newOperationId, server } from './client-contacts-world.tsx';
+const PANEL = '[data-panel-id="clients"] [data-client-record]';
 
-const SEO = '00000000-0000-4000-8000-0000000005e0';
-const ADS = '00000000-0000-4000-8000-0000000005e1';
-const HOSTING = '00000000-0000-4000-8000-0000000005e2';
-const MADE = '00000000-0000-4000-8000-0000000005e3';
-
-const TAKEN = [
-  { recordId: ADS, name: 'Ads' },
-  { recordId: SEO, name: 'SEO' },
-];
-const CATALOGUE: ServiceCatalogue = {
-  ok: true,
-  value: { services: [...TAKEN, { recordId: HOSTING, name: 'Hosting' }] },
-};
-
-/** The card with its writes held as the record view holds them. */
-function Card(
-  props: Omit<ComponentProps<typeof ClientServices>, 'writes'> & { readonly send: ContactSend },
-): ReactElement {
-  const { send, ...card } = props;
-  const writes = useServiceWrites(send, newOperationId);
-  return <ClientServices {...card} writes={writes} />;
+async function openBoard(fetch: typeof globalThis.fetch) {
+  const { view } = await open('/clients/', { fetch });
+  await act(vi.dynamicImportSettled);
+  await settle();
+  return view;
 }
 
-const live: Mounted[] = [];
-afterEach(async () => {
-  for (const view of live.splice(0)) {
-    // eslint-disable-next-line no-await-in-loop -- one act() scope at a time
-    await view.unmount();
+async function openFromBoard(fetch: typeof globalThis.fetch) {
+  const view = await openBoard(fetch);
+  await view.click('tbody tr:first-child td[data-key="tags"]');
+  await act(vi.dynamicImportSettled);
+  await settle();
+  expect(view.host.querySelector<HTMLElement>(PANEL)?.dataset['clientRecord']).toBe(
+    HARBOUR.clientId,
+  );
+  return view;
+}
+
+function checkFacts(view: Mounted, engagement: string, tags: string[]) {
+  const row = 'tbody tr:first-child';
+  expect(view.find(`${row} td[data-key="engagement"]`)?.textContent).toBe(engagement);
+  expect(view.all(`${row} td[data-key="tags"] .chip`).map((tag) => tag.textContent)).toEqual(tags);
+  expect(view.find(`${PANEL} [data-field="client_type"] .clcard__fk`)?.textContent).toBe(
+    'Engagement',
+  );
+  expect(view.find(`${PANEL} [data-field="client_type"] .clcard__fv`)?.textContent).toBe(
+    engagement,
+  );
+  expect(view.find(`${PANEL} [data-client-tags] .clcard__fk`)?.textContent).toBe('Tags');
+  expect(view.all(`${PANEL} [data-client-tags] .chip`).map((tag) => tag.textContent)).toEqual(tags);
+  expect(view.host.querySelector(PANEL)?.textContent).not.toMatch(/SEO|Grow|Websites|Priority/u);
+  expect(
+    view.find('[data-client-services], [data-field="package"], [data-field="services"]'),
+  ).toBeNull();
+}
+
+it('opens the list row in the current card with its own engagement and tags, never services or package', async () => {
+  const calls: string[] = [];
+  const view = await openFromBoard((url) => {
+    const path = String(url);
+    calls.push(path);
+    if (path.endsWith('/client/board')) return Promise.resolve(json(CLIENT_BOARD));
+    if (path.endsWith('/record/get')) return Promise.resolve(json(CLIENT_READS['record.get']));
+    return silent(url);
+  });
+  checkFacts(view, 'Retainer', ['Allied health']);
+  expect(calls.some((path) => path.endsWith('/service/list'))).toBe(false);
+});
+
+it('shows empty facts on both surfaces even when the client has services and a package', async () => {
+  const original = CLIENT_READS['record.get'];
+  const fields = original.record.fields.map((field) =>
+    field.key === 'client_type' ? { ...field, value: null } : field,
+  );
+  const clients = CLIENT_BOARD.clients.map((client) =>
+    client.clientId === HARBOUR.clientId ? { ...client, tags: [], type: null } : client,
+  );
+  const view = await openFromBoard((url) => {
+    const path = String(url);
+    if (path.endsWith('/client/board')) return Promise.resolve(json({ ok: true, clients }));
+    if (path.endsWith('/record/get'))
+      return Promise.resolve(
+        json({ ...original, tags: [], record: { ...original.record, fields } }),
+      );
+    return silent(url);
+  });
+  checkFacts(view, 'not set', []);
+  expect(view.find('tbody tr:first-child td[data-key="tags"]')?.textContent).toBe('none tagged');
+  expect(view.find(`${PANEL} [data-client-tags] .clcard__fv`)?.textContent).toBe('none tagged');
+  expect(view.find('tbody tr:nth-child(2) td[data-key="tags"]')?.textContent).toBe('Priority');
+});
+
+const answer = (body: unknown) => Promise.resolve(json(body));
+const extra = { recordId: 't-local', name: 'Local', revision: 1 };
+
+function editableBook() {
+  const original = CLIENT_READS['record.get'];
+  const writes: unknown[] = [];
+  let linked = false;
+  let saved = false;
+  const fetch: typeof globalThis.fetch = (url, init) => {
+    const path = String(url);
+    const tags = linked ? [...original.tags, extra] : original.tags;
+    if (path.endsWith('/client/board')) {
+      const names = tags.map((tag) => tag.name);
+      const clients = CLIENT_BOARD.clients.map((client) =>
+        client.clientId === HARBOUR.clientId
+          ? { ...client, tags: names, type: saved ? 'Ad hoc' : client.type }
+          : client,
+      );
+      return answer({ ok: true, clients });
+    }
+    if (path.endsWith('/record/get')) {
+      const fields = original.record.fields.map((field) =>
+        saved && field.key === 'client_type' ? { ...field, value: 'Ad hoc' } : field,
+      );
+      return answer({
+        ...original,
+        tags,
+        record: { ...original.record, fields, revision: saved ? 4 : 3 },
+      });
+    }
+    if (path.endsWith('/client_tag/list'))
+      return answer({ ok: true, tags: [extra], canManage: false });
+    if (path.endsWith('/service/list') || /\/record\/(link|unlink|create|update)$/u.test(path)) {
+      const { operationId: _id, ...body } = JSON.parse(String(init?.body)) as Record<
+        string,
+        unknown
+      >;
+      writes.push([path.split('/').slice(-2).join('.'), body]);
+      if (path.endsWith('/record/link')) linked = true;
+      if (path.endsWith('/record/update')) saved = true;
+      return answer({ ok: true, recordId: HARBOUR.clientId, revision: saved ? 4 : 3 });
+    }
+    return silent(url);
+  };
+  return { fetch, writes };
+}
+
+it('the panel changes only engagement and client tags, and the refreshed list and panel agree', async () => {
+  const { fetch, writes } = editableBook();
+  const view = await openFromBoard(fetch);
+  await view.click(`[aria-label="Edit ${HARBOUR.name}'s facts"]`);
+  await view.type('#client-tag-input', 'Loc');
+  await view.click('[data-client-tag-row="t-local"]');
+  await settle();
+  await view.choose('select[aria-label="Engagement"]', 'Ad hoc');
+  await view.click('[data-client-edit] button[type="submit"]');
+  await settle();
+  await view.unmount();
+  checkFacts(await openFromBoard(fetch), 'Ad hoc', ['Allied health', 'Local']);
+  expect(writes).toEqual([
+    ['record.link', { recordId: HARBOUR.clientId, tagRecordId: extra.recordId }],
+    [
+      'record.update',
+      { recordId: HARBOUR.clientId, expectedRevision: 3, fields: { client_type: 'Ad hoc' } },
+    ],
+  ]);
+});
+
+function boardRead(book = CLIENT_BOARD) {
+  const calls: string[] = [];
+  const fetch: typeof globalThis.fetch = (url) => {
+    const path = String(url);
+    if (!path.endsWith('/client/board')) return silent(url);
+    calls.push(path);
+    return answer(book);
+  };
+  return { fetch, calls };
+}
+
+it('shows an empty book without a placeholder client or tag', async () => {
+  const view = await openBoard(boardRead({ ok: true, clients: [] }).fetch);
+  expect(view.text()).toContain('Your book has no clients yet.');
+  expect(view.all('tbody tr')).toHaveLength(0);
+});
+
+it('keeps engagement and tags in the table on a narrow screen', async () => {
+  vi.stubGlobal('innerWidth', 390);
+  try {
+    const { fetch, calls } = boardRead();
+    const view = await openBoard(fetch);
+    expect(view.all('th').map((cell) => cell.textContent)).toEqual([
+      'Client',
+      'Contact',
+      'Engagement',
+      'Tags',
+      'Open work',
+    ]);
+    expect(view.find('td[data-key="engagement"]')?.textContent).toBe('Retainer');
+    expect(view.all('td[data-key="tags"] .chip')).toHaveLength(2);
+    expect(calls).toEqual(['/api/b/alpha/client/board']);
+  } finally {
+    vi.unstubAllGlobals();
   }
 });
 
-async function show(
-  answers: CallResult<unknown>[] = [],
-  options: { readonly archived?: boolean; readonly catalogue?: ServiceCatalogue | null } = {},
-) {
-  const stand = server(answers);
-  let changed = 0;
-  const view = await mount(
-    <Card
-      clientId={CLIENT}
-      services={TAKEN}
-      catalogue={options.catalogue === undefined ? CATALOGUE : options.catalogue}
-      archived={options.archived ?? false}
-      send={stand.send}
-      onChanged={() => (changed += 1)}
-    />,
-  );
-  live.push(view);
-  return { view, sent: stand.sent, changed: () => changed };
-}
+it.each(['Engagement', 'Tags'])(
+  'sorts by %s in both directions without rereading',
+  async (column) => {
+    const { fetch, calls } = boardRead();
+    const view = await openBoard(fetch);
+    const names = () => view.all('.clientboard__name').map((node) => node.textContent);
+    const sort = `[title="Sort by ${column}"]`;
+    await view.click(sort);
+    const ascending =
+      column === 'Engagement' ? [MERIDIAN.name, HARBOUR.name] : [HARBOUR.name, MERIDIAN.name];
+    expect(names()).toEqual(ascending);
+    await view.click(sort);
+    expect(names()).toEqual(ascending.toReversed());
+    await view.click(sort);
+    expect(names()).toEqual([HARBOUR.name, MERIDIAN.name]);
+    expect(calls).toEqual(['/api/b/alpha/client/board']);
+  },
+);
 
-const addDisabled = (view: Mounted): boolean | undefined =>
-  (view.find('[data-service-add]') as HTMLButtonElement | null)?.disabled;
-
-const made = (recordId: string): CallResult<unknown> => ({
-  ok: true,
-  value: { ok: true, detail: { recordId, type: 'service' } },
-});
-
-describe("a client record's services card", () => {
-  it('lists the services record.get answers, by name, each with Remove sending record.unlink', async () => {
-    const { view, sent, changed } = await show();
-    const rows = view.all('[data-service]').map((row) => (row as HTMLElement).dataset['service']);
-    expect(rows).toEqual([ADS, SEO]);
-    expect(view.find(`[data-service="${SEO}"]`)?.textContent).toContain('SEO');
-    await view.click(`[data-service="${SEO}"] [data-service-remove]`);
-    expect(sent.map(({ name, body }) => [name, body])).toEqual([
-      ['record.unlink', { recordId: CLIENT, serviceRecordId: SEO }],
-    ]);
-    expect(changed()).toBe(1);
-  });
-
-  it("Add offers only the business's services the client does not take, and links the one picked", async () => {
-    const { view, sent, changed } = await show();
-    const offered = view
-      .all('#service-pick option')
-      .map((option) => (option as HTMLOptionElement).value)
-      .filter((value) => value !== '');
-    expect(offered).toEqual([HOSTING]);
-    await view.choose('#service-pick', HOSTING);
-    await view.click('[data-service-add]');
-    expect(sent.map(({ name, body }) => [name, body])).toEqual([
-      ['record.link', { recordId: CLIENT, serviceRecordId: HOSTING }],
-    ]);
-    expect(changed()).toBe(1);
-  });
-
-  it('a new name is made with record.create of type service, then linked to the client', async () => {
-    const { view, sent, changed } = await show([made(MADE)]);
-    await view.type('#service-new', '  Websites ');
-    await view.click('[data-service-make]');
-    expect(sent.map(({ name, body }) => [name, body])).toEqual([
-      ['record.create', { type: 'service', fields: { name: 'Websites' } }],
-      ['record.link', { recordId: CLIENT, serviceRecordId: MADE }],
-    ]);
-    // Read again once made, and again once linked.
-    expect(changed()).toBe(2);
-  });
-
-  it('a lost answer keeps its operation id, and a made service whose link was lost is not made again', async () => {
-    const lost: CallResult<unknown> = { unavailable: true, because: 'The connection dropped.' };
-    const { view, sent, changed } = await show([lost, made(MADE), lost]);
-    await view.choose('#service-pick', HOSTING);
-    await view.click('[data-service-add]');
-    expect(view.text()).toContain('The connection dropped.');
-    await view.type('#service-new', 'Websites');
-    await view.click('[data-service-make]');
-    await view.click('[data-service-make]');
-    await view.click('[data-service-add]');
-    expect(sent.map(({ name }) => name)).toEqual([
-      'record.link',
-      'record.create',
-      'record.link',
-      'record.link',
-      'record.link',
-    ]);
-    expect(sent[3]?.operationId).toBe(sent[2]?.operationId);
-    expect(sent[3]?.body).toEqual({ recordId: CLIENT, serviceRecordId: MADE });
-    expect(sent[4]?.operationId).toBe(sent[0]?.operationId);
-    // The make, the made service's link, and the picked one's.
-    expect(changed()).toBe(3);
-  });
-
-  it('a refusal shows in the server words and links nothing', async () => {
-    const refused: CallResult<unknown> = {
-      refused: true,
-      code: 'SCOPE_NOT_GRANTED',
-      names: [],
-      fixes: ['no live grant covers it', 'ask a holder who may delegate'],
+it.each([
+  ['person', 'alpha', 'bo'],
+  ['business', 'bravo', 'ada'],
+])(
+  'a different %s sees only their own client facts and filter choices',
+  async (_, business, person) => {
+    const screen = (businessKey: string, reader: string, clientId: string) => {
+      const clients = CLIENT_BOARD.clients.filter((row) => row.clientId === clientId);
+      const client = new OperationsClient({
+        origin: '',
+        businessKey,
+        signedIn: true,
+        fetch: boardRead({ ok: true, clients }).fetch,
+      });
+      return (
+        <ClientsRoute client={client} grantKey={`${businessKey}:${reader}`} navigate={vi.fn()} />
+      );
     };
-    const { view, sent, changed } = await show([refused]);
-    await view.type('#service-new', 'Websites');
-    await view.click('[data-service-make]');
-    expect(view.find('[data-client-services] [role="alert"]')?.textContent).toContain(
-      'no live grant covers it',
-    );
-    expect(sent.map(({ name }) => name)).toEqual(['record.create']);
-    expect(changed()).toBe(0);
-  });
-
-  it('a pick the latest list no longer offers, or a refused list, adds nothing', async () => {
-    const stand = server([]);
-    const card = (catalogue: ServiceCatalogue) => (
-      <Card
-        clientId={CLIENT}
-        services={TAKEN}
-        catalogue={catalogue}
-        archived={false}
-        send={stand.send}
-        onChanged={() => null}
-      />
-    );
-    const view = await mount(card(CATALOGUE));
-    live.push(view);
-    await view.choose('#service-pick', HOSTING);
-    await view.render(card({ ok: true, value: { services: TAKEN } }));
-    expect(view.find('#service-pick')).toBeNull();
-    expect(addDisabled(view)).toBe(true);
-    await view.click('[data-service-add]');
-    await view.render(card(CATALOGUE));
-    await view.choose('#service-pick', HOSTING);
-    await view.render(
-      card({
-        refused: true,
-        code: 'SCOPE_NOT_GRANTED',
-        names: [],
-        fixes: ['no live grant covers it'],
-      }),
-    );
-    expect(view.text()).toContain('no live grant covers it');
-    expect(addDisabled(view)).toBe(true);
-    await view.click('[data-service-add]');
-    expect(stand.sent).toEqual([]);
-  });
-
-  it("an archived client's services read and offer no control", async () => {
-    const { view } = await show([], { archived: true });
-    expect(view.all('[data-service]')).toHaveLength(2);
-    for (const control of [
-      '[data-service-remove]',
-      '#service-pick',
-      '[data-service-add]',
-      '#service-new',
-      '[data-service-make]',
-    ]) {
-      expect(view.all(control), control).toHaveLength(0);
-    }
-  });
-
-  it("the business's services unread or refused offer no pick, and say why", async () => {
-    const { view } = await show([], {
-      catalogue: { unavailable: true, because: 'The services could not be read.' },
-    });
-    expect(view.find('#service-pick')).toBeNull();
-    expect(view.text()).toContain('The services could not be read.');
-    const waiting = await show([], { catalogue: null });
-    expect(waiting.view.find('#service-pick')).toBeNull();
-  });
-});
+    const view = await mount(screen('alpha', 'ada', HARBOUR.clientId));
+    await settle();
+    expect(view.find('tbody')?.textContent).toContain('Allied health');
+    await view.render(screen(business, person, MERIDIAN.clientId));
+    await settle();
+    expect(view.find('tbody')?.textContent).toContain('Priority');
+    await view.click('[data-funnel]');
+    if (view.find('[data-showall]')?.getAttribute('aria-expanded') === 'false')
+      await view.click('[data-showall]');
+    expect(view.find('[data-add="client-board:engagement:Business"]')).not.toBeNull();
+    expect(view.find('[data-add="client-board:tag:Priority"]')).not.toBeNull();
+    expect(view.text()).not.toMatch(/Harbour Physio|Retainer|Allied health|SEO/u);
+  },
+);
