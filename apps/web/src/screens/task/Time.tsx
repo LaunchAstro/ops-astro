@@ -2,8 +2,8 @@
 //
 // MP-4-6: the time section on the Team side (CS-4.1, CS-4.28 to CS-4.31).
 //
-// Everything drawn here is `task.read`'s `time`: the reader's own entries and running timer, and
-// the task's total (RS-VAULT-9). Start and Stop drive the person's one timer through `time.start`
+// The summary includes readable subtasks. Entries and the running timer stay on this task
+// for this reader (RS-VAULT-9). Start and Stop drive the person's one timer through `time.start`
 // and `time.stop`; the log box sends what was typed as `time.log` and the server parses it; a
 // note edits inline by keyboard through `time.set_note`; an entry deletes through `time.delete`.
 // After each, the page rereads rather than guessing the next state.
@@ -85,21 +85,18 @@ export function TimeLog(props: TimeLogProps): ReactElement {
   const { client, taskId, time } = props;
   const { busy, because, run, log } = useTimeLogging(props);
   const shown = shownEntries(props);
+  const totals = time.rollup ?? {
+    actualMinutes: time.totalMinutes,
+    estimateMinutes: props.estimateMinutes,
+  };
   return (
     <div className="sb__steplist" data-time-log-section>
-      {props.compact === true ? null : (
-        <Totals total={time.totalMinutes} estimate={props.estimateMinutes} />
-      )}
+      {props.compact === true ? null : <Totals {...totals} />}
       <TimeControls
         task={timerTask(props)}
         summary={
           props.compact === true ? (
-            <CompactTotals
-              total={time.totalMinutes}
-              estimate={props.estimateMinutes}
-              open={props.showAll}
-              onOpen={props.onShowAll}
-            />
+            <CompactTotals {...totals} open={props.showAll} onOpen={props.onShowAll} />
           ) : undefined
         }
         busy={busy}
