@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "A changed reaction stamps and signals only its conversation once per commit. No-op, replay, refusal and rollback leave no signal."
+}
