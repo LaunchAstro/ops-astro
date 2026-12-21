@@ -139,6 +139,22 @@ describe('C71 web (1) the Team panel shows the real conversations, with no mock 
     expect(m.find('.mocktag')).toBeNull();
   });
 
+  it('a requested group opens ahead of an unread direct conversation without marking either read', async () => {
+    const api = server();
+    view = await mount(
+      <TeamScreen
+        client={api.client}
+        grantKey="alpha:ana"
+        address={`/team?conversation=${GROUP}`}
+      />,
+    );
+    const m = view;
+    await until('the requested group', () => shown(m).length > 0);
+    expect(shown(m)).toEqual(['g1']);
+    expect(m.find('[data-person="p-bo"] .cbadge')?.textContent).toBe('1');
+    expect(api.sent).toEqual([]);
+  });
+
   it('sends and reads through chat.send_direct, chat.mark_read and chat.send_group', async () => {
     const { api, m } = await team();
     await m.click('.tmc__conv .tmc__scroll');

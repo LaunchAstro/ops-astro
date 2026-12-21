@@ -80,6 +80,13 @@ export interface GroupThread extends Readable {
   readonly left: boolean;
 }
 
+export interface ChatBinding {
+  readonly id: string;
+  readonly name: string;
+  readonly start: number;
+  readonly end: number;
+}
+
 /**
  * Words the server has not taken (#1339): on their way, refused, or sent with
  * no answer. They wait under their conversation, never as a message, until the
@@ -92,6 +99,8 @@ export interface Unsent {
   readonly to: string;
   readonly body: string;
   readonly mentions?: readonly string[];
+  /** Tab-local offsets in the sent body. Older entries have recipient IDs only. */
+  readonly mentionRanges?: readonly Omit<ChatBinding, 'name'>[];
   readonly state: 'sending' | 'refused' | 'unanswered';
 }
 

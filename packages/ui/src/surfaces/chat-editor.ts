@@ -1,14 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import type { Teammate, Unsent } from '../state/team.ts';
+import type { ChatBinding, Teammate, Unsent } from '../state/team.ts';
 import { useBox, type Waiting } from './chat-outbox.tsx';
 
-export interface ChatBinding {
-  readonly id: string;
-  readonly name: string;
-  readonly start: number;
-  readonly end: number;
-}
+export type { ChatBinding } from '../state/team.ts';
 export interface ChatHit {
   readonly key: string;
   readonly title: string | null;
@@ -17,7 +12,7 @@ export interface ChatComposerProps {
   readonly name: string;
   readonly people: readonly Teammate[];
   readonly waiting: Waiting;
-  readonly onSend: (body: string, mentions?: readonly string[], parentId?: string) => void;
+  readonly onSend: (body: string, bindings: readonly ChatBinding[], parentId?: string) => void;
   readonly searchTasks: (query: string) => Promise<readonly ChatHit[]>;
   readonly translateMentions: (
     before: string,
@@ -57,6 +52,32 @@ function useTaskSuggestions(query: string | null, search: ChatComposerProps['sea
   return answer?.query === query ? answer.hits : [];
 }
 
+function recoverMentions(props: ChatComposerProps, entry: Unsent): readonly ChatBinding[] {
+  const { body, mentions = [], mentionRanges } = entry;
+  const { people } = props;
+  if (mentionRanges === undefined) {
+    // Older drafts have no offsets. Only one intact occurrence can identify the pick.
+    const selected = [...new Set(mentions)];
+    return props.seedMentions(body, selected, people).filter(({ id, name, end }) => {
+      const sharedName = people.some(
+        (other) =>
+          other.name === name && other.personId !== id && selected.includes(other.personId),
+      );
+      return !sharedName && props.seedMentions(body.slice(end), [id], people).length === 0;
+    });
+  }
+  const tokens = mentionRanges.flatMap(({ id, start, end }) => {
+    const person = people.find((one) => one.personId === id);
+    return person && mentions.includes(id) ? [{ id, name: person.name, start, end }] : [];
+  });
+  return props.translateMentions(
+    body,
+    body,
+    tokens,
+    people.map((one) => one.name),
+  );
+}
+
 export function useChatWords(props: ChatComposerProps) {
   const box = useBox(props.waiting, props.onSend);
   const names = props.people.map((person) => person.name);
@@ -68,11 +89,10 @@ export function useChatWords(props: ChatComposerProps) {
   if (binding.current.body !== box.text)
     binding.current = {
       body: box.text,
-      tokens: props.seedMentions(box.text, box.mentions, props.people),
+      tokens: box.held?.body === box.text ? recoverMentions(props, box.held) : [],
     };
   const select = (text: string, tokens: readonly ChatBinding[]): void => {
     binding.current = { body: text, tokens };
-    box.setMentions([...new Set(tokens.map((token) => token.id))]);
   };
   const change = (text: string, at: number): void => {
     select(text, props.translateMentions(box.text, text, binding.current.tokens, names, at));
@@ -85,8 +105,11 @@ export function useChatWords(props: ChatComposerProps) {
   const send = (): void => {
     const text = box.text.trim();
     if (text === '') return;
-    const tokens = props.translateMentions(box.text, text, binding.current.tokens, names);
-    box.send(text, [...new Set(tokens.map((token) => token.id))]);
+    const offset = box.text.length - box.text.trimStart().length;
+    const tokens = binding.current.tokens
+      .filter((token) => props.people.some((p) => p.personId === token.id && p.name === token.name))
+      .map(({ id, name, start, end }) => ({ id, name, start: start - offset, end: end - offset }));
+    box.send(text, props.translateMentions(text, text, tokens, names));
     binding.current = { body: '', tokens: [] };
     input.current?.focus();
   };

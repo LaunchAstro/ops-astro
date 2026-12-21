@@ -154,8 +154,8 @@ function pageFor(
       onResend: outbox.onResend,
       onDiscard: outbox.onDiscard,
     },
-    onSend: (body, mentions = [], parentId) => {
-      if (to !== undefined) outbox.onSend(view.kind, to, body, mentions, parentId);
+    onSend: (body, bindings, parentId) => {
+      if (to !== undefined) outbox.onSend(view.kind, to, body, bindings, parentId);
     },
     searchTasks: model.searchTasks,
     translateMentions: editedMentions,
