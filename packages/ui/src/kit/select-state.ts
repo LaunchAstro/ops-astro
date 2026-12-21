@@ -14,12 +14,23 @@ interface Choices {
   readonly defaultOpen?: boolean | undefined;
 }
 
-/** Where the select's value sits among its options, or the first option. */
-const valueIndex = (props: Choices): number =>
-  Math.max(
-    0,
-    props.options.findIndex((o) => o.value === props.value),
-  );
+/** Follow the option by value. Its last position is the fallback if it disappears. */
+function useActiveOption({ options, value }: Choices, open: boolean) {
+  const [active, setActive] = useState({ selected: value, value, index: 0 });
+  const reset = (): void => setActive({ selected: value, value, index: 0 });
+  const move = (index: number): void => {
+    const option = options[index];
+    if (option) setActive({ selected: value, value: option.value, index });
+  };
+
+  if (!open) return { at: -1, move, reset };
+  const found = options.findIndex((option) => option.value === active.value);
+  const at = found < 0 ? Math.min(active.index, options.length - 1) : found;
+  if (active.selected !== value) reset();
+  else if (found >= 0 && found !== active.index) move(found);
+  else if (found < 0 && active.value !== value) move(at);
+  return { at, move, reset };
+}
 
 /**
  * A select's open state, its active option and its keys: arrows open and walk, Enter and Space
@@ -36,7 +47,7 @@ export function useSelect(props: Choices): {
   readonly onKey: (event: KeyboardEvent) => void;
 } {
   const [open, setOpen] = useState(props.defaultOpen === true);
-  const [active, setActive] = useState(() => valueIndex(props));
+  const { at, move, reset } = useActiveOption(props, open);
   const trigger = useRef<HTMLButtonElement>(null);
   const typed = useRef({ text: '', at: 0 });
   useEffect(() => {
@@ -49,9 +60,8 @@ export function useSelect(props: Choices): {
     return () => document.removeEventListener('pointerdown', dismiss);
   }, [open]);
   const shown = open && props.disabled !== true;
-  const at = Math.min(active, props.options.length - 1);
   const openAtValue = (): void => {
-    setActive(valueIndex(props));
+    reset();
     setOpen(true);
   };
   const close = (): void => {
@@ -79,12 +89,11 @@ export function useSelect(props: Choices): {
       event.preventDefault();
       // Walk from the option drawn active, so a list that shrank while open
       // never walks from an option it no longer has.
-      if (shown)
-        setActive(event.key === 'ArrowDown' ? enabledAt(at + 1, 1) : enabledAt(at - 1, -1));
+      if (shown) move(event.key === 'ArrowDown' ? enabledAt(at + 1, 1) : enabledAt(at - 1, -1));
       else openAtValue();
     } else if ((event.key === 'Home' || event.key === 'End') && shown) {
       event.preventDefault();
-      setActive(event.key === 'Home' ? enabledAt(0, 1) : enabledAt(last, -1));
+      move(event.key === 'Home' ? enabledAt(0, 1) : enabledAt(last, -1));
     } else if ((event.key === 'Enter' || event.key === ' ') && shown) {
       event.preventDefault();
       choose(at);
@@ -103,7 +112,7 @@ export function useSelect(props: Choices): {
         (option) => option.disabled !== true && option.label.toLowerCase().startsWith(text),
       );
       if (found >= 0) {
-        setActive(found);
+        move(found);
         setOpen(true);
       }
     }
