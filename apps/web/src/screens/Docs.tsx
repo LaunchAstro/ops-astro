@@ -34,7 +34,7 @@ import { DocsActForm, type DocsAct } from './docs/DocsActs.tsx';
 import { DocsPage } from './docs/DocsPage.tsx';
 import { DocsTree, type Writing } from './docs/DocsTree.tsx';
 import { useClientFolder } from './docs/client-folder.ts';
-import type { Draft } from './docs/PageEditor.tsx';
+import { useDrafting } from './docs/PageEditor.tsx';
 import { useDocsWrite } from './docs/docs-write.ts';
 import { docsAt, pageNamedIn } from './docs/docs-address.ts';
 
@@ -62,7 +62,6 @@ interface DocsProps {
 function useDocsScreen(props: DocsProps) {
   const { client, grantKey } = props;
   const [act, setAct] = useState<DocsAct | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
   const [changes, setChanges] = useState(0);
   const send = useDocsWrite(client, grantKey);
   const capabilities = useRead<CapabilitiesResult>({
@@ -85,6 +84,7 @@ function useDocsScreen(props: DocsProps) {
     tree.reload();
     setChanges((n) => n + 1);
   };
+  const drafting = useDrafting(send, changed);
   const opening = useClientFolder({
     at: props.at ?? null,
     state: tree.state,
@@ -95,7 +95,7 @@ function useDocsScreen(props: DocsProps) {
   return {
     act,
     setAct,
-    drafting: { draft, set: setDraft },
+    drafting,
     changes,
     changed,
     tree,
@@ -193,7 +193,7 @@ function DocsHead(props: {
 function DocsFor(props: DocsProps): ReactElement {
   const { chosen, choose } = usePageChoice(props);
   const screen = useDocsScreen(props);
-  const { drafting, changes, changed, tree, writing } = screen;
+  const { drafting, changes, tree, writing } = screen;
   const { state, reload } = tree;
   return (
     <section className="stack" aria-label="Docs">
@@ -224,12 +224,13 @@ function DocsFor(props: DocsProps): ReactElement {
                 <Empty title="Choose a page." description="Pick a page in a folder to read it." />
               ) : (
                 <DocsPage
-                  key={`${chosen}:${String(changes)}`}
+                  key={chosen}
+                  changes={changes}
                   {...props}
                   pageId={chosen}
                   writing={writing}
                   drafting={drafting}
-                  onChanged={changed}
+                  onChoose={choose}
                 />
               )}
             </div>
