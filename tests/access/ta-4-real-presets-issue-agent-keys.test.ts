@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// TA-4 presets (ops-astro-roadmap #869): an agent key is for the owner and
+// TA-4 presets (follow-up #3471): an agent key is for the owner and
 // administrators only. Each person here holds a real role's grant list, not a
 // hand-built one: the owner the production bootstrap's `OWNER_GRANTS`, and the
 // administrator, member and outside party the local seed's `GRANTS_BY_ROLE`.

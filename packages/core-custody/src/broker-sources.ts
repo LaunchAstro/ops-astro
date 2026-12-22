@@ -27,8 +27,7 @@
 // client is on never gets here: C60 refuses it first. A bound field that is
 // not business-internal is `outside`, so it reaches a local route only.
 //
-// Owner line 72 (ops-astro-roadmap `docs/decisions/execution.md`, 28 September
-// and 13 October 2026) judges by provenance at the time of each write: a task a
+// Owner line 72 (owner decision of 28 September and 13 October 2026) judges by provenance at the time of each write: a task a
 // person wrote while holding no staff role (a client's contact, a guest) is
 // `outside` too. A business-internal field is marked `ownerWork` when a person
 // then holding the owner role created its task and it has no client key. Only
@@ -138,8 +137,7 @@ interface OfferedRoute {
 
 /**
  * Why a client's work is refused, before any route is chosen. Owner line 72
- * (ops-astro-roadmap `docs/decisions/execution.md`, 28 September and 13 October
- * 2026): where any subscription route of the operation's provider could carry
+ * (owner decision of 28 September and 13 October 2026): where any subscription route of the operation's provider could carry
  * it, by the subscription's name; otherwise C60's `CLIENT_MODEL_USE_OFF`.
  */
 export function clientRefusal(
