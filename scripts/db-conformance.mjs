@@ -430,6 +430,11 @@ const vitestRun = (suite, part, reportPath, unhandledPath) =>
       'run',
       '--reporter=json',
       `--reporter=${join(repoRoot, 'scripts/vitest-unhandled-errors.mjs')}`,
+      // With TEST_PROGRESS_FILE set, a line per file and test as it happens:
+      // a shard killed at its limit still names the test it was in.
+      ...(process.env['TEST_PROGRESS_FILE']
+        ? [`--reporter=${join(repoRoot, 'scripts/vitest-progress.mjs')}`]
+        : []),
       `--outputFile=${reportPath}`,
       ...siblingsOf(suite).map((path) => `--exclude=${path}`),
       suite,
