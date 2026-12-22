@@ -26,6 +26,8 @@ export type Night = {
   load?: string;
   /** Load the fake runner sets after the first part, as a round starting would. */
   loadAfterFirstPart?: string;
+  /** A round takes its listed lock while the first part runs. */
+  lockAfterFirstPart?: boolean;
   /** A held lock planted before the run: 'shared' or 'listed' (in locks.conf). */
   lock?: 'shared' | 'listed';
   /** Fake-clock seconds after START at which the planted lock goes. */
@@ -87,6 +89,10 @@ case " $* " in *" --list "*) echo "$suite#$shard"; exit 3 ;; esac
 held=free; [ -d "$HOME/.local/state/m5-heavy/lock" ] && held=held
 echo "RUN $suite#$shard shared-lock=$held" >>"${calls}"
 [ -n "\${LOAD_AFTER:-}" ] && echo "$LOAD_AFTER" >"${load}"
+# A round taking its lock while the part runs, once.
+if [ -n "\${LOCK_AFTER:-}" ] && [ ! -e "$LOCK_AFTER.once" ]; then
+  mkdir -p "$LOCK_AFTER" "$LOCK_AFTER.once"; echo "OA-Merge round run pid=$$" >"$LOCK_AFTER/holder"
+fi
 if [ "$suite#$shard" = "\${FAIL_PART:-}" ]; then
   echo "db-conformance: failed assertion in $suite [$shard]"
   echo "  a named case"
@@ -166,6 +172,7 @@ const night = (opts: Night = {}, again = false): Result => {
     NIGHTLY_DEADLINE: '02:10',
     GH_MODE: opts.gh ?? 'ok',
     LOAD_AFTER: opts.loadAfterFirstPart ?? '',
+    LOCK_AFTER: opts.lockAfterFirstPart ? planted : '',
     FAIL_PART: opts.failPart ?? '',
     HANG_PART: opts.hangPart ?? '',
     RELEASE_AT: opts.releaseAfter === undefined ? '' : String(START + opts.releaseAfter),

@@ -62,6 +62,31 @@ describe('a held heavy lock', () => {
   });
 });
 
+// Q80: round test runs come first. A lock taken mid-run pauses the night after
+// its current part, which is never killed for it.
+describe('a round that takes its lock mid-run', () => {
+  it('pauses after the current part and defers once the deadline passes', () => {
+    withNight({ lockAfterFirstPart: true }, ({ status, log, calls }) => {
+      expect(status, log).toBe(0);
+      expect(ran(calls)).toEqual(['RUN tests/a.test.ts#1/2 shared-lock=held']);
+      expect(log).toContain('NIGHTLY-PART PASS tests/a.test.ts#1/2');
+      expect(log).toMatch(
+        /waiting before tests\/a\.test\.ts#2\/2: heavy lock .* held by OA-Merge/u,
+      );
+      expect(log).toContain('NIGHTLY-PARTS DEFERRED before tests/a.test.ts#2/2');
+    });
+  });
+
+  it('resumes when the lock goes, before the deadline', () => {
+    withNight({ lockAfterFirstPart: true, releaseAfter: 180 }, ({ status, log, calls }) => {
+      expect(status, log).toBe(0);
+      expect(log).toContain('waiting before tests/a.test.ts#2/2');
+      expect(ran(calls)).toHaveLength(4);
+      expect(log).toContain(`NIGHTLY-PARTS PASS sha=${SHA}`);
+    });
+  });
+});
+
 describe('a loaded M5', () => {
   it.each(['12.00', '17.30'])('starts no part at a 1-minute load of %s', (load) => {
     withNight({ load }, ({ status, log, calls }) => {

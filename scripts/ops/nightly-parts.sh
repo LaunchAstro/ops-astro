@@ -7,6 +7,8 @@
 # It runs only while the M5 is free (#3665): before the night and before each
 # part it waits until no heavy lock is held and the 1-minute load is under 12,
 # and it defers the rest of the night if it is still waiting at the deadline.
+# Round test runs come first (Q80): a lock taken while a part runs pauses the
+# night after that part, which is never killed for it.
 # Exit 0 when every part passed or the night was deferred; 1 when a part was
 # red; 2 when the run could not start; 3 when a red part could not be reported.
 # Usage: nightly-parts.sh [--list <repo> | --file-issue <suite> <log> <sha>]
