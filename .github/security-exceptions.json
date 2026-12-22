@@ -2,17 +2,6 @@
   "audit": [],
   "semgrep": [
     {
-      "rule": "javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring",
-      "path": "scripts/local/auth-seed.mjs",
-      "matches": ["1df0f89d5f9b328e"],
-      "file": "b8b750a2f2746ef2",
-      "reason": "Local seed script logging its own seed person's address and status. Reviewed again 29 September 2026 (SL01): S0-6b's ES256 service token over CQ-11's env-file reader; the flagged line is unchanged. Reviewed again 30 September 2026 (SL01-19): only Ada's made-up surname changed (staging's invented names); the flagged line is unchanged. Reviewed again 12 October 2026 (M-A13-4): a reset GoTrue refuses now fails the seed (#1350); the flagged line is unchanged.",
-      "impact": "None: the format string holds the script's own seed data, not input.",
-      "owner": "Nathan Mulligan, maintainer",
-      "control": "Not shipped: scripts/local/ runs only against the local auth container.",
-      "expires": "2026-12-28"
-    },
-    {
       "rule": "javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp",
       "path": "packages/core-custody/src/token-file.ts",
       "matches": ["149ff0d07e6bd7ca"],
@@ -22,6 +11,61 @@
       "owner": "Nathan Mulligan, maintainer",
       "control": "The exception binds the matched expression and whole token-file.ts revision. Changes require renewed review; callers remain fixed FIELD_MAX constants.",
       "expires": "2026-12-28"
+    },
+    {
+      "rule": "javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp",
+      "path": "packages/core-custody/src/broker-docs.ts",
+      "matches": ["072b3ab970052f0e", "072b3ab970052f0e", "072b3ab970052f0e"],
+      "file": "a7b14fcfa707637d",
+      "reason": "The pattern interpolates only work.attempt, which workOf reads as public.attempts.id, a Postgres uuid column (hex digits and hyphens, no regexp metacharacters). The outside operationId is tested against the pattern and never enters it. Reviewed for the union7 gate fix, 22 December 2026.",
+      "impact": "No regexp injection or backtracking: the variable part is a database uuid, not outside input.",
+      "owner": "Nathan Mulligan, maintainer",
+      "control": "The exception binds the matched expression and the whole broker-docs.ts revision; any change to the file, including the workOf query, needs a new review.",
+      "expires": "2027-03-22"
+    },
+    {
+      "rule": "javascript.audit.detect-replaceall-sanitization.detect-replaceall-sanitization",
+      "path": "packages/core-custody/src/object-message.ts",
+      "matches": ["8b6367a574ab9044"],
+      "file": "e5bd65ef31ce778d",
+      "reason": "escapedTag escapes the quote in an ETag the store just listed. listedParts (object-answers.ts) accepts an ETag only if it matches /^\"?[A-Za-z0-9-]{1,128}\"?$/, so a quote is the only XML-special character it can hold. Reviewed for the union7 gate fix, 22 December 2026.",
+      "impact": "None: no ETag that reaches the completion body can carry <, > or &.",
+      "owner": "Nathan Mulligan, maintainer",
+      "control": "The exception binds the matched expression and the whole object-message.ts revision; the ETAG pattern in object-answers.ts is the guard, and a change there is left to the expiry and review.",
+      "expires": "2027-03-22"
+    },
+    {
+      "rule": "javascript.express.security.express-data-exfiltration.express-data-exfiltration",
+      "path": "packages/core-records/src/clients/client-record-read.ts",
+      "matches": ["1ac0b7076cbe5888"],
+      "file": "d9128d8a71bfd487",
+      "reason": "Not an Express handler: Object.assign adds one fixed key, history, to a field object built two lines above from the record's own definitions. No request object is copied. Reviewed for the union7 gate fix, 22 December 2026.",
+      "impact": "None: no outside keys are assigned.",
+      "owner": "Nathan Mulligan, maintainer",
+      "control": "The exception binds the matched expression and the whole client-record-read.ts revision; any change needs a new review.",
+      "expires": "2027-03-22"
+    },
+    {
+      "rule": "javascript.audit.detect-replaceall-sanitization.detect-replaceall-sanitization",
+      "path": "packages/core-wire/src/rich-text/canonical.ts",
+      "matches": ["ba96b4fbfa4fd5e1"],
+      "file": "4fc36d0d81127c58",
+      "reason": "The replaceAll escapes Markdown link-destination syntax when writing canonical Markdown; it is not an HTML sanitizer. Every href is checked by allowedHref before serialisation, and the output is parsed again by markdown-it, which escapes HTML on render. Reviewed for the union7 gate fix, 22 December 2026.",
+      "impact": "None: link safety rests on allowedHref and the renderer, not on this escape.",
+      "owner": "Nathan Mulligan, maintainer",
+      "control": "The exception binds the matched expression and the whole canonical.ts revision; any change needs a new review.",
+      "expires": "2027-03-22"
+    },
+    {
+      "rule": "javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp",
+      "path": "packages/ui/src/surfaces/ChatMessages.tsx",
+      "matches": ["227214842dabc21a"],
+      "file": "91581de8df80729d",
+      "reason": "Teammate names enter the pattern only after every regexp metacharacter is escaped, as a plain alternation of literals with fixed lookarounds; the message body is tested against the pattern and never enters it. Reviewed for the union7 gate fix, 22 December 2026.",
+      "impact": "No regexp injection; an alternation of escaped literals has no catastrophic backtracking.",
+      "owner": "Nathan Mulligan, maintainer",
+      "control": "The exception binds the matched expression and the whole ChatMessages.tsx revision; any change needs a new review.",
+      "expires": "2027-03-22"
     }
   ]
 }
