@@ -27,15 +27,22 @@ export const STAMP_META = 'ops-astro-build';
 /** An identifier and nothing else: no tag, no date, no free text. */
 export const STAMP_SHAPE: RegExp = /^[0-9a-f]{12}(?:-dirty)?$/u;
 
-/** The build identifier of the checkout at `cwd`. Throws outside one. */
-export function buildIdentifier(cwd: string): string {
+/**
+ * The build identifier of the checkout at `cwd`. Throws outside one. With
+ * `untracked: false`, files git does not track leave it clean: the release
+ * step's view, since a bundle reads such a file only if a tracked one names it.
+ */
+export function buildIdentifier(
+  cwd: string,
+  { untracked = true }: { untracked?: boolean } = {},
+): string {
   const git = (...args: string[]): string =>
     execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   let head: string;
   let status: string;
   try {
     head = git('rev-parse', 'HEAD').trim();
-    status = git('status', '--porcelain');
+    status = git('status', '--porcelain', ...(untracked ? [] : ['--untracked-files=no']));
   } catch {
     throw new Error(`build identifier: ${cwd} is not a git checkout, so no build can be named`);
   }
