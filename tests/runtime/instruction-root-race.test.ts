@@ -4,9 +4,12 @@
 // opens the file with O_NOFOLLOW, which guards only the last segment. A
 // directory on the way swapped for a link between the walk and the open must
 // not let the read return a file outside the root, whether the link stays or
-// the directory is put back straight after the open.
+// the directory is put back straight after the open. On Linux the kernel names
+// the opened file (`/proc/self/fd`), and a file opened outside is refused even
+// when the path, put back, names that very file through a hard link.
 
 import {
+  linkSync,
   mkdirSync,
   mkdtempSync,
   renameSync,
@@ -94,3 +97,33 @@ describe('the instruction root under a directory swap (#460)', () => {
     expect(text(await directorySource(root).read('skills/brief/SKILL.md'))).toBeUndefined();
   });
 });
+
+/** Make the skill file inside the root the outside file itself, by a hard link. */
+function hardLinked(): void {
+  rmSync(join(root, 'skills', 'brief', 'SKILL.md'));
+  linkSync(join(outside, 'SKILL.md'), join(root, 'skills', 'brief', 'SKILL.md'));
+}
+
+describe.runIf(process.platform === 'linux')(
+  'where the kernel names the opened file (#460)',
+  () => {
+    it('reads a hard-linked file inside the root when nothing is swapped', async () => {
+      hardLinked();
+      race.around = async (opening) => await opening();
+      const read = await directorySource(root).read('skills/brief/SKILL.md');
+      expect(text(read)).toBe('outside the root\n');
+    });
+
+    it('reads nothing opened through a link outside, though the path put back names it', async () => {
+      // Walked again, the path names the very file opened, so only the kernel's name refuses it.
+      hardLinked();
+      race.around = async (opening) => {
+        swap();
+        const handle = await opening();
+        restore();
+        return handle;
+      };
+      expect(text(await directorySource(root).read('skills/brief/SKILL.md'))).toBeUndefined();
+    });
+  },
+);
