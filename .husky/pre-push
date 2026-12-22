@@ -301,8 +301,10 @@ scan() {
   # 3b. gitleaks' own default allowlist skips pnpm-lock.yaml by path, and
   #    .gitleaks.toml cannot narrow it, so every version of the lockfile this
   #    range publishes is read through stdin, where no path is matched.
+  #    `--full-history`, as CI's step has it: plain `git log -- <path>` drops a
+  #    side branch merged back with the file as the other parent had it (#1405).
   if [ -n "$range" ]; then
-    if lock_commits=$(git log --format=%H "$range" -- pnpm-lock.yaml); then
+    if lock_commits=$(git log --full-history --format=%H "$range" -- pnpm-lock.yaml); then
       :
     else
       echo "pre-push: cannot enumerate lockfile history. Refusing the push."
