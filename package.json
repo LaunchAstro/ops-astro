@@ -63,7 +63,7 @@
     "map:connections": "node scripts/repo-map.mjs connections --write",
     "map:connections:check": "node scripts/repo-map.mjs connections --check",
     "map:status": "node scripts/repo-map.mjs status",
-    "map:cases": "node --test tests/ci/repo-map-cases.mjs tests/ci/repo-map-connections-cases.mjs tests/ci/repo-map-status-cases.mjs",
+    "map:cases": "node --test tests/ci/repo-map-cases.mjs tests/ci/repo-map-connections-cases.mjs tests/ci/repo-map-status-cases.mjs tests/ci/repo-map-answers-cases.mjs",
     "deps:cases": "node --test tests/ci/deps-cruise-cases.mjs tests/ci/db-shard-declaration-cruise.test.mjs",
     "db:conformance": "node scripts/db-conformance.mjs",
     "local:cases": "node --test tests/ci/s0-7-auth-up-replaces-18.test.mjs tests/ci/s0-7-auth-up-cases.mjs tests/ci/s0-7-auth-up-restarts-gotrue.test.mjs tests/ci/s0-7-db-up-then-auth-up-remigrates.test.mjs tests/ci/restore-check-barrier-and-logs.proof.test.mjs tests/ci/restore-refuses-permissive-barrier.proof.test.mjs tests/ci/restore-refuses-permissive-partitioned-barrier.proof.test.mjs",
