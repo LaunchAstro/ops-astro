@@ -52,6 +52,16 @@ async function start(world: LiveWorld): Promise<string> {
   return id;
 }
 
+async function stop(world: LiveWorld, entry: string): Promise<void> {
+  await hosted.app.withBusiness(world.id, async (tx) => {
+    await tx.query(
+      `update public.time_entries set ended_at = now(), minutes = 5
+        where business_id = $1 and id = $2`,
+      [world.id, entry],
+    );
+  });
+}
+
 /** The admin's topic once; not the staff member's, the former admin's, nor another business's. */
 function toldOnlyTheAdmin(sent: readonly Signal[]): void {
   const lines = said(sent);
@@ -98,21 +108,17 @@ describe.skipIf(serverUrl === undefined)('timing list signals', { timeout: 60_00
 
   it("positive: a committed start and stop each tell the business's admin once, with no time or person", async () => {
     const entry = await start(alpha);
-    toldOnlyTheAdmin(await signals(hosted.admin));
+    const started = await signals(hosted.admin);
     await clearSignals(hosted.admin);
-    await hosted.app.withBusiness(alpha.id, async (tx) => {
-      await tx.query(
-        `update public.time_entries set ended_at = now(), minutes = 5
-          where business_id = $1 and id = $2`,
-        [alpha.id, entry],
-      );
-    });
+    await stop(alpha, entry);
+    toldOnlyTheAdmin(started);
     toldOnlyTheAdmin(await signals(hosted.admin));
   });
 
   it("staff, a former admin and another business's owner are told nothing", async () => {
-    await start(alpha);
+    const entry = await start(alpha);
     const lines = said(await signals(hosted.admin));
+    await stop(alpha, entry);
     expect(lines.some((line) => line.endsWith(alpha.ben.person))).toBe(false);
     expect(lines.some((line) => line.endsWith(former))).toBe(false);
     expect(lines.some((line) => line.includes(beta.ada.person))).toBe(false);
