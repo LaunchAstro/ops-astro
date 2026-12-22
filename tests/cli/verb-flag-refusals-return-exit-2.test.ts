@@ -33,6 +33,7 @@ afterEach(() => {
 });
 
 const CONNECTION = ['api', 'gotrue', 'web', 'env', 'business'] as const;
+const PRESET = 'production';
 
 const CASES = [
   ...CONNECTION.flatMap((flag) => [
@@ -46,19 +47,19 @@ const CASES = [
     { name: `--${flag}= empty, last`, argv: ['task', 'list', `--${flag}=`], env: {}, names: flag },
   ]),
   ...['staging', 'constructor', 'toString'].flatMap((name) => [
-    { name: `--env ${name}`, argv: ['task', 'list', '--env', name], env: {}, names: 'sandbox' },
-    { name: `--env=${name}`, argv: ['task', 'list', `--env=${name}`], env: {}, names: 'sandbox' },
+    { name: `--env ${name}`, argv: ['task', 'list', '--env', name], env: {}, names: PRESET },
+    { name: `--env=${name}`, argv: ['task', 'list', `--env=${name}`], env: {}, names: PRESET },
     {
       name: `OPS_ASTRO_ENV=${name}`,
       argv: ['task', 'list'],
       env: { OPS_ASTRO_ENV: name },
-      names: 'sandbox',
+      names: PRESET,
     },
   ]),
   {
-    name: '--envv production beside OPS_ASTRO_ENV=sandbox',
+    name: '--envv production beside OPS_ASTRO_ENV=production',
     argv: ['task', 'create', '--title', 'Synthetic task', '--envv', 'production'],
-    env: { OPS_ASTRO_ENV: 'sandbox' },
+    env: { OPS_ASTRO_ENV: 'production' },
     names: '--envv',
   },
   {

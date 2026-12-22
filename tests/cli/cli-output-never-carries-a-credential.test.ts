@@ -11,11 +11,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PRODUCTION, run, SANDBOX, standIn, type Route, type Seen } from './preset-stand-in.ts';
+import { HAND_SET, PRODUCTION, run, standIn, type Route, type Seen } from './preset-stand-in.ts';
 import { holds } from './verb-lines.ts';
 
-const BEARER = 'sandbox-bearer-echo-canary';
-const DELEGATION = 'sandbox-delegation-echo-canary';
+const BEARER = 'production-bearer-echo-canary';
+const DELEGATION = 'production-delegation-echo-canary';
 const BOTH = `${BEARER} ${DELEGATION}`;
 
 let folder: string;
@@ -23,8 +23,8 @@ let env: Record<string, string>;
 
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'cli-output-redaction-'));
-  writeFileSync(join(folder, 'token.sandbox'), `${BEARER}\n`, { mode: 0o600 });
-  writeFileSync(join(folder, 'delegation.sandbox'), `${DELEGATION}\n`, { mode: 0o600 });
+  writeFileSync(join(folder, 'token.production'), `${BEARER}\n`, { mode: 0o600 });
+  writeFileSync(join(folder, 'delegation.production'), `${DELEGATION}\n`, { mode: 0o600 });
   env = {
     OPS_ASTRO_TOKEN_FILE: join(folder, 'token'),
     OPS_ASTRO_DELEGATION_FILE: join(folder, 'delegation'),
@@ -37,7 +37,7 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-const api = (url: URL): boolean => url.origin === SANDBOX && url.pathname.startsWith('/api/a/');
+const api = (url: URL): boolean => url.origin === PRODUCTION && url.pathname.startsWith('/api/a/');
 
 const ANSWERS: readonly {
   readonly name: string;
@@ -73,7 +73,7 @@ const ANSWERS: readonly {
     name: 'a redirect to the other origin',
     route: (url) =>
       api(url)
-        ? new Response(BOTH, { status: 307, headers: { location: `${PRODUCTION}/api/${BEARER}` } })
+        ? new Response(BOTH, { status: 307, headers: { location: `${HAND_SET}/api/${BEARER}` } })
         : undefined,
     exit: 4,
     shown: false,
@@ -90,10 +90,10 @@ const ANSWERS: readonly {
 ];
 
 const PATHS = [
-  { name: 'a verb', argv: ['task', 'get', 'T-1', '--env', 'sandbox', '--agent'] },
+  { name: 'a verb', argv: ['task', 'get', 'T-1', '--env', 'production', '--agent'] },
   {
     name: 'an operation',
-    argv: ['task.read', '--env', 'sandbox', '--agent', '--json', '{"recordId":"T-1"}'],
+    argv: ['task.read', '--env', 'production', '--agent', '--json', '{"recordId":"T-1"}'],
   },
 ] as const;
 
@@ -110,7 +110,7 @@ describe('the command line never prints a credential it sent', () => {
           false,
         );
         if (answer.shown) expect(`${answered.out}${answered.err}`).toContain('(redacted)');
-        const heard = stand.seen.filter((one: Seen) => new URL(one.url).origin === PRODUCTION);
+        const heard = stand.seen.filter((one: Seen) => new URL(one.url).origin === HAND_SET);
         expect(heard).toStrictEqual([]);
       });
     },
@@ -119,7 +119,7 @@ describe('the command line never prints a credential it sent', () => {
   it('a bearer set by hand is redacted from an echo too', async () => {
     const hand = 'hand-set-bearer-echo-canary';
     const stand = standIn((url) =>
-      url.origin === SANDBOX ? Response.json({ ok: true, task: { title: hand } }) : undefined,
+      url.origin === HAND_SET ? Response.json({ ok: true, task: { title: hand } }) : undefined,
     );
     vi.stubGlobal('fetch', stand.fetch);
     for (const argv of [
@@ -130,7 +130,7 @@ describe('the command line never prints a credential it sent', () => {
       const answered = await run(argv, {
         ...env,
         OPS_ASTRO_TOKEN: hand,
-        OPS_ASTRO_API_URL: SANDBOX,
+        OPS_ASTRO_API_URL: HAND_SET,
       });
       expect(answered.code).toBe(0);
       expect(holds(hand, answered.out, answered.err), 'the bearer was printed').toBe(false);

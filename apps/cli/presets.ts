@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The hosted presets: `--env sandbox|production` (or `OPS_ASTRO_ENV`) names an
-// app origin, and the API, the hand-off's pages and the sign-in all follow it.
+// The hosted preset: `--env production` (or `OPS_ASTRO_ENV`) names the app
+// origin, and the API, the hand-off's pages and the sign-in all follow it.
+// The sandbox at app.opsastro.com was retired on 22 Dec 2026; naming it is
+// refused with words that point at production.
 // A preset holds the origin and nothing else. `login` asks that origin where
 // to sign in (`GET /api/sign-in`, the web's first call, `apps/web/src/main.tsx`),
 // so no issuer or publishable key is written down here or saved anywhere.
@@ -16,9 +18,11 @@ import { unredirected } from './client.ts';
 
 /** Each preset's app origin. */
 export const PRESETS: Readonly<Record<string, string>> = {
-  sandbox: 'https://app.opsastro.com',
   production: 'https://ops.agencyastro.com',
 };
+
+/** Presets that once existed, refused by name so an old line says why. */
+const RETIRED: ReadonlySet<string> = new Set(['sandbox']);
 
 export interface Preset {
   readonly name: string;
@@ -53,8 +57,13 @@ export function presetOf(
   if (selector === undefined) return undefined;
   const name = String(selector === '--env' ? flag : env['OPS_ASTRO_ENV']);
   const origin = Object.hasOwn(PRESETS, name) ? PRESETS[name] : undefined;
+  if (RETIRED.has(name)) {
+    throw new Error(
+      `${selector} ${name} was retired; use --env production (${PRESETS['production'] ?? ''})`,
+    );
+  }
   if (origin === undefined) {
-    throw new Error(`${selector} ${name} is not a preset; use sandbox or production`);
+    throw new Error(`${selector} ${name} is not a preset; use production`);
   }
   const mixed = [
     ...HAND_SET_FLAGS.filter((one) => given(flags[one])).map((one) => `--${one}`),

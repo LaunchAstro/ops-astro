@@ -221,7 +221,7 @@ const HELP = [
   'usage: ops-astro <operation> [--json <object> | --body-file <path>] [--business <key>]',
   '         [--api <url>] [--agent]',
   '       ops-astro <visual operation> [--json <object>] [--web <app origin>]',
-  '       ops-astro <operation> --env sandbox|production   (the hosted app: its API,',
+  '       ops-astro <operation> --env production   (the hosted app: its API,',
   '         pages and sign-in, in place of --api, --gotrue and --web; also login and logout)',
   '       ops-astro login --email <address> [--gotrue <url>]   (password from',
   '         OPS_ASTRO_PASSWORD, the first line of piped stdin,',
