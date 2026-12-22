@@ -7,12 +7,13 @@ import { useCommand } from '../../records/use-command.ts';
 import { usePageBusy } from '../../records/page-writes.ts';
 import { holding, useHeldOperations } from './held-operations.ts';
 import { DuplicateForm } from './DuplicateForm.tsx';
-import { realClientFacts, realDuplicate, type ClientSeams } from './client-seam.ts';
+import { realClientFacts, type ClientSeams, type DuplicateSource } from './client-seam.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { pathTo } from '../../routes.ts';
 import { BinReceipt, type DeletedTaskReceipt } from './BinReceipt.tsx';
 
 type Props = ClientSeams & {
+  readonly duplicate: DuplicateSource;
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly task: Task;
@@ -72,7 +73,6 @@ function DuplicateTask(
   props: Props & { readonly onDone: (key: string | null) => void },
 ): ReactElement {
   const source = useMemo(() => realClientFacts(props.client), [props.client]);
-  const duplicate = useMemo(() => realDuplicate(props.client), [props.client]);
   const facts = (props.clientFacts ?? source).useFacts(props.task, props.grantKey);
   return (
     <RecordState state={facts.state} subject="clients" onRetry={facts.reload}>
@@ -80,7 +80,7 @@ function DuplicateTask(
         <DuplicateForm
           task={props.task}
           choices={value.choices.filter((choice) => choice.id !== value.current)}
-          send={duplicate.send}
+          {...props.duplicate}
           onCancel={() => props.onDone(null)}
           onDuplicated={props.onDone}
         />
