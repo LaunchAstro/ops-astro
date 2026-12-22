@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useMemo, useRef } from 'react';
-import type { OperationsClient } from '../operations/client.ts';
-import { hubOf } from './live.ts';
+import { hubOf, type LiveClient } from './live.ts';
 import { tabRollupFloor } from './rollup-floor.ts';
 
 /** Refresh a mounted read without replacing its form, cursor or pending write. */
 export function useLiveRefresh(
-  client: OperationsClient,
+  client: LiveClient,
   owner: string | undefined,
   topic: string,
   refresh: () => void,
