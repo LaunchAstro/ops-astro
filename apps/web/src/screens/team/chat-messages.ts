@@ -120,10 +120,15 @@ export class ChatMessages {
     if (this.#listeners.size > 0) this.#syncList();
   }
 
+  #hasHistory(id: string): boolean {
+    const held = this.#held[id];
+    return held !== undefined && held !== null && held !== 'unavailable';
+  }
+
   /** Team waits for histories before choosing. Only rooms already cached at mount
    * can have missed changes before the panel opened. */
   panelFollow(): NonNullable<TeamConversations['follow']> {
-    const cached = new Set(Object.keys(this.#held));
+    const cached = new Set(Object.keys(this.#held).filter((id) => this.#hasHistory(id)));
     return (which, refresh) => this.follow(which, refresh, cached);
   }
 
@@ -139,7 +144,8 @@ export class ChatMessages {
     const missed = id && cached?.has(id) && !this.#topics.has(id);
     this.#open.add(entry);
     this.#syncTopics();
-    if ((refresh || missed) && view && !departed(view) && id && id in this.#held) this.#refresh(id);
+    if ((refresh || missed) && view && !departed(view) && id && this.#hasHistory(id))
+      this.#refresh(id);
     return () => {
       this.#open.delete(entry);
       this.#syncTopics();

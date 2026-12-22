@@ -55,6 +55,11 @@ function useChatScreen(props: ChatScreenProps, members: ChatMembers) {
   const [showPeople, setShowPeople] = useState<string | null>(null);
   const [description, setDescription] = useState<string | null>(null);
   const selection = useChatSelection(chat, members, requested);
+  if (
+    showPeople !== null &&
+    (selection.group?.id !== showPeople || !selection.group.canManage || selection.group.left)
+  )
+    setShowPeople(null);
   const tasks = useChatTasks(props.client, props.grantKey, selection.thread?.messages ?? []);
   const searchTasks = useSearchTasks(props.client);
   const close = (): void => props.navigate(pathTo('agency:chat'));
@@ -93,6 +98,14 @@ function starter(model: Model, members: ChatMembers): string | null {
     : (model.people.find((one) => one.personId === model.view?.creatorId)?.name ?? null);
 }
 
+function waitingFor(outbox: Model['outbox'], to: string | undefined) {
+  return {
+    unsent: outbox.unsent.filter((one) => one.to === to),
+    onResend: outbox.onResend,
+    onDiscard: outbox.onDiscard,
+  };
+}
+
 function pageFor(
   props: ChatScreenProps,
   members: ChatMembers,
@@ -113,6 +126,7 @@ function pageFor(
     onDescription: view.canManage ? () => model.setDescription(view.conversationId) : null,
     me: members.you,
     people: model.people.filter((person) => view.members.includes(person.personId)),
+    keepsMention: model.keepsMention,
     messages: thread.messages,
     lastRead: thread.lastRead,
     tasks: model.tasks,
@@ -123,11 +137,7 @@ function pageFor(
     onPeople: members.people && view.canManage ? () => setShowPeople(view.conversationId) : null,
     onRead: () => markLatestRead(model),
     ...reactionProps(reactions, member, (change) => model.chat.reread(view.conversationId, change)),
-    waiting: {
-      unsent: outbox.unsent.filter((one) => one.to === to),
-      onResend: outbox.onResend,
-      onDiscard: outbox.onDiscard,
-    },
+    waiting: waitingFor(outbox, to),
     onSend: (body, bindings, parentId) => {
       if (to !== undefined) outbox.onSend(view.kind, to, body, bindings, parentId);
     },
@@ -139,29 +149,33 @@ function pageFor(
   };
 }
 
-function ChannelDialogs({
-  props,
-  members,
-  model,
-}: {
-  readonly props: ChatScreenProps;
+interface DialogProps {
   readonly members: ChatMembers;
   readonly model: Model;
-}) {
+}
+
+type ChannelProps = DialogProps & { readonly props: ChatScreenProps };
+
+function ChannelDialogs({ props, members, model }: ChannelProps) {
   const write = useChannelWrite(props.client, props.grantKey);
+  const people =
+    members.people === null ? null : model.people.filter((one) => one.personId !== members.you);
+  // This component is keyed by address. An outage can keep an open form but cannot open one.
+  const [opened, setOpened] = useState(people !== null);
+  if (!opened && people !== null) setOpened(true);
   const create: Parameters<typeof ChatCreateDialog>[0]['onGroup'] = (action) => {
-    if (action.do !== 'start') return;
+    if (action.do !== 'start' || members.people === null) return;
     write.run('chat.start_group', commandOf(action)[1], (id) =>
       props.navigate(`${pathTo('agency:chat')}?conversation=${encodeURIComponent(id)}`),
     );
   };
-  const people = model.people.filter((one) => one.personId !== members.you);
   return (
     <>
-      {model.creating && members.people !== null ? (
+      {model.creating && opened ? (
         <ChatCreateDialog
           onClose={model.close}
           people={people}
+          retry={members.retry}
           because={write.because}
           pending={write.pending}
           onGroup={create}
@@ -181,34 +195,27 @@ function ChannelDialogs({
           }
         />
       ) : null}
-      {members.people === null ? null : <PeopleDialog model={model} members={members} />}
+      <PeopleDialog model={model} members={members} />
     </>
   );
 }
 
-function PeopleDialog({
-  model,
-  members,
-}: {
-  readonly model: Model;
-  readonly members: ChatMembers;
-}) {
+function PeopleDialog({ model, members }: DialogProps) {
   const { group } = model;
-  const people = model.people.filter((one) => one.personId !== members.you);
+  const people = members.people === null ? null : model.people;
+  if (!group?.canManage || group.left || model.showPeople !== group.id) return null;
   return (
-    <>
-      {model.showPeople === model.view?.conversationId && group !== undefined && group.canManage ? (
-        <ChatPeopleDialog
-          group={group}
-          me={members.you}
-          people={people}
-          onClose={() => model.setShowPeople(null)}
-          onGroup={(action) => {
-            void model.chat.run(...commandOf(action));
-          }}
-        />
-      ) : null}
-    </>
+    <ChatPeopleDialog
+      key={model.view?.joinedAt}
+      group={group}
+      retry={members.retry}
+      me={members.you}
+      people={people}
+      onClose={() => model.setShowPeople(null)}
+      onGroup={(action) => {
+        if (people !== null) void model.chat.run(...commandOf(action));
+      }}
+    />
   );
 }
 

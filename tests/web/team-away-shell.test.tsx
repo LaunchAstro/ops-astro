@@ -118,14 +118,15 @@ it('keeps independent drafts for the same direct chat when Away succeeds', async
   expect(view.find('.chat-main')?.textContent).toContain('words m2');
   const reads = await save(scene);
   const pending = snapshot(scene);
-  if (pending.pageBusy) expect(pending.dockSame).toBe(true);
-  if (pending.dockSame) await view.type(direct, 'New dock words');
+  expect(pending).toMatchObject({ pageBusy: true, dockSame: true, dockText: 'Dock only' });
+  await view.type(direct, 'New dock words');
+  expect(snapshot(scene)).toMatchObject({ pageSame: true, pageText: later, directory: 2 });
   await api.release(directory(true));
   const ready = snapshot(scene);
   Object.assign(task.meta, { pending, ready });
   expect(view.host.querySelector(dock)?.textContent).toContain('You are away: Lunch');
-  expect(ready).toMatchObject({ pageSame: true, pageText: later, writes: 0 });
-  if (pending.dockSame) expect(ready).toMatchObject({ dockSame: true, dockText: 'New dock words' });
+  expect(ready).toMatchObject({ pageBusy: false, pageSame: true, pageText: later, writes: 0 });
+  expect(ready).toMatchObject({ dockSame: true, dockText: 'New dock words' });
   expect(api.counts).toEqual(reads);
 });
 
@@ -159,13 +160,13 @@ it('withdraws every view served by a refused directory without exposing the draf
   expect(view.find(`${dock} [data-refusal="SCOPE_NOT_GRANTED"]`)).not.toBeNull();
   expect(view.host.querySelector(dock)?.textContent).not.toContain('words m2');
   expect(refused).toMatchObject({ dockText: null, outages: 0, writes: 0 });
-  // Only a page using the refused read must withdraw. An independent read remains authorised.
-  if (pending.pageBusy) {
-    expect(refused.pageText).toBeNull();
-    expect(view.find('.chat-rail')).toBeNull();
-    expect(view.text()).not.toContain('words g1');
-    expect(view.text()).not.toContain('Bo Reyes');
-  }
+  expect(pending).toMatchObject({ directory: 2, pageBusy: true, pageSame: true, pageText: later });
+  expect(pending).toMatchObject({ dockSame: true, dockText: 'Dock only' });
+  expect(refused.pageText).toBeNull();
+  expect(view.find('main [data-refusal="SCOPE_NOT_GRANTED"]')).not.toBeNull();
+  expect(view.find('.chat-rail')).toBeNull();
+  expect(view.text()).not.toContain('words g1');
+  expect(view.text()).not.toContain('Bo Reyes');
   expect(api.counts).toEqual(reads);
 });
 

@@ -47,6 +47,7 @@ export function useChatDirectory(reader: Reader, needed = true) {
 export interface ChatMembers {
   readonly you: string;
   readonly people: TeamListResult['people'] | null;
+  readonly retry?: (() => void) | undefined;
 }
 
 /** Keep the mounted editors, never a directory snapshot, through an outage and its retry. */
@@ -75,7 +76,7 @@ export function DirectoryView({
   if (reader?.you !== you || reader.denials !== breaks) setReader({ you, denials: breaks });
   return (
     <div
-      key={you}
+      key={JSON.stringify([you, breaks])}
       className="readstate"
       data-outcome={state.outcome === 'unavailable' ? undefined : state.outcome}
       aria-busy={pending}
@@ -85,7 +86,11 @@ export function DirectoryView({
           {() => null}
         </RecordState>
       ) : null}
-      {children({ you, people: directory?.people ?? null })}
+      {children({
+        you,
+        people: directory?.people ?? null,
+        retry: state.outcome === 'unavailable' ? reload : undefined,
+      })}
     </div>
   );
 }

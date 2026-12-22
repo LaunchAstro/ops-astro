@@ -60,11 +60,7 @@ it('a failed name lookup leaves joined channels and Browse available without nam
     namesUnavailable = true;
     return Promise.resolve(unavailable);
   });
-  const m = await mount(
-    <ChatListProvider client={client} grantKey={grantKey}>
-      <ChatRail client={client} grantKey={grantKey} here={room} navigate={() => {}} />
-    </ChatListProvider>,
-  );
+  const m = await mount(page(client, 'rail'));
   await until(() => namesUnavailable);
   expect(reads).toEqual(['conversations']);
   expect(m.host.innerHTML).not.toMatch(/\b(?:p-bo|Bo Reyes|p-me|Ana Bell)\b/u);
@@ -78,21 +74,16 @@ it('a failed name lookup leaves joined channels and Browse available without nam
 
 type Client = ReturnType<typeof server>['client'];
 function chatPage(client: Client) {
-  return (
-    <ChatScreen
-      client={client}
-      grantKey={grantKey}
-      storage={null}
-      address={room}
-      navigate={() => {}}
-    />
-  );
+  const props = { client, grantKey, storage: null, address: room };
+  return <ChatScreen {...props} navigate={() => {}} />;
 }
 
-function page(client: Client) {
+function page(client: Client, mode: 'chat' | 'rail' | 'both' = 'chat') {
+  const props = { client, grantKey };
   return (
-    <ChatListProvider client={client} grantKey={grantKey}>
-      {chatPage(client)}
+    <ChatListProvider {...props}>
+      {mode === 'chat' ? null : <ChatRail {...props} here={room} navigate={() => {}} />}
+      {mode === 'rail' ? null : chatPage(client)}
     </ChatListProvider>
   );
 }
@@ -106,7 +97,7 @@ function pause() {
 }
 
 for (const operation of ['chat.conversations', 'chat.messages'] as const) {
-  it(`shows pending then outage for ${operation} and retries only on request`, async () => {
+  it(`shows loading and outage for ${operation} through rerender until a retry click`, async () => {
     const { client } = server();
     const read = client.read.bind(client);
     const gate = pause();
@@ -182,25 +173,19 @@ it('recovers names on request without reading histories and shares them with Cha
     if (name === 'team.list' && ++names === 1) return Promise.resolve(unavailable);
     return read(name, body);
   });
-  const frame = (open: boolean) => (
-    <ChatListProvider client={client} grantKey={grantKey}>
-      <ChatRail client={client} grantKey={grantKey} here={room} navigate={() => {}} />
-      {open ? chatPage(client) : null}
-    </ChatListProvider>
-  );
-  const m = await mount(frame(false));
+  const m = await mount(page(client, 'rail'));
   await until(() => names === 1);
-  await m.render(frame(false));
+  await m.render(page(client, 'rail'));
   expect(names).toBe(1);
   await m.click('.chat-rail button[aria-label="Retry teammate names"]');
   await until(() => m.text().includes('Bo Reyes'));
   expect(reads).toEqual(['conversations']);
-  await m.render(frame(true));
+  await m.render(page(client, 'both'));
   await until(() => m.find('textarea') !== null);
   expect(names).toBe(2);
 });
 
-it('keeps the full long conversation name on the narrow title', async () => {
+it('keeps the full conversation name in the heading text and title attribute', async () => {
   const { client, chats } = server();
   const group = chats[GROUP];
   if (!group) throw new Error('Missing group fixture');
@@ -272,11 +257,7 @@ it('hides departed rooms and withdraws the rail when the directory refuses a ret
   vi.spyOn(client, 'read').mockImplementation((name, body) =>
     name === 'team.list' ? Promise.resolve(++names === 1 ? unavailable : NO) : read(name, body),
   );
-  const m = await mount(
-    <ChatListProvider client={client} grantKey={grantKey}>
-      <ChatRail client={client} grantKey={grantKey} here={room} navigate={() => {}} />
-    </ChatListProvider>,
-  );
+  const m = await mount(page(client, 'rail'));
   const retry = '.chat-rail button[aria-label="Retry teammate names"]';
   await until(() => m.host.querySelector(retry) !== null);
   expect(m.find(`a[href="${room}"]`)).toBeNull();

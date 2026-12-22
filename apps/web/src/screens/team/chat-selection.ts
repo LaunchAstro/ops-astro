@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useLayoutEffect, useState } from 'react';
-import type { ChatPageProps, Teammate } from '@launchastro/ui';
+import type { ChatBinding, ChatPageProps, Teammate } from '@launchastro/ui';
 import type { ChatConversationView } from '../../../../../packages/core-wire/src/index.ts';
 import type { ChatMembers } from './chat-directory.tsx';
 import { messageAddress } from './chat-links.ts';
@@ -12,8 +12,26 @@ interface Room {
   readonly drafts: Replies;
 }
 
+// An existing pick must still belong to this room, including while its thread is closed.
+// Only a temporary outage leaves the directory check unavailable.
+function stillPresent(
+  token: ChatBinding,
+  room: ChatConversationView,
+  people: ChatMembers['people'],
+) {
+  return (
+    room.members.includes(token.id) &&
+    (people === null || people.some((one) => one.personId === token.id && one.name === token.name))
+  );
+}
+
 /** The grant-keyed Chat session owns only unsent edits. The outbox owns sends. */
-function useReplies(chat: ChatModel, me: string, view: ChatConversationView | undefined): Replies {
+function useReplies(
+  chat: ChatModel,
+  members: ChatMembers,
+  view: ChatConversationView | undefined,
+): Replies {
+  const { you: me, people } = members;
   const [rooms] = useState(() => new Map<string, Room>());
   const room = view && rooms.get(view.conversationId);
   const drafts: Replies = room && room.joinedAt === view?.joinedAt ? room.drafts : new Map();
@@ -35,13 +53,17 @@ function useReplies(chat: ChatModel, me: string, view: ChatConversationView | un
         rooms.delete(id);
         continue;
       }
-      for (const root of entry.drafts.keys()) {
-        if (!history.messages.some((one) => one.id === root && !one.parentId))
+      for (const [root, draft] of entry.drafts) {
+        if (!history.messages.some((one) => one.id === root && !one.parentId)) {
           entry.drafts.delete(root);
+          continue;
+        }
+        const tokens = draft.tokens.filter((token) => stillPresent(token, member, people));
+        if (tokens.length !== draft.tokens.length) entry.drafts.set(root, { ...draft, tokens });
       }
       if (entry.drafts.size === 0 && id !== view?.conversationId) rooms.delete(id);
     }
-  }, [chat.list, chat.held, me, view, rooms, drafts]);
+  }, [chat.list, chat.held, me, people, view, rooms, drafts]);
   return drafts;
 }
 
@@ -70,7 +92,9 @@ export function useChatSelection(chat: ChatModel, members: ChatMembers, requeste
   const name = isGroup
     ? (view.name ?? 'A channel you left')
     : (people.find((person) => person.personId === other)?.name ?? 'Teammate');
-  const replyDrafts = useReplies(chat, me, view);
+  const replyDrafts = useReplies(chat, members, view);
+  const keepsMention = (token: ChatBinding) =>
+    view !== undefined && stillPresent(token, view, members.people);
   const thread = isGroup ? group : direct;
   const copyLink = async (id: string): Promise<void> => {
     const message = thread?.messages.find((one) => one.id === id);
@@ -79,5 +103,5 @@ export function useChatSelection(chat: ChatModel, members: ChatMembers, requeste
         messageAddress(location.origin, view.conversationId, message),
       );
   };
-  return { view, other, group, thread, name, replyDrafts, people, copyLink };
+  return { view, other, group, thread, name, replyDrafts, people, keepsMention, copyLink };
 }

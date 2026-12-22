@@ -104,29 +104,31 @@ export function GroupList(props: {
 /** Add one teammate who is not yet a member. */
 function AddMember(props: {
   readonly group: GroupThread;
-  readonly outside: readonly Teammate[];
+  readonly outside: readonly Teammate[] | null;
   readonly onAdd: (personId: string) => void;
 }): ReactElement {
   const { group, outside } = props;
-  const [adding, setAdding] = useState('');
-  const pick = outside.some((person) => person.personId === adding)
-    ? adding
-    : (outside[0]?.personId ?? '');
+  const options = outside?.map((person) => ({ value: person.personId, label: person.name }));
+  const [adding, setAdding] = useState(options?.[0]);
+  // Keep only the form's value during an outage. A real removal needs a fresh choice.
+  const pick = options?.find((option) => option.value === adding?.value);
+  if (options && (pick?.value !== adding?.value || pick?.label !== adding?.label)) setAdding(pick);
   return (
     <form
       className="tmc__adding"
       onSubmit={(event) => {
         event.preventDefault();
-        if (pick !== '') props.onAdd(pick);
+        if (pick) props.onAdd(pick.value);
       }}
     >
       <Select
         label={`Add to ${group.name}`}
-        value={pick}
-        options={outside.map((person) => ({ value: person.personId, label: person.name }))}
-        onChange={setAdding}
+        value={adding?.value ?? ''}
+        options={options ?? (adding ? [adding] : [])}
+        disabled={outside === null}
+        onChange={(id) => setAdding(options?.find((option) => option.value === id))}
       />
-      <button type="submit" className="btn btn--sm">
+      <button type="submit" className="btn btn--sm" disabled={!pick}>
         Add
       </button>
     </form>
@@ -137,11 +139,12 @@ function AddMember(props: {
 export function GroupMembers(props: {
   readonly group: GroupThread;
   readonly others: readonly Teammate[];
-  readonly teammates: readonly Teammate[];
+  readonly teammates: readonly Teammate[] | null;
   readonly onGroup: Act;
 }): ReactElement {
   const { group } = props;
-  const outside = props.teammates.filter((person) => !group.members.includes(person.personId));
+  const outside =
+    props.teammates?.filter((person) => !group.members.includes(person.personId)) ?? null;
   const change = (add: readonly string[], remove: readonly string[]): void => {
     props.onGroup({ do: 'members', id: group.id, add, remove });
   };
@@ -164,7 +167,7 @@ export function GroupMembers(props: {
           </li>
         ))}
       </ul>
-      {outside.length === 0 ? null : (
+      {outside?.length === 0 ? null : (
         <AddMember
           group={group}
           outside={outside}

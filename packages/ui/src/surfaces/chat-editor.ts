@@ -19,6 +19,8 @@ export type ReplyDrafts = Map<string, Draft>;
 export interface ChatComposerProps {
   readonly reply?: { readonly rootId: string; readonly drafts: ReplyDrafts } | undefined;
   readonly name: string;
+  /** Existing picks can still be checked against this room while names are unavailable. */
+  readonly keepsMention?: (token: ChatBinding) => boolean;
   readonly people: readonly Teammate[];
   readonly waiting: Waiting;
   readonly onSend: (body: string, bindings: readonly ChatBinding[], parentId?: string) => void;
@@ -87,6 +89,13 @@ function recoverMentions(props: ChatComposerProps, entry: Unsent): readonly Chat
   );
 }
 
+function keepsPick(props: ChatComposerProps, token: ChatBinding) {
+  return (
+    props.keepsMention?.(token) ??
+    props.people.some((person) => person.personId === token.id && person.name === token.name)
+  );
+}
+
 function useDraft(props: ChatComposerProps) {
   const { reply } = props;
   const draft = reply?.drafts.get(reply.rootId);
@@ -101,6 +110,9 @@ function useDraft(props: ChatComposerProps) {
       tokens: box.held?.body === box.text ? recoverMentions(props, box.held) : [],
     };
   useLayoutEffect(() => {
+    const tokens = binding.current.tokens.filter((token) => keepsPick(props, token));
+    if (tokens.length !== binding.current.tokens.length)
+      binding.current = { body: box.text, tokens };
     if (!reply) return;
     if (box.text === '') reply.drafts.delete(reply.rootId);
     else reply.drafts.set(reply.rootId, { ...binding.current, held: box.held });
@@ -128,8 +140,13 @@ export function useChatWords(props: ChatComposerProps) {
     if (text === '') return;
     const offset = box.text.length - box.text.trimStart().length;
     const tokens = binding.current.tokens
-      .filter((token) => props.people.some((p) => p.personId === token.id && p.name === token.name))
-      .map(({ id, name, start, end }) => ({ id, name, start: start - offset, end: end - offset }));
+      .filter((token) => keepsPick(props, token))
+      .map(({ id, name, start, end }) => ({
+        id,
+        name,
+        start: start - offset,
+        end: end - offset,
+      }));
     box.send(text, props.translateMentions(text, text, tokens, names));
     binding.current = { body: '', tokens: [] };
     input.current?.focus();
