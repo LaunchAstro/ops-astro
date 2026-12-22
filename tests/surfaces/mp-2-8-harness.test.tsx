@@ -147,10 +147,8 @@ it('MP-2-8 harness captures: /dashboard/ at 1480, 900 and 390, light and dark; t
   }
 }, 600_000);
 
-it('MP-2-2 harness leg at 1480, light and dark: a 224-wide rail of items 36 tall, the railmark on the lit item on load, sliding over 220ms to Clients', async () => {
+it('MP-2-2 harness leg at 1480, light and dark: a 224-wide rail of items 36 tall, the railmark on the lit item on load (Tasks: Agency left the rail in #3408), sliding over 220ms to Clients', async () => {
   for (const theme of themes) {
-    // From Tasks: Agency (/dashboard/) is off the rail for now (#3408), so
-    // nothing is lit there for the mark to sit on.
     const page = await open('/tasks/', 1480, theme);
     // The slide is measured with motion on; the harness draws with it reduced.
     await page.emulateMedia({ reducedMotion: 'no-preference' });

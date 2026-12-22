@@ -37,6 +37,11 @@ async function checkCompactColumn(page: Page): Promise<void> {
   const header = page.locator('th[data-key="assignee"]');
   expect(await header.getByRole('button', { name: 'Assignee' }).count()).toBe(1);
   expect(await header.locator('.cbd__thl').isVisible()).toBe(false);
+  // Until the board has measured its card it lays the columns out on a 1200px
+  // stand-in (`board-hooks.ts`), so the row can show before the widths settle.
+  await expect
+    .poll(async () => (await header.boundingBox())?.width, { timeout: 5000 })
+    .toBeCloseTo(52, 0);
   const column = await header.boundingBox();
   const icon = await header.locator('.icon').boundingBox();
   const avatar = await page.locator('td[data-key="assignee"] .av').boundingBox();
