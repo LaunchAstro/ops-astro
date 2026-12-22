@@ -14,6 +14,15 @@ public baseline; ADRs explain its trade-offs and tickets define executable
 scope. New decisions must be recorded here before a ticket relies on them.
 Private conversation history cannot be an implementation dependency.
 
+## One tracker for Ops Astro, 22 December 2026
+
+Use the [Ops Astro issue tracker](agents/issue-tracker.md) for planning
+and delivery under [Build and release Ops Astro #3439](https://github.com/LaunchAstro/ops-astro/issues/3439).
+This supersedes only the plan location in OD-14. The product decisions
+and OD-06 workflow stand. Preserve earlier references as history.
+Archive the former tracker with a dated notice only after
+[transfer verification #3441](https://github.com/LaunchAstro/ops-astro/issues/3441).
+
 ## Owner decisions, 6 to 10 December 2026
 
 Recorded 10 December 2026 from the owner's own words, given by voice or in

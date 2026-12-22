@@ -2,7 +2,12 @@
 
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
-Everything still open when slice one landed on `main` (#41 and #44, 25 September 2026). Since 28 September 2026 the roadmap is the one tracker: each issue below is closed as moved, and the roadmap ticket in its row is the source of truth. This page is a pointer list and gains no new rows. Severity: **P2** is a real defect or gap a person would notice, **P3** is minor.
+This list records the issues open when slice one landed on `main` (#41 and
+#44, 25 September 2026). The last column records where they moved on
+28 September. Keep these rows as history. For current work, use the
+[Ops Astro issue tracker](agents/issue-tracker.md).
+
+**P2** is a defect or gap a person would notice. **P3** is minor.
 
 31 moved: 4 at P2, 27 at P3. None was rated P1 (security, data loss, or the app not starting). Closed at landing: #45 and #46 (fixed in 9a8b84d).
 
