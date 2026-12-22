@@ -44,15 +44,15 @@ package imports, resolved to files and then to the section that owns each file.
 - engine → access, auto, chat, checks, conn, crm, design, docs, hosting, live, people, records, reports, review, runs, sitefix, sitereview, tasks, team, wayfinder
 - access → chat, checks, crm, design, engine, hosting, people, reports, tasks
 - checks → access, design, engine, hosting, wayfinder
-- hosting → access, chat, conn, engine, people, reports, runs, sitefix, tasks, wayfinder
+- hosting → access, chat, conn, engine, live, people, reports, runs, sitefix, tasks, wayfinder
 - m5 → access, chat, engine, hosting, wayfinder
 - tasks → access, chat, crm, design, engine, live, records, review, runs, team
 - team → access, chat, crm, design, engine, hosting, live, people, runs, tasks
 - wayfinder → access, conn, design, engine, live, reports, sitefix, tasks
-- people → access, chat, design, engine, tasks, team
+- people → access, chat, design, engine, hosting, tasks, team
 - chat → access, design, engine, live, people, reports, runs, sitefix, tasks, team, wayfinder
 - runs → access, chat, checks, conn, design, engine, hosting, reports, sitefix, tasks, team, wayfinder
-- auto → access, engine
+- auto → access, engine, hosting
 - sitefix → access, chat, engine, reports, review, runs, wayfinder
 - conn → access, chat, design, engine, live, tasks
 - docs → access, design, engine, live, sitefix
