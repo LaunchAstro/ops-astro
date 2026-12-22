@@ -9,7 +9,6 @@ export const LIVE_DOMAINS = [
   'access',
   'people',
   'account',
-  'timing',
   'secrets',
   'automation',
   'connections',

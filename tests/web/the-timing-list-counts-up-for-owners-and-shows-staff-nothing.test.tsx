@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Ticket #3660 (owner decision Q77): an owner or admin sees who is timing
-// what now, each counting up, and the list re-reads on the timing topic. A
+// what now, each counting up, and the list re-reads on the reader's own account topic. A
 // staff member's read is refused: they see nothing and ask for no live topic.
 import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -74,7 +74,7 @@ async function show(client: OperationsClient): Promise<Mounted> {
   return view;
 }
 
-it('positive: an owner sees who is timing what, counting up, and the list re-reads on the timing topic', async () => {
+it("positive: an owner sees who is timing what, counting up, and the list re-reads on the reader's own account topic", async () => {
   const w = world(() => Response.json({ ok: true, running: [ROW] }));
   const view = await show(w.client);
   const row = view.find(`[data-team-timing-row="${ROW.person.personId}"]`);
@@ -85,9 +85,9 @@ it('positive: an owner sees who is timing what, counting up, and the list re-rea
     await vi.advanceTimersByTimeAsync(2_000);
   });
   expect(view.find('[data-team-timing-clock]')?.textContent).toBe('0:00:07');
-  expect(w.state.live.some((path) => path.includes('topic=timing'))).toBe(true);
+  expect(w.state.live.some((path) => path.includes('topic=account'))).toBe(true);
   const before = w.state.reads;
-  await w.signal('timing');
+  await w.signal('account');
   expect(w.state.reads).toBe(before + 1);
 });
 
