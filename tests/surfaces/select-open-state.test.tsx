@@ -25,6 +25,92 @@ async function key(name: string): Promise<void> {
   });
 }
 
+function expectActive(label: string): void {
+  const active = mounted?.find('[role=option].is-active');
+  expect(active?.textContent).toBe(label);
+  expect(mounted?.find('button')?.getAttribute('aria-activedescendant')).toBe(active?.id);
+}
+
+it.each([
+  ['ArrowDown', 'Enter'],
+  ['ArrowDown', 'click'],
+  ['End', 'Enter'],
+] as const)(
+  '%s then a reorder keeps the highlighted choice for %s',
+  async (navigation, gesture) => {
+    const changed = vi.fn();
+    mounted = await mount(
+      <Select label="Assignee" options={options} value="b" onChange={changed} />,
+    );
+    await key('Enter');
+    await key(navigation);
+    expectActive('Cal');
+    await mounted.render(
+      <Select label="Assignee" options={options.toReversed()} value="b" onChange={changed} />,
+    );
+    expectActive('Cal');
+    expect(mounted.find('[aria-selected=true]')?.textContent).toBe('Bea');
+    if (gesture === 'click') await mounted.click('[role=option].is-active');
+    else await key('Enter');
+    expect(changed).toHaveBeenCalledExactlyOnceWith('c');
+  },
+);
+
+it.each(['Home', 'a'])(
+  '%s keeps its target when options move, then arrows skip disabled rows',
+  async (keyName) => {
+    const changed = vi.fn();
+    mounted = await mount(
+      <Select label="Assignee" options={options} value="c" onChange={changed} />,
+    );
+    await key('Enter');
+    await key(keyName);
+    expectActive('Ada');
+    const reordered = options
+      .toReversed()
+      .map(({ value, label }) => ({ value, label, disabled: value === 'b' }));
+    await mounted.render(
+      <Select label="Assignee" options={reordered} value="c" onChange={changed} />,
+    );
+    expectActive('Ada');
+    await key('ArrowUp');
+    expectActive('Cal');
+    await key(' ');
+    expect(changed).toHaveBeenCalledExactlyOnceWith('c');
+  },
+);
+
+it('walks from the highlighted row after a reorder and removal', async () => {
+  const changed = vi.fn();
+  mounted = await mount(<Select label="Assignee" options={options} value="b" onChange={changed} />);
+  await mounted.click('button');
+  await key('ArrowUp');
+  expectActive('Ada');
+  await mounted.render(
+    <Select label="Assignee" options={options.toReversed()} value="b" onChange={changed} />,
+  );
+  expectActive('Ada');
+  await mounted.render(
+    <Select label="Assignee" options={options.slice(1)} value="b" onChange={changed} />,
+  );
+  expectActive('Cal');
+  await key('ArrowUp');
+  await key('Enter');
+  expect(changed).toHaveBeenCalledExactlyOnceWith('b');
+});
+
+it('an external value change resets navigation while the menu is open', async () => {
+  const changed = vi.fn();
+  mounted = await mount(<Select label="Assignee" options={options} value="a" onChange={changed} />);
+  await key('Enter');
+  await key('ArrowDown');
+  expectActive('Bea');
+  await mounted.render(<Select label="Assignee" options={options} value="c" onChange={changed} />);
+  expectActive('Cal');
+  await key('Enter');
+  expect(changed).toHaveBeenCalledExactlyOnceWith('c');
+});
+
 // Sol OW-104.1 correctness, retitled by what it proves; its body is Sol's.
 it('a select disabled while open refuses option clicks', async () => {
   const changed = vi.fn();
