@@ -6,7 +6,7 @@ import { hubOf } from '../../data/live.ts';
 import { BOARD } from '../../data/board-live.ts';
 import { conversationsRefusal, readConversations } from '../../data/dock-counts.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-
+import { ChatDirectory } from './chat-directory.tsx';
 import { ChatMessages, type Listed } from './chat-messages.ts';
 
 type SharedList = UseReadLive<ChatConversationsResult> & {
@@ -42,7 +42,13 @@ export function ChatListProvider(props: {
     () => new ChatMessages(props.client, read.reload),
     [props.client, props.grantKey, read.reload],
   );
-  return <ChatList value={{ ...read, listed, messages }}>{props.children}</ChatList>;
+  return (
+    <ChatList value={{ ...read, listed, messages }}>
+      <ChatDirectory client={props.client} grantKey={props.grantKey}>
+        {props.children}
+      </ChatDirectory>
+    </ChatList>
+  );
 }
 
 type HeldList = {

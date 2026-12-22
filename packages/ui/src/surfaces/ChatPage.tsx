@@ -24,26 +24,9 @@ export interface ChatPageProps extends ChatThreadProps {
 const recipient = (props: ChatPageProps) =>
   props.kind === 'direct' ? props.people.find((one) => one.personId !== props.me) : undefined;
 
-function ChatHeader(props: ChatPageProps): ReactElement {
-  const titleHost = usePageTitle();
-  const toolsHost = usePageToolbar();
-  const person = recipient(props);
-  const title = (
-    <span className="chead__name">
-      {props.kind === 'direct' ? (
-        <Avatar name={props.name} personId={person?.personId} decorative />
-      ) : props.kind === 'channel' ? (
-        '#'
-      ) : (
-        <Icon name="lock" />
-      )}
-      {props.name}
-      {person?.away === null || person?.away === undefined ? null : (
-        <span className="chip chip--soft">Away</span>
-      )}
-    </span>
-  );
-  const people = (
+function ChatMembers(props: ChatPageProps) {
+  if (props.people.length === 0 && props.onPeople === null) return null;
+  return (
     <Button
       variant="ghost"
       onClick={props.onPeople ?? undefined}
@@ -58,6 +41,30 @@ function ChatHeader(props: ChatPageProps): ReactElement {
       {props.people.length} members
     </Button>
   );
+}
+
+function ChatHeader(props: ChatPageProps): ReactElement {
+  const titleHost = usePageTitle();
+  const toolsHost = usePageToolbar();
+  const person = recipient(props);
+  const title = (
+    <span className="chead__name">
+      {props.kind === 'direct' ? (
+        <Avatar name={props.name} personId={person?.personId} decorative />
+      ) : props.kind === 'channel' ? (
+        '#'
+      ) : (
+        <Icon name="lock" />
+      )}
+      <span className="chead__text" title={props.name}>
+        {props.name}
+      </span>
+      {person?.away === null || person?.away === undefined ? null : (
+        <span className="chip chip--soft">Away</span>
+      )}
+    </span>
+  );
+  const people = <ChatMembers {...props} />;
   if (titleHost !== null && toolsHost !== null)
     return (
       <>

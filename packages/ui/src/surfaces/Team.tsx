@@ -28,6 +28,8 @@ export type { TeamWork } from './TeamStrip.tsx';
 export interface TeamConversations extends Waiting {
   /** The reader's direct conversations, as the comment read returned them (C71-D). */
   readonly threads: readonly DirectThread[];
+  /** A listed direct with no readable history cannot be treated as a new conversation. */
+  readonly hasDirect?: (person: string) => boolean;
   /** Move the reader's own read marker on the conversation with this teammate. */
   readonly onMarkRead: (withPerson: string, upTo: string) => void;
   /** Send a direct message: a comment with a two-person audience, through MP-4-5's comment command. */
@@ -42,8 +44,8 @@ export interface TeamConversations extends Waiting {
 }
 
 export interface TeamPanelProps {
-  /** Every member the reader works with, the reader included. */
-  readonly people: readonly Teammate[];
+  /** Null while the team directory is unavailable. */
+  readonly people: readonly Teammate[] | null;
   /** The reader's own person id. */
   readonly me: string;
   readonly onSetAvailability: (change: AvailabilityChange) => void;
@@ -91,35 +93,44 @@ const waitingIn = (talk: TeamConversations, id: string): Waiting => ({
   chatHref: talk.chatHref ?? (() => null),
 });
 
-function OpenConversation(props: {
+/** During an outage only the already open direct editor keeps its recipient. */
+function useRecipient(selected: Selected, teammates: readonly Teammate[] | null) {
+  const [open, setOpen] = useState<string | null>(null);
+  const id = selected?.kind === 'person' ? selected.id : null;
+  const person = teammates?.find((one) => one.personId === id);
+  if (teammates === null && id !== null && open === id) return { personId: id, short: 'Teammate' };
+  const next = person?.personId ?? null;
+  if (next !== open) setOpen(next);
+  return person;
+}
+
+interface OpenProps {
   readonly talk: TeamConversations;
   readonly me: string;
   readonly selected: Selected;
-  readonly teammates: readonly Teammate[];
-  readonly threadWith: (id: string) => DirectThread | undefined;
+  readonly teammates: readonly Teammate[] | null;
   readonly read: (selected: Selected) => void;
-}): ReactElement {
+}
+
+function OpenConversation(props: OpenProps): ReactElement {
   const { talk, me, selected } = props;
-  const person =
-    selected?.kind === 'person'
-      ? props.teammates.find((p) => p.personId === selected.id)
-      : undefined;
+  const person = useRecipient(selected, props.teammates);
   const group =
     selected?.kind === 'group' ? talk.groups.find((g) => g.id === selected.id) : undefined;
-  const onRead = (): void => {
-    props.read(selected);
-  };
+  useFollow(talk.follow, selected, person !== undefined || (group !== undefined && !group.left));
+  const onRead = () => props.read(selected);
   if (person !== undefined) {
+    const thread = talk.threads.find((one) => one.with === person.personId);
+    if (!thread && talk.hasDirect?.(person.personId))
+      return <Empty look="inline" title="Nobody selected." />;
     return (
       <Conversation
         id={person.personId}
         to={person.short}
-        thread={props.threadWith(person.personId)}
+        thread={thread}
         me={me}
         onRead={onRead}
-        onSend={(body) => {
-          talk.onSend(person.personId, body);
-        }}
+        onSend={(body) => talk.onSend(person.personId, body)}
         waiting={waitingIn(talk, person.personId)}
       />
     );
@@ -127,7 +138,9 @@ function OpenConversation(props: {
   if (group === undefined) return <Empty look="inline" title="Nobody selected." />;
   return (
     <>
-      <GroupHead group={group} me={me} teammates={props.teammates} onGroup={talk.onGroup} />
+      {props.teammates === null ? null : (
+        <GroupHead group={group} me={me} teammates={props.teammates} onGroup={talk.onGroup} />
+      )}
       <Conversation
         id={group.id}
         to={group.name}
@@ -164,14 +177,7 @@ function reader(talk: TeamConversations, me: string): (which: Selected) => void 
 }
 
 /** The group list and the open conversation, drawn only when the host gives conversations. */
-function Talk(props: {
-  readonly talk: TeamConversations;
-  readonly me: string;
-  readonly teammates: readonly Teammate[];
-  readonly selected: Selected;
-  readonly select: (which: Selected) => void;
-  readonly read: (which: Selected) => void;
-}): ReactElement {
+function Talk(props: OpenProps & { readonly select: (which: Selected) => void }): ReactElement {
   const { talk, me, selected } = props;
   return (
     <>
@@ -186,14 +192,7 @@ function Talk(props: {
         onGroup={talk.onGroup}
       />
       <div className="tmc__conv" data-team="conversations">
-        <OpenConversation
-          talk={talk}
-          me={me}
-          selected={selected}
-          teammates={props.teammates}
-          threadWith={(id) => talk.threads.find((thread) => thread.with === id)}
-          read={props.read}
-        />
+        <OpenConversation {...props} />
       </div>
     </>
   );
@@ -218,16 +217,11 @@ function useSelection(
 }
 
 function useFollow(
-  talk: TeamConversations | null,
+  follow: TeamConversations['follow'],
   selected: Selected,
-  teammates: readonly Teammate[],
+  visible: boolean,
 ): void {
-  const follow = talk?.follow;
   const previous = useRef<TeamConversations['follow'] | null>(null);
-  const visible =
-    selected?.kind === 'person'
-      ? teammates.some((one) => one.personId === selected.id)
-      : talk?.groups.some((one) => one.id === selected?.id && !one.left);
   useEffect(() => {
     const refresh = previous.current === follow;
     previous.current = follow;
@@ -239,12 +233,11 @@ function useFollow(
 export function TeamPanel(props: TeamPanelProps): ReactElement {
   const talk = props.conversations;
   const [selected, setSelected] = useSelection(talk, props.me);
-  const mine = props.people.find((person) => person.personId === props.me);
-  const teammates = teammatesOf(props.people, props.me);
-  useFollow(talk, selected, teammates);
+  const mine = props.people?.find((person) => person.personId === props.me);
+  const teammates = props.people === null ? null : teammatesOf(props.people, props.me);
   const read = talk === null ? null : reader(talk, props.me);
   const select = (which: Selected): void => {
-    setSelected(which);
+    if (which?.kind !== selected?.kind || which?.id !== selected?.id) setSelected(which);
     read?.(which);
   };
   const unread = (id: string): number => {
@@ -253,18 +246,14 @@ export function TeamPanel(props: TeamPanelProps): ReactElement {
   };
   return (
     <div className="tmc">
-      <Mine away={mine?.away ?? null} onSet={props.onSetAvailability} />
+      {teammates === null ? null : (
+        <Mine away={mine?.away ?? null} onSet={props.onSetAvailability} />
+      )}
       <Strip
-        teammates={teammates}
+        teammates={teammates ?? []}
         selected={selected?.kind === 'person' ? selected.id : null}
         unread={unread}
-        onSelect={
-          talk === null
-            ? null
-            : (id) => {
-                select({ kind: 'person', id });
-              }
-        }
+        onSelect={talk === null ? null : (id) => select({ kind: 'person', id })}
         work={props.work}
       />
       {talk === null || read === null ? (

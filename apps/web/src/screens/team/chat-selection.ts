@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useLayoutEffect, useState } from 'react';
 import type { ChatPageProps, Teammate } from '@launchastro/ui';
-import type {
-  ChatConversationView,
-  TeamListResult,
-} from '../../../../../packages/core-wire/src/index.ts';
+import type { ChatConversationView } from '../../../../../packages/core-wire/src/index.ts';
+import type { ChatMembers } from './chat-directory.tsx';
 import { messageAddress } from './chat-links.ts';
 import { talkOf, type ChatModel } from './chat.ts';
 
@@ -28,7 +26,12 @@ function useReplies(chat: ChatModel, me: string, view: ChatConversationView | un
     for (const [id, entry] of rooms) {
       const member = byId.get(id);
       const history = chat.held[id];
-      if (!member?.members.includes(me) || entry.joinedAt !== member.joinedAt || !history) {
+      if (
+        !member?.members.includes(me) ||
+        entry.joinedAt !== member.joinedAt ||
+        !history ||
+        history === 'unavailable'
+      ) {
         rooms.delete(id);
         continue;
       }
@@ -42,7 +45,8 @@ function useReplies(chat: ChatModel, me: string, view: ChatConversationView | un
   return drafts;
 }
 
-function teammates(value: TeamListResult): readonly Teammate[] {
+function teammates(value: ChatMembers): readonly Teammate[] {
+  if (value.people === null) return [];
   return value.people.map((person) => ({
     personId: person.personId,
     name: person.name,
@@ -51,11 +55,7 @@ function teammates(value: TeamListResult): readonly Teammate[] {
   }));
 }
 
-export function useChatSelection(
-  chat: ChatModel,
-  members: TeamListResult,
-  requested: string | null,
-) {
+export function useChatSelection(chat: ChatModel, members: ChatMembers, requested: string | null) {
   const me = members.you;
   const people = teammates(members);
   const talk = talkOf(chat, me);

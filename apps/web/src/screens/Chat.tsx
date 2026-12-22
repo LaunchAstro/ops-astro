@@ -5,14 +5,13 @@ import {
   ChatCreateDialog,
   ChatPeopleDialog,
   ChatDescription,
-  Empty,
   type ChatPageProps,
 } from '@launchastro/ui';
-import type { TaskSearchResult, TeamListResult } from '../../../../packages/core-wire/src/index.ts';
+import type { TaskSearchResult } from '../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import type { StorageLike } from '../session/storage-slot.ts';
-import { useRead } from '../data/use-read.ts';
-import { RecordState } from '../views/record-state.tsx';
+import { ChatAbsence } from './team/chat-absence.tsx';
+import { DirectoryView, useChatDirectory, type ChatMembers } from './team/chat-directory.tsx';
 import { useChat } from './team/chat.ts';
 import { useChatSelection } from './team/chat-selection.ts';
 import { useChatOutbox } from './team/outbox.ts';
@@ -43,7 +42,7 @@ function useSearchTasks(client: OperationsClient) {
   );
 }
 
-function useChatScreen(props: ChatScreenProps, members: TeamListResult) {
+function useChatScreen(props: ChatScreenProps, members: ChatMembers) {
   const [because, say] = useState<string | null>(null);
   const address = new URL(props.address, 'https://ops.example');
   const requested =
@@ -88,7 +87,7 @@ function markLatestRead({ view, thread, chat }: Model): void {
     void chat.run('chat.mark_read', { conversationId: view.conversationId, upTo: newest });
 }
 
-function starter(model: Model, members: TeamListResult): string | null {
+function starter(model: Model, members: ChatMembers): string | null {
   return model.view?.creatorId === members.you
     ? 'you'
     : (model.people.find((one) => one.personId === model.view?.creatorId)?.name ?? null);
@@ -96,11 +95,11 @@ function starter(model: Model, members: TeamListResult): string | null {
 
 function pageFor(
   props: ChatScreenProps,
-  members: TeamListResult,
+  members: ChatMembers,
   model: Model,
   reactions: ReturnType<typeof useChannelWrite>,
 ): ChatPageProps | null {
-  const { view, thread, other, outbox } = model;
+  const { view, thread, other, outbox, setShowPeople } = model;
   if (view === undefined || thread === undefined) return null;
   const to = view.kind === 'direct' ? other : view.conversationId;
   const member = view.members.includes(members.you);
@@ -121,7 +120,7 @@ function pageFor(
     ...threadProps(model.address, props.navigate),
     canSend: member,
     replyDrafts: model.replyDrafts,
-    onPeople: view.canManage ? () => model.setShowPeople(view.conversationId) : null,
+    onPeople: members.people && view.canManage ? () => setShowPeople(view.conversationId) : null,
     onRead: () => markLatestRead(model),
     ...reactionProps(reactions, member, (change) => model.chat.reread(view.conversationId, change)),
     waiting: {
@@ -146,7 +145,7 @@ function ChannelDialogs({
   model,
 }: {
   readonly props: ChatScreenProps;
-  readonly members: TeamListResult;
+  readonly members: ChatMembers;
   readonly model: Model;
 }) {
   const write = useChannelWrite(props.client, props.grantKey);
@@ -159,7 +158,7 @@ function ChannelDialogs({
   const people = model.people.filter((one) => one.personId !== members.you);
   return (
     <>
-      {model.creating ? (
+      {model.creating && members.people !== null ? (
         <ChatCreateDialog
           onClose={model.close}
           people={people}
@@ -182,7 +181,7 @@ function ChannelDialogs({
           }
         />
       ) : null}
-      <PeopleDialog model={model} members={members} />
+      {members.people === null ? null : <PeopleDialog model={model} members={members} />}
     </>
   );
 }
@@ -192,7 +191,7 @@ function PeopleDialog({
   members,
 }: {
   readonly model: Model;
-  readonly members: TeamListResult;
+  readonly members: ChatMembers;
 }) {
   const { group } = model;
   const people = model.people.filter((one) => one.personId !== members.you);
@@ -218,7 +217,7 @@ function ChatSession({
   members,
 }: {
   readonly props: ChatScreenProps;
-  readonly members: TeamListResult;
+  readonly members: ChatMembers;
 }) {
   const model = useChatScreen(props, members);
   const reactions = useChannelWrite(props.client, props.grantKey);
@@ -228,14 +227,7 @@ function ChatSession({
       {model.address.searchParams.get('browse') === 'channels' ? (
         <ChannelBrowse {...props} />
       ) : page === null ? (
-        <Empty
-          look="inline"
-          title={
-            model.requested === null
-              ? 'Choose a conversation from Chat in the menu.'
-              : 'This conversation is not available.'
-          }
-        />
+        <ChatAbsence chat={model.chat} requested={model.requested} />
       ) : (
         <ChatPage key={JSON.stringify([page.conversationId, model.view?.joinedAt])} {...page} />
       )}
@@ -250,13 +242,9 @@ function ChatSession({
 }
 
 export function ChatScreen(props: ChatScreenProps) {
-  const team = useRead<TeamListResult>({
-    grantKey: props.grantKey,
-    deps: [props.client],
-    run: () => props.client.read<TeamListResult>('team.list', {}),
-  });
+  const team = useChatDirectory(props);
   return (
-    <RecordState state={team.state} subject="team" onRetry={team.reload} keep>
+    <DirectoryView team={team}>
       {(members) => (
         <ChatSession
           key={JSON.stringify([props.grantKey, members.you])}
@@ -264,6 +252,6 @@ export function ChatScreen(props: ChatScreenProps) {
           members={members}
         />
       )}
-    </RecordState>
+    </DirectoryView>
   );
 }

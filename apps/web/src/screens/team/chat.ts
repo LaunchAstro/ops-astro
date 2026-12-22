@@ -50,6 +50,7 @@ import {
 export interface ChatModel {
   readonly list: Listed;
   readonly held: Held;
+  readonly retryList: (() => void) | undefined;
   readonly follow: NonNullable<Talk['follow']>;
   /** The first list and each of its conversations' messages have answered; unavailable is not. */
   readonly settled: boolean;
@@ -58,17 +59,30 @@ export interface ChatModel {
   readonly reread: ChatMessages['reread'];
 }
 
+interface LocalList {
+  readonly client: OperationsClient;
+  readonly grantKey: string;
+  readonly list: Listed | 'unavailable';
+}
+
 /** Outside the shell, the screen owns its list and the newest answer wins. */
 function useChatReads(client: OperationsClient, grantKey: string) {
   const shared = useChatList();
-  const [own, setOwn] = useState<{ client: OperationsClient; grantKey: string; list: Listed }>();
+  const [own, setOwn] = useState<LocalList>();
   const latest = useRef(0);
   const reload = useCallback(() => {
     const generation = ++latest.current;
+    setOwn((was) => (was?.list === 'unavailable' ? undefined : was));
     void client.read<ChatConversationsResult>('chat.conversations', {}).then((answer) => {
-      if (generation !== latest.current || isUnavailable(answer)) return answer;
-      const listed = 'value' in answer ? answer.value?.conversations : undefined;
-      setOwn({ client, grantKey, list: Array.isArray(listed) ? listed : 'none' });
+      if (generation !== latest.current) return answer;
+      setOwn((was) => {
+        if (isUnavailable(answer)) {
+          if (was?.client === client && was.grantKey === grantKey) return was;
+          return { client, grantKey, list: 'unavailable' };
+        }
+        const listed = 'value' in answer ? answer.value?.conversations : undefined;
+        return { client, grantKey, list: Array.isArray(listed) ? listed : 'none' };
+      });
       return answer;
     });
   }, [client, grantKey]);
@@ -87,10 +101,13 @@ function useChatReads(client: OperationsClient, grantKey: string) {
     };
   }, [client, reload, sharedMessages]);
   const local = own?.client === client && own.grantKey === grantKey ? own.list : null;
-  const list = shared === null ? local : shared.listed;
+  const failed = shared ? shared.state.outcome === 'unavailable' : local === 'unavailable';
+  const list = shared ? shared.listed : local === 'unavailable' ? null : local;
   useLayoutEffect(() => messages.listed(list), [messages, list]);
   const held = useSyncExternalStore(messages.subscribe, messages.snapshot);
-  return { messages, held, list, reload: shared?.reload ?? reload };
+  const refresh = shared?.reload ?? reload;
+  const retryList = list === null && failed ? refresh : undefined;
+  return { messages, held, list, reload: refresh, retryList };
 }
 
 /** The reader's conversations as the panel's host holds them; `say` hears a failed command's words. */
@@ -100,7 +117,7 @@ export function useChat(
   say: (because: string | null) => void,
   requested: string | null = null,
 ): ChatModel {
-  const { list, messages, held, reload } = useChatReads(client, grantKey);
+  const { list, messages, held, reload, retryList } = useChatReads(client, grantKey);
   useLayoutEffect(
     () => (requested === null ? undefined : messages.follow({ conversationId: requested })),
     [messages, requested],
@@ -109,7 +126,10 @@ export function useChat(
   const follow = useMemo(() => messages.panelFollow(), [messages]);
   const settledRef = useRef(false);
   if (list === null) settledRef.current = false;
-  else if (list === 'none' || list.every((view) => view.conversationId in held)) {
+  else if (
+    list === 'none' ||
+    list.every(({ conversationId: id }) => held[id] !== undefined && held[id] !== 'unavailable')
+  ) {
     settledRef.current = true;
   }
 
@@ -120,6 +140,7 @@ export function useChat(
   return {
     list,
     held,
+    retryList,
     settled: settledRef.current,
     run,
     reread: messages.reread,
@@ -142,20 +163,13 @@ function editAddress(
   return `${pathTo('agency:chat')}?${query}`;
 }
 
-/**
- * What the panel draws for reader `me`: each conversation whose messages are
- * held, a direct one named by its other member. `canManage` is the list's
- * word that the reader may rename the group and change its members; the
- * server answers either way.
- */
-export function talkOf(chat: ChatModel, me: string): Talk | null {
-  const { list } = chat;
-  if (list === null || list === 'none') return null;
+function histories(list: ChatConversationsResult['conversations'], heldById: Held, me: string) {
   const threads: DirectThread[] = [];
   const groups: GroupThread[] = [];
   for (const view of list) {
-    const held = chat.held[view.conversationId];
-    if (held === null || held === undefined) continue;
+    const held = heldById[view.conversationId];
+    if (!held || held === 'unavailable') continue;
+    if (held.joinedAt !== view.joinedAt || held.departed !== departed(view)) continue;
     // Nothing from before the reader's current join (a rejoin is a new window), as the
     // server serves. A departed view draws a read asked since the list showed it departed,
     // while that read agrees with it, all read: no marker is kept there to clear its unread.
@@ -173,12 +187,21 @@ export function talkOf(chat: ChatModel, me: string): Talk | null {
       groups.push({ id, name, members, canManage: view.canManage, left, ...readable });
     }
   }
+  return { threads, groups };
+}
+
+/** Draw only the histories held for this membership. The server decides who can manage a group. */
+export function talkOf(chat: ChatModel, me: string): Talk | null {
+  const { list } = chat;
+  if (list === null || list === 'none') return null;
+  const { threads, groups } = histories(list, chat.held, me);
   const directWith = (person: string): string | undefined =>
     list.find((view) => view.kind === 'direct' && view.members.includes(person))?.conversationId;
   return {
     threads,
     groups,
     follow: chat.follow,
+    hasDirect: (person) => directWith(person) !== undefined,
     chatHref: ({ to, parentId }) => {
       const group = groups.find((one) => one.id === to);
       const thread = group ?? threads.find((one) => one.with === to);

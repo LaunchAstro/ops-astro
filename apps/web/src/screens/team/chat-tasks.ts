@@ -41,7 +41,11 @@ export function useChatTasks(
   grantKey: string,
   messages: readonly TeamMessage[],
 ): ReadonlyMap<string, ChatTask> {
-  const [tasks, setTasks] = useState<ReadonlyMap<string, ChatTask>>(new Map());
+  const [resolved, setResolved] = useState({
+    client,
+    grantKey,
+    tasks: new Map<string, ChatTask>(),
+  });
   const keys = [
     ...new Set(
       messages.flatMap((message) =>
@@ -55,18 +59,27 @@ export function useChatTasks(
     .join(' ');
   useEffect(() => {
     let current = true;
-    setTasks(new Map());
     if (keys === '') return;
-    void Promise.all(keys.split(' ').map((key) => taskIn(client, grantKey, key))).then(
-      (answers) => {
-        if (current)
-          setTasks(new Map(answers.flatMap((task) => (task === null ? [] : [[task.key, task]]))));
-        return answers;
-      },
-    );
+    const show = (task: ChatTask | null) => {
+      if (current && task !== null)
+        setResolved((was) => {
+          const same = was.client === client && was.grantKey === grantKey;
+          if (same && was.tasks.get(task.key) === task) return was;
+          const tasks = new Map<string, ChatTask>([...(same ? was.tasks : []), [task.key, task]]);
+          return { client, grantKey, tasks };
+        });
+      return task;
+    };
+    for (const key of keys.split(' ')) void taskIn(client, grantKey, key).then(show);
     return () => {
       current = false;
     };
   }, [client, grantKey, keys]);
-  return tasks;
+  const visible = new Map<string, ChatTask>();
+  if (resolved.client === client && resolved.grantKey === grantKey)
+    for (const key of keys.split(' ')) {
+      const task = resolved.tasks.get(key);
+      if (task) visible.set(key, task);
+    }
+  return visible;
 }

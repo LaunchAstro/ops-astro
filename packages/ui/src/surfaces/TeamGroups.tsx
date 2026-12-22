@@ -61,7 +61,7 @@ export function GroupList(props: {
   readonly selected: string | null;
   readonly unread: (group: GroupThread) => number;
   readonly onSelect: (id: string) => void;
-  readonly teammates: readonly Teammate[];
+  readonly teammates: readonly Teammate[] | null;
   readonly onGroup: Act;
 }): ReactElement {
   const [starting, setStarting] = useState(false);
@@ -78,7 +78,7 @@ export function GroupList(props: {
           />
         ))}
       </ul>
-      {starting ? (
+      {props.teammates === null ? null : starting ? (
         <StartGroup
           teammates={props.teammates}
           onGroup={props.onGroup}
