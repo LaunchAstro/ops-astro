@@ -224,7 +224,7 @@ describe('MP-4-13 the new-task draft in the dock', () => {
   });
 });
 
-describe("#3627 the Task panel on its task's own page", () => {
+describe("the Task panel on its task's own page", () => {
   afterEach(() => {
     window.history.replaceState(null, '', '/');
   });
@@ -241,7 +241,7 @@ describe("#3627 the Task panel on its task's own page", () => {
     expect(view.host.querySelector(TAB)?.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it("the panel's own door to the full page closes it (#3408)", async () => {
+  it("the panel's own door to the full page closes it", async () => {
     const view = await onOwnPage();
     await view.click(`${TASK} [data-act="door"]`);
     await tick();
