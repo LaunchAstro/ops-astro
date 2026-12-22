@@ -25,6 +25,7 @@ export {
   deleteTimeEntry,
   logTime,
   parseDuration,
+  readOthersWorking,
   readTaskTime,
   setTimeEntryNote,
   startTimer,
