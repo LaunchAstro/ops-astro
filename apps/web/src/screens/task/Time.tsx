@@ -7,12 +7,17 @@
 // and `time.stop`; the log box sends what was typed as `time.log` and the server parses it; a
 // note edits inline by keyboard through `time.set_note`; an entry deletes through `time.delete`.
 // After each, the page rereads rather than guessing the next state.
+//
+// `time.othersWorking` (owner decisions Q76, Q77) names the other people timing
+// the task now: a staff reader is sent names alone and sees a working marker;
+// an owner or admin is sent each start and sees it count up. The task's live
+// topic rereads the page when someone starts or stops.
 
 import { LATEST_TIME_ENTRIES } from './time-format.ts';
 import { Totals, Fold, CompactTotals } from './TimeSummary.tsx';
 import { Elapsed, TaskTimerButton, useTimerState } from './task-timer-context.tsx';
 import { useState, type ReactElement } from 'react';
-import type { TaskTimeView } from '../../../../../packages/core-wire/src/index.ts';
+import type { OtherWorking, TaskTimeView } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { useCommand } from '../../records/use-command.ts';
 import { holding, useHeldOperations } from './held-operations.ts';
@@ -107,6 +112,7 @@ export function TimeLog(props: TimeLogProps): ReactElement {
         mint={() => client.newOperationId()}
         log={log}
       />
+      <OthersWorking others={time.othersWorking} />
       <TimeEntries
         entries={shown}
         busy={busy}
@@ -123,6 +129,31 @@ export function TimeLog(props: TimeLogProps): ReactElement {
         </p>
       )}
     </div>
+  );
+}
+
+/** Who else is timing this task now: a count-up where the answer carries a start. */
+function OthersWorking(props: {
+  readonly others: readonly OtherWorking[] | undefined;
+}): ReactElement | null {
+  if (props.others === undefined || props.others.length === 0) return null;
+  return (
+    <ul className="ttime__controls" data-others-working aria-label="Working on this now">
+      {props.others.map((other) => (
+        <li
+          key={other.person.personId}
+          className="ttime__logging"
+          data-other-working={other.person.personId}
+        >
+          <span className="ttime__label">{other.person.name}</span>
+          {other.startedAt === undefined ? (
+            <span data-working-marker>Working now</span>
+          ) : (
+            <Elapsed startedAt={other.startedAt} className="ttime__clock" clock="other" />
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
