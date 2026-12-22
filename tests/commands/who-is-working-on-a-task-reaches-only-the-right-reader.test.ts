@@ -14,7 +14,7 @@ import { isCommandRefusal } from '../../packages/core-commands/src/commands/refu
 import type { BusinessId } from '../../packages/core-records/src/index.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { addClient, grantTo, shareWithClient, type Member } from './fixture.ts';
-import { CANARY, WHOLE, outcomeOf, timeWorld, type TimeWorld } from './time-world.ts';
+import { CANARY, outcomeOf, timeWorld, type TimeWorld } from './time-world.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 const it = serverUrl === undefined ? vitestIt.skip : vitestIt;
@@ -74,7 +74,6 @@ beforeAll(async () => {
   outsider = await shareWithClient(w.db.app, w.alpha, w.ada, shared);
   await w.db.app.withBusiness(w.alpha, async (tx) => {
     await grantTo(tx, w.clientA, 'read', { kind: 'party', id: clientA }, true);
-    await grantTo(tx, outsider, 'write', WHOLE, false, 'time');
   });
   await makeRole(w.alpha, w.ada, 'admin');
   await makeRole(w.bravo, w.bravoOwner, 'owner');
@@ -144,7 +143,7 @@ it('external: an external client reading a shared task is sent no one working on
   );
   try {
     const seen = await read(w.alpha, outsider, shared);
-    expect(isCommandRefusal(seen)).toBe(false);
+    expect(isCommandRefusal(seen), JSON.stringify(seen)).toBe(false);
     const body = JSON.stringify(seen);
     expect(body).not.toContain('othersWorking');
     expect(body).not.toContain(w.noah.personId);

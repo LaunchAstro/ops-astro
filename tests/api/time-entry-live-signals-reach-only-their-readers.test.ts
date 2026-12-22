@@ -78,7 +78,7 @@ describe.skipIf(serverUrl === undefined)('time entry live signals', { timeout: 6
     expect(said(sent).filter((line) => line === `changed ${task()}`)).toHaveLength(1);
     for (const signal of sent) {
       expect(signal.topic).toMatch(TOPIC_SHAPE);
-      expect(Object.keys(signal.payload)).toEqual(['r']);
+      expect(Object.keys(signal.payload).toSorted()).toEqual(['id', 'r']);
       const text = JSON.stringify(signal.payload);
       expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}T/u);
       expect(text).not.toContain(alpha.ben.person);
