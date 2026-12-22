@@ -20,7 +20,7 @@ export const CLIENT_COLUMNS: readonly ColumnSpec<ClientBoardRow>[] = [
     key: 'tags',
     label: 'Tags',
     share: 20,
-    min: 130,
+    min: 140,
     labelWidth: 90,
     align: 'start',
     sortValue: (row) => (row.tags.length === 0 ? null : row.tags.join(', ')),

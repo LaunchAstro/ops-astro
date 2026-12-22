@@ -8,6 +8,7 @@ import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
 import { CLIENT_BOARD } from '../visual/made-up-client-board.ts';
 import { CLIENT_READS } from '../visual/made-up-client-record.ts';
 import { HARBOUR, MERIDIAN } from '../visual/made-up-access.ts';
+import { press } from './frame-support.tsx';
 import { json, open, silent } from './mp-2-1-support.tsx';
 
 const PANEL = '[data-panel-id="clients"] [data-client-record]';
@@ -87,26 +88,26 @@ it('shows empty facts on both surfaces even when the client has services and a p
 const answer = (body: unknown) => Promise.resolve(json(body));
 const extra = { recordId: 't-local', name: 'Local', revision: 1 };
 
-function editableBook() {
+const link = { recordId: HARBOUR.clientId, tagRecordId: extra.recordId };
+function editableBook(engagement = 'Retainer', canManage = false) {
   const original = CLIENT_READS['record.get'];
   const writes: unknown[] = [];
-  let linked = false;
+  let added: typeof extra | null = null;
   let saved = false;
   const fetch: typeof globalThis.fetch = (url, init) => {
     const path = String(url);
-    const tags = linked ? [...original.tags, extra] : original.tags;
+    const tags = added === null ? original.tags : [...original.tags, added];
+    const type = saved ? 'Ad hoc' : engagement;
     if (path.endsWith('/client/board')) {
       const names = tags.map((tag) => tag.name);
       const clients = CLIENT_BOARD.clients.map((client) =>
-        client.clientId === HARBOUR.clientId
-          ? { ...client, tags: names, type: saved ? 'Ad hoc' : client.type }
-          : client,
+        client.clientId === HARBOUR.clientId ? { ...client, tags: names, type } : client,
       );
       return answer({ ok: true, clients });
     }
     if (path.endsWith('/record/get')) {
       const fields = original.record.fields.map((field) =>
-        saved && field.key === 'client_type' ? { ...field, value: 'Ad hoc' } : field,
+        field.key === 'client_type' ? { ...field, value: type } : field,
       );
       return answer({
         ...original,
@@ -114,15 +115,15 @@ function editableBook() {
         record: { ...original.record, fields, revision: saved ? 4 : 3 },
       });
     }
-    if (path.endsWith('/client_tag/list'))
-      return answer({ ok: true, tags: [extra], canManage: false });
+    if (path.endsWith('/client_tag/list')) return answer({ ok: true, tags: [extra], canManage });
     if (path.endsWith('/service/list') || /\/record\/(link|unlink|create|update)$/u.test(path)) {
       const { operationId: _id, ...body } = JSON.parse(String(init?.body)) as Record<
         string,
         unknown
       >;
       writes.push([path.split('/').slice(-2).join('.'), body]);
-      if (path.endsWith('/record/link')) linked = true;
+      if (path.endsWith('/record/link')) added = extra;
+      if (path.endsWith('/record/create')) added = { ...extra, recordId: 't-new', name: 'Loc' };
       if (path.endsWith('/record/update')) saved = true;
       return answer({ ok: true, recordId: HARBOUR.clientId, revision: saved ? 4 : 3 });
     }
@@ -144,13 +145,43 @@ it('the panel changes only engagement and client tags, and the refreshed list an
   await view.unmount();
   checkFacts(await openFromBoard(fetch), 'Ad hoc', ['Allied health', 'Local']);
   expect(writes).toEqual([
-    ['record.link', { recordId: HARBOUR.clientId, tagRecordId: extra.recordId }],
+    ['record.link', link],
     [
       'record.update',
       { recordId: HARBOUR.clientId, expectedRevision: 3, fields: { client_type: 'Ad hoc' } },
     ],
   ]);
 });
+
+const create = { type: 'client_tag', clientRecordId: HARBOUR.clientId, fields: { name: 'Loc' } };
+it.each([
+  ['Local', 'record.link', link],
+  ['Loc', 'record.create', create],
+] as const)(
+  'chooses %s by keyboard without replacing a legacy engagement or writing services',
+  async (label, command, body) => {
+    const { fetch, writes } = editableBook('Project', true);
+    const view = await openBoard(fetch);
+    await press(view.find('tbody tr:first-child')!, 'Enter');
+    await act(vi.dynamicImportSettled);
+    await settle();
+    checkFacts(view, 'Project', ['Allied health']);
+    await view.click(`[aria-label="Edit ${HARBOUR.name}'s facts"]`);
+    const input = view.find('#client-tag-input')!;
+    await view.type('#client-tag-input', 'Lo');
+    await press(input, 'Escape');
+    expect(view.find('#client-tag-menu')).toBeNull();
+    expect(writes).toEqual([]);
+    await view.type('#client-tag-input', 'Loc');
+    await press(input, 'ArrowDown');
+    if (command === 'record.link') await press(input, 'ArrowUp');
+    expect((await press(input, 'Enter')).defaultPrevented).toBe(true);
+    await settle();
+    expect(writes).toEqual([[command, body]]);
+    await view.unmount();
+    checkFacts(await openFromBoard(fetch), 'Project', ['Allied health', label]);
+  },
+);
 
 function boardRead(book = CLIENT_BOARD) {
   const calls: string[] = [];
@@ -162,6 +193,26 @@ function boardRead(book = CLIENT_BOARD) {
   };
   return { fetch, calls };
 }
+
+it.each([
+  ['service', HARBOUR.name, 'none tagged'],
+  ['tag', MERIDIAN.name, 'Hosting'],
+])('filters by %s when a tag and a service share a name', async (kind, name, tags) => {
+  const clients = CLIENT_BOARD.clients.map((row) =>
+    row.clientId === HARBOUR.clientId
+      ? { ...row, services: ['Hosting', 'SEO'], tags: [], type: null }
+      : { ...row, services: [], tags: ['Hosting'] },
+  );
+  const { fetch, calls } = boardRead({ ok: true, clients });
+  const view = await openBoard(fetch);
+  await view.click('[data-funnel]');
+  if (view.find('[data-showall]')?.getAttribute('aria-expanded') === 'false')
+    await view.click('[data-showall]');
+  await view.click(`[data-add="client-board:${kind}:Hosting"]`);
+  expect(view.all('.clientboard__name').map((cell) => cell.textContent)).toEqual([name]);
+  expect(view.find('td[data-key="tags"]')?.textContent).toBe(tags);
+  expect(calls).toEqual(['/api/b/alpha/client/board']);
+});
 
 it('shows an empty book without a placeholder client or tag', async () => {
   const view = await openBoard(boardRead({ ok: true, clients: [] }).fetch);
@@ -183,6 +234,11 @@ it('keeps engagement and tags in the table on a narrow screen', async () => {
     ]);
     expect(view.find('td[data-key="engagement"]')?.textContent).toBe('Retainer');
     expect(view.all('td[data-key="tags"] .chip')).toHaveLength(2);
+    // At 11px with 0.06em tracking, the 13 mono characters need 94.38px.
+    // Add 13.2px for the chip and 24px for the cell to keep the tag on one line.
+    expect(view.find('td[data-key="tags"] .chip')?.textContent).toBe('Allied health');
+    const grip = view.find('[aria-label="Resize Tags"]');
+    expect(Number(grip?.getAttribute('aria-valuemin'))).toBeGreaterThanOrEqual(132);
     expect(calls).toEqual(['/api/b/alpha/client/board']);
   } finally {
     vi.unstubAllGlobals();
