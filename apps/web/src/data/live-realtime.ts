@@ -190,7 +190,7 @@ class Session {
     if (this.#lost.size > 0) return;
     clearTimeout(this.#lostFor);
     this.#lostFor = undefined;
-    for (const page of this.#owed) if (!this.#closed.has(page)) this.#pacer.add(page, 'changed');
+    this.#reread(this.#owed);
     this.#owed.clear();
   }
 
@@ -239,8 +239,15 @@ class Session {
     if (scheduled) this.#reread();
   }
 
-  #reread(): void {
-    for (const page of this.#pages) if (!this.#closed.has(page)) this.#pacer.add(page, 'changed');
+  #reread(pages: Iterable<string> = this.#pages): void {
+    // The board list also requests stale histories. Start any paired room reads
+    // first so the list can use their answers or join them while pending.
+    const batch = new Set(pages);
+    if (batch.has('board') && [...batch].some((page) => page.startsWith('conversation:'))) {
+      batch.delete('board');
+      batch.add('board');
+    }
+    for (const page of batch) if (!this.#closed.has(page)) this.#pacer.add(page, 'changed');
   }
 
   #end(floor: boolean): void {

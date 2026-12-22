@@ -123,7 +123,7 @@ function answer(world: World, at: string, body: Record<string, unknown>): Respon
 }
 
 /** One business: me, Bo and Cy, and a live channel whose latest stream the case writes into. */
-export function server() {
+export function server(immediate = false) {
   const world: World = {
     chats: chatsOf(),
     state: { refuse: null, unanswered: null },
@@ -149,9 +149,11 @@ export function server() {
     if (at.endsWith('/chat/conversations')) world.reads.push('conversations');
     if (at.endsWith('/chat/messages'))
       world.reads.push(`messages ${String(body['conversationId'])}`);
-    await new Promise((resolve) => {
-      setTimeout(resolve, 0);
-    });
+    if (!immediate) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+    }
     return answer(world, at, body);
   }) as unknown as typeof globalThis.fetch;
   const client = new OperationsClient({ origin: '', businessKey: 'alpha', signedIn: true, fetch });
@@ -166,8 +168,8 @@ export function server() {
 }
 
 /** Fifteen recent rooms, then the two conversations the reader can switch between. */
-export function seventeenRooms(oldest = GROUP) {
-  const s = server();
+export function seventeenRooms(oldest = GROUP, immediate = false) {
+  const s = server(immediate);
   const group = s.chats[GROUP]!;
   if (oldest === DIRECT) {
     const at = '2026-10-01T11:00:00.000Z';

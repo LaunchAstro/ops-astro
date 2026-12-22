@@ -33,9 +33,17 @@ function both(m: Mounted, words: string) {
   expect(m.host.querySelector(chat)?.textContent).toContain(words);
 }
 
-async function roomSeventeen() {
+async function roomSeventeen(order?: string) {
   const socket = new FakeRealtime().install();
-  const api = seventeenRooms();
+  const api = seventeenRooms(GROUP, order === 'immediate');
+  // #3449: make the selected topic last in the sorted rejoin, as in the mounted gap.
+  const selected = order ? '33333333-3333-4333-8333-000000000017' : GROUP;
+  if (order) {
+    const room = api.chats[GROUP]!;
+    delete api.chats[GROUP];
+    room.view['conversationId'] = selected;
+    api.chats[selected] = room;
+  }
   const hosted = hostedLive({
     businessKey: 'alpha',
     businessId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -48,16 +56,53 @@ async function roomSeventeen() {
     signedIn: true,
     fetch: hosted.fetch,
   });
-  const m = await open({ ...api, client }, { chat: GROUP, team: GROUP });
-  await settle(5000);
+  const m = await open({ ...api, client }, { chat: selected, team: selected });
+  await settle(order ? 250 : 5000);
   both(m, 'words g1');
-  const channel = hosted.channel(`conversation:${GROUP}`);
+  const channel = hosted.channel(`conversation:${selected}`);
   expect(socket.held()).toContain(channel);
   expect(socket.held().filter((name) => name.includes(':conversation:'))).toHaveLength(16);
   api.reads.length = 0;
   await m.type(composer, 'Unsent from Team');
-  return { api, socket, m, channel };
+  return { api, socket, m, channel, selected };
 }
+
+it.each(['immediate', 'delayed'])(
+  'a quick rejoin reads each followed room once with %s REST answers',
+  async (order) => {
+    const { api, m, socket, channel, selected } = await roomSeventeen(order);
+    try {
+      const room = api.chats[selected]!;
+      await act(() => Promise.resolve(socket.drop()));
+      await settle(500);
+      expect(socket.held()).toEqual([]);
+      const fresh = said('gap-post', 'p-bo', '2026-10-03T12:00:00.000Z');
+      room.messages.push(fresh);
+      Object.assign(room.view, { unread: 2, lastMessageAt: fresh.at });
+      expect(m.text()).not.toContain(fresh.body);
+      await settle(1100);
+      expect(socket.held()).toContain(channel);
+      await settle(2100);
+      both(m, fresh.body);
+      expect(m.host.querySelector(badge)?.textContent).toBe('2');
+      expect(m.host.querySelector(composer)).toHaveProperty('value', 'Unsent from Team');
+      expectReads(api, except(api, DIRECT), 1);
+
+      // A distinct edit leaves the list timestamp unchanged and still needs a read.
+      api.reads.length = 0;
+      fresh.body = 'Edited after recovery';
+      socket.broadcast(channel, 'changed');
+      await settle(3100);
+      both(m, fresh.body);
+      expectReads(api, [selected]);
+      expect(api.sent).toEqual([]);
+    } finally {
+      await m.unmount();
+      await settle(1000);
+      expect(socket.held()).toEqual([]);
+    }
+  },
+);
 
 it('Chat and Team share one recovery for a dropped edit and a post during disconnection in room 17', async () => {
   const { api, m, socket, channel } = await roomSeventeen();
