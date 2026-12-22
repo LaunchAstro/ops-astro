@@ -86,10 +86,13 @@ class Session {
     await this.#client.setAuth(this.#token).catch(() => {});
     if (this.#ended) return false;
     this.#apply(minted);
-    if (!(await joined) || this.#ended) {
+    if (!(await joined) || this.#signal.aborted) {
       this.#teardown();
       return false;
     }
+    // A renewal can end a partially joined stream. Let the hub read its close or floor
+    // without restarting gap tracking or scheduling reads after teardown.
+    if (this.#ended) return true;
     this.#onGaps = onGaps;
     this.#recovered();
     this.#reread();
