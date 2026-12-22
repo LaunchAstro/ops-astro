@@ -35,7 +35,6 @@ import {
   type GroupThread,
   type TeamConversation,
   type Teammate,
-  type Unsent,
 } from '../state/team.ts';
 import { Conversation, type Waiting } from './TeamConversation.tsx';
 import { Mine } from './TeamAvailability.tsx';
@@ -45,7 +44,7 @@ import { Strip, type TeamWork } from './TeamStrip.tsx';
 export type { TeamWork } from './TeamStrip.tsx';
 
 /** The reader's conversations and what they may do in them (C71-D, C71-G). */
-export interface TeamConversations {
+export interface TeamConversations extends Waiting {
   /** The reader's direct conversations, as the comment read returned them (C71-D). */
   readonly threads: readonly DirectThread[];
   /** Move the reader's own read marker on the conversation with this teammate. */
@@ -55,12 +54,6 @@ export interface TeamConversations {
   /** The group conversations the reader is a member of, as the comment read returned them (C71-G). */
   readonly groups: readonly GroupThread[];
   readonly onGroup: (action: GroupAction) => void;
-  /** Every send the server has not taken, each under its conversation (#1339). */
-  readonly unsent: readonly Unsent[];
-  /** Send an unanswered message again under its first operation id. */
-  readonly onResend: (id: string) => void;
-  /** Let an unsent message go. */
-  readonly onDiscard: (id: string) => void;
   /** The conversation the address asked for (a notification's door), opened first when present. */
   readonly asked?: Selected;
 }
@@ -112,6 +105,7 @@ const waitingIn = (talk: TeamConversations, id: string): Waiting => ({
   unsent: talk.unsent.filter((one) => one.to === id),
   onResend: talk.onResend,
   onDiscard: talk.onDiscard,
+  chatHref: talk.chatHref ?? (() => null),
 });
 
 function OpenConversation(props: {
@@ -230,10 +224,12 @@ function useSelection(
   const [selected, setSelected] = useState<Selected>(() => opening(talk, me));
   const asked = talk?.asked ?? null;
   const key = asked === null ? null : `${asked.kind}:${asked.id}`;
-  const [followed, setFollowed] = useState(key);
-  if (asked !== null && key !== followed) {
+  // Undefined means chat is still loading. Null means it opened without a request.
+  const [followed, setFollowed] = useState(talk === null ? undefined : key);
+  const first = talk !== null && followed === undefined;
+  if (first || (asked !== null && key !== followed)) {
     setFollowed(key);
-    setSelected(asked);
+    setSelected(opening(talk, me));
   }
   return [selected, setSelected];
 }

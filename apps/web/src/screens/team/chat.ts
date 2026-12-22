@@ -26,6 +26,7 @@ import type {
   ChatMessagesResult,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
+import { pathTo } from '../../routes.ts';
 import { BOARD } from '../../data/board-live.ts';
 import { hubOf } from '../../data/live.ts';
 import { commandOf } from './commands.ts';
@@ -221,6 +222,21 @@ export function useChat(
   return { list, held, settled: settledRef.current, run, reread };
 }
 
+/** Only link to a reply editor while its root is in the current read. */
+function editAddress(
+  thread: DirectThread | GroupThread | undefined,
+  conversation: string | undefined,
+  parentId: string | undefined,
+): string | null {
+  if (thread === undefined || conversation === undefined) return null;
+  const query = new URLSearchParams({ conversation });
+  if (parentId !== undefined) {
+    if (!thread.messages.some((one) => one.id === parentId && !one.parentId)) return null;
+    query.set('thread', parentId);
+  }
+  return `${pathTo('agency:chat')}?${query}`;
+}
+
 /**
  * What the panel draws for reader `me`: each conversation whose messages are
  * held, a direct one named by its other member. `canManage` is the list's
@@ -256,6 +272,12 @@ export function talkOf(chat: ChatModel, me: string): Talk | null {
   return {
     threads,
     groups,
+    chatHref: ({ to, parentId }) => {
+      const group = groups.find((one) => one.id === to);
+      const thread = group ?? threads.find((one) => one.with === to);
+      const conversation = group?.id ?? directWith(to);
+      return group?.left ? null : editAddress(thread, conversation, parentId);
+    },
     onMarkRead: (person, upTo) => {
       const conversationId = directWith(person);
       if (conversationId !== undefined) void chat.run('chat.mark_read', { conversationId, upTo });

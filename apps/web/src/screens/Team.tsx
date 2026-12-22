@@ -8,9 +8,9 @@
 //
 // The conversations (C71-D direct, C71-G group) are the chat reads and
 // commands, live on the tab's one stream (`team/chat.ts`); a reader refused
-// them gets a strip whose faces open nothing. The panel is drawn again once
-// they first answer, so it opens on the first unread (R36). A teammate's name
-// as the door to their work waits on a view of a person's work: plain for now.
+// them gets a strip whose faces open nothing. Keep the reader's Away form
+// mounted while the panel waits to open the first unread conversation (R36).
+// A teammate's name stays plain until there is a view of their work.
 
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import {
@@ -110,7 +110,7 @@ export function TeamScreen(props: {
       <RecordState state={state} subject="team" onRetry={reload}>
         {(value) => (
           <TeamPanel
-            key={chat.settled ? 'talk' : 'strip'}
+            key={props.grantKey}
             people={value.people.map(teammate)}
             me={value.you}
             onSetAvailability={onSetAvailability}
