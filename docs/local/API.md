@@ -2234,6 +2234,13 @@ each `startedAt`. Agents, the shared view and anyone outside the business are
 sent none of it. A start or stop invalidates the task's live topic; the message
 carries no time and no person.
 
+The owner's decision Q77 (22 December 2026) adds `time.team` for an owner or
+admin of the business alone: who is timing what now, each running entry on a
+task they may read, with the person, the task and the start. Anyone else is
+refused it, an external client with `NOT_FOUND`. A start or stop tells the
+business's `timing` live topic, which the API mints to owners and admins
+alone; the message carries no time and no person.
+
 The five `time.*` commands take `time:write`, asked of the business, and
 `time.start` and `time.log` then ask `task:read` on the task
 they name. None names a

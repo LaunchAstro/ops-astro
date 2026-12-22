@@ -55,8 +55,7 @@ export type CommandName =
   | 'gate.pending'
   // The deleted tasks a person who can delete may restore (#2346).
   | 'task.bin'
-  // AW-04: which runs read an instruction file, by digest, and what they
-  // reached: a pre-review projection, the team's only.
+  // AW-04: which runs read an instruction file, by digest, and what they reached (team only).
   | 'definition.attribution'
   // What happened to the business's tasks, by day (MP-8-4, CS-8.9): a view
   // over the applied writes in `audit_events`, never a second record of them.
@@ -242,8 +241,9 @@ export type CommandName =
   | 'session.end'
   // The one preference store (MP-2-11a): the caller's own keys.
   | 'preference.read'
-  // The caller's own running timer, by its entry's fields alone (#636).
+  // The caller's own running timer by its entry's fields (#636); who is timing what (#3660, Q77).
   | 'time.running'
+  | 'time.team'
   | 'preference.save'
   | 'preference.dismiss_tip'
   // The inbox inside Tasks (INB-1d): the caller's own items and owed count,

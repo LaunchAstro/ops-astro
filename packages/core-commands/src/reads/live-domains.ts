@@ -12,6 +12,7 @@ import { isCommandRefusal } from '../commands/refusal.ts';
 import { serveUnaudited } from './dispatch.ts';
 import type { ReadRequest } from './requests.ts';
 import { isInternalReader } from './tasks.ts';
+import { seesTeamTimers } from './team-timers-role.ts';
 
 /** Each domain uses the read's complete authority, including gates inside serve. */
 const READS: Readonly<Record<string, ReadRequest>> = {
@@ -111,6 +112,13 @@ export async function domainAdmissions(
       // eslint-disable-next-line no-await-in-loop -- one transaction's authority reads in order.
       const channels = await clientChannels(tx, session);
       if (channels !== undefined) served.set(topic, [...channels, `person:${session.personId}`]);
+      continue;
+    }
+    if (topic === 'timing') {
+      // Who is timing what now (#3660, Q77): an owner or admin of the business alone.
+      if (isInternalReader(session.roleKey) && seesTeamTimers(session.roleKey)) {
+        served.set(topic, ['timing', `person:${session.personId}`]);
+      }
       continue;
     }
     const [kind = '', id] = topic.split(':');
