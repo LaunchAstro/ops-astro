@@ -30,6 +30,7 @@ import {
   type JsonSlot,
   type StorageLike,
 } from '../../session/storage-slot.ts';
+import { invalidMessageBody } from './chat-commands.ts';
 
 /** How the server answered a send: took it, refused it, or gave no answer. */
 export type Sent = 'taken' | 'refused' | 'unanswered';
@@ -195,9 +196,12 @@ function useOutbox(
   return [outbox, entries];
 }
 
-/** How a send's answer reads for the outbox. */
-const sentOf = (result: CallResult<unknown>): Sent =>
-  isUnavailable(result) ? 'unanswered' : isRefusal(result) ? 'refused' : 'taken';
+// A different view may have lost the first answer. The entry remembers that across mounts.
+function sentOf(entry: Entry, result: CallResult<unknown>): Sent {
+  if (isUnavailable(result)) return 'unanswered';
+  if (!isRefusal(result)) return 'taken';
+  return entry.state === 'unanswered' && !invalidMessageBody(result) ? 'unanswered' : 'refused';
+}
 
 /** The conversations before the outbox takes their sends. */
 export type Talk = Omit<TeamConversations, 'unsent' | 'onResend' | 'onDiscard'>;
@@ -222,10 +226,7 @@ function sendThrough(outbox: ChatOutbox, run: Run, entry: Entry): void {
     entry.kind === 'direct'
       ? run('chat.send_direct', { teammateId: entry.to, ...fields }, options)
       : run('chat.send_group', { conversationId: entry.to, ...fields }, options);
-  void sent.then((answer) => {
-    outbox.answered(entry.id, sentOf(answer));
-    return answer;
-  });
+  void sent.then((answer) => outbox.answered(entry.id, sentOf(entry, answer)));
 }
 
 /** The conversations with every send going through this sign-in's outbox. */

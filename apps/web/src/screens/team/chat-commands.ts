@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useCallback, useEffect, useRef } from 'react';
-import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
+import {
+  isRefusal,
+  isUnavailable,
+  type OperationsClient,
+  type WireRefusal,
+} from '../../operations/client.ts';
 import { nudgeTeamUnread } from '../../data/dock-counts.ts';
 import { describeFailure } from '../../records/submit.ts';
 import type { ChatCommand } from './commands.ts';
@@ -139,14 +144,18 @@ function useDelivery(client: OperationsClient, grantKey: string) {
   return delivery;
 }
 
-/** Access refusals can withhold a committed success; an invalid message body cannot have sent. */
+/** A refusal can hide a committed send unless it confirms the body was invalid. */
+export function invalidMessageBody(answer: WireRefusal): boolean {
+  return (
+    answer.code === 'FIELD_VALUE_INVALID' && answer.names.length === 1 && answer.names[0] === 'body'
+  );
+}
+
 function answerOf(name: ChatCommand, attempt: Attempt, answer: Awaited<ReturnType<ChatRun>>) {
   const invalidMessage =
     (name === 'chat.send_direct' || name === 'chat.send_group') &&
     isRefusal(answer) &&
-    answer.code === 'FIELD_VALUE_INVALID' &&
-    answer.names.length === 1 &&
-    answer.names[0] === 'body';
+    invalidMessageBody(answer);
   const result =
     attempt.unanswered && isRefusal(answer) && !invalidMessage
       ? { unavailable: true as const, because: describeFailure(answer) ?? '' }
