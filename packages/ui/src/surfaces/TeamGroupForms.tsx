@@ -11,9 +11,22 @@ import type { GroupAction, GroupThread, Teammate } from '../state/team.ts';
 
 type Act = (action: GroupAction) => void;
 
+function useInvitees(teammates: readonly Teammate[] | null) {
+  const [chosen, setChosen] = useState<readonly string[]>([]);
+  if (teammates !== null) {
+    const eligible = chosen.filter((id) => teammates.some((person) => person.personId === id));
+    if (eligible.length !== chosen.length) setChosen(eligible);
+  }
+  const toggle = (id: string): void => {
+    if (teammates !== null)
+      setChosen((was) => (was.includes(id) ? was.filter((c) => c !== id) : [...was, id]));
+  };
+  return { chosen, toggle };
+}
+
 /** A name and two or more teammates. */
 export function StartGroup(props: {
-  readonly teammates: readonly Teammate[];
+  readonly teammates: readonly Teammate[] | null;
   readonly onGroup: Act;
   readonly onClose: () => void;
   readonly closeOnSubmit?: boolean;
@@ -22,13 +35,11 @@ export function StartGroup(props: {
   readonly allowOpen?: boolean;
 }): ReactElement {
   const [name, setName] = useState('');
-  const [chosen, setChosen] = useState<readonly string[]>([]);
+  const { chosen, toggle } = useInvitees(props.teammates);
   const [open, setOpen] = useState(false);
   const said = name.trim();
-  const ready = said !== '' && (open || chosen.length >= 2) && props.busy !== true;
-  const toggle = (id: string): void => {
-    setChosen((was) => (was.includes(id) ? was.filter((c) => c !== id) : [...was, id]));
-  };
+  const ready =
+    said !== '' && (open || chosen.length >= 2) && props.busy !== true && props.teammates !== null;
   return (
     <form
       className="tmc__new"
@@ -64,18 +75,20 @@ function PeoplePicker({
   toggle,
   open,
 }: {
-  readonly teammates: readonly Teammate[];
+  readonly teammates: readonly Teammate[] | null;
   readonly chosen: readonly string[];
   readonly toggle: (id: string) => void;
   readonly open: boolean;
 }): ReactElement {
+  const options = teammates ?? chosen.map((personId) => ({ personId, name: 'Teammate' }));
   return (
     <fieldset className="tmc__pick">
       <legend>{open ? 'Invite people (optional)' : 'With'}</legend>
-      {teammates.map((person) => (
+      {options.map((person) => (
         <label key={person.personId} data-pick={person.personId}>
           <Checkbox
             label={person.name}
+            disabled={teammates === null}
             checked={chosen.includes(person.personId)}
             onChange={() => {
               toggle(person.personId);

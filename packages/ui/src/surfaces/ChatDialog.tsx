@@ -69,22 +69,49 @@ export function Toast(props: { readonly children: string }): ReactElement {
   );
 }
 
-export function ChatCreateDialog(props: {
-  readonly people: readonly Teammate[];
-  readonly onGroup: (action: GroupAction) => void;
-  readonly onClose: () => void;
-  readonly because: string | null;
-  readonly pending?: boolean;
-}): ReactElement {
+interface DirectoryProps {
+  readonly people: readonly Teammate[] | null;
+  readonly retry?: (() => void) | undefined;
+}
+
+// The page retry is outside the modal and cannot receive focus.
+function DirectoryNotice({ people, retry }: DirectoryProps) {
+  if (people !== null) return null;
+  return (
+    <p role="status">
+      {retry ? 'Teammate names are unavailable. ' : 'Loading teammate names…'}
+      {retry ? (
+        <button
+          type="button"
+          className="btn btn--sm"
+          aria-label="Retry teammate names"
+          onClick={retry}
+        >
+          Try again
+        </button>
+      ) : null}
+    </p>
+  );
+}
+
+export function ChatCreateDialog(
+  props: DirectoryProps & {
+    readonly onGroup: (action: GroupAction) => void;
+    readonly onClose: () => void;
+    readonly because: string | null;
+    readonly pending?: boolean;
+  },
+): ReactElement {
   return (
     <Dialog title="Create a channel" onClose={props.onClose} closeLabel={null}>
+      <DirectoryNotice {...props} />
       <StartGroup
         teammates={props.people}
         onGroup={props.onGroup}
         onClose={props.onClose}
         closeOnSubmit={false}
         submitLabel="Create"
-        busy={props.pending}
+        busy={props.pending || props.people === null}
         allowOpen
       />
       {props.because === null ? null : (
@@ -96,22 +123,28 @@ export function ChatCreateDialog(props: {
   );
 }
 
-export function ChatPeopleDialog(props: {
-  readonly group: GroupThread;
-  readonly me: string;
-  readonly people: readonly Teammate[];
-  readonly onGroup: (action: GroupAction) => void;
-  readonly onClose: () => void;
-}): ReactElement {
-  const teammates = props.people.filter((person) => person.personId !== props.me);
+export function ChatPeopleDialog(
+  props: DirectoryProps & {
+    readonly group: GroupThread;
+    readonly me: string;
+    readonly onGroup: (action: GroupAction) => void;
+    readonly onClose: () => void;
+  },
+): ReactElement {
+  const teammates = props.people?.filter((person) => person.personId !== props.me) ?? null;
   return (
     <Dialog title={`People in #${props.group.name}`} onClose={props.onClose}>
-      <GroupMembers
-        group={props.group}
-        others={teammates.filter((person) => props.group.members.includes(person.personId))}
-        teammates={teammates}
-        onGroup={props.onGroup}
-      />
+      <DirectoryNotice {...props} />
+      <div hidden={teammates === null}>
+        <GroupMembers
+          group={props.group}
+          others={
+            teammates?.filter((person) => props.group.members.includes(person.personId)) ?? []
+          }
+          teammates={teammates}
+          onGroup={props.onGroup}
+        />
+      </div>
     </Dialog>
   );
 }

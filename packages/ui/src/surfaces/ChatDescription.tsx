@@ -5,12 +5,14 @@ import { Dialog } from './ChatDialog.tsx';
 
 export function ChatDescription(props: {
   readonly about: string;
+  readonly onChange?: (about: string) => void;
   readonly pending: boolean;
   readonly because: string | null;
   readonly onSave: (about: string) => void;
   readonly onClose: () => void;
 }): ReactElement {
-  const [about, setAbout] = useState(props.about);
+  const [local, setLocal] = useState(props.about);
+  const about = props.onChange ? props.about : local;
   return (
     <Dialog title="Edit description" onClose={props.onClose} closeLabel={null}>
       <form
@@ -28,7 +30,7 @@ export function ChatDescription(props: {
             maxLength={2000}
             rows={4}
             disabled={props.pending}
-            onChange={(event) => setAbout(event.target.value)}
+            onChange={(event) => (props.onChange ?? setLocal)(event.target.value)}
           />
         </label>
         {props.because === null ? null : (

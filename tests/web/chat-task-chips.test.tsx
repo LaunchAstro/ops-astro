@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+import { act } from 'react';
 import { expect, it, vi } from 'vitest';
 import { ChatMessages, type TeamMessage } from '../../packages/ui/src/index.ts';
 import { useChatTasks } from '../../apps/web/src/screens/team/chat-tasks.ts';
@@ -7,7 +8,7 @@ import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount } from '../surfaces/mount.tsx';
 import { task } from './task-page-stub.tsx';
 
-function chips() {
+function chips(delay?: Promise<Response>) {
   const reads: unknown[] = [];
   const client = new OperationsClient({
     origin: '',
@@ -18,6 +19,8 @@ function chips() {
       const key =
         typeof body === 'object' && body !== null && 'recordId' in body ? body.recordId : null;
       reads.push(key);
+      if (key === 'T-50' && delay) return delay;
+      if (key === 'T-503') return Promise.resolve(new Response(null, { status: 503 }));
       return Promise.resolve(
         new Response(
           JSON.stringify(
@@ -41,12 +44,14 @@ const said: TeamMessage = {
 };
 function Probe({
   client,
+  grantKey = 'alpha:me',
   messages,
 }: {
   readonly client: OperationsClient;
+  readonly grantKey?: string;
   readonly messages: readonly TeamMessage[];
 }) {
-  const tasks = useChatTasks(client, 'alpha:me', messages);
+  const tasks = useChatTasks(client, grantKey, messages);
   return (
     <ChatMessages
       conversationId="conversation"
@@ -77,4 +82,46 @@ it('task keys are read once per tab and a refused key stays plain text', async (
   const again = await mount(view);
   await vi.waitFor(() => expect(again.all('.tchip')).toHaveLength(2));
   expect(reads).toHaveLength(2);
+});
+
+it('keeps resolved chips during another read and caches outages and refusals until reload', async () => {
+  let finish: ((response: Response) => void) | undefined;
+  const delay = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const { client, reads } = chips(delay);
+  const first = { ...said, body: '#T-48 #T-503 #T-404' };
+  const m = await mount(<Probe client={client} messages={[first]} />);
+  await vi.waitFor(() => expect(m.all('.tchip')).toHaveLength(1));
+  await m.render(
+    <Probe client={client} messages={[first, { ...said, id: 'later', body: '#T-50' }]} />,
+  );
+  expect(m.all('.tchip')).toHaveLength(1);
+  expect(m.text()).toContain('#T-503');
+  expect(m.text()).toContain('#T-404');
+  await act(() =>
+    finish?.(Response.json({ ok: true, task: task({ key: 'T-50', title: 'Later' }) })),
+  );
+  await vi.waitFor(() => expect(m.all('.tchip')).toHaveLength(2));
+  await m.render(<Probe client={client} messages={[first]} />);
+  expect(reads.toSorted()).toEqual(['T-404', 'T-48', 'T-50', 'T-503']);
+});
+
+it('isolates resolved chips by client and grant even when the message key is unchanged', async () => {
+  const first = chips();
+  const messages = [{ ...said, body: '#T-48' }];
+  const m = await mount(<Probe client={first.client} messages={messages} />);
+  await vi.waitFor(() => expect(m.all('.tchip')).toHaveLength(1));
+  const denied = { refused: true, code: 'NOT_FOUND', names: [], fixes: [] } as const;
+  const grant = vi.spyOn(first.client, 'read').mockResolvedValue(denied);
+  await m.render(<Probe client={first.client} grantKey="alpha:other" messages={messages} />);
+  expect(m.all('.tchip')).toHaveLength(0);
+  expect(grant).toHaveBeenCalledTimes(1);
+  await m.render(<Probe client={first.client} messages={messages} />);
+  expect(m.all('.tchip')).toHaveLength(1);
+  const next = chips();
+  vi.spyOn(next.client, 'read').mockResolvedValue(denied);
+  await m.render(<Probe client={next.client} messages={messages} />);
+  expect(m.all('.tchip')).toHaveLength(0);
+  expect(m.text()).toContain('#T-48');
 });

@@ -1,16 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The Team panel (MP-7-10) on its route: the kit's one TeamPanel, fed by
-// `team.list` and saving the person's own availability (CS-7.27) through
-// `account/availability`. The strip is `team.list`, staff only, and a client
-// is answered NOT_FOUND by the server, so this screen never decides who is
-// staff. It draws nothing of its own but a refused save or send.
-//
-// The conversations (C71-D direct, C71-G group) are the chat reads and
-// commands, live on the tab's one stream (`team/chat.ts`); a reader refused
-// them gets a strip whose faces open nothing. Keep the reader's Away form
-// mounted while the panel waits to open the first unread conversation (R36).
-// A teammate's name stays plain until there is a view of their work.
+// The panel keeps the reader's Away form mounted while Team waits for the first unread
+// conversation. Chat and the panel share the directory, including refresh after a save.
 
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import {
@@ -19,11 +10,11 @@ import {
   type AvailabilityChange,
   type Teammate,
 } from '@launchastro/ui';
-import type { TeamListResult, TeamMemberView } from '../../../../packages/core-wire/src/index.ts';
+import type { TeamMemberView } from '../../../../packages/core-wire/src/index.ts';
 import { isRefusal, isUnavailable, type OperationsClient } from '../operations/client.ts';
-import { useRead } from '../data/use-read.ts';
+import { TeamOutage } from './team/chat-absence.tsx';
+import { DirectoryView, useChatDirectory } from './team/chat-directory.tsx';
 import type { StorageLike } from '../session/storage-slot.ts';
-import { RecordState } from '../views/record-state.tsx';
 import { describeRefusal } from '../records/submit.ts';
 import { availabilitySaver } from './team/availability-saves.ts';
 import { talkFor } from './team/asked.ts';
@@ -94,12 +85,8 @@ export function TeamScreen(props: {
   const { client } = props;
   const { refresh } = useStaffProfiles();
   useEffect(refresh, [refresh]);
-  const { state, reload } = useRead<TeamListResult>({
-    grantKey: props.grantKey,
-    run: () => client.read<TeamListResult>('team.list', {}),
-    isEmpty: (value) => value.people.length === 0,
-    deps: [],
-  });
+  const team = useChatDirectory(props);
+  const { state, reload } = team;
   const [because, setBecause] = useNotice(client, props.grantKey);
   const chat = useChat(client, props.grantKey, setBecause);
   const outboxed = useOutboxed(client, props.grantKey, props.storage ?? null, chat.run);
@@ -107,18 +94,19 @@ export function TeamScreen(props: {
 
   return (
     <div className="stack">
-      <RecordState state={state} subject="team" onRetry={reload}>
+      <DirectoryView team={team}>
         {(value) => (
           <TeamPanel
             key={props.grantKey}
-            people={value.people.map(teammate)}
+            people={value.people?.map((member) => teammate(member)) ?? null}
             me={value.you}
             onSetAvailability={onSetAvailability}
             work={null}
             conversations={outboxed(talkFor(chat, value.you, props.address))}
           />
         )}
-      </RecordState>
+      </DirectoryView>
+      {state.outcome === 'ready' ? <TeamOutage chat={chat} /> : null}
       {because === null ? null : (
         <p className="field__error" role="alert">
           {because}

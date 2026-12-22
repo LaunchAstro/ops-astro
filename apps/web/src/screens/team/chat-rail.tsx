@@ -6,7 +6,7 @@ import type {
   TeamListResult,
 } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-import { RETIRED, useRead } from '../../data/use-read.ts';
+import { useChatDirectory } from './chat-directory.tsx';
 import { useChatList } from './chat-list.tsx';
 import { pathTo } from '../../routes.ts';
 
@@ -24,20 +24,23 @@ export function ChatRail(props: {
       : { ok: true, conversations: listed };
   // Only a direct conversation needs the team's names: no list, or only channels, asks none.
   const named = value?.conversations.some(isDirect) ?? false;
-  const team = useRead<TeamListResult>({
-    grantKey: props.grantKey,
-    deps: [props.client, named],
-    run: () =>
-      named ? props.client.read<TeamListResult>('team.list', {}) : Promise.resolve(RETIRED),
-  });
+  const team = useChatDirectory(props, named);
   const members =
     team.state.outcome === 'ready' || team.state.outcome === 'empty'
       ? team.state.value
       : team.state.outcome === 'loading'
         ? team.state.previous
         : null;
-  if (value === null || (named && members === null)) return null;
-  return <RailRows value={value} members={members} here={props.here} navigate={props.navigate} />;
+  if (value === null || (named && team.state.outcome === 'denied')) return null;
+  return (
+    <RailRows
+      retry={named && team.state.outcome === 'unavailable' ? team.reload : null}
+      value={value}
+      members={members}
+      here={props.here}
+      navigate={props.navigate}
+    />
+  );
 }
 
 /** A direct conversation the reader is still in: its row is named from the team. */
@@ -73,17 +76,33 @@ function RailRow({
   );
 }
 
-function RailRows({
-  value,
-  members,
-  here,
-  navigate,
-}: {
+function DirectHeading({ retry }: { readonly retry: (() => void) | null }) {
+  return (
+    <>
+      <h3>Direct messages</h3>
+      {retry ? (
+        <button
+          className="btn btn--sm"
+          type="button"
+          onClick={retry}
+          aria-label="Retry teammate names"
+        >
+          Retry teammate names
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+interface Rows {
+  readonly retry: (() => void) | null;
   readonly value: ChatConversationsResult;
   readonly members: TeamListResult | null;
   readonly here: string;
   readonly navigate: (path: string) => void;
-}) {
+}
+
+function RailRows({ retry, value, members, here, navigate }: Rows) {
   const selected = new URL(here, 'https://ops.example').searchParams.get('conversation');
   const team = new Map((members?.people ?? []).map((one) => [one.personId, one]));
   const recent = value.conversations
@@ -96,7 +115,7 @@ function RailRows({
       <RailHeading navigate={navigate} />
       {(['group', 'direct'] as const).map((kind) => (
         <div key={kind}>
-          {kind === 'direct' ? <h3>Direct messages</h3> : null}
+          {kind === 'direct' ? <DirectHeading retry={retry} /> : null}
           {recent
             .filter((one) => (kind === 'group' ? one.kind !== 'direct' : one.kind === 'direct'))
             .map((one) => {

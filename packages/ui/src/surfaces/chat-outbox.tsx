@@ -103,9 +103,10 @@ interface Sent {
 export function useBox(
   waiting: Waiting,
   onSend: (body: string, bindings: readonly ChatBinding[]) => void,
+  draft?: { readonly body: string; readonly held: Unsent | null },
 ) {
-  const [text, setText] = useState('');
-  const [held, setHeld] = useState<Unsent | null>(null);
+  const [text, setText] = useState(draft?.body ?? '');
+  const [held, setHeld] = useState<Unsent | null>(draft?.held ?? null);
   const [sent, setSent] = useState<Sent | null>(null);
   const { unsent, onResend, onDiscard } = waiting;
   // The held entry as the outbox has it now: its state moves on after a Resend.

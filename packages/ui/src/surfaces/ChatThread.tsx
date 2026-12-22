@@ -2,10 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChatMessages, type ChatTask } from './ChatMessages.tsx';
 import { ChatComposer, type ChatComposerProps } from './ChatComposer.tsx';
+import type { ReplyDrafts } from './chat-editor.ts';
 import type { ReactToMessage } from './ChatReactions.tsx';
 import type { TeamMessage } from '../state/team.ts';
 
 export interface ChatThreadProps extends ChatComposerProps {
+  readonly replyDrafts?: ReplyDrafts;
   readonly threadId?: string | null;
   readonly onThread?: (id: string | null) => void;
   readonly conversationId: string;
@@ -78,6 +80,7 @@ function ThreadComposer({
         <ChatComposer
           {...props}
           key={rootId}
+          reply={props.replyDrafts && { rootId, drafts: props.replyDrafts }}
           name="thread"
           waiting={{
             ...props.waiting,
