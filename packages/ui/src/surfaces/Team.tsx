@@ -30,6 +30,8 @@ export interface TeamConversations extends Waiting {
   readonly threads: readonly DirectThread[];
   /** A listed direct with no readable history cannot be treated as a new conversation. */
   readonly hasDirect?: (person: string) => boolean;
+  /** The list confirms departure while the archive is pending or temporarily unavailable. */
+  readonly awaitingArchive?: (id: string) => boolean;
   /** Move the reader's own read marker on the conversation with this teammate. */
   readonly onMarkRead: (withPerson: string, upTo: string) => void;
   /** Send a direct message: a comment with a two-person audience, through MP-4-5's comment command. */
@@ -135,6 +137,8 @@ function OpenConversation(props: OpenProps): ReactElement {
       />
     );
   }
+  if (group === undefined && selected?.kind === 'group' && talk.awaitingArchive?.(selected.id))
+    return <Empty look="inline" title="You left this group." />;
   if (group === undefined) return <Empty look="inline" title="Nobody selected." />;
   return (
     <>

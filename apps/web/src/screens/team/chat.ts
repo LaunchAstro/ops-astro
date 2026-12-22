@@ -202,6 +202,12 @@ export function talkOf(chat: ChatModel, me: string): Talk | null {
     groups,
     follow: chat.follow,
     hasDirect: (person) => directWith(person) !== undefined,
+    awaitingArchive: (id) => {
+      const held = chat.held[id];
+      if (held !== undefined && held !== 'unavailable') return false;
+      const view = list.find((one) => one.conversationId === id);
+      return view?.kind === 'group' && view.joinedAt === null && departed(view);
+    },
     chatHref: ({ to, parentId }) => {
       const group = groups.find((one) => one.id === to);
       const thread = group ?? threads.find((one) => one.with === to);
