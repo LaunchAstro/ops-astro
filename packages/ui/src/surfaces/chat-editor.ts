@@ -183,37 +183,55 @@ function choicesFor(
 }
 
 export type Words = ReturnType<typeof useChatWords>;
-function useChoices(
-  props: ChatComposerProps,
-  text: string,
-  caret: number,
-  dismissed: string | null,
-) {
-  const match = /(?:^|\s)([@#])([^@#\n]{0,40})$/u.exec(text.slice(0, caret));
+function useChoices(props: ChatComposerProps, prefix: string, dismissed: boolean) {
+  const match = /(?:^|\s)([@#])([^@#\n]{0,40})$/u.exec(prefix);
   const query = match?.[2] ?? '';
-  const kind = dismissed === text ? null : match?.[1];
+  const kind = dismissed ? null : match?.[1];
   const tasks = useTaskSuggestions(kind === '#' ? query : null, props.searchTasks);
   const choices = choicesFor(kind, query, props.people, tasks);
-  return { choices, query, kind };
+
+  const token = match?.[0];
+  const at = (index: number) => {
+    const choice = choices[index];
+    return choice ? { token, index, personId: choice.person?.personId } : null;
+  };
+  const [cursor, setCursor] = useState(() => at(0));
+  const previous = cursor?.token === token ? cursor : null;
+  const retained =
+    previous?.personId === undefined
+      ? -1
+      : choices.findIndex((choice) => choice.key === previous.personId);
+  // If the person left, keep their row or the last remaining row.
+  const active = retained >= 0 ? retained : Math.min(previous?.index ?? 0, choices.length - 1);
+  const next = at(active);
+  if (
+    cursor?.token !== next?.token ||
+    cursor?.index !== next?.index ||
+    cursor?.personId !== next?.personId
+  )
+    setCursor(next);
+  const move = (step: number) => {
+    const target = at(active + step);
+    if (target) setCursor(target);
+  };
+  return { choices, query, kind, active, move, open: kind === '@' || kind === '#' };
 }
 
 export function useChatPicker(props: ChatComposerProps, words: Words) {
   const [caret, setCaret] = useState(0);
-  const [active, setActive] = useState(0);
   const [dismissed, dismiss] = useState<string | null>(null);
   const id = useId();
   const text = words.box.text;
-  const { choices, query, kind } = useChoices(props, text, caret, dismissed);
+  const picker = useChoices(props, text.slice(0, caret), dismissed === text);
   const change = (next: string, at: number): void => {
     words.change(next, at);
     setCaret(at);
-    setActive(0);
     dismiss(null);
   };
   const choose = (index: number): void => {
-    const choice = choices[index];
+    const choice = picker.choices[index];
     if (choice === undefined) return;
-    const start = caret - query.length - 1;
+    const start = caret - picker.query.length - 1;
     const prefix = text.slice(0, start) + choice.token + ' ';
     const next = prefix + text.slice(caret);
     change(next, prefix.length);
@@ -233,19 +251,7 @@ export function useChatPicker(props: ChatComposerProps, words: Words) {
     change(text.slice(0, from) + inserted + text.slice(to), at);
     words.focus(at);
   };
-  return {
-    id,
-    choices,
-    kind,
-    active,
-    setActive,
-    choose,
-    change,
-    insert,
-    setCaret,
-    dismiss,
-    open: kind === '@' || kind === '#',
-  };
+  return { ...picker, id, choose, change, insert, setCaret, dismiss };
 }
 
 export type Picker = ReturnType<typeof useChatPicker>;
@@ -257,17 +263,14 @@ export function onChatKey(
   if (event.nativeEvent.isComposing) return;
   if (picker.open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
     event.preventDefault();
-    picker.setActive((was) =>
-      Math.max(0, Math.min(picker.choices.length - 1, was + (event.key === 'ArrowDown' ? 1 : -1))),
-    );
+    picker.move(event.key === 'ArrowDown' ? 1 : -1);
   } else if (picker.open && event.key === 'Escape') {
     event.preventDefault();
     event.stopPropagation();
     picker.dismiss(words.box.text);
   } else if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
-    if (picker.open && picker.choices.length > 0)
-      picker.choose(Math.min(picker.active, picker.choices.length - 1));
+    if (picker.open && picker.active >= 0) picker.choose(picker.active);
     else {
       words.send();
       picker.setCaret(0);
