@@ -35,6 +35,7 @@ import { BOARD } from '../../data/board-live.ts';
 import { hubOf } from '../../data/live.ts';
 import { commandOf } from './commands.ts';
 import { useChatCommands, type ChatRun } from './chat-commands.ts';
+import { useChatNotice, type BeginNotice } from './chat-notice.ts';
 import type { Talk } from './outbox.ts';
 import { useChatList } from './chat-list.tsx';
 import { ChatMessages, type Listed, type Held } from './chat-messages.ts';
@@ -48,6 +49,8 @@ export interface ChatModel {
   /** The first list and each of its conversations' messages have answered; unavailable is not. */
   readonly settled: boolean;
   readonly run: ChatRun;
+  readonly because: string | null;
+  readonly begin: BeginNotice;
   /** Reads one conversation's messages again: a reaction changes them, never the list. */
   readonly reread: ChatMessages['reread'];
 }
@@ -103,11 +106,10 @@ function useChatReads(client: OperationsClient, grantKey: string, me?: string) {
   return { messages, held, list, reload: refresh, retryList };
 }
 
-/** The reader's conversations as the panel's host holds them; `say` hears a failed command's words. */
+/** The reader's conversations as the panel's host holds them. */
 export function useChat(
   client: OperationsClient,
   grantKey: string,
-  say: (because: string | null) => void,
   requested: string | null = null,
   me?: string,
 ): ChatModel {
@@ -127,8 +129,14 @@ export function useChat(
     settledRef.current = true;
   }
 
-  const run = useChatCommands(client, grantKey, reload, say, (id) =>
-    Array.isArray(list) ? list.find((view) => view.conversationId === id)?.joinedAt : undefined,
+  const conversations = list === null || list === 'none' ? [] : list;
+  const [because, begin] = useChatNotice(client, grantKey, conversations);
+  const run = useChatCommands(
+    client,
+    grantKey,
+    reload,
+    begin,
+    (id) => conversations.find((view) => view.conversationId === id)?.joinedAt,
   );
 
   return {
@@ -138,6 +146,8 @@ export function useChat(
     settled: settledRef.current,
     run,
     reread: messages.reread,
+    because,
+    begin,
     follow,
   };
 }
@@ -179,7 +189,7 @@ function histories(list: ChatConversationsResult['conversations'], heldById: Hel
 }
 
 /** Draw only the histories held for this membership. The server decides who can manage a group. */
-export function talkOf(chat: ChatModel, me: string): Talk | null {
+export function talkOf(chat: Omit<ChatModel, 'because' | 'begin'>, me: string): Talk | null {
   const { list } = chat;
   if (list === null || list === 'none') return null;
   const { threads, groups } = histories(list, chat.held, me);

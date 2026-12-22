@@ -44,13 +44,12 @@ function useSearchTasks(client: OperationsClient) {
 }
 
 function useChatScreen(props: ChatScreenProps, members: ChatMembers) {
-  const [because, say] = useState<string | null>(null);
   const address = new URL(props.address, 'https://ops.example');
   const requested =
     address.searchParams.get('browse') === 'channels'
       ? null
       : address.searchParams.get('conversation');
-  const chat = useChat(props.client, props.grantKey, say, requested, members.you);
+  const chat = useChat(props.client, props.grantKey, requested, members.you);
   const outbox = useChatOutbox(props.client, props.grantKey, props.storage, chat.run);
   const creating = address.searchParams.get('create') === 'channel';
   const [showPeople, setShowPeople] = useState<string | null>(null);
@@ -65,7 +64,7 @@ function useChatScreen(props: ChatScreenProps, members: ChatMembers) {
   const searchTasks = useSearchTasks(props.client);
   const close = (): void => props.navigate(pathTo('agency:chat'));
   return {
-    because,
+    because: chat.because,
     chat,
     outbox,
     address,

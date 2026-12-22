@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { act, useState } from 'react';
+import { act } from 'react';
 import { expect, it } from 'vitest';
 import type { TeamConversations } from '../../packages/ui/src/index.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
@@ -12,6 +12,7 @@ import { createChatWorld } from '../api/c71-d-world.ts';
 import { grantTo, type Member } from '../commands/fixture.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { asBrowser } from '../support/sign-in.ts';
+import { useChatNotice } from '../../apps/web/src/screens/team/chat-notice.ts';
 import { mount } from './mount.tsx';
 
 const ignore = () => {};
@@ -45,8 +46,8 @@ it.skipIf(databaseUrlFromEnvironment() === undefined)(
     });
     let talk: TeamConversations | null = null;
     function Host() {
-      const [, say] = useState<string | null>(null);
-      const run = useChatCommands(client, 'alpha:mia:0', undefined, say);
+      const [, begin] = useChatNotice(client, 'alpha:mia:0');
+      const run = useChatCommands(client, 'alpha:mia:0', undefined, begin);
       const outboxed = useOutboxed(client, 'alpha:mia:0', null, run);
       talk = outboxed({
         threads: [],
