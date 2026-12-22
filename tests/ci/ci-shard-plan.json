@@ -348,6 +348,8 @@
       "licences:cases": 1.6,
       "lint": 0.9,
       "lint:ratchet": 0.4,
+      "map:cases": 1.0,
+      "map:check": 0.9,
       "local:cases": 18.9,
       "merge:policy": 0.0,
       "migrations:cases": 0.5,

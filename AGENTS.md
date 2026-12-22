@@ -1,5 +1,8 @@
 # Agent instructions
 
+Read [MAP.md](MAP.md) first: what each part of this repository is, how the
+parts connect, which parts work, and where new code goes.
+
 ## Direction
 
 This portable organisational system holds records, knowledge, tasks and
