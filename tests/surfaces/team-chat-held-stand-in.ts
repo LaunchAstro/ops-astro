@@ -65,6 +65,8 @@ export function heldServer(businessKey = 'alpha') {
   const settings = {
     holdCommands: false,
     holdLists: false,
+    // A lost request leaves the room unread. A lost answer can follow a committed marker.
+    commitReceipt: 'onRequest' as 'onRequest' | 'onAnswer',
     reply: 'answer' as 'answer' | 'lose' | 'refuse',
   };
   let stream: ReadableStreamDefaultController<Uint8Array> | null = null;
@@ -76,13 +78,17 @@ export function heldServer(businessKey = 'alpha') {
   const command = async (at: string, body: Record<string, unknown>): Promise<Response> => {
     sent.push({ at, body });
     const reply = settings.reply;
-    if (at === '/chat/mark_read') {
+    const commitReceipt = settings.commitReceipt;
+    const markRead = () => {
+      if (at !== '/chat/mark_read') return;
       const chat = chats[String(body['conversationId'])];
       if (chat !== undefined) chat.view = { ...chat.view, lastRead: body['upTo'], unread: 0 };
-    }
+    };
+    if (commitReceipt === 'onRequest' && reply !== 'refuse') markRead();
     if (settings.holdCommands) await waitTurn();
     if (reply === 'lose') throw new TypeError('the answer was lost');
     if (reply === 'refuse') return json(REFUSED, 404);
+    if (commitReceipt === 'onAnswer') markRead();
     return json({ recordId: GROUP, revision: 1, detail: { conversationId: GROUP } });
   };
   const fetch = (async (url: string | URL, init?: RequestInit) => {

@@ -58,9 +58,9 @@ it('Team reports a refused rename even after marking a different conversation re
 });
 
 it('Team shows the refusal while the receipt waits and after the badge clears', async () => {
-  const screen = await rename();
-  const { api, m } = screen;
-  await readDirect(screen, 'answer');
+  const { api, m } = await rename();
+  api.settings.commitReceipt = 'onAnswer';
+  await readDirect({ api, m }, 'answer');
   await releaseAnswer(api);
   expect(notice(m)).toContain(refusal);
   expect(badge(m)?.textContent).toBe('1');
@@ -82,9 +82,9 @@ it('starting a later read leaves an existing rename refusal visible', async () =
 });
 
 it.each(['receipt', 'rename'])('both failures stay visible when %s fails first', async (first) => {
-  const screen = await rename();
-  const { api, m } = screen;
-  await readDirect(screen, 'lose');
+  const { api, m } = await rename();
+  api.settings.commitReceipt = 'onAnswer';
+  await readDirect({ api, m }, 'lose');
   await act(() => api.letGo(first === 'receipt' ? 1 : 0));
   await until(() => notice(m).includes(first === 'receipt' ? lost : refusal));
   await releaseAnswer(api);
@@ -107,9 +107,9 @@ it('a late rename refusal cannot replace feedback from a newer removal', async (
 });
 
 it('retrying a lost receipt clears only its own error and reuses its operation ID', async () => {
-  const screen = await rename();
-  const { api, m } = screen;
-  await readDirect(screen, 'lose');
+  const { api, m } = await rename();
+  api.settings.commitReceipt = 'onAnswer';
+  await readDirect({ api, m }, 'lose');
   await releaseAnswer(api);
   await releaseAnswer(api);
   expect(notice(m)).toContain(lost);
@@ -126,6 +126,25 @@ it('retrying a lost receipt clears only its own error and reuses its operation I
   await releaseAnswer(api);
   await until(() => badge(m) === null);
   expect(notice(m)).toContain(refusal);
+});
+
+it('a refreshed marker prevents a duplicate receipt after the answer is lost', async () => {
+  const { api, m } = await rename();
+  const reads = vi.spyOn(api.client, 'read');
+  await readDirect({ api, m }, 'lose');
+  await until(() => badge(m) === null);
+  expect(api.heldCount()).toBe(2);
+  expect(reads).toHaveBeenCalledWith('chat.messages', { conversationId: DIRECT });
+  expect(reads.mock.calls.some(([name]) => name === 'chat.conversations')).toBe(false);
+  await releaseAnswer(api);
+  await releaseAnswer(api);
+  expect(notice(m)).toContain(refusal);
+  expect(notice(m)).toContain(lost);
+  await m.click('.tmc__conv .tmc__scroll');
+  await settle();
+  expect(commands(api, '/chat/mark_read')).toHaveLength(1);
+  expect(api.heldCount()).toBe(0);
+  expect(badge(m)).toBeNull();
 });
 
 it.each(['grant', 'client'])(
