@@ -3,7 +3,7 @@
 // The panel keeps the reader's Away form mounted while Team waits for the first unread
 // conversation. Chat and the panel share the directory, including refresh after a save.
 
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import {
   TeamPanel,
   useStaffProfiles,
@@ -18,6 +18,7 @@ import type { StorageLike } from '../session/storage-slot.ts';
 import { describeRefusal } from '../records/submit.ts';
 import { availabilitySaver } from './team/availability-saves.ts';
 import { talkFor } from './team/asked.ts';
+import type { BeginNotice } from './team/chat-notice.ts';
 import { useChat } from './team/chat.ts';
 import { useOutboxed } from './team/outbox.ts';
 
@@ -38,40 +39,18 @@ function teammate(member: TeamMemberView): Teammate {
 function useSetAvailability(
   client: OperationsClient,
   grantKey: string,
-  say: (because: string | null) => void,
+  begin: BeginNotice,
   reload: () => void,
 ): (change: AvailabilityChange) => void {
   const [save] = useState(availabilitySaver);
   return (change) => {
-    say(null);
+    const say = begin('action');
     save(client, grantKey, change, (result) => {
       if (isRefusal(result)) say(describeRefusal(result));
       else if (isUnavailable(result)) say(result.because);
       else reload();
     });
   };
-}
-
-/** Refusals belong to the reader and transport that asked, including the first switched render. */
-function useNotice(client: OperationsClient, grantKey: string) {
-  const [notice, setNotice] = useState<{
-    readonly owner: string;
-    readonly client: OperationsClient;
-    readonly because: string | null;
-  }>({ owner: grantKey, client, because: null });
-  if (notice.owner !== grantKey || notice.client !== client) {
-    setNotice({ owner: grantKey, client, because: null });
-  }
-  const setBecause = useCallback(
-    (because: string | null) => {
-      setNotice((was) =>
-        was.owner === grantKey && was.client === client ? { ...was, because } : was,
-      );
-    },
-    [client, grantKey],
-  );
-  const because = notice.owner === grantKey && notice.client === client ? notice.because : null;
-  return [because, setBecause] as const;
 }
 
 export function TeamScreen(props: {
@@ -87,11 +66,11 @@ export function TeamScreen(props: {
   useEffect(refresh, [refresh]);
   const team = useChatDirectory(props);
   const { state, reload } = team;
-  const [because, setBecause] = useNotice(client, props.grantKey);
   const me = state.outcome === 'ready' ? state.value.you : undefined;
-  const chat = useChat(client, props.grantKey, setBecause, null, me);
+  const chat = useChat(client, props.grantKey, null, me);
+  const { because, begin } = chat;
   const outboxed = useOutboxed(client, props.grantKey, props.storage ?? null, chat.run);
-  const onSetAvailability = useSetAvailability(client, props.grantKey, setBecause, reload);
+  const onSetAvailability = useSetAvailability(client, props.grantKey, begin, reload);
 
   return (
     <div className="stack">

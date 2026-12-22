@@ -57,26 +57,42 @@ export function AddReaction(props: {
   );
 }
 
-export function ReactionCounts(props: {
-  readonly message: TeamMessage;
-  readonly onReact?: ReactToMessage | undefined;
-  readonly pending: boolean;
-}) {
+type ReactionMode =
+  | { readonly readOnly: true }
+  | {
+      readonly readOnly?: false;
+      readonly onReact?: ReactToMessage | undefined;
+      readonly pending: boolean;
+    };
+
+export function ReactionCounts(props: { readonly message: TeamMessage } & ReactionMode) {
   return (
     <div className="chat-reactions" aria-label="Reactions">
-      {(props.message.reactions ?? []).map((reaction) => (
-        <button
-          key={reaction.emoji}
-          type="button"
-          className="chip"
-          aria-pressed={reaction.mine}
-          disabled={props.pending || props.onReact === undefined}
-          aria-label={`${CHOICES.find(([emoji]) => emoji === reaction.emoji)?.[1] ?? reaction.emoji}: ${reaction.count}`}
-          onClick={() => props.onReact?.(props.message.id, reaction.emoji, !reaction.mine)}
-        >
-          {reaction.emoji} {reaction.count}
-        </button>
-      ))}
+      {(props.message.reactions ?? []).map(({ emoji, count, mine }) => {
+        const name = CHOICES.find(([symbol]) => symbol === emoji)?.[1] ?? emoji;
+        const label = `${name}: ${count}`;
+        const text = `${emoji} ${count}`;
+        if (props.readOnly) {
+          return (
+            <span key={emoji} className="chip" role="img" aria-label={label}>
+              {text}
+            </span>
+          );
+        }
+        return (
+          <button
+            key={emoji}
+            type="button"
+            className="chip"
+            aria-pressed={mine}
+            disabled={props.pending || props.onReact === undefined}
+            aria-label={label}
+            onClick={() => props.onReact?.(props.message.id, emoji, !mine)}
+          >
+            {text}
+          </button>
+        );
+      })}
     </div>
   );
 }
