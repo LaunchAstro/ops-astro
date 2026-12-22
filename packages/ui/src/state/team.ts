@@ -77,6 +77,8 @@ export interface DirectThread extends Readable {
  * reads nothing after it. The panel draws what it is given and nothing more.
  */
 export interface GroupThread extends Readable {
+  /** Older group-only callers omit the kind. */
+  readonly kind?: 'group' | 'channel';
   readonly id: string;
   readonly name: string;
   /** Every member's person id, the reader included. Staff only: never a client or an agent. */

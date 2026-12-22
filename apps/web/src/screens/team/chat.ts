@@ -170,9 +170,9 @@ function histories(list: ChatConversationsResult['conversations'], heldById: Hel
     const other = view.members.find((id) => id !== me);
     if (view.kind === 'direct' && other !== undefined) threads.push({ with: other, ...history });
     else if (view.kind !== 'direct') {
-      const { conversationId: id, members } = view;
+      const { conversationId: id, kind, members } = view;
       const name = view.name ?? 'A group you left';
-      groups.push({ id, name, members, canManage: view.canManage, left, ...history });
+      groups.push({ id, kind, name, members, canManage: view.canManage, left, ...history });
     }
   }
   return { threads, groups };

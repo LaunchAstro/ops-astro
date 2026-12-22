@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Staff groups and open channels share conversation records and membership windows.
-// Every write uses the command envelope's audit transaction, without names or messages.
-// Sends, joins and member changes serialise on the conversation lock. Creation and
-// channel rename also lock the normalised name, then recheck authority before writing.
-// Creators and chat:manage holders may edit metadata; only members read messages.
+// Staff groups and channels share membership windows. Only members read messages.
+// Audits omit names and messages. Sends, joins and member changes take the conversation
+// lock. Channel creation and rename lock the normalised name and recheck authority.
 
 import {
   allStaff,
@@ -29,16 +27,14 @@ import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { conversationTypesFor, standsNow, writeMessage } from './chat.ts';
 import { commentBodyOf, mentionsOf } from './tasks-comment.ts';
 
-/** More people than a team conversation is for; past it, the list is refused. */
 const MEMBER_LIMIT = 100;
-
 const NAME_FIXES: readonly string[] = [
   `Send name as text of 1 to ${String(GROUP_NAME_LIMIT)} characters, with no control character.`,
 ];
 const CHANNEL_NAME_FIXES = ['Use 1 to 80 letters, digits or hyphens for a channel name.'];
-const MEMBERS_FIXES: readonly string[] = [
-  'Send members as a list of two or more teammates’ person ids, each once, yourself not among them.',
-];
+const CHANNEL_INVITES = `Channel invitations are optional. Invite up to ${String(MEMBER_LIMIT)} teammates.`;
+const GROUP_INVITES = `Invite 2 to ${String(MEMBER_LIMIT)} teammates to a private group.`;
+const MEMBER_IDS = 'List each teammate’s person ID once and leave yourself out.';
 const CHANGE_FIXES: readonly string[] = [
   'Send add, remove or both as lists of person ids: add people not in it, remove people in it, yourself in neither.',
   'To leave a conversation yourself, send chat.leave.',
@@ -48,7 +44,6 @@ function invalid(field: string, fixes: readonly string[]): HandlerOutcome {
   return refused(refuseCommand('FIELD_VALUE_INVALID', [field], fixes));
 }
 
-/** A list of distinct person ids, lower-cased; undefined for anything else. */
 function peopleOf(value: unknown): readonly string[] | undefined {
   if (!Array.isArray(value) || value.length > MEMBER_LIMIT) return undefined;
   if (!value.every((one) => typeof one === 'string')) return undefined;
@@ -138,7 +133,7 @@ export async function startGroupConversation(
     (open !== true && teammates.length < 2) ||
     teammates.includes(session.personId)
   ) {
-    return invalid('members', MEMBERS_FIXES);
+    return invalid('members', [open === true ? CHANNEL_INVITES : GROUP_INVITES, MEMBER_IDS]);
   }
   const types = await conversationTypesFor(tx, context);
   if (!('conversationTypeId' in types)) return types;

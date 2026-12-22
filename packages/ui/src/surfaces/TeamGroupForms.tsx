@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The Team panel's group forms (C71-G): starting a group with a name and two
-// or more of the strip's teammates, and renaming one. Both send trimmed words
-// and nothing when the words are empty. Each teammate is picked with the kit's
-// checkbox, its label the teammate's name.
+// Team and Chat share the name field for private groups and open channels.
 
-import { useState, type ReactElement } from 'react';
+import { useId, useState, type ReactElement } from 'react';
 import { Checkbox, Segmented } from '../kit/controls-toggles.tsx';
 import type { GroupAction, GroupThread, Teammate } from '../state/team.ts';
 
@@ -24,7 +21,20 @@ function useInvitees(teammates: readonly Teammate[] | null) {
   return { chosen, toggle };
 }
 
-/** A name and two or more teammates. */
+// HTML patterns use Unicode sets. Escape the hyphen and include the Kelvin sign,
+// which the command lowercases to k.
+const CHANNEL_NAME = /^\s*[A-Za-z0-9\u002D\u212A]{1,80}\s*$/u;
+
+function nameOf(value: string, channel: boolean): string {
+  const name = value.trim();
+  if (channel) return CHANNEL_NAME.test(name) ? name.toLowerCase() : '';
+  if (name.length > 80) return '';
+  for (const letter of name) {
+    if (letter < ' ' || letter === '\u007F') return '';
+  }
+  return name;
+}
+
 export function StartGroup(props: {
   readonly teammates: readonly Teammate[] | null;
   readonly onGroup: Act;
@@ -37,7 +47,7 @@ export function StartGroup(props: {
   const [name, setName] = useState('');
   const { chosen, toggle } = useInvitees(props.teammates);
   const [open, setOpen] = useState(false);
-  const said = name.trim();
+  const said = nameOf(name, open);
   const ready =
     said !== '' && (open || chosen.length >= 2) && props.busy !== true && props.teammates !== null;
   return (
@@ -129,24 +139,39 @@ function Visibility(props: {
 }
 
 function NameField(props: {
-  readonly channel?: boolean;
+  readonly channel: boolean;
   readonly value: string;
   readonly onChange: (value: string) => void;
 }): ReactElement {
+  const id = useId();
+  const invalid = props.value !== '' && nameOf(props.value, props.channel) === '';
+  const hint = props.channel
+    ? 'Use 1 to 80 letters (A-Z), digits or hyphens. Names are saved in lowercase.'
+    : invalid
+      ? 'Use 1 to 80 characters without control characters.'
+      : undefined;
   return (
-    <label className="tmc__why">
-      Name
+    <div className="tmc__why">
+      <label htmlFor={id}>Name</label>
       <input
+        id={id}
         name="name"
-        maxLength={80}
-        pattern={props.channel ? '[a-zA-Z0-9-]{1,80}' : undefined}
-        title={props.channel ? 'Use letters, numbers and hyphens.' : undefined}
+        required
+        pattern={props.channel ? CHANNEL_NAME.source : undefined}
+        title={hint}
+        aria-invalid={invalid || undefined}
+        aria-describedby={hint ? `${id}-hint` : undefined}
         value={props.value}
         onChange={(event) => {
           props.onChange(event.target.value);
         }}
       />
-    </label>
+      {hint ? (
+        <span id={`${id}-hint`} className={invalid ? 'field__error' : 'field__hint'}>
+          {hint}
+        </span>
+      ) : null}
+    </div>
   );
 }
 
@@ -173,7 +198,8 @@ export function Rename(props: {
   readonly onClose: () => void;
 }): ReactElement {
   const [name, setName] = useState(props.group.name);
-  const said = name.trim();
+  const channel = props.group.kind === 'channel';
+  const said = nameOf(name, channel);
   return (
     <form
       className="tmc__renaming"
@@ -184,7 +210,7 @@ export function Rename(props: {
         props.onClose();
       }}
     >
-      <NameField value={name} onChange={setName} />
+      <NameField value={name} onChange={setName} channel={channel} />
       <FormButtons label="Rename" disabled={said === ''} onCancel={props.onClose} />
     </form>
   );
