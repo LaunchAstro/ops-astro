@@ -88,13 +88,11 @@ interface World {
 function answer(world: World, at: string, body: Record<string, unknown>): Response {
   if (at.endsWith('/team/list')) return json({ ok: true, you: 'p-me', people: PEOPLE });
   if (at.endsWith('/chat/conversations')) {
-    world.reads.push('conversations');
     const conversations = Object.values(world.chats).map((chat) => chat.view);
     return json({ ok: true, conversations });
   }
   if (at.endsWith('/chat/messages')) {
     const id = String(body['conversationId']);
-    world.reads.push(`messages ${id}`);
     const chat = world.chats[id];
     if (chat === undefined)
       return json({ refused: true, code: 'NOT_FOUND', names: [], fixes: [] }, 404);
@@ -105,6 +103,19 @@ function answer(world: World, at: string, body: Record<string, unknown>): Respon
   world.sent.push({ at: at.slice(at.indexOf('/chat/')), body });
   if (world.state.refuse !== null) return json(world.state.refuse, 422);
   if (world.state.unanswered === 'before') return json({}, 503);
+  if (at.endsWith('/chat/mark_read')) {
+    const chat = world.chats[String(body['conversationId'])];
+    const upTo = body['upTo'];
+    if (chat && typeof upTo === 'string') {
+      const previous = chat.view['lastRead'];
+      if (typeof previous !== 'string' || Date.parse(previous) < Date.parse(upTo)) {
+        chat.view['lastRead'] = upTo;
+        chat.view['unread'] = chat.messages.filter(
+          (message) => message.authorId !== 'p-me' && Date.parse(message.at) > Date.parse(upTo),
+        ).length;
+      }
+    }
+  }
   const sends = at.endsWith('/chat/send_direct') || at.endsWith('/chat/send_group');
   if (sends) world.posted.set(String(body['operationId']), String(body['body']));
   if (world.state.unanswered === 'after') return json({}, 503);
@@ -134,17 +145,49 @@ export function server() {
       });
       return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
     }
+    const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+    if (at.endsWith('/chat/conversations')) world.reads.push('conversations');
+    if (at.endsWith('/chat/messages'))
+      world.reads.push(`messages ${String(body['conversationId'])}`);
     await new Promise((resolve) => {
       setTimeout(resolve, 0);
     });
-    return answer(world, at, JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+    return answer(world, at, body);
   }) as unknown as typeof globalThis.fetch;
   const client = new OperationsClient({ origin: '', businessKey: 'alpha', signedIn: true, fetch });
   return {
     ...world,
     client,
+    fetch,
     joins,
     send: (event: string, topic: string) =>
       stream?.enqueue(encoder.encode(`event: ${event}\ndata: ${topic}\n\n`)),
   };
+}
+
+/** Fifteen recent rooms, then the two conversations the reader can switch between. */
+export function seventeenRooms(oldest = GROUP) {
+  const s = server();
+  const group = s.chats[GROUP]!;
+  if (oldest === DIRECT) {
+    const at = '2026-10-01T11:00:00.000Z';
+    group.view['lastMessageAt'] = at;
+    group.messages[0]!.at = at;
+  }
+  for (let i = 1; i <= 15; i += 1) {
+    const id = `33333333-3333-4333-8333-${String(i).padStart(12, '0')}`;
+    const at = `2026-10-02T10:00:${String(i).padStart(2, '0')}.000Z`;
+    s.chats[id] = {
+      view: {
+        ...group.view,
+        conversationId: id,
+        name: `Room ${i}`,
+        lastMessageAt: at,
+        lastRead: at,
+        unread: 0,
+      },
+      messages: [said(id, 'p-cy', at)],
+    };
+  }
+  return s;
 }
