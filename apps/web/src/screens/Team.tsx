@@ -88,7 +88,8 @@ export function TeamScreen(props: {
   const team = useChatDirectory(props);
   const { state, reload } = team;
   const [because, setBecause] = useNotice(client, props.grantKey);
-  const chat = useChat(client, props.grantKey, setBecause);
+  const me = state.outcome === 'ready' ? state.value.you : undefined;
+  const chat = useChat(client, props.grantKey, setBecause, null, me);
   const outboxed = useOutboxed(client, props.grantKey, props.storage ?? null, chat.run);
   const onSetAvailability = useSetAvailability(client, props.grantKey, setBecause, reload);
 

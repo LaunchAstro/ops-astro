@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useCallback, useState } from 'react';
-import { ChatPage, ChatCreateDialog, ChatPeopleDialog, type ChatPageProps } from '@launchastro/ui';
+import {
+  readReceipt,
+  ChatPage,
+  ChatCreateDialog,
+  ChatPeopleDialog,
+  type ChatPageProps,
+} from '@launchastro/ui';
 import type { TaskSearchResult } from '../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import type { StorageLike } from '../session/storage-slot.ts';
@@ -44,7 +50,7 @@ function useChatScreen(props: ChatScreenProps, members: ChatMembers) {
     address.searchParams.get('browse') === 'channels'
       ? null
       : address.searchParams.get('conversation');
-  const chat = useChat(props.client, props.grantKey, say, requested);
+  const chat = useChat(props.client, props.grantKey, say, requested, members.you);
   const outbox = useChatOutbox(props.client, props.grantKey, props.storage, chat.run);
   const creating = address.searchParams.get('create') === 'channel';
   const [showPeople, setShowPeople] = useState<string | null>(null);
@@ -76,14 +82,12 @@ function useChatScreen(props: ChatScreenProps, members: ChatMembers) {
 }
 
 type Model = ReturnType<typeof useChatScreen>;
-function markLatestRead({ view, thread, chat }: Model): void {
-  if (view === undefined || thread === undefined) return;
-  const newest = thread.messages.at(-1)?.at;
-  if (
-    newest !== undefined &&
-    (thread.lastRead === null || Date.parse(newest) > Date.parse(thread.lastRead))
-  )
-    void chat.run('chat.mark_read', { conversationId: view.conversationId, upTo: newest });
+async function markLatestRead({ view, thread, chat }: Model, me: string): Promise<boolean> {
+  if (!view?.members.includes(me) || !thread) return false;
+  const upTo = readReceipt(thread, me);
+  if (upTo === null) return false;
+  const answer = await chat.run('chat.mark_read', { conversationId: view.conversationId, upTo });
+  return 'value' in answer;
 }
 
 function starter(model: Model, members: ChatMembers): string | null {
@@ -123,13 +127,14 @@ function pageFor(
     keepsMention: model.keepsMention,
     messages: thread.messages,
     lastRead: thread.lastRead,
+    readAtMarker: thread.readAtMarker,
     tasks: model.tasks,
     target: model.address.hash.slice(1) || null,
     ...threadProps(model.address, props.navigate),
     canSend: member,
     replyDrafts: model.replyDrafts,
     onPeople: members.people && view.canManage ? () => setShowPeople(view.conversationId) : null,
-    onRead: () => markLatestRead(model),
+    onRead: () => markLatestRead(model, members.you),
     ...reactionProps(reactions, member, (change) => model.chat.reread(view.conversationId, change)),
     waiting: waitingFor(outbox, to),
     onSend: (body, bindings, parentId) => {

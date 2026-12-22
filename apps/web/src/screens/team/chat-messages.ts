@@ -8,6 +8,7 @@ import type {
 import { hubOf } from '../../data/live.ts';
 import { tabRollupFloor } from '../../data/rollup-floor.ts';
 import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
+import { departed, keepHistory, stale, stillMissing, timeOf, type Kept } from './chat-history.ts';
 
 const FOLLOWED = 16;
 
@@ -34,31 +35,11 @@ function reflects(held: Kept | null, change: Reaction): boolean {
 export type Listed = ChatConversationsResult['conversations'] | 'none' | null;
 type OpenConversation =
   NonNullable<TeamConversations['asked']> | { readonly conversationId: string };
-type Kept = ChatMessagesResult & { readonly departed: boolean; readonly joinedAt: string | null };
 // Missing means pending, null means refused. Only an unavailable first read needs a retry.
 export type Held = Readonly<Record<string, Kept | 'unavailable' | null | undefined>>;
 
-/** The server withholds the members of a group the reader has left. */
-export const departed = (view: ChatConversationView): boolean => view.members.length === 0;
-
-export const timeOf = (iso: string | null | undefined): number | null =>
-  iso === null || iso === undefined ? null : Date.parse(iso);
-
-export function stale(view: ChatConversationView, held: Kept | null | undefined): boolean {
-  if (held === null || held === undefined) return true;
-  return (
-    departed(view) !== held.departed ||
-    view.joinedAt !== held.joinedAt ||
-    timeOf(view.lastMessageAt) !== timeOf(held.messages.at(-1)?.at)
-  );
-}
-
-/** Either read can bring the newer marker. It only moves forward within one membership. */
-export function readMarker(view: ChatConversationView, held: Kept): string | null {
-  if (view.joinedAt !== held.joinedAt) return view.lastRead;
-  return (timeOf(view.lastRead) ?? -Infinity) > (timeOf(held.lastRead) ?? -Infinity)
-    ? view.lastRead
-    : held.lastRead;
+function historyOf(held: Held[string]): Kept | undefined {
+  return held && held !== 'unavailable' ? held : undefined;
 }
 
 function matches(view: ChatConversationView, which: OpenConversation): boolean {
@@ -78,6 +59,7 @@ export class ChatMessages {
   readonly #topics = new Map<string, () => void>();
   readonly #pending = new Map<string, Pending>();
   #floor: (() => void) | undefined;
+  #reader: string | undefined;
   #list: Listed = null;
   #held: Held = {};
 
@@ -101,23 +83,37 @@ export class ChatMessages {
     };
   };
 
-  listed(list: Listed): void {
-    if (this.#list === list) return;
+  listed(list: Listed, reader?: string): void {
+    const changed = reader !== undefined && reader !== this.#reader;
+    if (this.#list === list && !changed) return;
+    if (changed && this.#reader !== undefined) {
+      this.#pending.clear();
+      this.#publish({});
+    }
+    if (reader !== undefined) this.#reader = reader;
     const before = new Map(this.#views().map((view) => [view.conversationId, view]));
     this.#list = list;
     // A late answer belongs to the membership that requested it.
-    const retained = new Set<string>();
+    const retained: Record<string, Held[string]> = {};
+    const missing = new Set<string>();
     for (const view of this.#views()) {
-      const old = before.get(view.conversationId);
-      if (old && old.joinedAt === view.joinedAt && departed(old) === departed(view))
-        retained.add(view.conversationId);
+      const id = view.conversationId;
+      const old = before.get(id);
+      if (!old || old.joinedAt !== view.joinedAt || departed(old) !== departed(view)) continue;
+      const history = historyOf(this.#held[id]);
+      if (!history) {
+        retained[id] = this.#held[id];
+        continue;
+      }
+      const next = keepHistory(view, history, this.#reader, history);
+      retained[id] = next;
+      if (next.status === 'missing' && view.unread > old.unread) missing.add(id);
     }
-    for (const id of this.#pending.keys()) if (!retained.has(id)) this.#pending.delete(id);
-    if (Object.keys(this.#held).some((id) => !retained.has(id)))
-      this.#publish(
-        Object.fromEntries(Object.entries(this.#held).filter(([id]) => retained.has(id))),
-      );
-    if (this.#listeners.size > 0) this.#syncList();
+    for (const id of this.#pending.keys())
+      if (!Object.hasOwn(retained, id)) this.#pending.delete(id);
+    if (Object.keys(this.#held).some((id) => retained[id] !== this.#held[id]))
+      this.#publish(retained);
+    if (this.#listeners.size > 0) this.#syncList(missing);
   }
 
   #hasHistory(id: string): boolean {
@@ -156,13 +152,13 @@ export class ChatMessages {
     return this.#list === null || this.#list === 'none' ? [] : this.#list;
   }
 
-  #syncList(): void {
+  #syncList(missing?: ReadonlySet<string>): void {
     const views = this.#views();
     this.#syncTopics();
     for (const view of views) {
       const id = view.conversationId;
       const history = this.#held[id];
-      if (history !== 'unavailable' && !stale(view, history)) continue;
+      if (!missing?.has(id) && history !== 'unavailable' && !stale(view, history)) continue;
       const pending = this.#pending.get(id);
       // The board and conversation can signal the same write. Let the in-flight
       // answer cover both, then ask again only if the list still shows a gap.
@@ -237,12 +233,13 @@ export class ChatMessages {
         if (this.#pending.get(id) !== request) return answer;
         this.#pending.delete(id);
         const read = 'value' in answer ? answer.value : undefined;
-        const kept =
-          read !== undefined && Array.isArray(read.messages)
-            ? { ...read, departed: departed(view), joinedAt: view.joinedAt }
-            : null;
         const latest = this.#views().find((one) => one.conversationId === id);
-        const gap = request.checkList && kept && latest && stale(latest, kept);
+        if (!latest) return answer;
+        const kept =
+          read?.conversationId === id && Array.isArray(read.messages)
+            ? keepHistory(latest, read, this.#reader, historyOf(this.#held[id]))
+            : null;
+        const gap = request.checkList && kept && stillMissing(view, latest, kept);
         const missed = request.reaction && !reflects(kept, request.reaction);
         if (isRefusal(answer)) this.#publish({ ...this.#held, [id]: null });
         if (isUnavailable(answer) && this.#held[id] === undefined)
