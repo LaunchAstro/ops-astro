@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DELEGATION_HEADER } from '../../packages/core-wire/src/index.ts';
-import { PRODUCTION, run, SANDBOX, standIn, type Seen } from './preset-stand-in.ts';
+import { HAND_SET, PRODUCTION, run, standIn, type Seen } from './preset-stand-in.ts';
 import { holds } from './verb-lines.ts';
 
 const PRESET_CANARIES = [
@@ -62,13 +62,13 @@ const PATHS = [
 const ROWS = [
   {
     name: 'both credentials from the environment, the API from --api',
-    argv: ['--api', SANDBOX],
+    argv: ['--api', HAND_SET],
     env: {
       OPS_ASTRO_TOKEN: 'env-bearer',
       OPS_ASTRO_DELEGATION: 'env-pickup',
       OPS_ASTRO_API_URL: PRODUCTION,
     },
-    origin: SANDBOX,
+    origin: HAND_SET,
     bearer: 'env-bearer',
     delegation: 'env-pickup',
   },

@@ -46,7 +46,7 @@ const PATHS = [
 ] as const;
 
 const CASES = ['OPS_ASTRO_TOKEN', 'OPS_ASTRO_DELEGATION'].flatMap((variable) =>
-  ['sandbox', 'production'].flatMap((preset) => PATHS.map((path) => ({ variable, preset, path }))),
+  ['production'].flatMap((preset) => PATHS.map((path) => ({ variable, preset, path }))),
 );
 
 describe('a preset refuses a credential set by hand', () => {

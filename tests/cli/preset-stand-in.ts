@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A stand-in for the global `fetch` behind the command line's hosted presets:
-// the two app origins, each one's sign-in address at `/api/sign-in`, each
-// issuer's password grant, and every API call, all answered in-process.
+// A stand-in for the global `fetch` behind the command line's hosted preset:
+// the production app origin and one origin only a hand-set `--api` reaches,
+// each one's sign-in address at `/api/sign-in`, each issuer's password grant,
+// and every API call, all answered in-process. Nothing reaches a real site.
 //
 // It handles a redirect the way fetch does. A request that does not say
 // `redirect: 'manual'` has a 3xx answer followed to its `Location`, and that
@@ -11,15 +12,16 @@
 
 import { main as cli } from '../../apps/cli/main.ts';
 
-export const SANDBOX = 'https://app.opsastro.com';
 export const PRODUCTION = 'https://ops.agencyastro.com';
+/** An origin no preset names: reached only by a hand-set `--api`. */
+export const HAND_SET = 'https://hand-set.example.test';
 
 export const ISSUER: Readonly<Record<string, string>> = {
-  [SANDBOX]: 'https://sandbox-issuer.example.test/auth/v1',
+  [HAND_SET]: 'https://hand-set-issuer.example.test/auth/v1',
   [PRODUCTION]: 'https://production-issuer.example.test/auth/v1',
 };
 export const KEY: Readonly<Record<string, string>> = {
-  [SANDBOX]: 'sb_publishable_sandbox-test-only',
+  [HAND_SET]: 'sb_publishable_hand-set-test-only',
   [PRODUCTION]: 'sb_publishable_production-test-only',
 };
 
@@ -41,7 +43,7 @@ export function nextToken(issuer: string): string {
 
 /** What the hosted app answers, unless `route` answers first. */
 function standard(url: URL, seen: Seen): Response {
-  for (const origin of [SANDBOX, PRODUCTION] as const) {
+  for (const origin of [HAND_SET, PRODUCTION] as const) {
     if (url.origin === origin && url.pathname === '/api/sign-in') {
       return Response.json({ issuer: ISSUER[origin], key: KEY[origin] });
     }

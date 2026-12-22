@@ -97,10 +97,11 @@ it('business routing, client and person filters, and the agent prefix stay separ
 });
 
 // The class: any connection option, in any form, given as the value of a verb
-// flag stays that flag's value. With OPS_ASTRO_ENV naming the sandbox the line
-// still goes to the sandbox with its own bearer, never where the value points.
+// flag stays that flag's value. With OPS_ASTRO_ENV naming production the line
+// still goes to production with its own bearer, never where the value points,
+// and a value naming the retired sandbox is data, not a refusal.
 const SHAPES = [
-  '--env=production',
+  '--env=sandbox',
   '--env',
   '--api=https://elsewhere.example.test',
   '--gotrue=https://elsewhere.example.test',
@@ -146,13 +147,13 @@ it.each(LINES.flatMap((line) => SHAPES.map((shape) => ({ line, shape }))))(
     });
     const code = await main(
       line.argv(shape),
-      { OPS_ASTRO_TOKEN_FILE: tokenFile, OPS_ASTRO_BUSINESS: 'alpha', OPS_ASTRO_ENV: 'sandbox' },
+      { OPS_ASTRO_TOKEN_FILE: tokenFile, OPS_ASTRO_BUSINESS: 'alpha', OPS_ASTRO_ENV: 'production' },
       QUIET,
     );
     expect(code).toBe(0);
     expect(seen).toHaveLength(1);
-    expect(seen[0]?.url.startsWith('https://app.opsastro.com/api/b/alpha/')).toBe(true);
-    expect(seen[0]?.bearer).toBe('Bearer sandbox-test-bearer');
+    expect(seen[0]?.url.startsWith('https://ops.agencyastro.com/api/b/alpha/')).toBe(true);
+    expect(seen[0]?.bearer).toBe('Bearer production-test-bearer');
     const value = line.field.reduce<unknown>(
       (at, key) => (at as Record<string, unknown> | undefined)?.[key],
       seen[0]?.body,

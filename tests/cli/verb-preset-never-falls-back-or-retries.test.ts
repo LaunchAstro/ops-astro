@@ -1,23 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Under a preset the bearer comes from that preset's file and nowhere else.
-// Missing, or only the plain file or the other preset's: exit 2, `no bearer`
-// naming `login --env <preset>`, and no request. A stale bearer is sent once,
-// to its own origin, and the refusal is final: exit 1, no second request.
+// Missing, or only the plain file or a leftover file of the retired sandbox:
+// exit 2, `no bearer` naming `login --env <preset>`, and no request. A stale
+// bearer is sent once, to its own origin, and the refusal is final: exit 1, no
+// second request.
 // The same on a verb and on an operation.
 
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { run, SANDBOX, standIn, type Seen } from './preset-stand-in.ts';
+import { PRODUCTION, run, standIn, type Seen } from './preset-stand-in.ts';
 
 let folder: string;
 let seen: Seen[];
 let env: Record<string, string>;
 
 const stale = (url: URL): Response | undefined =>
-  url.origin === SANDBOX && url.pathname.startsWith('/api/b/')
+  url.origin === PRODUCTION && url.pathname.startsWith('/api/b/')
     ? Response.json({ refused: true, code: 'AUTH_INVALID', names: [], fixes: [] }, { status: 401 })
     : undefined;
 
@@ -39,15 +40,18 @@ const save = (name: string, value: string): void => {
 };
 
 const PATHS = [
-  { name: 'a verb', argv: ['task', 'get', 'T-1', '--env', 'sandbox'] },
-  { name: 'an operation', argv: ['task.read', '--env', 'sandbox', '--json', '{"recordId":"T-1"}'] },
+  { name: 'a verb', argv: ['task', 'get', 'T-1', '--env', 'production'] },
+  {
+    name: 'an operation',
+    argv: ['task.read', '--env', 'production', '--json', '{"recordId":"T-1"}'],
+  },
 ] as const;
 
 const MISSING = [
   { name: 'no file at all', files: [] },
   { name: 'only the plain file', files: ['token'] },
-  { name: 'only the other preset’s file', files: ['token.production'] },
-  { name: 'the plain and the other preset’s files', files: ['token', 'token.production'] },
+  { name: 'only the retired sandbox’s file', files: ['token.sandbox'] },
+  { name: 'the plain and the retired sandbox’s files', files: ['token', 'token.sandbox'] },
 ] as const;
 
 describe('a preset never falls back to another bearer, or retries', () => {
@@ -58,7 +62,7 @@ describe('a preset never falls back to another bearer, or retries', () => {
         const refused = await run(path.argv, env);
         expect(refused.code).toBe(2);
         expect(refused.err).toContain('no bearer');
-        expect(refused.err).toContain('login --env sandbox');
+        expect(refused.err).toContain('login --env production');
         expect(seen).toStrictEqual([]);
       });
     },
@@ -69,8 +73,8 @@ describe('a preset never falls back to another bearer, or retries', () => {
       for (const file of ['token', 'token.sandbox', 'token.production']) save(file, `${file}-x`);
       const refused = await run(path.argv, env);
       expect(refused.code).toBe(1);
-      expect(seen.map((one) => new URL(one.url).origin)).toStrictEqual([SANDBOX]);
-      expect(seen[0]?.headers['authorization']).toBe('Bearer token.sandbox-x');
+      expect(seen.map((one) => new URL(one.url).origin)).toStrictEqual([PRODUCTION]);
+      expect(seen[0]?.headers['authorization']).toBe('Bearer token.production-x');
     });
   });
 });
