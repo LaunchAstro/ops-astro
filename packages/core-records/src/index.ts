@@ -59,6 +59,7 @@ export * from './identity/index.ts';
 export {
   asksMoneyStepUp,
   isMoneyKey,
+  judgeRecordedStepUp,
   judgeStepUp,
   MONEY_STEP_UP_SETTING,
   MONEY_STEP_UP_SWITCH,
