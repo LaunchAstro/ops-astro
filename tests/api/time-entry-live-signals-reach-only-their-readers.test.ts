@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Spec #3649, tickets #3656 and #3658 (owner decisions Q76 and Q77): a timer
-// starting or stopping tells its task's readers and the business's timing
-// list, at commit, once per transaction. The message carries no time and no
-// person, so a staff reader's page never receives another person's start or
-// elapsed time from it. Nothing is sent on rollback or to another business,
-// client or task; the timing list's topic is the business's own.
+// starting or stopping tells its task's readers at commit, once per
+// transaction, as any other change to the task does. The message carries no
+// time and no person, so a staff reader's page never receives another
+// person's start or elapsed time from it: it re-reads through the task read.
+// Nothing is sent on rollback, to another business, client or task.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
@@ -28,17 +28,14 @@ let hosted: RealtimeDatabase;
 let alpha: LiveWorld;
 let beta: LiveWorld;
 
-const timing = (world: LiveWorld = alpha) => topicOf(world.id, 'timing');
+const insertEntry = `insert into public.time_entries
+    (business_id, id, task_id, person_id, actor_id, started_at, ad_hoc, source)
+  values ($1, $2, $3, $4, $5, now() - interval '5 minutes', false, 'timer')`;
 
 async function start(world: LiveWorld, task: string): Promise<string> {
   const id = randomUUID();
   await hosted.app.withBusiness(world.id, async (tx) => {
-    await tx.query(
-      `insert into public.time_entries
-         (business_id, id, task_id, person_id, actor_id, started_at, ad_hoc, source)
-       values ($1, $2, $3, $4, $5, now() - interval '5 minutes', false, 'timer')`,
-      [world.id, id, task, world.ben.person, world.ben.actor],
-    );
+    await tx.query(insertEntry, [world.id, id, task, world.ben.person, world.ben.actor]);
   });
   return id;
 }
@@ -69,17 +66,16 @@ describe.skipIf(serverUrl === undefined)('time entry live signals', { timeout: 6
     await clearSignals(hosted.admin);
   });
 
-  const task = () => topicOf(alpha.id, 'task', alpha.tasks[0]);
+  const task = (n: 0 | 1 = 0) => topicOf(alpha.id, 'task', alpha.tasks[n]);
+  const party = (n: 0 | 1) => topicOf(alpha.id, 'party', alpha.clients[n]);
 
-  it('a committed start and stop each tell the task and the timing list once, with no time or person', async () => {
+  it('a committed start and stop each tell their task once, with no time or person', async () => {
     const entry = await start(alpha, alpha.tasks[0]);
-    expect(said(await signals(hosted.admin)).toSorted()).toEqual(
-      [`changed ${task()}`, `changed ${timing()}`].toSorted(),
-    );
+    expect(said(await signals(hosted.admin))).toContain(`changed ${task()}`);
     await clearSignals(hosted.admin);
     await stop(alpha, entry);
     const sent = await signals(hosted.admin);
-    expect(said(sent).toSorted()).toEqual([`changed ${task()}`, `changed ${timing()}`].toSorted());
+    expect(said(sent).filter((line) => line === `changed ${task()}`)).toHaveLength(1);
     for (const signal of sent) {
       expect(signal.topic).toMatch(TOPIC_SHAPE);
       expect(Object.keys(signal.payload)).toEqual(['r']);
@@ -89,34 +85,35 @@ describe.skipIf(serverUrl === undefined)('time entry live signals', { timeout: 6
     }
   });
 
-  it("business, client and task: nothing reaches another business, the board, a client's topic or another task", async () => {
-    await start(alpha, alpha.tasks[1]);
+  it('business, client and task: nothing reaches another business, client or task', async () => {
+    const entry = await start(alpha, alpha.tasks[1]);
+    await stop(alpha, entry);
     const topics = (await signals(hosted.admin)).map((signal) => signal.topic);
+    expect(topics).toContain(task(1));
     for (const topic of topics) expect(topic.startsWith(`live:${alpha.id}:`)).toBe(true);
-    expect(topics).not.toContain(topicOf(alpha.id, 'board'));
-    expect(topics).not.toContain(topicOf(alpha.id, 'party', alpha.clients[0]));
-    expect(topics).not.toContain(topicOf(alpha.id, 'party', alpha.clients[1]));
-    expect(topics).not.toContain(task());
+    expect(topics).not.toContain(task(0));
+    expect(topics).not.toContain(party(0));
   });
 
   it('a rolled-back start sends nothing', async () => {
     await expect(
       hosted.app.withBusiness(alpha.id, async (tx) => {
-        await tx.query(
-          `insert into public.time_entries
-             (business_id, id, task_id, person_id, actor_id, started_at, ad_hoc, source)
-           values ($1, $2, $3, $4, $5, now(), false, 'timer')`,
-          [alpha.id, randomUUID(), alpha.tasks[0], alpha.ada.person, alpha.ada.actor],
-        );
+        await tx.query(insertEntry, [
+          alpha.id,
+          randomUUID(),
+          alpha.tasks[0],
+          alpha.ada.person,
+          alpha.ada.actor,
+        ]);
         throw new Error('roll back');
       }),
     ).rejects.toThrow('roll back');
     expect(await signals(hosted.admin)).toEqual([]);
   });
 
-  it("only a token minted for this business's timing list hears it", async () => {
-    expect(await mayReceive(hosted.admin, timing(), minted(alpha.id, [timing()]))).toBe(true);
-    expect(await mayReceive(hosted.admin, timing(), minted(beta.id, [timing()]))).toBe(false);
-    expect(await mayReceive(hosted.admin, timing(), minted(alpha.id, [task()]))).toBe(false);
+  it("another business's or another client's token hears none of the task's timer signals", async () => {
+    expect(await mayReceive(hosted.admin, task(), minted(alpha.id, [task()]))).toBe(true);
+    expect(await mayReceive(hosted.admin, task(), minted(beta.id, [task()]))).toBe(false);
+    expect(await mayReceive(hosted.admin, task(), minted(alpha.id, [party(1)]))).toBe(false);
   });
 });

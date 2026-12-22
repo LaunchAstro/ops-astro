@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "Q77 timing signals and the timing list stay within their task, business and owner or admin readers."
-}
