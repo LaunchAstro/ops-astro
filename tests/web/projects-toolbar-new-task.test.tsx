@@ -138,3 +138,28 @@ it('an aggregate board in the actual App keeps its external toolbar through Work
   expect(commands(app.sent)).toEqual([]);
   expect(readDraft(app.storage, PERSON)).toBeNull();
 });
+
+it.each(['/tasks/', '/tasks/?pool=aggregate&scope=own'])(
+  'New task at %s keeps the draft focused and creates one task on the board',
+  async (path) => {
+    window.history.replaceState(null, '', path);
+    const { view, sent } = await draftApp({ path });
+    await view.click('.topbar__bar [data-projects-new-task]');
+    await tick();
+    expect(view.all('[data-draft-panel]')).toHaveLength(1);
+    expect(document.activeElement).toBe(view.find('#panel-draft-name'));
+    const destination = () =>
+      view.find('.dpanel[data-panel-id="task"] [data-act="door"]')?.getAttribute('href');
+    expect(destination()).toBe('/tasks/');
+    await view.type('#panel-draft-name', 'Plan the next sprint');
+    expect(commands(sent)).toEqual([]);
+    await view.click('[data-draft="create"]');
+    await tick();
+    expect(commands(sent)).toMatchObject([
+      { path: '/task/create', body: { fields: { title: 'Plan the next sprint' } } },
+    ]);
+    expect(destination()).toBe('/task/Created-draft-entry');
+    expect(view.find('.topbar__bar [data-projects-new-task]')).not.toBeNull();
+    expect(window.location.pathname + window.location.search).toBe(path);
+  },
+);

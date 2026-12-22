@@ -26,6 +26,7 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { DockPanel, DockTab } from '@launchastro/ui';
 import { PANEL_RANK, type PanelId } from '../panels.ts';
+import { matchRoute } from '../routes.ts';
 import { close, openByGesture } from './open-set.ts';
 import type { DockModel } from './use-dock.ts';
 import { doorContext, type PageContext } from '../screens/task/task-prefill.ts';
@@ -34,6 +35,8 @@ import { doorContext, type PageContext } from '../screens/task/task-prefill.ts';
 export interface TaskDock {
   /** A task or a new-task draft is open. */
   readonly open: boolean;
+  /** Only an existing task has a key. Drafts and the empty Task tab link to the board. */
+  readonly taskKey: string | null;
   readonly body: ReactNode;
   /** The open task's own page, or the board for a draft. */
   readonly door: string;
@@ -82,7 +85,7 @@ export function useTaskDock(dock: DockModel, task: TaskDock | null, agency: bool
       document.removeEventListener('click', onClick);
     };
   }, [file]);
-  useClosedOnOwnPage(open, task?.door ?? null, closeTask);
+  useClosedOnOwnPage(task);
   // A layout effect: the task panel's own close runs in the commit the dock
   // drops the panel in, before the page paints.
   useLayoutEffect(() => {
@@ -108,21 +111,16 @@ export function useTaskDock(dock: DockModel, task: TaskDock | null, agency: bool
  * The task's own full page is open: the panel would show the same task again
  * beside it, so it closes.
  */
-function useClosedOnOwnPage(
-  open: boolean,
-  door: string | null,
-  closeTask: (() => boolean) | undefined,
-): void {
+function useClosedOnOwnPage(task: TaskDock | null): void {
   const here = typeof window === 'undefined' ? '' : window.location.pathname;
   useEffect(() => {
-    if (open && door !== null && samePath(door, here)) closeTask?.();
-  }, [open, door, here, closeTask]);
+    if (!task?.open || task.taskKey === null) return;
+    const page = matchRoute(here);
+    if (page?.id === 'agency:task-detail' && page.params.key === task.taskKey) task.close();
+  }, [task, here]);
 }
 
 const rank = (id: string): number => PANEL_RANK.indexOf(id as PanelId);
-
-const bare = (path: string): string => (path.split(/[?#]/u)[0] ?? '').replace(/\/+$/u, '');
-const samePath = (a: string, b: string): boolean => bare(a) !== '' && bare(a) === bare(b);
 
 /** The rail's tabs, with the Task tab always in its rank (#2588); lit while the task panel is in the dock. */
 export function withTaskTab(
