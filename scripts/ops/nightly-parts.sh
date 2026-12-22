@@ -4,7 +4,11 @@
 # on main's head on the M5 every night (#2302); the fast gate skips them and
 # pull requests run no full CI. deploy/m5/ops-astro-nightly-parts.plist starts
 # it at 02:00; scripts/ops/README.md says what it does and how to install it.
-# Exit 0 only when every suite passed.
+# It runs only while the M5 is free (#3665): before the night and before each
+# part it waits until no heavy lock is held and the 1-minute load is under 12,
+# and it defers the rest of the night if it is still waiting at the deadline.
+# Exit 0 when every part passed or the night was deferred; 1 when a part was
+# red; 2 when the run could not start; 3 when a red part could not be reported.
 # Usage: nightly-parts.sh [--list <repo> | --file-issue <suite> <log> <sha>]
 set -uo pipefail
 
@@ -15,54 +19,83 @@ PG_IMAGE=postgres@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb3
 CLONE=${NIGHTLY_CLONE:-$HOME/Desktop/Agents/repos/ops-astro/main}
 LOGS=${NIGHTLY_LOGS:-$HOME/Library/Logs/ops-astro-nightly-parts}
 SLOTS=$HOME/.oa-gate-slots
-MAX_SLOTS=3 MAX_LOAD=${NIGHTLY_MAX_LOAD:-27}
-SUITE_LIMIT=${NIGHTLY_SUITE_LIMIT:-14400}
+MAX_SLOTS=3
+# The M5's one heavy lock, shared by every round and this job: a directory a
+# heavy job makes to hold it (holder file inside) and removes when done.
+# locks.conf beside it lists more lock directories to honour, one a line.
+HEAVY=${NIGHTLY_HEAVY_DIR:-$HOME/.local/state/m5-heavy}
+SHARED_LOCK=$HEAVY/lock LOCKS_CONF=$HEAVY/locks.conf
+# A part starts only under this 1-minute load (the owner's rule: under 12,
+# none above 16). Parts run one at a time.
+ADMIT_LOAD=${NIGHTLY_ADMIT_LOAD:-12}
+# Local time after which the night stops waiting and defers what is left.
+DEADLINE=${NIGHTLY_DEADLINE:-06:00}
+PART_LIMIT=${NIGHTLY_PART_LIMIT:-2700}
 # The bot login a standing schedule posts as; the plist names it, never the repo.
 GH_USER=${NIGHTLY_GH_USER:-}
 
-# The split suites, in the plan's order; a plan with none is refused, never a green night.
+# The split suites, in the plan's order; a plan with none is refused, never a
+# green night. With --counts, each line is "<suite> <parts>".
 parts() {
   node -e '
-    const parts = Object.keys(require(process.argv[1]).parts ?? {});
-    if (parts.length === 0) { console.error("nightly-parts: the shard plan splits no suite"); process.exit(1); }
-    console.log(parts.join("\n"));
-  ' "$1/tests/db/shard-plan.json"
+    const parts = require(process.argv[1]).parts ?? {};
+    const names = Object.keys(parts);
+    if (names.length === 0) { console.error("nightly-parts: the shard plan splits no suite"); process.exit(1); }
+    console.log(names.map((n) => (process.argv[2] ? `${n} ${parts[n]}` : n)).join("\n"));
+  ' "$1/tests/db/shard-plan.json" "${2:-}"
 }
 
-# file_issue <suite> <log> <sha>: one open issue per suite, by exact title.
+# report_failed <suite> <why>: the one line a report that did not land leaves.
+report_failed() { echo "NIGHTLY-REPORT FAIL $1: $2"; return 1; }
+
+# file_issue <suite> <log> <sha>: one open issue per suite, found by its exact
+# title. RED_PARTS, when set, names the suite's red parts. The bot login may
+# not apply labels (it reads the repo only), so the label is added after the
+# issue lands and never decides whether it does.
 file_issue() {
-  local suite=$1 log=$2 sha=$3 title body token number
+  local suite=$1 log=$2 sha=$3 title body token number url rc
   title="nightly parts: $suite red on main"
-  [ -n "$GH_USER" ] || { echo "nightly-parts: NIGHTLY_GH_USER is unset; $suite not reported" >&2; return 1; }
+  [ -n "$GH_USER" ] || { echo "nightly-parts: NIGHTLY_GH_USER is unset; $suite not reported" >&2; report_failed "$suite" "no bot login"; return 1; }
   token=$(gh auth token -h github.com -u "$GH_USER" 2>/dev/null) && [ -n "$token" ] \
-    || { echo "nightly-parts: no gh login for $GH_USER; $suite not reported" >&2; return 1; }
+    || { echo "nightly-parts: no gh login for $GH_USER; $suite not reported" >&2; report_failed "$suite" "no gh login"; return 1; }
   body=$(mktemp "${TMPDIR:-/tmp}/nightly-parts-body.XXXXXX")
   {
     echo "The nightly parts run (scripts/ops/nightly-parts.sh, #2302) on the M5 found \`$suite\` red on main at $sha, $(date '+%Y-%m-%d %H:%M %Z')."
+    [ -z "${RED_PARTS:-}" ] || { echo; echo "Red parts: $RED_PARTS"; }
+    if grep -q '^db-conformance: failed assertion in ' "$log"; then
+      echo
+      echo 'Failing assertions (part, case, first line of the error):'
+      echo
+      echo '~~~~text'
+      grep -A2 '^db-conformance: failed assertion in ' "$log" | grep -v '^--$' | head -90
+      echo '~~~~'
+    fi
     echo
     echo "Full log on the M5: \`${LOG:-$log}\`. Its last lines:"
     echo
     echo '~~~~text'
-    tail -80 "$log"
+    tail -60 "$log"
     echo '~~~~'
   } >"$body"
-  GH_TOKEN=$token gh label create "$LABEL" -R "$REPO" --force --color B60205 \
-    --description 'A suite the nightly parts run on the M5 found red (#2302)' >/dev/null || true
-  number=$(GH_TOKEN=$token gh issue list -R "$REPO" --label "$LABEL" --state open --limit 200 --json number,title \
+  number=$(GH_TOKEN=$token gh issue list -R "$REPO" --state open --search "\"$title\" in:title" --limit 50 --json number,title \
     | node -e '
       let text = ""; process.stdin.on("data", (c) => (text += c)).on("end", () => {
         const hit = JSON.parse(text || "[]").find((i) => i.title === process.argv[1]);
         if (hit) console.log(hit.number);
-      });' "$title") || { rm -f "$body"; return 1; }
+      });' "$title") || { rm -f "$body"; report_failed "$suite" "gh issue list failed"; return 1; }
   if [ -n "$number" ]; then
-    GH_TOKEN=$token gh issue comment "$number" -R "$REPO" --body-file "$body" >/dev/null; local rc=$?
-    echo "nightly-parts: $suite red; commented on #$number"
+    GH_TOKEN=$token gh issue comment "$number" -R "$REPO" --body-file "$body" >/dev/null; rc=$?
+    [ $rc -eq 0 ] && echo "nightly-parts: $suite red; commented on #$number"
   else
-    GH_TOKEN=$token gh issue create -R "$REPO" --title "$title" --label "$LABEL" --body-file "$body"; local rc=$?
-    echo "nightly-parts: $suite red; opened the issue above"
+    url=$(GH_TOKEN=$token gh issue create -R "$REPO" --title "$title" --body-file "$body"); rc=$?
+    if [ $rc -eq 0 ]; then
+      echo "nightly-parts: $suite red; opened $url"
+      GH_TOKEN=$token gh issue edit "${url##*/}" -R "$REPO" --add-label "$LABEL" >/dev/null 2>&1 \
+        || echo "nightly-parts: label not applied to $url (the bot cannot label)"
+    fi
   fi
   rm -f "$body"
-  return $rc
+  [ $rc -eq 0 ] || { report_failed "$suite" "gh exited $rc"; return 1; }
 }
 
 usage() { echo "usage: nightly-parts.sh [--list <repo> | --history <repo> <sha> | --file-issue <suite> <log> <sha>]" >&2; exit 2; }
@@ -71,7 +104,7 @@ case "${1:-}" in
     cd -- "$2" || exit 1
     sh ./scripts/gate/full-history.sh . "$3"; exit ;;
   --list) [ $# -eq 2 ] || usage; parts "$2"; exit ;;
-  --file-issue) [ $# -eq 4 ] || usage; file_issue "$2" "$3" "$4"; exit ;;
+  --file-issue) [ $# -eq 4 ] || usage; file_issue "$2" "$3" "$4" || exit 3; exit ;;
   '') ;;
   *) usage ;;
 esac
@@ -81,7 +114,9 @@ LOG=$LOGS/$(date +%F).log
 exec >>"$LOG" 2>&1
 echo "== nightly-parts $(date '+%F %T %Z') pid $$"
 
-SLOT="" WT="" CID="" RUNNING="" SCRATCH=""
+SLOT="" WT="" CID="" RUNNING="" SCRATCH="" LOCKED="" RED=0 UNREPORTED=0
+# The exit code so far: 3 once a red part went unreported, else 1 once one was red.
+verdict() { [ $UNREPORTED -eq 1 ] && echo 3 || echo $RED; }
 end_group() {
   kill -TERM -"$1" 2>/dev/null || return 0
   for _ in $(seq 1 10); do kill -0 -"$1" 2>/dev/null || return 0; sleep 1; done
@@ -95,6 +130,7 @@ cleanup() {
   [ -n "$WT" ] && { git -C "$CLONE" worktree remove --force "$WT" >/dev/null 2>&1; git -C "$CLONE" worktree prune >/dev/null 2>&1; }
   [ -n "$SCRATCH" ] && rm -rf "$SCRATCH"
   [ -n "$SLOT" ] && rm -rf "$SLOT"
+  [ -n "$LOCKED" ] && rm -rf "$SHARED_LOCK"
   echo "== nightly-parts end $(date '+%F %T %Z')"
 }
 trap cleanup EXIT; trap 'exit 130' INT TERM HUP
@@ -103,28 +139,86 @@ trap cleanup EXIT; trap 'exit 130' INT TERM HUP
 setup_failed() {
   echo "nightly-parts: setup failed: $1"
   tail -80 "$LOG" >"$SCRATCH/setup.log"
-  file_issue setup "$SCRATCH/setup.log" "${SHA:-unknown}"
+  file_issue setup "$SCRATCH/setup.log" "${SHA:-unknown}" || exit 3
   exit 2
 }
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/nightly-parts.XXXXXX")
 
-# The slot code of the round's m5-gate.sh: one slot, taken only under the load cap.
-load() { sysctl -n vm.loadavg | awk '{print int($2)}'; }
-mkdir -p "$SLOTS"
-said=no
+# The night's date and deadline, local time (BSD date on the M5, GNU elsewhere).
+START=$(date +%s)
+NIGHT=$(date -r "$START" +%F 2>/dev/null || date -d "@$START" +%F)
+DEADLINE_AT=$(date -j -f '%Y-%m-%d %H:%M' "$NIGHT $DEADLINE" +%s 2>/dev/null || date -d "$NIGHT $DEADLINE" +%s) \
+  || { echo "nightly-parts: NIGHTLY_DEADLINE '$DEADLINE' is not HH:MM"; exit 2; }
+
+# One start a night: a second start (a retry, a wake from sleep) does nothing.
+if ! mkdir "$LOGS/.started-$NIGHT" 2>/dev/null; then
+  echo "nightly-parts: already started tonight ($NIGHT); this start does nothing"
+  trap - EXIT; rm -rf "$SCRATCH"; exit 0
+fi
+
+load() { sysctl -n vm.loadavg 2>/dev/null | awk '{print $2}' || cut -d' ' -f1 /proc/loadavg; }
+# Every lock directory to honour: the shared one, then locks.conf's lines
+# (# comments, a leading ~ for HOME).
+lock_dirs() {
+  echo "$SHARED_LOCK"
+  [ -f "$LOCKS_CONF" ] && sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e "s|^~|$HOME|" "$LOCKS_CONF" | grep -v '^$'
+  return 0
+}
+# holder_of <lock>: its holder line, and a note when the pid it names is gone.
+# A dead holder is reported, never broken: the deadline covers it.
+holder_of() {
+  local line pid
+  line=$(head -1 "$1/holder" 2>/dev/null) || line=""
+  [ -n "$line" ] || { echo 'an unnamed holder'; return; }
+  pid=$(printf '%s' "$line" | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p')
+  if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then echo "$line (pid $pid is not running)"; else echo "$line"; fi
+}
+# busy: why the M5 is not free, or nothing when it is.
+busy() {
+  local d l
+  while read -r d; do
+    [ "$d" = "$SHARED_LOCK" ] && [ -n "$LOCKED" ] && continue
+    [ -e "$d" ] && { echo "heavy lock $d held by $(holder_of "$d")"; return; }
+  done < <(lock_dirs)
+  l=$(load)
+  awk -v l="$l" -v cap="$ADMIT_LOAD" 'BEGIN { exit !(l + 0 >= cap + 0) }' \
+    && echo "1-minute load $l (a part starts only under $ADMIT_LOAD)"
+}
+# gate <what>: wait, never skip, until the M5 is free; at the deadline, defer
+# the rest of the night, report the red parts of the suite it was in, and exit
+# with what is known so far.
+gate() {
+  local why said=""
+  while why=$(busy); [ -n "$why" ]; do
+    if [ "$(date +%s)" -ge "$DEADLINE_AT" ]; then
+      echo "NIGHTLY-PARTS DEFERRED before $1 at the $DEADLINE deadline: $why${SHA:+ sha=$SHA}"
+      [ -z "${RED_PARTS:-}" ] || file_issue "$suite" "$out" "$SHA" || UNREPORTED=1
+      exit "$(verdict)"
+    fi
+    [ "$why" = "$said" ] || { echo "nightly-parts: waiting before $1: $why"; said=$why; }
+    sleep 60
+  done
+}
+
+# The shared lock, then a gate slot (the slot code of the round's m5-gate.sh).
+mkdir -p "$SLOTS" "$HEAVY"
 while :; do
-  if [ "$(load)" -lt $MAX_LOAD ]; then
+  gate "the night"
+  if mkdir "$SHARED_LOCK" 2>/dev/null; then
+    LOCKED=yes
+    echo "nightly-parts $(date -u +%FT%TZ) pid=$$" >"$SHARED_LOCK/holder"
     for i in $(seq 1 $MAX_SLOTS); do
       s=$SLOTS/slot-$i
       # A slot whose holder is gone is free again: removed only under its reclaim lock, holder re-read there (S2324-1).
       if [ -d "$s" ] && ! kill -0 "$(cat "$s/pid" 2>/dev/null || echo 0)" 2>/dev/null && mkdir "$s.reclaim" 2>/dev/null; then kill -0 "$(cat "$s/pid" 2>/dev/null || echo 0)" 2>/dev/null || rm -rf "$s"; rmdir "$s.reclaim"; fi
       if mkdir "$s" 2>/dev/null; then echo $$ >"$s/pid"; SLOT=$s; break 2; fi
     done
+    rm -rf "$SHARED_LOCK"; LOCKED=""
+    echo "nightly-parts: every gate slot is taken; waiting"
   fi
-  [ $said = yes ] || { echo "nightly-parts: waiting for a slot (load $(load), cap $MAX_SLOTS runs, load < $MAX_LOAD)"; said=yes; }
-  sleep 30
+  sleep 60
 done
-echo "nightly-parts: slot ${SLOT##*/}, load $(load)"
+echo "nightly-parts: slot ${SLOT##*/}, load $(load), shared heavy lock $SHARED_LOCK"
 
 git -C "$CLONE" fetch -q origin main || setup_failed "fetch of origin/main"
 SHA=$(git -C "$CLONE" rev-parse origin/main) || setup_failed "no origin/main"
@@ -135,7 +229,7 @@ cd "$WT" || setup_failed "cd $WT"
 echo "nightly-parts: main $SHA"
 nice -n 15 pnpm install --frozen-lockfile --prefer-offline >"$SCRATCH/install.log" 2>&1 \
   || { tail -40 "$SCRATCH/install.log"; setup_failed "pnpm install"; }
-SUITES=$(parts "$WT") || setup_failed "the shard plan"
+SUITES=$(parts "$WT" counts) || setup_failed "the shard plan"
 
 # fresh_db: a throwaway Postgres on a random local port; its password is masked out of the log.
 fresh_db() {
@@ -153,21 +247,30 @@ fresh_db() {
   export FIXTURE_PG_CONTAINER=$CID
 }
 
-# run_suite <suite> <log>: all its parts, in a process group the subshell leads,
-# under SUITE_LIMIT seconds (124 past it); masked output to <log> and the night's log.
-run_suite() {
-  local suite=$1 out=$2 t0 rc
-  printf '{"conformance":["%s"]}\n' "$suite" >"$SCRATCH/manifest.json"
+# part_name <i/k>: the one run item --shard i/k holds for the suite's
+# manifest. With k items in k shards each shard holds exactly one
+# (scripts/db-shards.ts assignShards); --list exits 3 and needs no database.
+part_name() {
+  local named
+  named=$(DATABASE_URL=postgres://list.invalid/none node scripts/db-conformance.mjs \
+    --manifest "$SCRATCH/manifest.json" --shard "$1" --list 2>/dev/null)
+  [ "$(printf '%s\n' "$named" | grep -c .)" -eq 1 ] && echo "$named"
+}
+
+# run_part <i/k> <name> <log>: one part, in a process group the subshell leads,
+# under PART_LIMIT seconds (124 past it); masked output to <log> and the night's log.
+run_part() {
+  local shard=$1 name=$2 out=$3 t0 rc
   t0=$(date +%s)
   set -m
-  ( nice -n 15 node scripts/db-conformance.mjs --manifest "$SCRATCH/manifest.json" 2>&1 \
+  ( nice -n 15 node scripts/db-conformance.mjs --manifest "$SCRATCH/manifest.json" --shard "$shard" 2>&1 \
     | sed -u "s/$PW/[masked]/g" | tee "$out" ) &
   RUNNING=$!
   set +m
   while kill -0 "$RUNNING" 2>/dev/null; do
-    if [ $(( $(date +%s) - t0 )) -ge "$SUITE_LIMIT" ]; then
+    if [ $(( $(date +%s) - t0 )) -ge "$PART_LIMIT" ]; then
       end_group "$RUNNING"; wait "$RUNNING" 2>/dev/null; RUNNING=""
-      echo "nightly-parts: $suite over the ${SUITE_LIMIT}s limit" | tee -a "$out"
+      echo "nightly-parts: $name over the ${PART_LIMIT}s part limit" | tee -a "$out"
       return 124
     fi
     sleep 5
@@ -177,7 +280,6 @@ run_suite() {
   return $rc
 }
 
-RED=0
 # Keep the detailed scan log local. Paths or commit metadata rejected by a
 # content scanner must not be copied into a public issue body.
 history_log=$LOGS/$(date +%F)-history.log
@@ -187,25 +289,38 @@ else
   RED=1
   echo "NIGHTLY-HISTORY FAIL sha=$SHA log=$history_log"
   echo 'The whole-history content scan failed. Inspect the private history log on the runner.' >"$SCRATCH/history-summary.log"
-  file_issue history "$SCRATCH/history-summary.log" "$SHA" || echo 'nightly-parts: could not report history'
+  file_issue history "$SCRATCH/history-summary.log" "$SHA" || UNREPORTED=1
 fi
-while read -r suite; do
+# Each part of each suite on its own: its own gate, Postgres and limit. A red
+# suite files one report, after its last part, naming every red part.
+while read -r suite count; do
   out=$SCRATCH/$(basename "$suite").log
-  if ! fresh_db; then
-    echo "nightly-parts: no Postgres for $suite"
-    setup_failed "a Postgres for $suite"
-  fi
-  t0=$(date +%s)
-  run_suite "$suite" "$out"; rc=$?
-  drop_db
-  if [ $rc -eq 0 ]; then
-    echo "NIGHTLY-PART PASS $suite seconds=$(( $(date +%s) - t0 )) sha=$SHA"
-  else
-    RED=1
-    echo "NIGHTLY-PART FAIL $suite seconds=$(( $(date +%s) - t0 )) exit=$rc sha=$SHA"
-    file_issue "$suite" "$out" "$SHA" || echo "nightly-parts: could not report $suite"
+  : >"$out"
+  printf '{"conformance":["%s"]}\n' "$suite" >"$SCRATCH/manifest.json"
+  RED_PARTS=""
+  for i in $(seq 1 "$count"); do
+    name=$(part_name "$i/$count") || name="$suite#$i/$count"
+    gate "$name"
+    if ! fresh_db; then
+      echo "nightly-parts: no Postgres for $name"
+      setup_failed "a Postgres for $name"
+    fi
+    t0=$(date +%s)
+    run_part "$i/$count" "$name" "$SCRATCH/part.log"; rc=$?
+    drop_db
+    cat "$SCRATCH/part.log" >>"$out"
+    if [ $rc -eq 0 ]; then
+      echo "NIGHTLY-PART PASS $name seconds=$(( $(date +%s) - t0 )) sha=$SHA"
+    else
+      RED=1
+      RED_PARTS="${RED_PARTS:+$RED_PARTS, }${name##*#}$([ $rc -eq 124 ] && echo " (over the ${PART_LIMIT}s limit)")"
+      echo "NIGHTLY-PART FAIL $name seconds=$(( $(date +%s) - t0 )) exit=$rc sha=$SHA"
+    fi
+  done
+  if [ -n "$RED_PARTS" ]; then
+    file_issue "$suite" "$out" "$SHA" || UNREPORTED=1
   fi
 done <<<"$SUITES"
 
-echo "NIGHTLY-PARTS $([ $RED -eq 0 ] && echo PASS || echo FAIL) sha=$SHA"
-exit $RED
+echo "NIGHTLY-PARTS $([ $RED -eq 0 ] && echo PASS || echo FAIL) sha=$SHA$([ $UNREPORTED -eq 1 ] && echo ' report=failed')"
+exit "$(verdict)"
