@@ -25,7 +25,6 @@ export {
   deleteTimeEntry,
   logTime,
   parseDuration,
-  readOthersWorking,
   readTaskTime,
   setTimeEntryNote,
   startTimer,
@@ -34,6 +33,7 @@ export {
   type TimeEntry,
 } from './time.ts';
 export { readOwnRunningTimer, type OwnRunningTimer } from './time-running.ts';
+export { readOthersWorking, type OtherWorking } from './time-others.ts';
 export {
   addTaskTag,
   archiveTag,

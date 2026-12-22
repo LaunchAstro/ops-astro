@@ -8,6 +8,7 @@
 import { readOthersWorking } from '../../../core-records/src/index.ts';
 import type { Session, TenantQuery } from '../../../core-records/src/index.ts';
 import type { TaskTimeView } from '../../../core-wire/src/index.ts';
+import { memberFacts } from './ticket-map.ts';
 
 /** The roles told when each other person started (Q77). */
 const SEES_STARTS: ReadonlySet<string> = new Set(['owner', 'admin']);
@@ -31,4 +32,22 @@ export async function withOthersWorking(
     seesOthersStarts(session.roleKey),
   );
   return { ...time, othersWorking };
+}
+
+type MemberFacts = Awaited<ReturnType<typeof memberFacts>>;
+
+/** A member's task detail: the Client field's facts and map (MP-4-8), and others working now. */
+export async function memberView<
+  T extends { readonly id: string; readonly time: TaskTimeView | null },
+>(
+  tx: TenantQuery,
+  session: Session,
+  spine: { readonly taskTypeId: string },
+  task: T,
+): Promise<Omit<T, 'time'> & MemberFacts & { readonly time: TaskTimeView | null }> {
+  return {
+    ...task,
+    ...(await memberFacts(tx, session, spine, task.id)),
+    time: await withOthersWorking(tx, session, task.id, task.time),
+  };
 }

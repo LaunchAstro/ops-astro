@@ -35,8 +35,7 @@ import { readStateChoices } from './task-states.ts';
 import { historyEventOperand } from './task-history.ts';
 import { plainTask } from './task-plain.ts';
 import { readMapFrontier, readMapList, readMapView } from './maps.ts';
-import { memberFacts } from './ticket-map.ts';
-import { withOthersWorking } from './others-working.ts';
+import { memberView } from './others-working.ts';
 import { boardAdmission, boardOf, liveTask, parseBoardScope } from './board-admission.ts';
 import { listPeople, listTeam, readAccess, readOwnName } from './people.ts';
 import { listCredentials } from './credentials.ts';
@@ -330,13 +329,7 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
       // The Client field's facts (MP-4-8) and the ticket's map go to a member
       // alone: an agent's detail and the shared view carry neither, at any
       // detail level.
-      const permitted = agent
-        ? task
-        : {
-            ...task,
-            ...(await memberFacts(tx, session, spine, task.id)),
-            time: await withOthersWorking(tx, session, task.id, task.time),
-          };
+      const permitted = agent ? task : await memberView(tx, session, spine, task);
       const shown = operands.plain === true ? plainTask(permitted) : permitted;
       if (operands.detail !== undefined) {
         const blockers = await readerBlockers(tx, session, recordId);

@@ -17,7 +17,7 @@ import { LATEST_TIME_ENTRIES } from './time-format.ts';
 import { Totals, Fold, CompactTotals } from './TimeSummary.tsx';
 import { Elapsed, TaskTimerButton, useTimerState } from './task-timer-context.tsx';
 import { useState, type ReactElement } from 'react';
-import type { OtherWorking, TaskTimeView } from '../../../../../packages/core-wire/src/index.ts';
+import type { TaskTimeView } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { useCommand } from '../../records/use-command.ts';
 import { holding, useHeldOperations } from './held-operations.ts';
@@ -134,7 +134,7 @@ export function TimeLog(props: TimeLogProps): ReactElement {
 
 /** Who else is timing this task now: a count-up where the answer carries a start. */
 function OthersWorking(props: {
-  readonly others: readonly OtherWorking[] | undefined;
+  readonly others: TaskTimeView['othersWorking'];
 }): ReactElement | null {
   if (props.others === undefined || props.others.length === 0) return null;
   return (

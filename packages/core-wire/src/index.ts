@@ -167,7 +167,6 @@ export type {
   TaskStateView,
   TaskSummary,
   TaskTimeView,
-  OtherWorking,
   TimeEntryView,
 } from './views.ts';
 // the team conversation reads' answers (C71-D)
