@@ -3,7 +3,8 @@
 // #3660 (owner decision Q77): who is timing what now, for an owner or admin
 // of the business, each counting up from their start. The read refuses anyone
 // else, and a refused read draws nothing and follows no live topic. The list
-// re-reads when a timer starts or stops (`timing`), and on the tab's floor.
+// re-reads when a timer in the business starts or stops, told on the reader's own
+// `account` topic, and on the tab's floor.
 
 import type { ReactElement } from 'react';
 import { Card } from '@launchastro/ui';
@@ -23,7 +24,7 @@ export function TeamTiming(props: {
     grantKey,
     run: () => client.read<TimeTeamResult>('time.team', {}),
     deps: [client],
-    live: { hub: hubOf(client), floor: false, topic: () => 'timing' },
+    live: { hub: hubOf(client), floor: false, topic: () => 'account' },
     rollup: tabRollupFloor(),
   });
   if (state.outcome !== 'ready' && state.outcome !== 'empty') return null;
