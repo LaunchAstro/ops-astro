@@ -1,27 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
-// The dock's Team panel (MP-7-10, C71-D, C71-G): the people strip, the
-// person's own availability, the group list, and the conversation selected,
-// direct or group.
-//
-// A teammate's face opens their conversation, the name leads to their work
-// and View profile opens their details. Connection and idle status are separate
-// from the availability the person sets.
-//
-// Unread is derived from the reader's own read marker and nothing else. The
-// panel opens on the first conversation with anything unread (direct first,
-// then groups) without reading it; the marker moves on a click into the conversation or on the face, and a
-// send moves it in the comment command's own transaction (R36). Messages are
-// comments on the one comment record, drawn in the task thread's dialect.
-//
-// The door and the conversations are each the host's to give or withhold: a
-// host with no view of a person's work passes `work: null` and the name is
-// plain text; one with no comment read for conversations passes
-// `conversations: null`, and a face is then a face that opens nothing, with
-// no group list and an empty conversation room. The strip and the reader's
-// own availability never wait on either.
+// Team opens the first unread direct or group without marking it.
+// A click or send moves the reader's marker (R36).
 
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Empty } from '../primitives/Absence.tsx';
 import {
   newestAt,
@@ -56,6 +37,8 @@ export interface TeamConversations extends Waiting {
   readonly onGroup: (action: GroupAction) => void;
   /** The conversation the address asked for (a notification's door), opened first when present. */
   readonly asked?: Selected;
+  /** Stable for this reader. The host distinguishes a fresh opening read from a cached one. */
+  readonly follow?: (which: NonNullable<Selected>, refresh: boolean) => () => void;
 }
 
 export interface TeamPanelProps {
@@ -234,11 +217,31 @@ function useSelection(
   return [selected, setSelected];
 }
 
+function useFollow(
+  talk: TeamConversations | null,
+  selected: Selected,
+  teammates: readonly Teammate[],
+): void {
+  const follow = talk?.follow;
+  const previous = useRef<TeamConversations['follow'] | null>(null);
+  const visible =
+    selected?.kind === 'person'
+      ? teammates.some((one) => one.personId === selected.id)
+      : talk?.groups.some((one) => one.id === selected?.id && !one.left);
+  useEffect(() => {
+    const refresh = previous.current === follow;
+    previous.current = follow;
+    if (!visible || selected === null) return;
+    return follow?.(selected, refresh);
+  }, [follow, selected, visible]);
+}
+
 export function TeamPanel(props: TeamPanelProps): ReactElement {
   const talk = props.conversations;
   const [selected, setSelected] = useSelection(talk, props.me);
   const mine = props.people.find((person) => person.personId === props.me);
   const teammates = teammatesOf(props.people, props.me);
+  useFollow(talk, selected, teammates);
   const read = talk === null ? null : reader(talk, props.me);
   const select = (which: Selected): void => {
     setSelected(which);

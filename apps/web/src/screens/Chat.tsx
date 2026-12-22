@@ -7,16 +7,16 @@ import {
   ChatDescription,
   Empty,
   type ChatPageProps,
-  type Teammate,
 } from '@launchastro/ui';
 import type { TaskSearchResult, TeamListResult } from '../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import type { StorageLike } from '../session/storage-slot.ts';
 import { useRead } from '../data/use-read.ts';
 import { RecordState } from '../views/record-state.tsx';
-import { useChat, talkOf } from './team/chat.ts';
+import { useChat } from './team/chat.ts';
+import { useChatSelection } from './team/chat-selection.ts';
 import { useChatOutbox } from './team/outbox.ts';
-import { threadProps, messageAddress } from './team/chat-links.ts';
+import { threadProps } from './team/chat-links.ts';
 import { useChatTasks } from './team/chat-tasks.ts';
 import { commandOf } from './team/commands.ts';
 import { useChannelWrite, reactionProps } from './team/channel-write.ts';
@@ -33,15 +33,6 @@ interface ChatScreenProps {
   readonly taskPanel?: { readonly open: (taskKey: string, door: 'open') => void };
 }
 
-function teammates(value: TeamListResult): readonly Teammate[] {
-  return value.people.map((person) => ({
-    personId: person.personId,
-    name: person.name,
-    short: person.name.split(/\s/u)[0] ?? person.name,
-    away: person.availability?.state === 'away' ? { reason: person.availability.reason } : null,
-  }));
-}
-
 function useSearchTasks(client: OperationsClient) {
   return useCallback(
     async (query: string) => {
@@ -54,32 +45,20 @@ function useSearchTasks(client: OperationsClient) {
 
 function useChatScreen(props: ChatScreenProps, members: TeamListResult) {
   const [because, say] = useState<string | null>(null);
-  const chat = useChat(props.client, props.grantKey, say);
-  const outbox = useChatOutbox(props.client, props.grantKey, props.storage, chat.run);
   const address = new URL(props.address, 'https://ops.example');
-  const requested = address.searchParams.get('conversation');
+  const requested =
+    address.searchParams.get('browse') === 'channels'
+      ? null
+      : address.searchParams.get('conversation');
+  const chat = useChat(props.client, props.grantKey, say, requested);
+  const outbox = useChatOutbox(props.client, props.grantKey, props.storage, chat.run);
   const creating = address.searchParams.get('create') === 'channel';
   const [showPeople, setShowPeople] = useState<string | null>(null);
   const [description, setDescription] = useState<string | null>(null);
-  const talk = talkOf(chat, members.you);
-  const view =
-    chat.list === null || chat.list === 'none'
-      ? undefined
-      : chat.list.find((one) => one.conversationId === requested);
-  const other = view?.members.find((id) => id !== members.you);
-  const thread =
-    view !== undefined && view.kind !== 'direct'
-      ? talk?.groups.find((one) => one.id === requested)
-      : talk?.threads.find((one) => one.with === other);
-  const tasks = useChatTasks(props.client, props.grantKey, thread?.messages ?? []);
+  const selection = useChatSelection(chat, members, requested);
+  const tasks = useChatTasks(props.client, props.grantKey, selection.thread?.messages ?? []);
   const searchTasks = useSearchTasks(props.client);
-  const people = teammates(members);
-  const group = talk?.groups.find((one) => one.id === requested);
   const close = (): void => props.navigate(pathTo('agency:chat'));
-  const name =
-    view !== undefined && view.kind !== 'direct'
-      ? (view.name ?? 'A channel you left')
-      : (people.find((person) => person.personId === other)?.name ?? 'Teammate');
   return {
     because,
     chat,
@@ -91,15 +70,10 @@ function useChatScreen(props: ChatScreenProps, members: TeamListResult) {
     setShowPeople,
     description,
     setDescription,
-    view,
-    other,
-    thread,
+    ...selection,
     tasks,
     searchTasks,
-    people,
-    group,
     close,
-    name,
   };
 }
 
@@ -146,9 +120,10 @@ function pageFor(
     target: model.address.hash.slice(1) || null,
     ...threadProps(model.address, props.navigate),
     canSend: member,
+    replyDrafts: model.replyDrafts,
     onPeople: view.canManage ? () => model.setShowPeople(view.conversationId) : null,
     onRead: () => markLatestRead(model),
-    ...reactionProps(reactions, member, () => model.chat.reread(view.conversationId)),
+    ...reactionProps(reactions, member, (change) => model.chat.reread(view.conversationId, change)),
     waiting: {
       unsent: outbox.unsent.filter((one) => one.to === to),
       onResend: outbox.onResend,
@@ -161,13 +136,7 @@ function pageFor(
     translateMentions: editedMentions,
     seedMentions,
     onOpenTask: (key) => props.taskPanel?.open(key, 'open'),
-    copyLink: async (id) => {
-      const message = thread.messages.find((one) => one.id === id);
-      if (message !== undefined)
-        await navigator.clipboard.writeText(
-          messageAddress(location.origin, view.conversationId, message),
-        );
-    },
+    copyLink: model.copyLink,
   };
 }
 
@@ -268,7 +237,7 @@ function ChatSession({
           }
         />
       ) : (
-        <ChatPage key={`${props.grantKey}:${page.conversationId}`} {...page} />
+        <ChatPage key={JSON.stringify([page.conversationId, model.view?.joinedAt])} {...page} />
       )}
       <ChannelDialogs key={props.address} props={props} members={members} model={model} />
       {model.creating || (reactions.because ?? model.because) === null ? null : (
@@ -288,7 +257,13 @@ export function ChatScreen(props: ChatScreenProps) {
   });
   return (
     <RecordState state={team.state} subject="team" onRetry={team.reload} keep>
-      {(members) => <ChatSession key={props.grantKey} props={props} members={members} />}
+      {(members) => (
+        <ChatSession
+          key={JSON.stringify([props.grantKey, members.you])}
+          props={props}
+          members={members}
+        />
+      )}
     </RecordState>
   );
 }

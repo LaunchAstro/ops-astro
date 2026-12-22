@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { useLayoutEffect, useState } from 'react';
+import type { ChatPageProps, Teammate } from '@launchastro/ui';
+import type {
+  ChatConversationView,
+  TeamListResult,
+} from '../../../../../packages/core-wire/src/index.ts';
+import { messageAddress } from './chat-links.ts';
+import { talkOf, type ChatModel } from './chat.ts';
+
+type Replies = NonNullable<ChatPageProps['replyDrafts']>;
+interface Room {
+  readonly joinedAt: string | null;
+  readonly drafts: Replies;
+}
+
+/** The grant-keyed Chat session owns only unsent edits. The outbox owns sends. */
+function useReplies(chat: ChatModel, me: string, view: ChatConversationView | undefined): Replies {
+  const [rooms] = useState(() => new Map<string, Room>());
+  const room = view && rooms.get(view.conversationId);
+  const drafts: Replies = room && room.joinedAt === view?.joinedAt ? room.drafts : new Map();
+  useLayoutEffect(() => {
+    const views = chat.list === 'none' || chat.list === null ? [] : chat.list;
+    const byId = new Map(views.map((one) => [one.conversationId, one]));
+    if (view?.members.includes(me)) {
+      rooms.set(view.conversationId, { joinedAt: view.joinedAt, drafts });
+    }
+    for (const [id, entry] of rooms) {
+      const member = byId.get(id);
+      const history = chat.held[id];
+      if (!member?.members.includes(me) || entry.joinedAt !== member.joinedAt || !history) {
+        rooms.delete(id);
+        continue;
+      }
+      for (const root of entry.drafts.keys()) {
+        if (!history.messages.some((one) => one.id === root && !one.parentId))
+          entry.drafts.delete(root);
+      }
+      if (entry.drafts.size === 0 && id !== view?.conversationId) rooms.delete(id);
+    }
+  }, [chat.list, chat.held, me, view, rooms, drafts]);
+  return drafts;
+}
+
+function teammates(value: TeamListResult): readonly Teammate[] {
+  return value.people.map((person) => ({
+    personId: person.personId,
+    name: person.name,
+    short: person.name.split(/\s/u)[0] ?? person.name,
+    away: person.availability?.state === 'away' ? { reason: person.availability.reason } : null,
+  }));
+}
+
+export function useChatSelection(
+  chat: ChatModel,
+  members: TeamListResult,
+  requested: string | null,
+) {
+  const me = members.you;
+  const people = teammates(members);
+  const talk = talkOf(chat, me);
+  const view =
+    chat.list === null || chat.list === 'none'
+      ? undefined
+      : chat.list.find((one) => one.conversationId === requested);
+  const other = view?.members.find((id) => id !== me);
+  const group = talk?.groups.find((one) => one.id === requested);
+  const direct = talk?.threads.find((one) => one.with === other);
+  const isGroup = view !== undefined && view.kind !== 'direct';
+  const name = isGroup
+    ? (view.name ?? 'A channel you left')
+    : (people.find((person) => person.personId === other)?.name ?? 'Teammate');
+  const replyDrafts = useReplies(chat, me, view);
+  const thread = isGroup ? group : direct;
+  const copyLink = async (id: string): Promise<void> => {
+    const message = thread?.messages.find((one) => one.id === id);
+    if (message && view)
+      await navigator.clipboard.writeText(
+        messageAddress(location.origin, view.conversationId, message),
+      );
+  };
+  return { view, other, group, thread, name, replyDrafts, people, copyLink };
+}

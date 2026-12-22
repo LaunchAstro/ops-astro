@@ -3,6 +3,7 @@ import type { ChatPageProps } from '@launchastro/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type OperationsClient } from '../../operations/client.ts';
 import { describeFailure } from '../../records/submit.ts';
+import type { Reaction } from './chat-messages.ts';
 import { useChatList } from './chat-list.tsx';
 
 type ChannelWrite = 'chat.start_group' | 'chat.join' | 'chat.rename_group' | 'chat.react';
@@ -59,7 +60,7 @@ export function useChannelWrite(client: OperationsClient, grantKey: string) {
 export function reactionProps(
   write: ReturnType<typeof useChannelWrite>,
   canSend: boolean,
-  reread: () => void,
+  reread: (reaction: Reaction) => void,
 ): Pick<ChatPageProps, 'onReact' | 'reactionPending'> {
   return {
     reactionPending: write.pending,
@@ -68,7 +69,7 @@ export function reactionProps(
           void write.run(
             'chat.react',
             { messageId, emoji, present },
-            reread,
+            () => reread({ messageId, emoji, present }),
             `reaction:${messageId}:${emoji}`,
           );
         }

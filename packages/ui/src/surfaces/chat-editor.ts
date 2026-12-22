@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { ChatBinding, Teammate, Unsent } from '../state/team.ts';
 import { useBox, type Waiting } from './chat-outbox.tsx';
 
@@ -8,7 +8,16 @@ export interface ChatHit {
   readonly key: string;
   readonly title: string | null;
 }
+interface Draft {
+  readonly body: string;
+  readonly tokens: readonly ChatBinding[];
+  readonly held: Unsent | null;
+}
+
+export type ReplyDrafts = Map<string, Draft>;
+
 export interface ChatComposerProps {
+  readonly reply?: { readonly rootId: string; readonly drafts: ReplyDrafts } | undefined;
   readonly name: string;
   readonly people: readonly Teammate[];
   readonly waiting: Waiting;
@@ -78,19 +87,31 @@ function recoverMentions(props: ChatComposerProps, entry: Unsent): readonly Chat
   );
 }
 
-export function useChatWords(props: ChatComposerProps) {
-  const box = useBox(props.waiting, props.onSend);
-  const names = props.people.map((person) => person.name);
-  const input = useRef<HTMLTextAreaElement>(null);
+function useDraft(props: ChatComposerProps) {
+  const { reply } = props;
+  const draft = reply?.drafts.get(reply.rootId);
+  const box = useBox(props.waiting, props.onSend, draft);
   const binding = useRef<{ body: string; tokens: readonly ChatBinding[] }>({
-    body: '',
-    tokens: [],
+    body: draft?.body ?? '',
+    tokens: draft?.tokens ?? [],
   });
   if (binding.current.body !== box.text)
     binding.current = {
       body: box.text,
       tokens: box.held?.body === box.text ? recoverMentions(props, box.held) : [],
     };
+  useLayoutEffect(() => {
+    if (!reply) return;
+    if (box.text === '') reply.drafts.delete(reply.rootId);
+    else reply.drafts.set(reply.rootId, { ...binding.current, held: box.held });
+  });
+  return { box, binding };
+}
+
+export function useChatWords(props: ChatComposerProps) {
+  const { box, binding } = useDraft(props);
+  const names = props.people.map((person) => person.name);
+  const input = useRef<HTMLTextAreaElement>(null);
   const select = (text: string, tokens: readonly ChatBinding[]): void => {
     binding.current = { body: text, tokens };
   };

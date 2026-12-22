@@ -9,23 +9,27 @@
 // list is read again on every `board` signal (the server signals a conversation's members there
 // when a message is written) and after each of the reader's own commands. A conversation's
 // messages are read again when its own topic, `conversation:<uuid>`, signals, and whenever the
-// list shows a newer message or a moved marker than the messages held. A reaction signals
-// nothing: the reactor's own conversation is read again on its answer, and each followed one
-// every 30 seconds, so other people's reactions arrive within that.
+// list shows a changed history or membership. The list supplies marker-only updates.
+// A reaction also refreshes its room on success. The visible 30-second floor and
+// tab return cover missed signals for followed rooms.
 //
-// Every conversation held is followed (the panel keeps which is open to itself), the most
-// recently active first, up to `FOLLOWED` of the tab's 32 topics; one past the cap still moves
+// Team and Chat follow the open conversations first, then the most recently active,
+// up to the limit in `chat-messages.ts`. A conversation past the cap still moves
 // through the list. `closed` on a topic (the reader left, or was removed) re-reads the list,
 // which shows a group left read-only; a change re-reads a group it shows departed as such.
 
-import { useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { DirectThread, GroupThread } from '@launchastro/ui';
-import type {
-  ChatConversationView,
-  ChatConversationsResult,
-  ChatMessagesResult,
-} from '../../../../../packages/core-wire/src/index.ts';
-import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
+import type { ChatConversationsResult } from '../../../../../packages/core-wire/src/index.ts';
+import { isUnavailable, type OperationsClient } from '../../operations/client.ts';
 import { pathTo } from '../../routes.ts';
 import { BOARD } from '../../data/board-live.ts';
 import { hubOf } from '../../data/live.ts';
@@ -33,162 +37,60 @@ import { commandOf } from './commands.ts';
 import { useChatCommands, type ChatRun } from './chat-commands.ts';
 import type { Talk } from './outbox.ts';
 import { useChatList } from './chat-list.tsx';
-
-const FOLLOWED = 16;
-
-/**
- * The reader's conversations: null until a read answers with them or a
- * refusal (an unavailable read keeps what was), `none` when chat is refused them.
- */
-type Listed = readonly ChatConversationView[] | 'none' | null;
-
-/** A conversation's messages, and whether they were asked while the list showed it departed. */
-type Kept = ChatMessagesResult & { readonly departed: boolean };
-/** Each conversation's messages; null when its read answered with none to draw. */
-type Held = Readonly<Record<string, Kept | null>>;
+import {
+  ChatMessages,
+  departed,
+  readMarker,
+  stale,
+  timeOf,
+  type Listed,
+  type Held,
+} from './chat-messages.ts';
 
 export interface ChatModel {
   readonly list: Listed;
   readonly held: Held;
+  readonly follow: NonNullable<Talk['follow']>;
   /** The first list and each of its conversations' messages have answered; unavailable is not. */
   readonly settled: boolean;
   readonly run: ChatRun;
   /** Reads one conversation's messages again: a reaction changes them, never the list. */
-  readonly reread: (conversationId: string) => void;
+  readonly reread: ChatMessages['reread'];
 }
 
-interface Reads {
-  readonly list: () => void;
-  readonly messages: (conversationId: string, left: boolean) => void;
-}
-
-const timeOf = (iso: string | null | undefined): number | null =>
-  iso === null || iso === undefined ? null : Date.parse(iso);
-
-/** Whether the list says more than the messages held: a newer message or a moved marker. */
-function stale(view: ChatConversationView, held: ChatMessagesResult | null | undefined): boolean {
-  if (held === null || held === undefined) return true;
-  const newest = held.messages.at(-1)?.at;
-  return (
-    timeOf(view.lastRead) !== timeOf(held.lastRead) || timeOf(view.lastMessageAt) !== timeOf(newest)
-  );
-}
-
-/** The topics followed: the most recently active conversations, up to `FOLLOWED`. */
-function topicsOf(list: Listed): string {
-  if (list === null || list === 'none') return '';
-  const recent = (view: ChatConversationView): number => timeOf(view.lastMessageAt) ?? 0;
-  return list
-    .toSorted((a, b) => recent(b) - recent(a))
-    .slice(0, FOLLOWED)
-    .map((view) => view.conversationId)
-    .join(' ');
-}
-
-/** A reader who has left a group: the server withholds its name and members from them. */
-const departed = (view: ChatConversationView): boolean => view.members.length === 0;
-const leftIn = (list: Listed, id: string): boolean =>
-  Array.isArray(list) && list.some((view) => view.conversationId === id && departed(view));
-
-/** The list read, while `current`: only the newest lands, never undone by an older answer. */
-function newestList(
-  client: OperationsClient,
-  setList: (update: (was: Listed) => Listed) => void,
-  current: () => boolean,
-): () => void {
-  let lists = 0;
-  return () => {
-    lists += 1;
-    const generation = lists;
+/** Outside the shell, the screen owns its list and the newest answer wins. */
+function useChatReads(client: OperationsClient, grantKey: string) {
+  const shared = useChatList();
+  const [own, setOwn] = useState<{ client: OperationsClient; grantKey: string; list: Listed }>();
+  const latest = useRef(0);
+  const reload = useCallback(() => {
+    const generation = ++latest.current;
     void client.read<ChatConversationsResult>('chat.conversations', {}).then((answer) => {
-      if (!current() || lists !== generation) return answer;
-      const listed = 'value' in answer ? answer.value.conversations : undefined;
-      // A body with no list is read as no conversations, never drawn.
-      if (Array.isArray(listed)) setList(() => listed);
-      else setList((was) => (isUnavailable(answer) ? was : 'none'));
+      if (generation !== latest.current || isUnavailable(answer)) return answer;
+      const listed = 'value' in answer ? answer.value?.conversations : undefined;
+      setOwn({ client, grantKey, list: Array.isArray(listed) ? listed : 'none' });
       return answer;
     });
-  };
-}
-
-function useReads(
-  client: OperationsClient,
-  grantKey: string,
-  setList: (update: (was: Listed) => Listed) => void,
-  setHeld: (update: (was: Held) => Held) => void,
-  sharedReload: (() => void) | undefined,
-): Reads | null {
-  const [reads, setReads] = useState<Reads | null>(null);
+  }, [client, grantKey]);
+  const sharedMessages = shared?.messages;
+  const messages = useMemo(
+    () => sharedMessages ?? new ChatMessages(client, reload),
+    [client, reload, sharedMessages],
+  );
   useEffect(() => {
-    let current = true;
-    const asked = new Map<string, number>();
-    const list = sharedReload ?? newestList(client, setList, () => current);
-    const messages = (id: string, left: boolean): void => {
-      const generation = (asked.get(id) ?? 0) + 1;
-      asked.set(id, generation);
-      void client
-        .read<ChatMessagesResult>('chat.messages', { conversationId: id })
-        .then((answer) => {
-          if (!current || asked.get(id) !== generation) return answer;
-          const read = 'value' in answer ? answer.value : undefined;
-          // An unavailable read keeps what was held and answers for nothing.
-          if (read === undefined && !isRefusal(answer)) return answer;
-          const kept =
-            read !== undefined && Array.isArray(read.messages) ? { ...read, departed: left } : null;
-          setHeld((was) => ({ ...was, [id]: kept }));
-          return answer;
-        });
-    };
-    setReads({ list, messages });
-    if (sharedReload === undefined) list();
-    const stop = sharedReload === undefined ? hubOf(client).follow(BOARD, list) : () => {};
+    if (sharedMessages !== undefined) return;
+    reload();
+    const stop = hubOf(client).follow(BOARD, reload);
     return () => {
-      current = false;
+      latest.current += 1;
       stop();
-      setReads(null);
-      setList(() => null);
-      setHeld(() => ({}));
     };
-  }, [client, grantKey, setList, setHeld, sharedReload]);
-  return reads;
-}
-
-/** Each followed conversation's topic: `closed` re-reads the list, a change its messages. */
-function useTopics(client: OperationsClient, reads: Reads | null, list: Listed): void {
-  const listRef = useRef(list);
-  listRef.current = list;
-  const topics = topicsOf(list);
-  useEffect(() => {
-    if (reads === null || topics === '') return;
-    const hub = hubOf(client);
-    const stops = topics.split(' ').map((id) =>
-      hub.follow(`conversation:${id}`, (change) => {
-        if (change === 'closed') reads.list();
-        else reads.messages(id, leftIn(listRef.current, id));
-      }),
-    );
-    const timer = setInterval(() => {
-      for (const id of topics.split(' ')) reads.messages(id, leftIn(listRef.current, id));
-    }, 30_000);
-    return () => {
-      clearInterval(timer);
-      for (const stop of stops) stop();
-    };
-  }, [client, reads, topics]);
-}
-
-/** Reads what the list shows newer, and a departed group's archive once the list shows it departed. */
-function useMessageReads(reads: Reads | null, list: Listed, held: Held): void {
-  const heldRef = useRef(held);
-  heldRef.current = held;
-  useEffect(() => {
-    if (reads === null || list === null || list === 'none') return;
-    for (const view of list) {
-      const was = heldRef.current[view.conversationId];
-      if (stale(view, was) || (departed(view) && was?.departed !== true))
-        reads.messages(view.conversationId, departed(view));
-    }
-  }, [reads, list]);
+  }, [client, reload, sharedMessages]);
+  const local = own?.client === client && own.grantKey === grantKey ? own.list : null;
+  const list = shared === null ? local : shared.listed;
+  useLayoutEffect(() => messages.listed(list), [messages, list]);
+  const held = useSyncExternalStore(messages.subscribe, messages.snapshot);
+  return { messages, held, list, reload: shared?.reload ?? reload };
 }
 
 /** The reader's conversations as the panel's host holds them; `say` hears a failed command's words. */
@@ -196,30 +98,33 @@ export function useChat(
   client: OperationsClient,
   grantKey: string,
   say: (because: string | null) => void,
+  requested: string | null = null,
 ): ChatModel {
-  const shared = useChatList();
-  const [ownList, setList] = useState<Listed>(null);
-  const list: Listed = shared === null ? ownList : shared.listed;
-  const [held, setHeld] = useState<Held>({});
-  const reads = useReads(client, grantKey, setList, setHeld, shared?.reload);
-  useMessageReads(reads, list, held);
-  useTopics(client, reads, list);
+  const { list, messages, held, reload } = useChatReads(client, grantKey);
+  useLayoutEffect(
+    () => (requested === null ? undefined : messages.follow({ conversationId: requested })),
+    [messages, requested],
+  );
 
+  const follow = useMemo(() => messages.panelFollow(), [messages]);
   const settledRef = useRef(false);
   if (list === null) settledRef.current = false;
   else if (list === 'none' || list.every((view) => view.conversationId in held)) {
     settledRef.current = true;
   }
 
-  const run = useChatCommands(client, grantKey, reads?.list, say, (id) =>
+  const run = useChatCommands(client, grantKey, reload, say, (id) =>
     Array.isArray(list) ? list.find((view) => view.conversationId === id)?.joinedAt : undefined,
   );
 
-  const reread = (conversationId: string): void => {
-    reads?.messages(conversationId, leftIn(list, conversationId));
+  return {
+    list,
+    held,
+    settled: settledRef.current,
+    run,
+    reread: messages.reread,
+    follow,
   };
-
-  return { list, held, settled: settledRef.current, run, reread };
 }
 
 /** Only link to a reply editor while its root is in the current read. */
@@ -258,7 +163,8 @@ export function talkOf(chat: ChatModel, me: string): Talk | null {
     const left = departed(view);
     const archive = held.departed && !stale(view, held) ? held.messages : [];
     const messages = left ? archive : held.messages.filter((m) => Date.parse(m.at) >= since);
-    const readable = { lastRead: left ? (messages.at(-1)?.at ?? null) : held.lastRead, messages };
+    const lastRead = left ? (messages.at(-1)?.at ?? null) : readMarker(view, held);
+    const readable = { lastRead, messages };
     const other = view.members.find((id) => id !== me);
     if (view.kind === 'direct' && other !== undefined) threads.push({ with: other, ...readable });
     else if (view.kind !== 'direct') {
@@ -272,6 +178,7 @@ export function talkOf(chat: ChatModel, me: string): Talk | null {
   return {
     threads,
     groups,
+    follow: chat.follow,
     chatHref: ({ to, parentId }) => {
       const group = groups.find((one) => one.id === to);
       const thread = group ?? threads.find((one) => one.with === to);
