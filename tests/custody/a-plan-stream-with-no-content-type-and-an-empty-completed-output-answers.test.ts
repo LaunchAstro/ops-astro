@@ -52,7 +52,7 @@ function judged(outcome: Outbound) {
   return { result: planAnswer(outcome, SECRETS, (kind) => log.push(kind)), log };
 }
 
-it('answers the recorded sol stream: no content-type, words only in the finished item', () => {
+it('answers the recorded plan stream: no content-type, words only in the finished item', () => {
   const { result, log } = judged(untyped(recorded(message(WORDS))));
   expect(log).toEqual(['plan answer completed']);
   expect(result).toMatchObject({

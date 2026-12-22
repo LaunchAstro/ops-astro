@@ -40,7 +40,7 @@ export const CHATGPT_PLAN_ISSUER = 'https://auth.openai.com';
 
 /**
  * The plan's two models: the smaller for basic checks, the larger for harder ones (spec #1612 story 20).
- * The default is sol: on 20 Oct the plan refused luna with HTTP 400 for a ChatGPT account (#2248).
+ * The default is the larger model: on 20 Oct the plan refused luna with HTTP 400 for a ChatGPT account (#2248).
  */
 export const CHATGPT_PLAN_DEFAULT_MODEL = 'gpt-6.1-sol';
 export const CHATGPT_PLAN_MODELS: readonly string[] = ['gpt-6.1-luna', CHATGPT_PLAN_DEFAULT_MODEL];

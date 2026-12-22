@@ -59,7 +59,7 @@ describe('the adapter', () => {
   });
 
   // #2248: the plan refused luna with HTTP 400 for a ChatGPT account, so sol is the default.
-  it('asks sol when no model is named', () => {
+  it('asks the larger model when no model is named', () => {
     const body = JSON.parse(chatgptPlanAdapter(VALUES).body) as Record<string, unknown>;
     expect(body['model']).toBe('gpt-6.1-sol');
   });
