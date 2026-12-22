@@ -12,6 +12,7 @@ import {
   ROW,
   rename,
   key,
+  SLOT,
   type Variant,
 } from './p05-board-edit-support.ts';
 import { TASK_STAGES } from '../../packages/core-wire/src/index.ts';
@@ -40,7 +41,7 @@ it('actual App submitted title survives copied tab hydration without passive sen
   expect(world.row().revision).toBe(6);
 });
 
-it.each(['title', 'due', 'estimate', 'stage', 'complete', 'reopen'] satisfies Variant[])(
+it.each(['title', 'due', 'estimate', 'complete', 'reopen'] satisfies Variant[])(
   'Projects %s freezes its original command/body/revision through explicit lost-answer replay',
   async (kind) => {
     const world = new BoardEditServer();
@@ -50,8 +51,6 @@ it.each(['title', 'due', 'estimate', 'stage', 'complete', 'reopen'] satisfies Va
     const original = world.writes[0]!;
     expect(original.body['expectedRevision']).toBe(4);
     expect(original.body['recordId']).toBe(TASK);
-    if (kind === 'stage')
-      expect(original.body['fields']).toEqual({ stage: TASK_STAGES.list()[0]!.id });
     if (kind === 'estimate') expect(original.body['fields']).toEqual({ estimated_minutes: null });
     if (kind === 'reopen') expect(original.body['reason']).toBe('Reopened from the Tasks board');
     world.advance();
@@ -60,6 +59,44 @@ it.each(['title', 'due', 'estimate', 'stage', 'complete', 'reopen'] satisfies Va
     expect(world.applications).toHaveLength(1);
   },
 );
+
+// #3408 took Stage off the board and the task panel. A stage change a tab sent
+// before then, whose answer was lost, is still kept, and Retry on the recovery
+// banner is the control people reach to settle it.
+it('Projects stage kept from before Stage left the board freezes its original command/body/revision through explicit lost-answer replay', async () => {
+  const stage = TASK_STAGES.list()[0]!.id;
+  // A real held edit gives this tab's session and the kept document's owner.
+  const scout = new BoardEditServer();
+  const first = await open(scout);
+  await submit(first, 'title');
+  const kept = JSON.parse(held(first.storage, scout.writes[0]!.body['operationId'])) as {
+    tasks: Record<string, unknown>;
+  };
+  const tab = copied(first.storage);
+  await first.view.unmount();
+  const world = new BoardEditServer();
+  const attempt = {
+    command: 'task.set_stage',
+    body: { recordId: TASK, fields: { stage } },
+    operationId: 'stage-kept-before-3408',
+    expectedRevision: 4,
+  };
+  const sent = { ...attempt.body, operationId: attempt.operationId, expectedRevision: 4 };
+  // The earlier screen's send: committed, then its answer lost.
+  await expect(
+    world.fetch('/api/b/alpha/task/set_stage', { method: 'POST', body: JSON.stringify(sent) }),
+  ).rejects.toThrow('response lost');
+  kept.tasks = { [TASK]: { attempt, knowledge: 'unresolved' } };
+  tab.setItem(SLOT, JSON.stringify(kept));
+  const original = world.writes[0]!;
+  expect(original.body['fields']).toEqual({ stage });
+  world.advance();
+  const app = await open(world, tab);
+  expect(world.writes).toHaveLength(1);
+  await retry(app);
+  expect(world.writes[1]).toStrictEqual(original);
+  expect(world.applications).toHaveLength(1);
+});
 
 it('never-reached completion retries the same operation and has one application', async () => {
   const world = new BoardEditServer('unreached');

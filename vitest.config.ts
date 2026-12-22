@@ -180,6 +180,11 @@ const config: ViteUserConfig = defineConfig({
             'tests/review/revocation-after-part-gate-fetches-no-bytes-proof.test.ts',
             'tests/review/staging-reset-keeps-session-ended-during-reset-proof.test.ts',
             'tests/review/staging-reset-proof-copies-before-competing-ending-proof.test.ts',
+            // The media custody proofs also open their worlds with no skip;
+            // tests/db/suites/review names each, so conformance runs them.
+            'tests/review/a-media-store-readback-is-an-audited-business-setting.test.ts',
+            'tests/review/a-media-upload-through-custody-refuses-unverified-bytes-and-releases-its-lock.test.ts',
+            'tests/review/an-unverified-media-completion-removes-the-object-and-keeps-no-revision.test.ts',
             'tests/operations/scan-login-cleanup-subject-race.proof.test.ts',
             'tests/api/function-outbox-before-response.test.ts',
             'tests/api/function-outbox-waits-for-own-events.test.ts',

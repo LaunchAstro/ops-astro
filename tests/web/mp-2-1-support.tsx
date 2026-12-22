@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, useState, type ReactElement } from 'react';
 import { App } from '../../apps/web/src/App.tsx';
-import type { ClientAccess } from '../../apps/web/src/manifest.ts';
+import { SECTIONS, type ClientAccess, type Section } from '../../apps/web/src/manifest.ts';
 import { SessionStore, type StorageLike } from '../../apps/web/src/session/token.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 
@@ -134,6 +134,20 @@ export const filled = (path: string, client = 'acme-dental'): string =>
   path.replace(':client', client);
 
 export const LEGACY = /^\/(?:agency|client-portal)\//u;
+
+/**
+ * The Hub sections left off the rail for now (#3408, "hides Portfolio and
+ * Connections & signal"). Their addresses still open when typed and their
+ * tabs still draw there; the rail offers every other navigable section.
+ */
+export const OFF_THE_RAIL: ReadonlySet<string> = new Set(['dashboard', 'connections']);
+
+/** The Hub sections the rail offers, in order. */
+export const railSections = (): readonly Section[] =>
+  SECTIONS.filter(
+    (section) =>
+      section.namespace === 'agency' && section.navigable && !OFF_THE_RAIL.has(section.id),
+  );
 
 export const hrefs = (view: Mounted): readonly string[] =>
   view.all('a[href]').map((anchor) => anchor.getAttribute('href') ?? '');
