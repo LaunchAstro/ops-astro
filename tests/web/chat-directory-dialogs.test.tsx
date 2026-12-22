@@ -5,6 +5,7 @@ import type { ChatConversationsResult } from '../../packages/core-wire/src/index
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { ChatScreen } from '../../apps/web/src/screens/Chat.tsx';
 import { TeamScreen } from '../../apps/web/src/screens/Team.tsx';
+import { useChatDirectory } from '../../apps/web/src/screens/team/chat-directory.tsx';
 import { ChatListProvider } from '../../apps/web/src/screens/team/chat-list.tsx';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 import { GROUP } from '../surfaces/team-chat-stand-in.ts';
@@ -230,4 +231,52 @@ it.for(forms)('F1 $kind drops a removed pick and offers the refreshed names', as
   expect(state(m).disabled).toBe(false);
   expect(api.writes).toEqual([]);
   expect(api.counts).toEqual(reads);
+});
+
+function ReloadDirectory(props: { readonly client: OperationsClient; readonly grantKey: string }) {
+  const team = useChatDirectory(props);
+  return (
+    <button data-refresh onClick={team.reload}>
+      Refresh directory
+    </button>
+  );
+}
+
+it('keeps description text through a directory outage but forgets it after refusal', async () => {
+  const api = manager();
+  const props = { client: api.client, grantKey: 'alpha:me' };
+  const address = `/chat?conversation=${GROUP}`;
+  const m = await mount(
+    <ChatListProvider {...props}>
+      <ChatScreen {...props} address={address} storage={null} navigate={() => {}} />
+      <ReloadDirectory {...props} />
+    </ChatListProvider>,
+  );
+  const field = 'dialog[open] textarea';
+  await m.click('.intro > button');
+  await m.type(field, 'Unsent description');
+  const editor = m.host.querySelector(field);
+  const read = vi.spyOn(api.client, 'read');
+  read.mockResolvedValueOnce({ unavailable: true, because: 'Offline' });
+  await m.click('[data-refresh]');
+  expect(read).toHaveBeenCalledExactlyOnceWith('team.list', {});
+  expect(m.find('[data-outcome="unavailable"]')).not.toBeNull();
+  expect(m.host.querySelector(field)).toBe(editor);
+  expect(editor).toHaveProperty('value', 'Unsent description');
+  await m.click('[data-refresh]');
+  expect(m.find('[data-outcome="unavailable"]')).toBeNull();
+  expect(m.host.querySelector(field)).toBe(editor);
+  expect(editor).toHaveProperty('value', 'Unsent description');
+  api.state.refuseDirectory = true;
+  await m.click('[data-refresh]');
+  expect(m.find('[data-refusal="SCOPE_NOT_GRANTED"]')).not.toBeNull();
+  expect(m.host.querySelector(field)).toBeNull();
+  api.state.refuseDirectory = false;
+  await m.click('[data-refresh]');
+  expect(m.find('.chat-page')).not.toBeNull();
+  expect(m.host.querySelector(field)).toBeNull();
+  await m.click('.intro > button');
+  expect(m.host.querySelector(field)).toHaveProperty('value', '');
+  expect(api.writes).toEqual([]);
+  read.mockRestore();
 });

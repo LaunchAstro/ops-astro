@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useCallback, useState } from 'react';
-import {
-  ChatPage,
-  ChatCreateDialog,
-  ChatPeopleDialog,
-  ChatDescription,
-  type ChatPageProps,
-} from '@launchastro/ui';
+import { ChatPage, ChatCreateDialog, ChatPeopleDialog, type ChatPageProps } from '@launchastro/ui';
 import type { TaskSearchResult } from '../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import type { StorageLike } from '../session/storage-slot.ts';
@@ -19,6 +13,7 @@ import { threadProps } from './team/chat-links.ts';
 import { useChatTasks } from './team/chat-tasks.ts';
 import { commandOf } from './team/commands.ts';
 import { useChannelWrite, reactionProps } from './team/channel-write.ts';
+import { ChatWrites, useDescription } from './team/channel-description.tsx';
 import { ChannelBrowse } from './team/channel-browse.tsx';
 import { editedMentions, seedMentions } from './task/mention-bindings.ts';
 import { pathTo } from '../routes.ts';
@@ -53,8 +48,8 @@ function useChatScreen(props: ChatScreenProps, members: ChatMembers) {
   const outbox = useChatOutbox(props.client, props.grantKey, props.storage, chat.run);
   const creating = address.searchParams.get('create') === 'channel';
   const [showPeople, setShowPeople] = useState<string | null>(null);
-  const [description, setDescription] = useState<string | null>(null);
   const selection = useChatSelection(chat, members, requested);
+  const description = useDescription(props, members.you, selection.view, chat.list !== null);
   if (
     showPeople !== null &&
     (selection.group?.id !== showPeople || !selection.group.canManage || selection.group.left)
@@ -73,7 +68,6 @@ function useChatScreen(props: ChatScreenProps, members: ChatMembers) {
     showPeople,
     setShowPeople,
     description,
-    setDescription,
     ...selection,
     tasks,
     searchTasks,
@@ -123,7 +117,7 @@ function pageFor(
     about: view.about ?? null,
     createdAt: view.createdAt ?? null,
     startedBy: starter(model, members),
-    onDescription: view.canManage ? () => model.setDescription(view.conversationId) : null,
+    onDescription: model.description.open,
     me: members.you,
     people: model.people.filter((person) => view.members.includes(person.personId)),
     keepsMention: model.keepsMention,
@@ -181,20 +175,7 @@ function ChannelDialogs({ props, members, model }: ChannelProps) {
           onGroup={create}
         />
       ) : null}
-      {model.description === model.view?.conversationId && model.view?.canManage ? (
-        <ChatDescription
-          key={model.description}
-          about={model.view.about ?? ''}
-          pending={write.pending}
-          because={write.because}
-          onClose={() => model.setDescription(null)}
-          onSave={(about) =>
-            write.run('chat.rename_group', { conversationId: model.description, about }, () =>
-              model.setDescription(null),
-            )
-          }
-        />
-      ) : null}
+      {model.description.dialog}
       <PeopleDialog model={model} members={members} />
     </>
   );
@@ -227,7 +208,7 @@ function ChatSession({
   readonly members: ChatMembers;
 }) {
   const model = useChatScreen(props, members);
-  const reactions = useChannelWrite(props.client, props.grantKey);
+  const reactions = useChannelWrite(props.client, props.grantKey, model.view);
   const page = pageFor(props, members, model, reactions);
   return (
     <>
@@ -250,15 +231,23 @@ function ChatSession({
 
 export function ChatScreen(props: ChatScreenProps) {
   const team = useChatDirectory(props);
+  // Keep retry IDs through a transport change, but retire them on refusal or a new reader.
+  const [reader, setReader] = useState<string | null>(null);
+  if (team.state.outcome === 'ready' && reader !== team.state.value.you)
+    setReader(team.state.value.you);
+  if (team.state.outcome === 'empty' && reader !== null) setReader(null);
+  const owner = JSON.stringify([props.grantKey, reader, team.breaks]);
   return (
-    <DirectoryView team={team}>
-      {(members) => (
-        <ChatSession
-          key={JSON.stringify([props.grantKey, members.you])}
-          props={props}
-          members={members}
-        />
-      )}
-    </DirectoryView>
+    <ChatWrites key={owner} grantKey={props.grantKey}>
+      <DirectoryView team={team}>
+        {(members) => (
+          <ChatSession
+            key={JSON.stringify([props.grantKey, members.you])}
+            props={props}
+            members={members}
+          />
+        )}
+      </DirectoryView>
+    </ChatWrites>
   );
 }
