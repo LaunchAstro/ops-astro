@@ -9,8 +9,8 @@
 // migration revokes by name) are in place before every migration runs
 // (`restricted-calls-live-world.ts`).
 //
-// Every one of the eight is called as anon, as authenticated holding a live
-// token, and as each of the suite's restricted callers. Only
+// Each definer is called as the API roles, the receiver, the provider fixture
+// owner and each of the suite's restricted callers. Only
 // `ops_live_may_receive(text)` runs, and only for ops_astro_live_receiver; nothing is
 // sent. The receive check is then asked, as ops_astro_live_receiver, for every scope a
 // caller must not hear (`restricted-calls-live-receive.ts`).
@@ -93,8 +93,10 @@ export const LIVE_DEFINERS: readonly {
   },
 ];
 
-/** The suite's restricted callers, then the two a hosted project's API serves. */
-const CALLERS: readonly (CallerName | 'anon' | 'authenticated' | 'ops_astro_live_receiver')[] = [
+/** The suite's restricted callers and the roles in the hosted fixture. */
+const CALLERS: readonly (
+  CallerName | 'anon' | 'authenticated' | 'ops_astro_live_receiver' | 'supabase_realtime_admin'
+)[] = [
   'login in the wrapper, own tenant',
   'login in the wrapper, other tenant',
   'login outside the wrapper',
@@ -105,6 +107,7 @@ const CALLERS: readonly (CallerName | 'anon' | 'authenticated' | 'ops_astro_live
   'anon',
   'authenticated',
   'ops_astro_live_receiver',
+  'supabase_realtime_admin',
 ];
 
 /** The policies on `realtime.messages`, each with whether it names the receive check, read or write. */
@@ -148,7 +151,7 @@ function itGrantsTheReceiveCheckAlone(state: LiveState): void {
     try {
       const rows = await db.admin.execute<{ fn: string; role: string; may: boolean }>(
         `select f.fn, r.role, has_function_privilege(r.role, f.fn, 'execute') as may
-         from unnest($1::text[]) as f(fn), unnest(array['anon', 'authenticated', 'ops_astro_live_receiver']) as r(role)
+         from unnest($1::text[]) as f(fn), unnest(array['anon', 'authenticated', 'ops_astro_live_receiver', 'supabase_realtime_admin']) as r(role)
         order by 1, 2`,
         [[...LIVE_DEFINERS.map((one) => `public.${one.signature}`), 'public.rc_live_control()']],
       );
@@ -160,6 +163,7 @@ function itGrantsTheReceiveCheckAlone(state: LiveState): void {
         'public.rc_live_control() anon',
         'public.rc_live_control() authenticated',
         'public.rc_live_control() ops_astro_live_receiver',
+        'public.rc_live_control() supabase_realtime_admin',
       ]);
     } finally {
       await db.admin.execute('drop function public.rc_live_control()');
@@ -221,7 +225,10 @@ function itCallsEachAsEveryCaller(state: LiveState): void {
         // oxlint-disable-next-line no-await-in-loop -- one call at a time, each against the state the last left
         const before = await fingerprint(db.admin, 'realtime.messages');
         const outcome =
-          caller === 'anon' || caller === 'authenticated' || caller === 'ops_astro_live_receiver'
+          caller === 'anon' ||
+          caller === 'authenticated' ||
+          caller === 'ops_astro_live_receiver' ||
+          caller === 'supabase_realtime_admin'
             ? // oxlint-disable-next-line no-await-in-loop
               (await runAs(db, caller, ada, call(signature))).outcome
             : // oxlint-disable-next-line no-await-in-loop

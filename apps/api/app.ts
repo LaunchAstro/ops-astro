@@ -52,6 +52,8 @@ import {
   atUnheldKey,
   refuseCommand,
   refuseNotFound,
+  listStaffProfiles,
+  saveOwnProfile,
   setOwnAvailability,
   viewerOf,
 } from '../../packages/core-commands/src/index.ts';
@@ -63,6 +65,8 @@ import {
 } from '../../packages/core-commands/src/index.ts';
 import {
   ACCOUNT_AVAILABILITY_PATH,
+  ACCOUNT_PROFILE_PATH,
+  ACCOUNT_PROFILES_PATH,
   COMMAND_SURFACE,
   DELEGATION_HEADER,
   PREFIX,
@@ -719,6 +723,38 @@ export function createApi(options: ApiOptions): Hono {
   mountGiveBack(api, options);
   // #1999 PR 1: the login's one business found after sign-in, and the installation's legal pages.
   mountSignInRoutes(api, options);
+
+  for (const [path, act] of [
+    [ACCOUNT_PROFILE_PATH, saveOwnProfile],
+    [ACCOUNT_PROFILES_PATH, listStaffProfiles],
+  ] as const) {
+    api.post(`${PREFIX.person}:businessKey${path}`, async (context) => {
+      const received = Date.now();
+      const admitted = await admit(options, context, PERSON);
+      if (admitted instanceof Response) return admitted;
+      const { businessId, presented, body } = admitted;
+      const result = await act(options.database, businessId, presented, body);
+      if (isCommandRefusal(result)) return refuse(context, result);
+      const connected = live?.topics.connectedPeople?.(
+        businessId,
+        'profiles' in result && result.activeForMs > 0
+          ? { personId: result.personId, activeUntil: received + result.activeForMs }
+          : undefined,
+      );
+      // No board streams reach this process (hosted): withhold presence, never Offline.
+      const withStatus = <T extends { personId: string }>(profile: T) =>
+        connected === undefined
+          ? profile
+          : { ...profile, presence: connected.get(profile.personId) ?? 'offline' };
+      context.header('Cache-Control', 'private, no-store');
+      if ('profile' in result) return context.json({ profile: withStatus(result.profile) }, 200);
+      // A tab's 30-second presence refresh, not an export: it hands out no items to the volume detector.
+      return context.json(
+        { personId: result.personId, profiles: result.profiles.map(withStatus) },
+        200,
+      );
+    });
+  }
 
   // MP-7-10: the person's own availability, on the person prefix alone (their
   // own account; no agent holds it), audited with its row.

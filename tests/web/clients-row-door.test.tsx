@@ -11,7 +11,7 @@
 // the filter and nothing of that client is drawn.
 
 import { act } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { facetId } from '../../packages/ui/src/board/project-facets.ts';
 import { settle, type Mounted } from '../surfaces/mount.tsx';
 import { json, open } from './mp-2-1-support.tsx';
@@ -80,6 +80,7 @@ afterEach(async () => {
 async function at(address: string): Promise<Mounted> {
   const { view } = await open(address, { fetch: alpha });
   live.push(view);
+  await act(vi.dynamicImportSettled);
   for (let turn = 0; turn < 4; turn += 1) {
     // eslint-disable-next-line no-await-in-loop -- each answer lands before the next read
     await settle();

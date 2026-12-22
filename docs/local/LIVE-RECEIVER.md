@@ -36,6 +36,8 @@ LIVE-CATALOG-B-4 independently found `public, graphql_public` as production's
 exposed API schemas through PGRST106. External service configuration is outside
 SQL visibility and must continue to agree with the replay checks.
 
+A SQL session running as the receiver could forge request claims or the topic and read all businesses' broadcast metadata, because the SELECT policy judges the session topic rather than the row topic; this pre-existing shape relies on reachability proofs (a), (b) and (c) to keep that session from existing.
+
 ## Provider routines retained through PUBLIC
 
 The following residual risks assume somebody has already obtained a SQL

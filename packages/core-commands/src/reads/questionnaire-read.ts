@@ -53,17 +53,6 @@ import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
 import type { ReadRow } from './read-row.ts';
 import { readWebsiteQuestionnaire } from './questionnaire-website-read.ts';
 
-export interface QuestionnaireReadOperands {
-  readonly 'questionnaire.get': {
-    readonly clientId: string;
-    readonly website: boolean;
-    readonly snapshots: boolean;
-    readonly history: boolean;
-  };
-}
-
-export type { QuestionnaireGetResult };
-
 const CLIENT_FIX = 'Send clientId as a client’s id from client.list.';
 const SNAPSHOTS_FIX = 'Send snapshots as true for each submission’s answers, or leave it out.';
 const HISTORY_FIX = 'Send history as true for each answer’s earlier values, or leave it out.';

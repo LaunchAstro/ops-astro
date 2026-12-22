@@ -64,6 +64,9 @@
 .leads__action {
   margin-left: auto;
 }
+.topbar__bar > .leads__action {
+  flex: none;
+}
 .leads__new {
   display: flex;
   flex-wrap: wrap;

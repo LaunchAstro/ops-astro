@@ -2,47 +2,36 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { usePageTitle, usePageToolbar } from './PageToolbar.tsx';
+import { Avatar } from '../kit/marks.tsx';
 import { Button } from '../kit/controls.tsx';
 import { Icon } from '../primitives/Icon.tsx';
-import type { TeamMessage } from '../state/team.ts';
-import { ChatComposer, type ChatComposerProps } from './ChatComposer.tsx';
-import { ChatAvatar, ChatMessages, type ChatTask } from './ChatMessages.tsx';
-import type { ReactToMessage } from './ChatReactions.tsx';
-import { ChatThread, replyCounts, useThread } from './ChatThread.tsx';
+import { ChatComposer } from './ChatComposer.tsx';
+import { ChatMessages } from './ChatMessages.tsx';
+import { ChatThread, replyCounts, useThread, type ChatThreadProps } from './ChatThread.tsx';
 import { Toast } from './ChatDialog.tsx';
 
-export interface ChatPageProps extends ChatComposerProps {
-  readonly threadId?: string | null;
-  readonly onThread?: (id: string | null) => void;
-  readonly conversationId: string;
+export interface ChatPageProps extends ChatThreadProps {
   readonly kind: 'direct' | 'group' | 'channel';
   readonly about?: string | null;
   readonly startedBy?: string | null;
   readonly createdAt?: string | null;
   readonly onDescription?: (() => void) | null;
-  readonly me: string;
-  readonly messages: readonly TeamMessage[];
-  readonly lastRead: string | null;
-  readonly tasks: ReadonlyMap<string, ChatTask>;
-  readonly target: string | null;
-  readonly canSend: boolean;
   readonly onRead: () => void;
-  readonly onReact?: ReactToMessage | undefined;
-  readonly reactionPending?: boolean;
-  readonly onOpenTask: (key: string) => void;
   readonly onPeople: (() => void) | null;
   readonly copyLink: (id: string) => Promise<void>;
 }
 
+const recipient = (props: ChatPageProps) =>
+  props.kind === 'direct' ? props.people.find((one) => one.personId !== props.me) : undefined;
+
 function ChatHeader(props: ChatPageProps): ReactElement {
   const titleHost = usePageTitle();
   const toolsHost = usePageToolbar();
-  const person =
-    props.kind === 'direct' ? props.people.find((one) => one.personId !== props.me) : undefined;
+  const person = recipient(props);
   const title = (
     <span className="chead__name">
       {props.kind === 'direct' ? (
-        <ChatAvatar name={props.name} />
+        <Avatar name={props.name} personId={person?.personId} decorative />
       ) : props.kind === 'channel' ? (
         '#'
       ) : (
@@ -63,7 +52,7 @@ function ChatHeader(props: ChatPageProps): ReactElement {
     >
       <span className="avs">
         {props.people.slice(0, 3).map((one) => (
-          <ChatAvatar key={one.personId} name={one.name} />
+          <Avatar key={one.personId} name={one.name} personId={one.personId} decorative />
         ))}
       </span>
       {props.people.length} members
@@ -87,15 +76,16 @@ function ChatHeader(props: ChatPageProps): ReactElement {
 function ChatIntro(props: ChatPageProps): ReactElement {
   return (
     <div className="intro">
-      <div className={`intro__icon${props.kind === 'direct' ? ' intro__icon--round' : ''}`}>
-        {props.kind === 'group' ? (
-          <Icon name="lock" />
-        ) : props.kind === 'channel' ? (
-          '#'
-        ) : (
-          props.name.slice(0, 1)
-        )}
-      </div>
+      {props.kind === 'direct' ? (
+        <Avatar
+          kind="person-large"
+          name={props.name}
+          personId={recipient(props)?.personId}
+          decorative
+        />
+      ) : (
+        <div className="intro__icon">{props.kind === 'group' ? <Icon name="lock" /> : '#'}</div>
+      )}
       <h2 className="intro__name">
         {props.kind === 'direct' ? '' : '#'}
         {props.name}

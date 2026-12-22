@@ -48,6 +48,7 @@ export function FrameStrip(props: {
     >
       {session === null ? null : (
         <PersonMenu
+          key={JSON.stringify([session.businessKey, session.email, session.sessionId, props.face])}
           name={props.personName}
           email={session.email}
           settingsHref={pathTo('agency:settings')}

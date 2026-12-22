@@ -4,27 +4,26 @@
 // joined into `ReadOperands` and `ReadResult` in `requests.ts` through one name each, which keeps
 // that file under its line cap.
 
-import type { ReferenceListResult, ReferenceSignedResult } from './references-read.ts';
-
-import type { HandoffReadOperands } from './questionnaire-handoff.ts';
+import type {
+  ClientReadOperands,
+  ReferenceListResult,
+  ReferenceSignedResult,
+} from './client-read-operands.ts';
 import type { DocsReadOperands, DocsReadsResult } from './docs-read-operands.ts';
 import type { ReviewReadOperands, ReviewReadsResult } from './review-read-operands.ts';
 import type { TimeReadOperands, TimeReadsResult } from './time-read-operands.ts';
 import type {
-  ClientLoginGetResult,
-  ClientTagListResult,
-  ClientAiPermissionResult,
-  ClientReadOperands,
-  QuestionnaireGetResult,
-  RecordGetResult,
-  ServiceListResult,
-} from './client-reads.ts';
-import type {
   ChatChannelsResult,
   ChatConversationsResult,
   ChatMessagesResult,
+  ClientAiPermissionResult,
+  ClientLoginGetResult,
+  ClientTagListResult,
   CredentialListResult,
+  QuestionnaireGetResult,
   QuestionnaireHandoffResult,
+  RecordGetResult,
+  ServiceListResult,
   WebsiteQuestionnaireGetResult,
 } from '../../../core-wire/src/index.ts';
 
@@ -41,7 +40,6 @@ export interface SectionReadOperands
     DocsReadOperands,
     TimeReadOperands,
     ClientReadOperands,
-    HandoffReadOperands,
     CredentialReadOperands {
   /** The reader's team conversations, each with its unread (C71-D). */
   readonly 'chat.conversations': NoOperands;

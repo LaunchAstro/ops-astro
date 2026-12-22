@@ -5,16 +5,16 @@ import { createHash } from 'node:crypto';
 // the caller-security check, emitter capability check and exact census exception.
 const signatures = [
   {
-    name: '20261214225702_live_receiver_role.sql',
-    sha256: '1bceee7908fcde4b06a3d887d63e3aed6fb4843c823fcfdacaa72044a4dee77c',
+    name: '20261221045329_live_receiver_role.sql',
+    sha256: '05fdf879082dd32401ee9aead5f3a342029e8ec48abb8f5cc0645e977d6a2401',
     signature: 'realtime . send ( jsonb , text , text , boolean )',
     references: 3,
   },
   {
-    name: '20261214231151_api_roles_outside_public_policies_live_receiver_check.sql',
-    sha256: '616960d28cf0651dcb9f97f40df009d788dcd025604224641091105e6f2bf373',
+    name: '20261221045330_api_roles_outside_public_policies_live_receiver_check.sql',
+    sha256: '69c987ee368fb4c4c0ed39e5a3888856ed692fd6ab9344a24ed67640253567b2',
     signature: 'realtime . send ( jsonb , text , text , boolean )',
-    references: 2,
+    references: 1,
   },
 ] as const;
 

@@ -143,11 +143,12 @@ describe('the board’s doors carry the filters the board shows now', () => {
       await view.unmount();
     });
 
-    it(`a stage chosen on the board fills the door with that stage, ${where}`, async () => {
+    // The board has no Stage filter now; a Category filter still carries its category.
+    it(`a category chosen on the board fills the door with that category, ${where}`, async () => {
       const view = await board('/projects/?board=none&f=', inPanel);
-      expect(toolbarDoor(view)).not.toHaveProperty('stage');
-      await press(view, facetId('Stage', 'Enquiries'));
-      expect(toolbarDoor(view)).toMatchObject({ stage: 'enquiries' });
+      expect(toolbarDoor(view)).toMatchObject({ category: undefined });
+      await press(view, facetId('Category', 'Admin'));
+      expect(toolbarDoor(view)).toMatchObject({ category: 'admin' });
       await view.unmount();
     });
   }

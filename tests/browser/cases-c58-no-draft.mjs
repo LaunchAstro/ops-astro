@@ -128,7 +128,7 @@ async function signedOut(page, task) {
   await signIn(page, 'mia@alpha.local', 'alpha');
   const token = await openAndType(page, task);
   await page.click('.appbar .who__trigger');
-  await page.click('.who__menu button[role="menuitem"]');
+  await page.click('.who__menu .who__sign-out');
   const after = await afterTheEnd(page, 'signed-out', token);
   const back = await signBackIn(page, task, 'mia@alpha.local', after);
   record({

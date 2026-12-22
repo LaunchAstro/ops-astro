@@ -29,7 +29,10 @@ export async function refusedBroadcast(
       }),
     );
     await until(() => replies.some((reply) => reply['ref'] === '2'));
-    expect(replies.find((reply) => reply['ref'] === '2')).toMatchObject({
+    expect(
+      replies.find((reply) => reply['ref'] === '2'),
+      'receiver websocket broadcast must be unauthorized',
+    ).toMatchObject({
       payload: { status: 'error', response: { error: 'unauthorized' } },
     });
   } finally {

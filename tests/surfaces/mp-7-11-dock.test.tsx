@@ -8,24 +8,12 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
-import { SessionStore, tabStorage, type StorageLike } from '../../apps/web/src/session/token.ts';
+import { SessionStore, tabStorage } from '../../apps/web/src/session/token.ts';
 import { mount } from './mount.tsx';
+import { memoryStorage as storage } from './memory-storage.ts';
 import { track, unmountAll } from './mp-7-11-drawer-fixtures.tsx';
 
 afterEach(unmountAll);
-
-function storage(seed: Record<string, string>): StorageLike {
-  const held = new Map(Object.entries(seed));
-  return {
-    getItem: (key) => held.get(key) ?? null,
-    setItem: (key, value) => {
-      held.set(key, value);
-    },
-    removeItem: (key) => {
-      held.delete(key);
-    },
-  };
-}
 
 const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 

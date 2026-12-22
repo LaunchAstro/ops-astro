@@ -28,7 +28,7 @@ export interface HostedLive {
 /** `text` run as `role`, with `claims` as the request's (a string as given), committed; its rows or its refusal. */
 export async function runAs(
   db: EmptyDatabase,
-  role: 'anon' | 'authenticated' | 'ops_astro_live_receiver',
+  role: 'anon' | 'authenticated' | 'ops_astro_live_receiver' | 'supabase_realtime_admin',
   claims: Record<string, unknown> | string | undefined,
   text: string,
   parameters: readonly unknown[] = [],

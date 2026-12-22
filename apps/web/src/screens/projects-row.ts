@@ -18,9 +18,8 @@
 // The hover box's timer starts the reader's own clock with `time.start`
 // (MP-4-6, U19), the one clock the task page's time section also reads; the
 // row it runs on is marked, and its Stop sends `time.stop` through that clock.
-// `dueTone` judges a due date against the reader's own day.
 
-import type { BoardRow, ProjectRow, RowActions } from '@launchastro/ui';
+import type { ProjectRow, RowActions } from '@launchastro/ui';
 import type { BoardTask, PersonView } from '../../../../packages/core-wire/src/index.ts';
 import type { AssignmentCustody, AssignmentFields } from './task/assignment-custody.ts';
 import type { BoardEditCustody } from './projects/board-edit-custody.ts';
@@ -30,6 +29,7 @@ import type { OperationsClient } from '../operations/client.ts';
 import { assignmentSender, boardEditSender } from './projects/board-settlement.ts';
 import { titleOf } from '../views/task-title.ts';
 import { ESTIMATE_CHOICES } from './task/estimates.ts';
+import { AI_ASSIGN_HIDDEN } from './task/AssignToAI.tsx';
 import {
   TASK_STAGES,
   TASK_CATEGORIES,
@@ -136,10 +136,14 @@ function cellActions(
           onAssign: (row, assignee) => {
             assign(row, { assignee });
           },
-          // Assign to AI: one of the reader's own agents the row offers.
-          onAssignAgent: (row, agent) => {
-            assign(row, { agent });
-          },
+          // Assign to AI: one of the reader's own agents the row offers (hidden for now).
+          ...(AI_ASSIGN_HIDDEN
+            ? {}
+            : {
+                onAssignAgent: (row: ProjectRow, agent: string) => {
+                  assign(row, { agent });
+                },
+              }),
         }),
     onDue: (row, due) =>
       send(row, { command: 'task.update', body: { recordId: row.id, fields: { due } } }),
@@ -205,26 +209,6 @@ function openers(options: {
   };
 }
 
-const pad = (n: number): string => String(n).padStart(2, '0');
-
-/**
- * Overdue, today or later, judged against the reader's own calendar day.
- *
- * The stored date part is the day the person picked in a local date input
- * (task/DetailsForm.tsx), so "today" is the local day too. Taking it from
- * `toISOString()` would be the UTC day, which in Australia lags the local one
- * for the first ten hours of every morning and draws yesterday's work as due
- * today.
- */
-export function dueTone(iso: string | null, now: Date = new Date()): BoardRow['due'] {
-  if (iso === null) return null;
-  const today = `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  const day = iso.slice(0, 10);
-  if (day < today) return 'past';
-  return day === today ? 'today' : 'later';
-}
-
-/** One task from the read as a Projects board row (MP-5-8). */
 /**
  * A board row as `task.board` sends it with its place in the task tree: the
  * parent it sits under when that parent is served too, and `context` on a

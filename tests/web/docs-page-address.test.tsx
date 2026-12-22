@@ -95,7 +95,7 @@ it.each(['absent', 'open', 'closed'] as const)(
       if (dock === 'closed') await world.view.click('[aria-label="Close Docs"]');
     }
     await world.view.click('.who__trigger');
-    await world.view.click('.who__menu button[role="menuitem"]');
+    await world.view.click('.who__menu .who__sign-out');
     await signIn(world.view, 'bea@example.test');
     const before = world.reads.length;
     await back();

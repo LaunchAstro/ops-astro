@@ -75,9 +75,6 @@
   margin: var(--s-4) 0;
   gap: var(--s-3) var(--s-6);
 }
-.dtp .tpr__strip {
-  display: contents;
-}
 .dtp .tpr__tick {
   background: var(--paper);
 }
@@ -92,9 +89,6 @@
   line-height: 1.4;
   font-weight: 300;
   letter-spacing: 0.04em;
-}
-.dtp .tpr__fact {
-  gap: 0.35rem;
 }
 .dtp .mstrip__rank {
   /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
@@ -205,7 +199,8 @@
   color: var(--text);
   box-shadow: var(--shadow);
 }
-.field-callout:is([open], :hover, :focus-within) > .field-callout__body {
+.field-callout[open] > .field-callout__body,
+.field-callout:not(.dtp__scores):is(:hover, :focus-within) > .field-callout__body {
   display: grid;
   gap: var(--s-3);
 }
@@ -215,17 +210,28 @@
   letter-spacing: var(--type-small-tracking);
   text-transform: var(--type-small-case);
 }
+/* Anchor the popout to the facts strip even when Rank wraps. */
 .dtp__scores {
-  position: absolute;
-  right: -18px;
-  top: 0;
+  position: static;
 }
 .dtp__scores > summary {
-  width: 16px;
-  height: 16px;
+  width: var(--s-5);
+  height: var(--s-5);
 }
-.dtp__scores .field-callout__body {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.dtp__scores[open] > .field-callout__body {
+  left: clamp(0px, 100% - 23rem, 10rem);
+  width: min(100%, 23rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.25rem), 1fr));
+  column-gap: var(--s-2);
+  padding: var(--s-2);
+  overflow-wrap: anywhere;
+}
+.dtp__scores .sel__btn {
+  padding-inline: var(--s-2);
+}
+.dtp__scores .menu--select {
+  left: auto;
+  right: 0;
 }
 .dtp__scores .field-callout__body > :is(p, button) {
   grid-column: 1 / -1;
@@ -239,6 +245,7 @@
 }
 .dtp__fields .tf__tags > .tf__row {
   position: relative;
+  grid-column: 1 / -1;
 }
 .dtp__fields .tf__tags .menu {
   position: absolute;
@@ -296,6 +303,10 @@
 }
 .dtp [data-tp-pane='team'] {
   gap: 0;
+  padding-top: var(--s-3);
+}
+.dtp [data-tp-pane='team'] > .drt:first-child {
+  margin-block-start: 0;
 }
 .dtp .cmtab {
   padding: 0.3rem 0 0.45rem;
@@ -652,15 +663,6 @@
 .mention-menu .menu {
   position: static;
   border: 0;
-}
-
-.dtp__scores summary {
-  opacity: 0;
-}
-.dtp__facts:hover .dtp__scores summary,
-.dtp__scores:focus-within summary,
-.dtp__scores[open] summary {
-  opacity: 1;
 }
 
 .dtp .sb__steps:empty {

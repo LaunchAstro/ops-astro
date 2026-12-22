@@ -3,7 +3,7 @@
 
 import { act, useState } from 'react';
 import { expect, it } from 'vitest';
-import type { TeamConversations } from '@launchastro/ui';
+import type { TeamConversations } from '../../packages/ui/src/index.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { useChatCommands } from '../../apps/web/src/screens/team/chat-commands.ts';
 import { useOutboxed } from '../../apps/web/src/screens/team/outbox.ts';

@@ -102,10 +102,12 @@ $$;
 -- and refuses an existing receiver whose capabilities exceed this contract.
 do $$
 declare
+  caller_path pg_catalog.text := pg_catalog.current_setting('search_path');
   receiver oid := 'ops_astro_live_receiver'::regrole;
   messages oid := to_regclass('realtime.messages');
   schemas text[] := array['public', 'storage', 'ops', 'realtime'];
 begin
+  set local search_path = pg_catalog, pg_temp;
   if exists (
     select 1 from pg_shdepend
      where refclassid = 'pg_authid'::regclass and refobjid = receiver and deptype = 'o'
@@ -185,5 +187,6 @@ begin
       where nspname in ('ops', 'storage') and has_schema_privilege(receiver, oid, 'USAGE')) then
     raise exception 'ops_astro_live_receiver has schema usage outside its receive-only profile';
   end if;
+  perform pg_catalog.set_config('search_path', caller_path, true);
 end;
 $$;

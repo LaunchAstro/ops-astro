@@ -13,26 +13,13 @@
 // says, so the page draws an approved gate as approved and never as expired,
 // even from a server that sent `expired: true` beside it.
 
-import { act } from 'react';
+import { tick } from '../support/react-tick.ts';
 import { describe, expect, it } from 'vitest';
 import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount } from './mount.tsx';
 
 const DEADLINE = '2026-09-23T05:00:00.000Z';
-
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

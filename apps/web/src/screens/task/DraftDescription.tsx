@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useState, type ReactElement } from 'react';
 import { canonicaliseRichText } from '../../../../../packages/core-wire/src/index.ts';
-import { RichTextEditorLazy, RichTextView } from '@launchastro/ui';
+import { RichTextEditorLazy, RichTextView, type RichTextDraftStatus } from '@launchastro/ui';
 import { DraftField } from './DraftField.tsx';
-import type { DraftFieldsProps } from './DraftFields.tsx';
+import type { TaskDraft } from './task-draft.ts';
 
-/** Keep every keystroke locally; only a successful editor save permits Create. */
-export function DraftDescription(props: DraftFieldsProps): ReactElement {
+export interface DraftDescriptionProps {
+  readonly draft: TaskDraft;
+  readonly put: (next: Partial<TaskDraft>) => void;
+  /** The draft stays read-only until Create settles. */
+  readonly locked: boolean;
+  readonly onDescriptionStatus?: (status: RichTextDraftStatus) => void;
+}
+
+/** Unsaved description changes stay in the local draft and block Create. */
+export function DraftDescription(props: DraftDescriptionProps): ReactElement {
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(props.draft.description);
   if (editing && !props.locked)

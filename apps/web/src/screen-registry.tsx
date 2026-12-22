@@ -15,14 +15,15 @@ import type { PanelId } from './panels.ts';
 export { drawOpenScreen, type OpenContext } from './open-screens.tsx';
 import { tabRollupFloor } from './data/rollup-floor.ts';
 import type { OperationsClient } from './operations/client.ts';
-import { BrandVoiceScreen } from './screens/brand-voice/BrandVoice.tsx';
-import { RoadmapResultsScreen } from './screens/brand-voice/RoadmapResults.tsx';
-import { ReferencesScreen } from './screens/brand-voice/references/Screen.tsx';
-import { WebsiteScreen } from './screens/website-onboarding/WebsiteScreen.tsx';
+// The command catalogue follows each named page import to its own screen.
+import { ClientsPage } from './client-views/ClientsPage.tsx';
+import { BrandVoicePage } from './client-views/BrandVoicePage.tsx';
+import { RoadmapPage } from './client-views/RoadmapPage.tsx';
+import { ReferencesPage } from './client-views/ReferencesPage.tsx';
+import { WebsitePage } from './client-views/WebsitePage.tsx';
 import { ConnectionsScreen } from './screens/Connections.tsx';
 import { ConversationScreen } from './screens/Conversation.tsx';
 import { AccessScreen } from './screens/Access.tsx';
-import { ClientsRoute } from './screens/clients/ClientsRoute.tsx';
 import { InboxScreen } from './screens/Inbox.tsx';
 import { MapsScreen } from './screens/Maps.tsx';
 import { DocsScreen } from './screens/Docs.tsx';
@@ -161,7 +162,8 @@ export const SCREENS: {
       {...(context.taskPanel === undefined ? {} : { taskPanel: context.taskPanel })}
     />
   ),
-  'agency:clients': (context) => <ClientsRoute {...context} />,
+  'agency:clients': (context) => <ClientsPage {...context} />,
+  'agency:leads': (context) => <ClientsPage {...context} />,
   'agency:chat': (context) => (
     <ChatScreen
       client={context.client}
@@ -261,16 +263,16 @@ export const SCREENS: {
           })}
     />
   ),
-  'portal:brand-voice': (context) => <BrandVoiceScreen {...ownClientProps(context)} />,
+  'portal:brand-voice': (context) => <BrandVoicePage {...ownClientProps(context)} />,
   'portal:brand-voice-roadmap': (context) => (
-    <RoadmapResultsScreen
+    <RoadmapPage
       client={context.client}
       grantKey={context.grantKey}
       clientId={context.params.client}
     />
   ),
-  'portal:brand-voice-references': (context) => <ReferencesScreen {...ownClientProps(context)} />,
-  'portal:website': (context) => <WebsiteScreen {...ownClientProps(context)} />,
+  'portal:brand-voice-references': (context) => <ReferencesPage {...ownClientProps(context)} />,
+  'portal:website': (context) => <WebsitePage {...ownClientProps(context)} />,
 };
 
 /**

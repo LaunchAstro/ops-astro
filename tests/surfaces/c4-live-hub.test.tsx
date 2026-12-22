@@ -99,6 +99,34 @@ it('C4 one stream per tab: pages share one stream, a new topic joins again namin
   expect(api.joins[1]?.signal.aborted).toBe(true);
 });
 
+it('the directory gets one board join per stream, including a reconnect, even without a task seat', async () => {
+  const api = server();
+  const hub = createLiveHub(api.open, { visible: () => true });
+  const read = vi.fn();
+  const stop = hub.follow(
+    'board',
+    (_change, joined) => {
+      if (joined) read();
+    },
+    { floor: false },
+  );
+  await settle();
+  api.joins[0]?.send('resync', 'board');
+  api.joins[0]?.send('resync', 'board');
+  api.joins[0]?.send('invalidate', 'board');
+  api.joins[0]?.send('conversation', 'board');
+  await settle();
+  expect(read).toHaveBeenCalledTimes(1);
+  const other = hub.follow('task:a', () => {});
+  await settle();
+  api.joins[1]?.send('resync', 'task:a');
+  api.joins[1]?.send('resync', 'board');
+  await settle();
+  expect(read).toHaveBeenCalledTimes(2);
+  other();
+  stop();
+});
+
 it('C4 live-sync 2: with the transport off, a visible page re-reads within 30 s and at once on focus', async () => {
   vi.useFakeTimers();
   const hub = createLiveHub(server(false).open, { visible: () => true });

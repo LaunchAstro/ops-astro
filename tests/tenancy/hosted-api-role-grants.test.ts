@@ -7,8 +7,8 @@
 // defaults are in place before every migration runs, as there. Forced row
 // security is then the only barrier on a table, and TRUNCATE ignores it. The
 // contract: the API roles hold nothing on a `public` table or sequence, and no
-// `public` function names them, except the two Realtime receive checks, which
-// Carriage evaluates as `authenticated`; live receive has its own role. Objects made later start with nothing.
+// `public` function names them except the carriage check for `authenticated`.
+// Live receive has its own role. Objects made later start with nothing.
 // Reach that names no API role is `hosted-api-role-reach.test.ts`'s (#2678).
 //
 // The application reaches its tables through its own roles, never an API role;
@@ -24,7 +24,7 @@ import { classify, describeOutcome } from './restricted-calls-cases.ts';
 
 const API_ROLES = ['anon', 'authenticated', 'service_role'] as const;
 
-/** The only API-role grants the contract names: the Realtime receive checks. */
+/** Only the carriage check keeps an API-role grant. */
 const KEPT = ['ops_carry_may_join(text) authenticated'];
 
 /** Every grant in `public` naming an API role, as `<object> <role>`: columns as `<table>.<column>`, routines by signature. */
@@ -76,7 +76,7 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
     expect(tables.length).toBeGreaterThan(100);
   });
 
-  it('names no API role on a public table, sequence or function but the Realtime receive checks', async () => {
+  it('names no API role on a public table, sequence or function except the carriage check', async () => {
     const rows = await db.admin.execute<{ grant: string }>(API_ROLE_GRANTS);
     expect(rows.map((row) => row.grant)).toStrictEqual(KEPT);
   });

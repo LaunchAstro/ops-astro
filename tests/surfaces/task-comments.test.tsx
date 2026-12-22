@@ -26,6 +26,7 @@ import { describe, expect, it } from 'vitest';
 import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount } from './mount.tsx';
+import { pause, tick } from '../support/react-tick.ts';
 
 const TASK_ID = '22222222-2222-4222-8222-222222222222';
 
@@ -36,19 +37,6 @@ const COMMENT = {
   body: 'The first note on this one.',
   comment_type: 'note',
   posted_at: '2026-09-23T01:00:00.000Z',
-};
-
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
 };
 
 const json = (body: unknown, status = 200): Response =>

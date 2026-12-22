@@ -8,24 +8,11 @@
 // past the retention window, settings:manage) are the server's, proved in
 // tests/commands; these prove what the page sends and draws.
 
-import { act } from 'react';
+import { tick } from '../support/react-tick.ts';
 import { afterEach, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { SettingsScreen } from '../../apps/web/src/screens/Settings.tsx';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
-
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

@@ -93,11 +93,15 @@ describe('the CSV file boundary', () => {
     expect(readFileSync(receipt.mappingFile, 'utf8')).not.toContain('Example "Person"');
   });
 
-  it('refuses conflicting body flags before sending a CSV', async () => {
+  it.each(['--json', '--body-file'])('refuses %s before sending a CSV', async (flag) => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
-    const result = await run('name\nExample', ['--json', '{}']);
-    expect(result.code).toBe(2);
+    const result = await run('name\nExample', [flag, '{}']);
+    expect(result).toEqual({
+      code: 2,
+      out: '',
+      err: 'cli: --file cannot be combined with --json or --body-file',
+    });
     expect(fetch).not.toHaveBeenCalled();
   });
 

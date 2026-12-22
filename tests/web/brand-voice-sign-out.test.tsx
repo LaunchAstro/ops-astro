@@ -79,6 +79,7 @@ async function open() {
     );
   }
   const page = await mount(<Page />);
+  await act(vi.dynamicImportSettled);
   await settle();
   await page.click(SECTION);
   await page.click('.who__trigger');
@@ -94,7 +95,7 @@ it('sign-out clears the tab immediately, saves the last keystroke, then ends the
   vi.useFakeTimers();
   const on = await open();
   await on.page.type(BOX, 'Newest answer');
-  await on.page.click('.who__menu button[role="menuitem"]');
+  await on.page.click('.who__menu .who__sign-out');
   expect(on.sessions.session).toBeNull();
   expect(on.page.find('#signin-email')).not.toBeNull();
   expect(on.sent.map((call) => call.path)).toEqual(['/api/b/alpha/questionnaire/answer']);
@@ -115,7 +116,7 @@ it('a stalled save delays session.end for at most two seconds', async () => {
   vi.useFakeTimers();
   const on = await open();
   await on.page.type(BOX, 'Newest answer');
-  await on.page.click('.who__menu button[role="menuitem"]');
+  await on.page.click('.who__menu .who__sign-out');
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1999);
   });
@@ -137,7 +138,7 @@ it('a stalled save delays session.end for at most two seconds', async () => {
 it('with no pending answer sign-out sends session.end in the same tick', async () => {
   vi.useFakeTimers();
   const on = await open();
-  await on.page.click('.who__menu button[role="menuitem"]');
+  await on.page.click('.who__menu .who__sign-out');
   expect(on.sent.map((call) => call.path)).toEqual([
     '/api/b/alpha/session/end',
     `${SESSION_PATH}/end`,
@@ -149,7 +150,7 @@ it('revocation followed by a click before the next render cannot take pending wr
   vi.useFakeTimers();
   const on = await open();
   await on.page.type(BOX, 'Unsent answer');
-  const button = on.page.find('.who__menu button[role="menuitem"]') as HTMLButtonElement;
+  const button = on.page.find('.who__menu .who__sign-out') as HTMLButtonElement;
   await act(async () => {
     on.sessions.end({
       address: `/portal/${CLIENT}/brand-voice/`,
@@ -166,7 +167,7 @@ it('a new login during the drain keeps its own cookie and session after the old 
   vi.useFakeTimers();
   const on = await open();
   await on.page.type(BOX, 'Old answer');
-  await on.page.click('.who__menu button[role="menuitem"]');
+  await on.page.click('.who__menu .who__sign-out');
   expect(on.sent.map((call) => call.path)).toEqual(['/api/b/alpha/questionnaire/answer']);
   await on.page.type('#signin-email', 'second@example.test');
   await on.page.type('#signin-password', 'password');

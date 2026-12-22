@@ -136,3 +136,15 @@
   letter-spacing: var(--type-caption-tracking);
   text-transform: var(--type-caption-case);
 }
+/* The client login's line in its contact's card, set off from the details above. */
+.contact-card__login {
+  margin-top: 5.6px;
+  padding-top: 7.2px;
+  border-top: 1px solid var(--border);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+}
+.contact-card__login p {
+  margin: 0 0 5.6px;
+}

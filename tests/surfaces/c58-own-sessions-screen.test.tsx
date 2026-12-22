@@ -78,7 +78,11 @@ function server(lists: readonly unknown[], ending: () => Response) {
     calls.push({ url: at, body: JSON.parse(String(init?.body ?? 'null')) as unknown });
     return Promise.resolve(answer(at));
   }) as unknown as typeof globalThis.fetch;
-  const account = (): Call[] => calls.filter((call) => call.url.includes('/account/'));
+  // This page's own account calls; the staff directory's profiles read (#3369) is the frame's.
+  const account = (): Call[] =>
+    calls.filter(
+      (call) => call.url.includes('/account/') && !call.url.endsWith('/account/profiles'),
+    );
   return { fetch, calls, account };
 }
 

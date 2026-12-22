@@ -18,6 +18,10 @@ export interface ColumnSpec<Row> {
   readonly labelWidth: number;
   /** Below this viewport width the column is not drawn at all. */
   readonly hideBelow?: number;
+  /** Below this viewport width only the icon remains, fixed at the pixel floor. */
+  readonly compactBelow?: number;
+  /** A view can omit this column even at full width. */
+  readonly conditional?: boolean;
   /** Icon-headed by design at every width, never measured. */
   readonly iconOnly?: boolean;
   /** The glyph a tight head centres; the label stays its accessible name. */
@@ -37,6 +41,7 @@ export interface LaidColumn {
   readonly px: number;
   /** Label hidden, icon centred, cells centred and clipped. */
   readonly tight: boolean;
+  readonly compact: boolean;
   readonly align: 'start' | 'center' | 'end';
 }
 

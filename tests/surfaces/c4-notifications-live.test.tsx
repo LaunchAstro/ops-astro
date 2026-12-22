@@ -13,6 +13,7 @@ import { createLiveHub, hubOf, type LiveChange } from '../../apps/web/src/data/l
 import { useBoardDependency } from '../../apps/web/src/data/board-live.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { InboxScreen } from '../../apps/web/src/screens/Inbox.tsx';
+import { json } from './json-response.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
 
 const pause = async (): Promise<void> => {
@@ -22,12 +23,6 @@ const pause = async (): Promise<void> => {
     });
   });
 };
-
-const json = (body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
 
 const entry = (id: string, key: string) => ({
   id,

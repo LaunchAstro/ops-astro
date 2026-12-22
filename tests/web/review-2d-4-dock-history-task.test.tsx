@@ -13,7 +13,8 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
-import { SessionStore, tabStorage, type StorageLike } from '../../apps/web/src/session/token.ts';
+import { SessionStore, tabStorage } from '../../apps/web/src/session/token.ts';
+import { memoryStorage as storage } from '../surfaces/memory-storage.ts';
 import { task, tick } from './task-page-stub.tsx';
 import { json, mount, unmountAll } from './perspective-support.tsx';
 
@@ -22,19 +23,6 @@ afterEach(unmountAll);
 const KEY = 'Proj-Verity-Pacing';
 const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 const DOOR = '#perspective-panel-team [data-panel-door="log"]';
-
-function storage(seed: Record<string, string>): StorageLike {
-  const held = new Map(Object.entries(seed));
-  return {
-    getItem: (key) => held.get(key) ?? null,
-    setItem: (key, value) => {
-      held.set(key, value);
-    },
-    removeItem: (key) => {
-      held.delete(key);
-    },
-  };
-}
 
 const fetch = ((url: string | URL) => {
   const where = String(url);

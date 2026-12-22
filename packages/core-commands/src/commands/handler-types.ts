@@ -20,3 +20,5 @@ export type Handler<K extends WriteName> = (
   context: CommandContext,
   request: RequestOf<K>,
 ) => Promise<HandlerOutcome>;
+
+export type Handlers<Names extends WriteName> = { readonly [K in Names]: Handler<K> };

@@ -58,9 +58,9 @@ alter default privileges in schema public grant execute on functions to anon, au
 
 /**
  * The only API-role execute the contract names, by signature as the catalogue
- * prints it (`public` is on the path): the Realtime receive policies' checks, which Realtime evaluates under each token's receive role (carriage, C-join; live
- * updates, #1277). Every other definer is the owner's, the application's or a
- * named role's alone.
+ * prints it (`public` is on the path), is the carriage check. Live updates use
+ * a separate receiver role. Every other definer is the owner's, the application's
+ * or a named role's alone.
  */
 const API_CONTRACT: Readonly<Record<string, readonly ApiRole[]>> = {
   'ops_carry_may_join(text)': ['authenticated'],

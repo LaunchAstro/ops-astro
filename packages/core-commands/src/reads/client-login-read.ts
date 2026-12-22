@@ -12,17 +12,11 @@
 // another business and an id naming nothing are NOT_FOUND alike.
 
 import { checkAuthority, isUuid, subjectsOf } from '../../../core-records/src/index.ts';
-import type { ClientLoginGetResult, ClientLoginView } from '../../../core-wire/src/index.ts';
+import type { ClientLoginView } from '../../../core-wire/src/index.ts';
 import { invalid } from '../commands/operands.ts';
 import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
 import type { ReadRow } from './read-row.ts';
 import { PASSWORD_LINK_RENEWABLE } from '../../../core-custody/src/index.ts';
-
-export interface ClientLoginReadOperands {
-  readonly 'client_login.get': { readonly clientId: string };
-}
-
-export type { ClientLoginGetResult };
 
 const CLIENT_FIX = 'Send clientId as a client’s id from client.list.';
 

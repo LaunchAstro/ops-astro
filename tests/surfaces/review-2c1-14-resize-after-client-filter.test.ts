@@ -13,24 +13,27 @@ import {
   layoutColumns,
   reduceBoard,
   widthsAfterDrag,
+  widthsFromPreference,
+  widthsToPreference,
   type BoardContext,
   type ColumnWidths,
+  type Layout,
 } from '../../packages/ui/src/board/index.ts';
 import { projectColumns, type ProjectRow } from '../../packages/ui/src/board/projects.ts';
 
-const STAGES = ['Brief', 'Build', 'Launch'];
 const SIZE = { viewport: 1480, available: 1200 };
+const px = (layout: Layout, key: string) => layout.columns.find((column) => column.key === key)!.px;
 
 describe('REVIEW-2C1-14 column resize after a client filter', () => {
   it('REVIEW-2C1-14: with widths saved while Client was drawn, a drag after one client filter drops Client records one step', () => {
     // The person's widths, from a drag while every column was drawn.
-    const all = projectColumns({ stages: STAGES });
+    const all = projectColumns({});
     const saved = widthsAfterDrag(all, layoutColumns(all, SIZE), null, 'name', 40);
     expect(saved).not.toBeNull();
     expect(Object.keys(saved as ColumnWidths)).toContain('client');
 
     // One client filter on: the Client column is gone (P-23).
-    const columns = projectColumns({ stages: STAGES, clientFilters: 1 });
+    const columns = projectColumns({ clientFilters: 1 });
     expect(columns.map((column) => column.key)).not.toContain('client');
     const context: BoardContext<ProjectRow> = { facets: [], columns, presets: [], modes: [] };
     const machine = initialMachine({
@@ -52,4 +55,24 @@ describe('REVIEW-2C1-14 column resize after a client filter', () => {
     expect(dragged.history.past, 'the drag records one step').toHaveLength(1);
     expect(dragged.history.past[0]?.label).toBe('resize Task name');
   });
+});
+
+it('keeps a first narrow Name resize after clearing the client filter, widening and reloading', () => {
+  const filtered = projectColumns({ clientFilters: 1 });
+  // Narrow enough that the widened board scales the dragged widths up, never under a floor.
+  const narrow = { viewport: 1080, available: 700 };
+  const saved = widthsAfterDrag(filtered, layoutColumns(filtered, narrow), null, 'name', 40);
+  const dragged = layoutColumns(filtered, narrow, saved);
+  const stored = JSON.stringify(widthsToPreference('projects', {}, saved));
+
+  const all = projectColumns({});
+  const defaults = layoutColumns(all, SIZE);
+  const wide = layoutColumns(all, SIZE, saved);
+  const restored = widthsFromPreference('projects', all, JSON.parse(stored));
+  expect(px(wide, 'name')).toBeGreaterThan(px(defaults, 'name'));
+  expect(px(wide, 'name') / px(wide, 'due')).toBeCloseTo(px(dragged, 'name') / px(dragged, 'due'));
+  for (const key of ['client', 'assignee', 'estimate', 'actual']) {
+    expect(px(wide, key)).toBeCloseTo(px(defaults, key));
+  }
+  expect(layoutColumns(all, SIZE, restored)).toEqual(wide);
 });

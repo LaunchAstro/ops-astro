@@ -6,7 +6,8 @@
 // The page at /clients/ is the Clients board, drawn from `client.board`
 // (clients-real-book.test.tsx); this holds the made-up names out.
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Mounted } from '../surfaces/mount.tsx';
 import { open } from './mp-2-1-support.tsx';
 
@@ -34,6 +35,7 @@ describe('the application draws no made-up client book', () => {
   it('the Clients page names no sample client and carries no mock mark', async () => {
     const { view } = await open('/clients/');
     live.push(view);
+    await act(vi.dynamicImportSettled);
     const text = view.find('[data-client-board]')?.textContent ?? '';
     expect(view.find('[data-client-board]')).not.toBeNull();
     expect(text).not.toContain('Sample data');

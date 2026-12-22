@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The made-up client, contacts and stand-in API the client login card's web tests share: one
+// The made-up client, contacts and stand-in API the client login's web tests share: one
 // client in the book and its record, `client_login.get` answered from a queue, and each write
-// answered from another, where a lost one never gets an answer. No API and no data. Every name
+// answered from another, where a lost one never gets an answer. The login is drawn in the card
+// of the contact it is for, so `opened` opens a contact's card. No API and no data. Every name
 // and address is made up.
 
 import { afterEach } from 'vitest';
@@ -13,7 +14,7 @@ import { json } from './mp-2-1-support.tsx';
 
 export const CLIENT = { clientId: '7a3c1f0e-0000-4000-8000-0000000002c1', name: 'Harbour Physio' };
 export const RUTH = '7a3c1f0e-0000-4000-8000-0000000002a1';
-const LEE = '7a3c1f0e-0000-4000-8000-0000000002a2';
+export const LEE = '7a3c1f0e-0000-4000-8000-0000000002a2';
 export const RUTH_EMAIL = 'ruth@example.test';
 export const LAPSES = '2026-12-16T03:30:00.000Z';
 export const DAY = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium' });
@@ -143,14 +144,23 @@ afterEach(async () => {
   }
 });
 
-export async function opened(stand: Stand): Promise<Mounted> {
+/** Open the client's record, then the card of `who` (Ruth by default) where it is listed. */
+export async function opened(stand: Stand, who = RUTH): Promise<Mounted> {
   const page = await mount(<ClientsScreen client={stand.client} grantKey="alpha:ada" />);
   live.push(page);
   await settle();
   await page.click(`[aria-label="Open ${CLIENT.name}'s record"]`);
   await settle();
   await settle();
+  await openContact(page, who);
   return page;
+}
+
+/** Open a contact's card from its chip, if the chip is drawn. */
+export async function openContact(page: Mounted, who: string): Promise<void> {
+  if (page.find(`[data-contact-chip="${who}"]`) === null) return;
+  await page.click(`[data-contact-chip="${who}"]`);
+  await settle();
 }
 
 export async function press(page: Mounted, selector: string): Promise<void> {

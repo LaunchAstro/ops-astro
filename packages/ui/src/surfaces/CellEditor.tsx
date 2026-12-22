@@ -4,8 +4,8 @@
 // inline). A click on the cell opens its editor at once: the house menu, or a
 // date field with its picker. While it is open the drawn value stays in the
 // cell, hidden, and the editor lies over it, so the row keeps its height and
-// the editor is the cell's size (R47); the menu hangs below, at least as wide
-// as the cell. Escape and a press outside the cell cancel, saving nothing, and
+// the editor is the cell's size (R47); the menu opens beside the cell, clear
+// of the scrolling table. Escape and an outside press cancel without saving.
 // Escape goes no further than the cell (DS-PRIM-5 defect: it closed the host
 // panel). The arrow keys move through the menu and never choose (the other
 // DS-PRIM-5 defect); Enter or a click chooses. A day typed into the date field
@@ -27,6 +27,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { useMenuPosition } from './board-menu-position.ts';
 
 export interface MenuOption {
   readonly value: string;
@@ -54,7 +55,7 @@ export function EditableCell(props: EditableCellProps): ReactElement {
   const trigger = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
   useEffect(() => {
-    if (open === null && refocus.current) trigger.current?.focus();
+    if (open === null && refocus.current) trigger.current?.focus({ preventScroll: true });
     refocus.current = false;
   }, [open]);
 
@@ -151,7 +152,14 @@ function useMenuKeys(
     ),
   );
   useEffect(() => {
-    list.current?.children.item(active)?.scrollIntoView?.({ block: 'nearest' });
+    const menu = list.current;
+    const option = menu?.children.item(active);
+    if (!menu || !(option instanceof HTMLElement)) return;
+    // Scroll only the list, never the board or page behind it.
+    const bottom = option.offsetTop + option.offsetHeight;
+    if (option.offsetTop < menu.scrollTop) menu.scrollTop = option.offsetTop;
+    else if (bottom > menu.scrollTop + menu.clientHeight)
+      menu.scrollTop = bottom - menu.clientHeight;
   }, [list, active]);
   const onKeyDown = (event: KeyboardEvent<HTMLUListElement>): void => {
     if (cancelled(event, props.onCancel)) return;
@@ -184,9 +192,7 @@ function Menu(
   const id = useId();
   const list = useRef<HTMLUListElement>(null);
   const { active, setActive, onKeyDown } = useMenuKeys(props, list);
-  useEffect(() => {
-    list.current?.focus();
-  }, []);
+  useMenuPosition(list, props.onCancel);
   const shown = options.find((option) => option.value === current)?.label ?? '';
   return (
     <div className="sel sel--inline">
@@ -195,6 +201,7 @@ function Menu(
       </span>
       <ul
         ref={list}
+        popover="manual"
         className="sel__menu"
         role="listbox"
         tabIndex={-1}

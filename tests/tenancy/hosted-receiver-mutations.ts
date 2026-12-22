@@ -4,7 +4,6 @@ export const plants = [
   'grant ops_astro_live_receiver to authenticator',
   'grant insert on realtime.messages to ops_astro_live_receiver',
   'grant insert(payload) on realtime.messages to ops_astro_live_receiver',
-  'create policy receiver_send on realtime.messages for insert to ops_astro_live_receiver with check (true)',
   "set local pgrst.db_schemas = 'public,realtime'",
   "set local pgrst.db_schema = 'public, Realtime'",
   `set local pgrst.db_schemas = 'public,"realtime"'`,
@@ -22,7 +21,16 @@ export const routinePlants = [
   'create function ops.unlisted_helper() returns int language sql as $f$ select 1 $f$',
 ] as const;
 
-export const helperPlants = [
+// The API catalogue checks permissive policies and pg_get_functiondef (including
+// SET search_path) before the receiver checks its write paths and helper ACL.
+const livePolicyRefusal =
+  'API-role catalogue check failed: ops_live_receive on realtime.messages, for SELECT, to ops_astro_live_receiver';
+
+export const cataloguePlants: readonly (readonly [plant: string, refusal: string])[] = [
+  [
+    'create policy receiver_send on realtime.messages for insert to ops_astro_live_receiver with check (true)',
+    'API-role catalogue check failed: receiver_send on realtime.messages, for INSERT, to ops_astro_live_receiver',
+  ],
   [
     'create function public.ops_live_may_receive(integer) returns boolean language sql as $f$ select true $f$',
     'outside its receive-only profile',
@@ -32,12 +40,9 @@ export const helperPlants = [
     'helper owner or ACL',
   ],
   ['grant execute on function public.ops_live_may_receive(text) to anon', 'helper owner or ACL'],
-  [
-    'alter function public.ops_live_may_receive(text) set search_path = public',
-    'helper owner or ACL',
-  ],
+  ['alter function public.ops_live_may_receive(text) set search_path = public', livePolicyRefusal],
   [
     'create or replace function public.ops_live_may_receive(topic text) returns boolean language sql security definer set search_path=pg_catalog as $f$ select true $f$',
-    'API-role catalogue check failed',
+    livePolicyRefusal,
   ],
 ] as const;

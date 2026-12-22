@@ -5,11 +5,11 @@ import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Run } from '../../apps/cli/client.ts';
 import { main } from '../../apps/cli/main.ts';
 import { importReferenceExport } from '../../apps/cli/reference-import.ts';
 import type { ReferenceExportFile } from '../../apps/cli/reference-export.ts';
 import { storedDigestOf } from '../../packages/core-records/src/review/storage.ts';
-import type { Run } from '../../apps/cli/voice-import.ts';
 
 const roots: string[] = [];
 const bytes = Buffer.from('%PDF-1.7\nCANARY-private-import-bytes\n%%EOF');
@@ -47,6 +47,7 @@ const snapshot = (root: string) =>
     .toSorted()
     .map((name) => [name, storedDigestOf(readFileSync(join(root, name)))]);
 afterEach(() => {
+  vi.unstubAllGlobals();
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 function server() {
@@ -198,39 +199,31 @@ describe('the copy-only References command line', () => {
     expect(result.receipt.copied).toEqual([]);
     expect(JSON.stringify(result)).not.toMatch(/CANARY|store.example/u);
   });
-  it.each(['--apply=false', '--apply=true'])(
-    'refuses a value on the apply switch before reading or sending (%s)',
-    async (flag) => {
-      const { root } = exported(1);
-      const send = vi.fn<typeof fetch>().mockRejectedValue(new Error('CANARY-transport-error'));
-      const output: string[] = [];
-      const errors: string[] = [];
-      vi.stubGlobal('fetch', send);
-      try {
-        const exit = await main(
-          ['reference.import', '--directory', root, flag],
-          {
-            OPS_ASTRO_API_URL: 'https://api.example.test',
-            OPS_ASTRO_BUSINESS: 'alpha',
-            OPS_ASTRO_TOKEN: 'made-up-cli-token',
-          },
-          {
-            out: (line) => {
-              output.push(line);
-            },
-            err: (line) => {
-              errors.push(line);
-            },
-            stdin: () => Promise.resolve(''),
-          },
-        );
-        expect(exit).toBe(2);
-        expect(send).not.toHaveBeenCalled();
-        expect(output).toEqual([]);
-        expect(errors).toEqual(['cli: --apply takes no value; omit it for a dry run']);
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    },
-  );
+
+  const invalidApply = 'cli: --apply takes no value; omit it for a dry run';
+  const directoryOnly = 'cli: reference.import reads only --directory';
+  it.each([
+    ['--apply=false', invalidApply],
+    ['--apply=true', invalidApply],
+    ['--file=other', directoryOnly],
+    ['--json={}', directoryOnly],
+    ['--body-file=other', directoryOnly],
+    ['--apply', 'cli: INVALID_MANIFEST'],
+  ])('checks %s before reporting a broken manifest and sends nothing', async (flag, message) => {
+    const { root } = exported(1);
+    writeFileSync(join(root, 'manifest.json'), 'CANARY-invalid-manifest');
+    const send = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', send);
+    const out = vi.fn();
+    const err = vi.fn();
+    const exit = await main(
+      ['reference.import', '--directory', root, flag],
+      { OPS_ASTRO_BUSINESS: 'alpha', OPS_ASTRO_TOKEN: 'made-up-cli-token' },
+      { out, err, stdin: () => Promise.resolve('') },
+    );
+    expect(exit).toBe(2);
+    expect(send).not.toHaveBeenCalled();
+    expect(out).not.toHaveBeenCalled();
+    expect(err).toHaveBeenCalledExactlyOnceWith(message);
+  });
 });

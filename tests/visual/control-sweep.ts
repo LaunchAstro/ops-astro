@@ -2,6 +2,7 @@
 /* oxlint-disable no-await-in-loop -- finish each browser action before resetting its surface. */
 import { writeFileSync } from 'node:fs';
 import type { Page } from 'playwright';
+export type Surface = readonly [name: string, prepare: () => Promise<void>, root?: string];
 interface Control {
   readonly index: number;
   readonly tag: string;
@@ -15,7 +16,7 @@ interface SweepProps {
   readonly page: Page;
   readonly out: string;
   readonly capture: (name: string) => Promise<void>;
-  readonly surfaces: readonly (readonly [string, () => Promise<void>])[];
+  readonly surfaces: readonly Surface[];
 }
 function inventory(page: Page, selectors: string): Promise<Control[]> {
   return page.locator(selectors).evaluateAll((elements) =>
@@ -101,11 +102,9 @@ async function captureAction(
 }
 export async function sweepControls(props: SweepProps): Promise<void> {
   const actions: Awaited<ReturnType<typeof captureAction>>[] = [];
-  for (const [surface, prepare] of props.surfaces) {
+  for (const [surface, prepare, root = ':is(.dpanel,.aipanel)'] of props.surfaces) {
     await prepare();
     await props.page.waitForTimeout(250);
-    const root =
-      surface === 'board' || surface.startsWith('page-') ? '.content' : ':is(.dpanel,.aipanel)';
     const selectors = surface.includes('-menu-')
       ? `${root} [role=option]`
       : `${root} button,${root} a,${root} summary,${root} input[type=checkbox]`;

@@ -4,23 +4,12 @@
 // the state given, every read answered and each write refused as the case
 // says. The render pins and the decision-refusal proofs mount it.
 
-import { act } from 'react';
+import { tick } from '../support/react-tick.ts';
 import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount, type Mounted } from './mount.tsx';
 
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-export const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
+export { tick };
 
 export const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

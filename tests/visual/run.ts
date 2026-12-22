@@ -11,9 +11,8 @@
 //   node tests/visual/run.ts --app-drift --app URL [--session FILE] [--page ID] [--theme light|dark]
 //     [--out DIR]
 //
-// Every width in the packet is captured in each theme the packet captures:
-// light, and dark from U04 (MP-1-1); while dark is pending it prints as
-// undischarged. Without --app each drawn state prints red: T4b1 drives the
+// The packet captures every width in light and dark.
+// Without --app each drawn state prints red: T4b1 drives the
 // app into the states this captures, from T4a's fixture, at a local address.
 // --prove-drift is `visual_fails_on_drift` in the pinned renderer: an
 // unchanged recapture of the mockup passes, and a control shifted by two
@@ -25,9 +24,8 @@
 // in each theme and measured for sideways scroll; the planted drift runs in
 // each theme too (MP-1-1 dark harness bites); --session is a signed-in local
 // fixture session (T4b1) as Playwright storage state, --task the key the task
-// page opens. The report goes to DIR/width-and-theme.txt. The width-and-theme
-// pages always draw from the made-up reads (made-up-api.ts); --made-up has the
-// compared states draw from them too, in place of a seeded stack.
+// page opens. The report goes to DIR/width-and-theme.txt. Pass --made-up to
+// use the fixture reads for both the width checks and the compared states.
 //
 // --app-drift is the app-only drift mode (app-drift.ts): drift proved on one of
 // the app's own pages, with no mockup, so the public CI runs it on Linux (the

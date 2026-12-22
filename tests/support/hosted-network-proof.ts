@@ -6,6 +6,7 @@ import {
   type AdminConnection,
 } from '../../packages/core-records/src/tenancy/database.ts';
 import { startService, token, until, type Docker } from './hosted-service-helpers.ts';
+import { proveInverseControls } from './hosted-network-controls.ts';
 import { refusedBroadcast } from './hosted-websocket-proof.ts';
 
 const REST =
@@ -21,6 +22,40 @@ export async function proveNetwork(
   admin: AdminConnection,
   databaseUrl: string,
 ): Promise<void> {
+  const { rt, service, receiver, topic, base, schemas } = await networkServices(
+    docker,
+    name,
+    password,
+    label,
+    secret,
+    asPlatform,
+  );
+  const login = () => proveNoLogin(databaseUrl);
+  const switchRole = () => proveNoApiSwitch(asPlatform);
+  await schemas('public,graphql_public');
+  const schema = () => proveApiSchemas(base);
+  const broadcast = () => refusedBroadcast(rt, service, receiver, topic);
+  const rpc = () => proveRpcRefused(base, receiver, topic);
+  await login();
+  switchRole();
+  await schema();
+  // (d) join an admitted private topic, then attempt to broadcast on the real websocket.
+  const before = await admin.execute('select count(*)::int as n from realtime.messages');
+  await broadcast();
+  expect(await admin.execute('select count(*)::int as n from realtime.messages')).toEqual(before);
+  await rpc();
+  expect(await admin.execute('select count(*)::int as n from realtime.messages')).toEqual(before);
+  await proveInverseControls(asPlatform, schemas, { login, switchRole, schema, broadcast, rpc });
+}
+
+async function networkServices(
+  docker: Docker,
+  name: string,
+  password: string,
+  label: string,
+  secret: string,
+  asPlatform: (sql: string) => void,
+) {
   const business = randomUUID();
   const topic = `live:${business}:board`;
   const claims = {
@@ -45,58 +80,61 @@ export async function proveNetwork(
       return false;
     }
   });
-  await proveNoLoginOrApiSwitch(asPlatform, databaseUrl, password);
-  const base = await proveApiSchemas(docker, name, password, label, secret, port, asPlatform);
-  // (d) join an admitted private topic, then attempt to broadcast on the real websocket.
-  const before = await admin.execute('select count(*)::int as n from realtime.messages');
-  await refusedBroadcast(rt, service, receiver, topic);
-  expect(await admin.execute('select count(*)::int as n from realtime.messages')).toEqual(before);
-  await proveRpcRefused(base, receiver, topic);
-  expect(await admin.execute('select count(*)::int as n from realtime.messages')).toEqual(before);
+  asPlatform(
+    `alter role ops_astro_live_receiver password '${password}'; alter role authenticator password '${password}'; create schema if not exists graphql_public;`,
+  );
+  const base = `http://127.0.0.1:${port('3000/tcp')}`;
+  const schemas = (value: string) => startApi(docker, name, password, label, secret, base, value);
+  return { rt, service, receiver, topic, base, schemas };
 }
 
-async function proveNoLoginOrApiSwitch(
-  asPlatform: (sql: string, refused?: string) => void,
-  databaseUrl: string,
-  password: string,
-): Promise<void> {
+async function proveNoLogin(databaseUrl: string): Promise<void> {
   // (a) NOLOGIN is enforced over TCP, even with a known correct password.
-  asPlatform(
-    `alter role ops_astro_live_receiver password '${password}'; alter role authenticator password '${password}';`,
-  );
   const url = new URL(databaseUrl);
   url.username = 'ops_astro_live_receiver';
   const login = connectAsAdmin(url.toString(), { source: 'harness' });
   try {
-    await expect(login.execute('select 1')).rejects.toMatchObject({ code: '28000' });
+    const outcome = await login.execute('select 1').then(
+      () => 'LOGIN_ALLOWED',
+      (error: { code?: string }) => {
+        if (error.code !== '28000') throw error;
+        return error.code;
+      },
+    );
+    expect(outcome, 'receiver TCP login must be refused').toBe('28000');
   } finally {
     await login.close();
   }
-  // (b) actual session authorization, then SET ROLE, not just a membership bit.
-  asPlatform(
-    'begin; set local session authorization authenticator; set local role ops_astro_live_receiver; rollback;',
-    'permission denied to set role',
-  );
 }
 
-async function proveApiSchemas(
+function proveNoApiSwitch(asPlatform: (sql: string, refused?: string) => void): void {
+  // (b) actual session authorization, then SET ROLE, not just a membership bit.
+  expect(
+    () =>
+      asPlatform(
+        'begin; set local session authorization authenticator; set local role ops_astro_live_receiver; rollback;',
+        'permission denied to set role',
+      ),
+    'authenticator SET ROLE must be refused',
+  ).not.toThrow();
+}
+
+async function startApi(
   docker: Docker,
   name: string,
   password: string,
   label: string,
   secret: string,
-  port: (internal: string) => string | undefined,
-  asPlatform: (sql: string) => void,
-): Promise<string> {
-  // (c) LIVE-CATALOG-B-4: PGRST106 names exactly public, graphql_public.
-  asPlatform('create schema if not exists graphql_public;');
+  base: string,
+  schemas: string,
+): Promise<void> {
+  docker(['rm', '--force', `${name}-rest`]);
   startService(docker, name, `${name}-rest`, REST, label, {
     PGRST_DB_URI: `postgres://authenticator:${password}@127.0.0.1:5432/postgres`,
     PGRST_JWT_SECRET: secret,
-    PGRST_DB_SCHEMAS: 'public,graphql_public',
+    PGRST_DB_SCHEMAS: schemas,
     PGRST_DB_ANON_ROLE: 'anon',
   });
-  const base = `http://127.0.0.1:${port('3000/tcp')}`;
   await until(async () => {
     try {
       return (await fetch(base)).ok;
@@ -104,14 +142,17 @@ async function proveApiSchemas(
       return false;
     }
   });
+}
+
+async function proveApiSchemas(base: string): Promise<void> {
+  // (c) LIVE-CATALOG-B-4: PGRST106 names exactly public, graphql_public.
   const exposed = await fetch(`${base}/messages?limit=0`, {
     headers: { 'Accept-Profile': 'realtime' },
   });
-  expect(exposed.status).toBe(406);
+  expect(exposed.status, 'realtime schema must be unexposed').toBe(406);
   const schemaRefusal = (await exposed.json()) as { code: string; message: string; hint: string };
   expect(schemaRefusal).toMatchObject({ code: 'PGRST106', message: 'Invalid schema: realtime' });
   expect(JSON.stringify(schemaRefusal)).toContain('public, graphql_public');
-  return base;
 }
 
 async function proveRpcRefused(base: string, receiver: string, topic: string): Promise<void> {
@@ -127,7 +168,7 @@ async function proveRpcRefused(base: string, receiver: string, topic: string): P
       },
       body: JSON.stringify({ payload: { probe: true }, event: 'changed', topic, private: true }),
     });
-    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(response.status, 'receiver send RPC must be refused').toBeGreaterThanOrEqual(400);
     // oxlint-disable-next-line no-await-in-loop
     expect(await response.json()).toMatchObject({
       code: profile === 'realtime' ? 'PGRST106' : 'PGRST202',

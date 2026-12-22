@@ -9,7 +9,7 @@ import { unexpectedPrivileges } from './receiver-privilege-cases.ts';
 
 const ROLE = 'ops_astro_live_receiver';
 const schemas = ['public', 'storage', 'ops', 'realtime'];
-const migration = readFileSync('migrations/20261214225702_live_receiver_role.sql', 'utf8');
+const migration = readFileSync('migrations/20261221045329_live_receiver_role.sql', 'utf8');
 
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
   'a live receiver holds only private receive access',

@@ -289,7 +289,7 @@ function QuestionnaireSection(props: BrandVoiceSectionProps): ReactElement | nul
 export function BrandVoiceSection(props: BrandVoiceSectionProps): ReactElement {
   return (
     <>
-      <AiPermission {...props} readOnly />
+      <AiPermission {...props} readOnly compact />
       <QuestionnaireSection {...props} />
     </>
   );

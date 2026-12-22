@@ -32,44 +32,22 @@ import {
   readClientRecord,
   subjectsOf,
 } from '../../../core-records/src/index.ts';
-import type {
-  ClientTagListResult,
-  RecordGetResult,
-  ServiceListResult,
-} from '../../../core-wire/src/index.ts';
 import { clientTagManagementLost } from '../commands/client-tag-authority.ts';
 import { invalid } from '../commands/operands.ts';
 import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
 import type { ReadRow } from './read-row.ts';
 import { isInternalReader } from './tasks.ts';
-import { QUESTIONNAIRE_READS, type QuestionnaireReadOperands } from './questionnaire-read.ts';
+import { QUESTIONNAIRE_READS } from './questionnaire-read.ts';
 import {
   referenceCountForReader,
+  // The two reference results live beside ClientReadOperands.
   REFERENCE_READS,
-  type ReferenceReadOperands,
 } from './references-read.ts';
-import { CLIENT_LOGIN_READS, type ClientLoginReadOperands } from './client-login-read.ts';
+import { CLIENT_LOGIN_READS } from './client-login-read.ts';
 import {
+  // SectionReadsResult takes ClientAiPermissionResult directly from core-wire.
   CLIENT_AI_PERMISSION_READS,
-  type ClientAiPermissionOperands,
 } from './client-ai-permission-read.ts';
-
-export interface ClientReadOperands
-  extends
-    QuestionnaireReadOperands,
-    ClientLoginReadOperands,
-    ReferenceReadOperands,
-    ClientAiPermissionOperands {
-  readonly 'record.get': { readonly recordId: string };
-  readonly 'service.list': Readonly<Record<never, never>>;
-  readonly 'client_tag.list': Readonly<Record<never, never>>;
-}
-
-/** `record.get`'s, `service.list`'s and `client_tag.list`'s answers, as the wire names them. */
-export type { ClientTagListResult, RecordGetResult, ServiceListResult };
-export type { QuestionnaireGetResult } from './questionnaire-read.ts';
-export type { ClientLoginGetResult } from './client-login-read.ts';
-export type { ClientAiPermissionResult } from './client-ai-permission-read.ts';
 
 const NO_GRANT_AT_ALL = refuseCommand(
   'SCOPE_NOT_GRANTED',

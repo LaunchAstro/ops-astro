@@ -56,6 +56,9 @@ export function Shell(props: ShellProps): ReactElement {
   const railWidth = props.railWidth ?? RAIL_DEFAULT;
   const railId = useId();
   const open = props.nav?.open ?? false;
+  const dockMode = props.dock?.layout?.mode;
+  const closedBottomDock =
+    props.dock?.panels.length === 0 && (dockMode === 'phone' || dockMode === 'sheet');
   const onToggle = props.nav?.onToggle;
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   const railRef = useRef<HTMLElement | null>(null);
@@ -232,7 +235,17 @@ export function Shell(props: ShellProps): ReactElement {
                 </div>
               </header>
             </div>
-            <div className="content">{props.children}</div>
+            <div
+              className="content"
+              onFocus={({ target }) => {
+                // Tab can reveal the caret while the rail still covers the last line.
+                if (closedBottomDock && target.matches('textarea.ta')) {
+                  target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                }
+              }}
+            >
+              {props.children}
+            </div>
           </main>
         </PageTitle>
       </PageToolbar>

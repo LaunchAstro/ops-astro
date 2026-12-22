@@ -3,6 +3,9 @@
    rules. The count badge is the kit's `cbadge`, placed, never restyled; a tab's
    count is its plain member (`.cmtab .cbadge--plain`). */
 
+.inbox__head {
+  font: inherit;
+}
 .nt {
   display: flex;
   flex-direction: column;

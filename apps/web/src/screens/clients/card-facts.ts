@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Where each of a client's facts sits on its card (DOCK.md section 3,
-// CR-01 to CR-15), and how the card's own lines read. Industry and the
-// package make the line under the name, the website its chip, and Type,
-// Package (with the monthly value), Services and Client since the four facts
-// up front. Every other field the client type has, a field the business adds
-// included, sits under More details, in the layout's order (RC-1, RC-21).
+// CR-01 to CR-15), and how the card's own lines read. Industry makes the line
+// under the name, the website its chip, and Engagement (the stored Type),
+// Industry, Client since and the tags the facts up front. Package and the
+// monthly value stay stored but are not drawn or edited here: the owner moved
+// them to tags (17 December 2026). Every other field the client type has, a
+// field the business adds included, sits under More details, in the layout's
+// order (RC-1, RC-21).
 
 import type {
   ClientRecordView,
@@ -40,32 +42,12 @@ export const initials = (name: string): string =>
     .map((word) => word.slice(0, 1).toUpperCase())
     .join('');
 
-/** "Dental · Scale": the industry and the package that are set, or null for neither. */
-export function industryLine(record: ClientRecordView): string | null {
-  const parts = [textOf(fieldOf(record, 'industry')), textOf(fieldOf(record, 'package'))].filter(
-    (part): part is string => part !== null,
-  );
-  return parts.length === 0 ? null : parts.join(' · ');
-}
+/** "Dental": the industry under the client's name, or null when it is not set. */
+export const industryLine = (record: ClientRecordView): string | null =>
+  textOf(fieldOf(record, 'industry'));
 
-const WHOLE = new Intl.NumberFormat('en-AU', {
-  style: 'currency',
-  currency: 'AUD',
-  maximumFractionDigits: 0,
-});
-const CENTS = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
-
-/** "Scale — $2,700/mo": the package and the monthly value that are set, or null for neither. */
-export function packageLine(record: ClientRecordView): string | null {
-  const name = textOf(fieldOf(record, 'package'));
-  const value = fieldOf(record, 'monthly_value')?.value;
-  const monthly =
-    typeof value === 'number' && Number.isFinite(value)
-      ? `${(Number.isInteger(value) ? WHOLE : CENTS).format(value)}/mo`
-      : null;
-  if (name === null) return monthly;
-  return monthly === null ? name : `${name} — ${monthly}`;
-}
+/** The engagements a client can have, as the Hub mockup offers them. */
+export const ENGAGEMENTS: readonly string[] = ['Retainer', 'Hosting & maintenance', 'Ad hoc'];
 
 const MONTH = new Intl.DateTimeFormat('en-AU', {
   month: 'long',

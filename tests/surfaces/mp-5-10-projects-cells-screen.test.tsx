@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // MP-5-10: the board's cell editors, driven from the Projects screen. The
-// assignee is `task.assign`, the due date `task.update` on `due` and the stage
-// `task.set_stage`, each at the revision the board read for that task; the
+// assignee is `task.assign` and the due date `task.update` on `due` (the
+// board has no Stage column now), each at the revision the board read for that task; the
 // people the assignee menu offers come from `person.list`.
 
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Projects } from '../../apps/web/src/screens/Projects.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { json } from './json-response.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
 
 let mounted: Mounted | undefined;
@@ -17,12 +18,6 @@ afterEach(async () => {
   await mounted?.unmount();
   mounted = undefined;
 });
-
-const json = (body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
 
 const TASK_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const OTHER_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -89,7 +84,7 @@ const choose = async (board: Mounted, key: string, label: string): Promise<void>
 };
 
 describe('MP-5-10 the cells’ commands from the Projects screen', () => {
-  it('assignee, due and stage each send their command at the row’s revision', async () => {
+  it('assignee and due each send their command at the row’s revision', async () => {
     const sent: Sent = [];
     const client = new OperationsClient({
       origin: '',
@@ -107,9 +102,6 @@ describe('MP-5-10 the cells’ commands from the Projects screen', () => {
     await mounted.click(`${CELL('due')} button.cbd__edb`);
     await mounted.type(`${CELL('due')} .cbd__ed input[type="date"]`, '2026-10-09');
     await settle();
-    await mounted.click(`${CELL('stage')} button.cbd__edb`);
-    await choose(mounted, 'stage', 'Review');
-    await settle();
     const commands = sent
       .filter((each) => !/board|person\/list$|preference\/read$/u.test(each.url))
       .map((each) => [each.url.split('/').slice(-2).join('/'), each.body]);
@@ -117,7 +109,6 @@ describe('MP-5-10 the cells’ commands from the Projects screen', () => {
     expect(commands).toStrictEqual([
       ['task/assign', { recordId: TASK_ID, fields: { assignee: BEN.personId }, ...at }],
       ['task/update', { recordId: TASK_ID, fields: { due: '2026-10-09' }, ...at }],
-      ['task/set_stage', { recordId: TASK_ID, fields: { stage: 'Review' }, ...at }],
     ]);
     expect(sent.filter((each) => each.url.endsWith('person/list'))).toHaveLength(1);
   });

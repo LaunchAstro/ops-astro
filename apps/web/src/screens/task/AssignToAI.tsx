@@ -16,6 +16,12 @@ import { useTaskAssignment } from './assignment-context.tsx';
 import { AssignmentRecovery } from './AssignmentRecovery.tsx';
 import { LaunchRun } from './LaunchRun.tsx';
 
+/**
+ * Assign to AI and its agent picker are hidden for now; set to false to bring
+ * them back. A task an agent already holds still shows the agent and Launch.
+ */
+export const AI_ASSIGN_HIDDEN = true;
+
 export interface AssignToAIProps {
   readonly client: OperationsClient;
   readonly task: Task;
@@ -39,7 +45,8 @@ export function AssignToAI(props: AssignToAIProps): ReactElement | null {
       <AssignmentRecovery custody={assignment.custody} hold={assignment.hold} recordId={task.id} />
     );
   const held = task.agent;
-  if (held === null && task.myAgents.length === 0) return recovery;
+  const offered = AI_ASSIGN_HIDDEN ? [] : task.myAgents;
+  if (held === null && offered.length === 0) return recovery;
   const id = `${props.scope}-assign-ai`;
   return (
     <div className="field" data-assign-ai>
@@ -55,7 +62,7 @@ export function AssignToAI(props: AssignToAIProps): ReactElement | null {
         busy={assignment.locked || props.disabled === true}
         onChanged={props.onChanged}
       />
-      {task.myAgents.length === 0 ? null : (
+      {offered.length === 0 ? null : (
         <AgentSelect
           id={id}
           task={task}

@@ -10,6 +10,7 @@
 // shares and go through the same floors.
 
 import type { ColumnSpec, ColumnWidths, Layout } from './types.ts';
+import { isWidth } from './widths.ts';
 
 /** The columns a viewport this wide draws, in their declared order. */
 export function visibleColumns<Row>(
@@ -49,29 +50,66 @@ export function resolveShares<Row>(
   return widths.map((px) => (px / sum) * 100);
 }
 
+function preferredShares<Row>(
+  columns: readonly ColumnSpec<Row>[],
+  available: number,
+  widths: ColumnWidths | null,
+): readonly number[] {
+  if (widths === null) return resolveShares(columns, available);
+  const saved = [];
+  for (const [index, column] of columns.entries()) {
+    const supplied = Object.hasOwn(widths, column.key);
+    const responsive = column.hideBelow !== undefined || column.compactBelow !== undefined;
+    if (!supplied && (responsive || column.conditional === true)) continue;
+    const share = supplied ? widths[column.key] : undefined;
+    if (!isWidth(share)) return resolveShares(columns, available);
+    saved.push({ ...column, index, share });
+  }
+  if (saved.length === columns.length) return resolveShares(saved, available);
+
+  // A first drag omits hidden, compact and filtered-out columns. Reserve their
+  // default shares, then divide the remaining space by the saved widths.
+  const shares = [...resolveShares(columns, available)];
+  const fraction = saved.reduce((sum, { index }) => sum + (shares[index] ?? 0), 0) / 100;
+  const resized = resolveShares(saved, available * fraction);
+  saved.forEach(({ index }, i) => {
+    shares[index] = (resized[i] ?? 0) * fraction;
+  });
+  return shares;
+}
+
 /** Lay the board's columns out for one viewport and one card width. */
 export function layoutColumns<Row>(
   columns: readonly ColumnSpec<Row>[],
   size: { readonly viewport: number; readonly available: number },
   widths: ColumnWidths | null = null,
 ): Layout {
-  const visible = visibleColumns(columns, size.viewport);
-  // A person's widths stand in for the shares only when they name every
-  // column drawn here; widths from another board's shape are the defaults.
-  const own = widths ?? {};
-  const shown = visible.every((column) => Object.hasOwn(own, column.key))
-    ? visible.map((column) => ({ ...column, share: own[column.key] ?? column.share }))
-    : visible;
+  const shown = visibleColumns(columns, size.viewport);
+  const isCompact = (column: ColumnSpec<Row>) =>
+    column.compactBelow !== undefined && size.viewport < column.compactBelow;
+  // Reserve icon-only cells before distributing shares. A saved wide share
+  // takes effect again when its column shows the name.
+  const fixed = shown.reduce((sum, column) => sum + (isCompact(column) ? column.min : 0), 0);
+  const flexible = shown.filter((column) => !isCompact(column));
   const floors = shown.reduce((sum, column) => sum + column.min, 0);
   const overflow = floors > size.available;
   const width = overflow ? floors : size.available;
-  const shares = resolveShares(shown, width);
+  const shares = preferredShares(flexible, width - fixed, widths);
+  let next = 0;
   return {
-    columns: shown.map((column, index) => {
-      const pct = shares[index] ?? 0;
-      const px = (pct / 100) * width;
-      const tight = column.iconOnly === true || px < column.labelWidth;
-      return { key: column.key, pct, px, tight, align: tight ? 'center' : column.align };
+    columns: shown.map((column) => {
+      const compact = isCompact(column);
+      const px = compact ? column.min : ((shares[next++] ?? 0) / 100) * (width - fixed);
+      const pct = (px / width) * 100;
+      const tight = compact || column.iconOnly === true || px < column.labelWidth;
+      return {
+        key: column.key,
+        pct,
+        px,
+        tight,
+        compact,
+        align: tight ? 'center' : column.align,
+      };
     }),
     tableWidth: overflow ? floors : null,
   };

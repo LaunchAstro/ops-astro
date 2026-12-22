@@ -11,8 +11,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ProjectsBoard } from '../../packages/ui/src/surfaces/ProjectsBoard.tsx';
 import type { ProjectRow, RowActions } from '../../packages/ui/src/board/projects.ts';
-import { EDIT, NOW, OPTIONS, PEOPLE, choose, labels, one, row } from './mp-5-10-cells-fixture.tsx';
+import { EDIT, NOW, OPTIONS, PEOPLE, choose, labels, one } from './mp-5-10-cells-fixture.tsx';
 import { mount, type Mounted } from './mount.tsx';
+import { row } from './project-row-fixture.ts';
 
 let mounted: Mounted | undefined;
 afterEach(async () => {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The Projects board's nine columns and the words their cells draw (MP-5-8,
+// The Projects board's columns and the words their cells draw (MP-5-8,
 // BOARDS P-20 to P-28, P-36). Pure: the Projects screen maps its read onto
 // `ProjectRow` and hands these columns to the board machine, which owns the
 // widths, the sort cycle and the tight heads. There is no State column: the
@@ -10,6 +10,7 @@
 import type { ColumnSpec } from './types.ts';
 import type { ProjectRow } from './project-row.ts';
 import { burnRatio, waiting } from './project-words.ts';
+import { shownEstimate } from './project-rollup.ts';
 
 export {
   burnOf,
@@ -47,22 +48,15 @@ const workOrder = (row: ProjectRow): number | null =>
 const shortName = (row: ProjectRow): string | null =>
   row.assignee === null ? null : (row.assignee.name.split(/\s+/u)[0] ?? row.assignee.name);
 
-const estimateOrder = (row: ProjectRow): number | null =>
-  row.estimate === null
+/** The Estimates sort: the total on a row with subtasks (`project-rollup.ts`). */
+const estimateOrder = (row: ProjectRow): number | null => {
+  const estimate = shownEstimate(row);
+  return estimate === null
     ? null
-    : row.estimate.kind === 'time'
-      ? row.estimate.minutes
-      : TOKENS_AFTER + row.estimate.tokens;
-
-function stageOrder(stages: readonly string[]): (row: ProjectRow) => string | number | null {
-  return (row) => {
-    if (row.stage === null) return null;
-    const at = stages.indexOf(row.stage);
-    // A stage outside the vocabulary is its words, which sort after every
-    // number (`sortRows`), so after the vocabulary (REVIEW-2C1-15).
-    return at === -1 ? row.stage : at;
-  };
-}
+    : estimate.kind === 'time'
+      ? estimate.minutes
+      : TOKENS_AFTER + estimate.tokens;
+};
 
 type Declared = Omit<ColumnSpec<ProjectRow>, 'sortValue'>;
 
@@ -102,6 +96,7 @@ const DECLARED: readonly Declared[] = [
   {
     key: 'client',
     label: 'Client',
+    conditional: true,
     share: 13.5,
     min: 110,
     labelWidth: 104,
@@ -113,6 +108,7 @@ const DECLARED: readonly Declared[] = [
     label: 'Assignee',
     share: 11,
     min: 52,
+    compactBelow: 1280,
     labelWidth: 118,
     icon: 'person',
     align: 'start',
@@ -126,16 +122,6 @@ const DECLARED: readonly Declared[] = [
     icon: 'calendar',
     align: 'start',
     firstDir: 'asc',
-  },
-  {
-    key: 'stage',
-    label: 'Stage',
-    share: 8.45,
-    min: 84,
-    labelWidth: 96,
-    hideBelow: 900,
-    icon: 'route',
-    align: 'start',
   },
   {
     key: 'estimate',
@@ -161,7 +147,7 @@ const DECLARED: readonly Declared[] = [
   },
 ];
 
-function columnsFor(stages: readonly string[]): readonly ColumnSpec<ProjectRow>[] {
+function columnsFor(): readonly ColumnSpec<ProjectRow>[] {
   const sortValues: Readonly<Record<string, (row: ProjectRow) => string | number | null>> = {
     rank: workOrder,
     name: (row) => row.name,
@@ -169,7 +155,6 @@ function columnsFor(stages: readonly string[]): readonly ColumnSpec<ProjectRow>[
     client: (row) => row.client,
     assignee: shortName,
     due: (row) => (row.due === null ? null : row.due.slice(0, 10)),
-    stage: stageOrder(stages),
     estimate: estimateOrder,
     actual: burnRatio,
   };
@@ -179,8 +164,8 @@ function columnsFor(stages: readonly string[]): readonly ColumnSpec<ProjectRow>[
   });
 }
 
-/** The nine columns with no stage vocabulary: stages then sort by their words. */
-export const PROJECT_COLUMNS: readonly ColumnSpec<ProjectRow>[] = columnsFor([]);
+/** The board's columns. The Stage column is gone: tags group the work now. */
+export const PROJECT_COLUMNS: readonly ColumnSpec<ProjectRow>[] = columnsFor();
 
 /**
  * The columns this reading draws. The Client column is dropped when exactly
@@ -188,11 +173,10 @@ export const PROJECT_COLUMNS: readonly ColumnSpec<ProjectRow>[] = columnsFor([])
  * (P-23): a column that says the same name on every row says nothing.
  */
 export function projectColumns(options: {
-  readonly stages: readonly string[];
   readonly rows?: readonly ProjectRow[];
   readonly clientFilters?: number;
 }): readonly ColumnSpec<ProjectRow>[] {
-  const all = columnsFor(options.stages);
+  const all = columnsFor();
   const rows = options.rows;
   const oneClient =
     options.clientFilters === 1 ||

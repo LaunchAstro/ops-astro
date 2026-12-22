@@ -12,13 +12,14 @@ import {
 import type { NoteField, ReferenceNotes } from './notes.tsx';
 import type { ReferenceUploads, UploadHandle, UploadParts } from './upload.ts';
 
+const referenceStatuses = ['pending', 'ready', 'removing'] as const;
 export interface ReferenceSummary extends ReferenceNotes {
   readonly referenceId: string;
   readonly clientId: string;
   readonly originalName: string;
   readonly type: string;
   readonly byteCount: number;
-  readonly status: 'pending' | 'ready';
+  readonly status: (typeof referenceStatuses)[number];
   readonly uploadedBy: string;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -82,7 +83,7 @@ function validList(value: unknown, clientId: string): value is ReferenceListResu
       ['writing', 'visual', 'brand_asset', 'other'].includes(String(row['kind'])) &&
       ['keep', 'partly', 'move_away', 'unsure'].includes(String(row['direction'])) &&
       ['current', 'dated', 'moved_on', 'unsure'].includes(String(row['currentFit'])) &&
-      ['pending', 'ready'].includes(String(row['status'])),
+      referenceStatuses.some((status) => row['status'] === status),
   );
 }
 

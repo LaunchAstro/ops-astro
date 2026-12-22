@@ -9,8 +9,16 @@
 // Xero contact id.
 // A client's login to its questionnaire: `surface-client-login.ts`.
 
-import type { ClientLoginCommandName } from './surface-client-login.ts';
-import type { QuestionnaireCommandName } from './surface-questionnaire.ts';
+type QuestionnaireCommandName =
+  | 'questionnaire.answer'
+  | 'questionnaire.get'
+  | 'questionnaire.handoff'
+  | 'questionnaire.submit'
+  | 'questionnaire.upgrade'
+  | 'questionnaire.import';
+
+type ClientLoginCommandName =
+  'client_login.invite' | 'client_login.resend' | 'client_login.revoke' | 'client_login.get';
 
 export type ClientCommandName =
   | 'reference.import'

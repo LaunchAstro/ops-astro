@@ -7,35 +7,17 @@
 // assistant) and obeys the same law: plain solos, shift stacks, and a target
 // already open is left open while its view moves.
 
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { act } from 'react';
 import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore, type StorageLike } from '../../apps/web/src/session/token.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
+import { memoryStorage } from '../surfaces/memory-storage.ts';
 
 const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 const pending = (() => new Promise<Response>(() => {})) as typeof globalThis.fetch;
 
-function memory(): StorageLike {
-  const held = new Map([['ops-astro.session', JSON.stringify(SESSION)]]);
-  return {
-    getItem: (key) => held.get(key) ?? null,
-    setItem: (key, value) => {
-      held.set(key, value);
-    },
-    removeItem: (key) => {
-      held.delete(key);
-    },
-  };
-}
-
-const live: Mounted[] = [];
-afterEach(async () => {
-  for (const page of live.splice(0)) {
-    // eslint-disable-next-line no-await-in-loop -- one act() scope at a time
-    await page.unmount();
-  }
-});
+const memory = (): StorageLike => memoryStorage({ 'ops-astro.session': JSON.stringify(SESSION) });
 
 async function at(path = '/projects/'): Promise<Mounted> {
   const storage = memory();
@@ -50,7 +32,6 @@ async function at(path = '/projects/'): Promise<Mounted> {
       storage={storage as Storage}
     />,
   );
-  live.push(page);
   return page;
 }
 

@@ -8,81 +8,10 @@
 // the real database by `tests/commands/c23-session-end.test.ts` and
 // `C23 isolation`; here the stand-in is the transport.
 
-import { describe, expect, it, vi } from 'vitest';
-import { SESSION_HEADER } from '../../packages/core-wire/src/index.ts';
+import { describe, expect, it } from 'vitest';
 import { json, open, settle } from './mp-2-1-support.tsx';
 import { press } from './frame-support.tsx';
-import type { Mounted } from '../surfaces/mount.tsx';
-
-/** Held open: a call nobody answers. */
-const never = (): Promise<Response> =>
-  new Promise<Response>(() => {
-    /* never answers */
-  });
-
-const trigger = (view: Mounted): Element | null => view.find('.appbar .who__trigger');
-
-interface Asked {
-  readonly url: string;
-  readonly method: string;
-  readonly authorization: string | null;
-  /** The sign-in the call names (S0-6c): the API reads that session's cookie only. */
-  readonly session: string | null;
-  readonly body: Readonly<Record<string, unknown>>;
-}
-
-/** Signed in as `sid-alpha`, the id the API gave this tab's sign-in (S0-6c). */
-const SIGNED_IN = {
-  seed: {
-    'ops-astro.session': JSON.stringify({
-      portal: null,
-      businessKey: 'alpha',
-      email: 'mia@alpha.local',
-      sessionId: 'sid-alpha',
-    }),
-  },
-};
-
-/**
- * A transport answering the person's name, the sign-out and the API's clearing
- * of the session cookie, each by `answers`, and holding every other call.
- */
-function transport(
-  answers: {
-    readonly person?: () => Promise<Response>;
-    readonly end?: () => Promise<Response>;
-    readonly clear?: () => Promise<Response>;
-  } = {},
-) {
-  const asked: Asked[] = [];
-  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input);
-    const headers = new Headers(init?.headers);
-    const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
-    const answer = url.endsWith('/session/person')
-      ? (answers.person ?? (() => Promise.resolve(json({ person: { name: 'Mia Hart' } }))))
-      : url === '/api/session/end'
-        ? (answers.clear ?? (() => Promise.resolve(json({ ok: true }))))
-        : url.endsWith('/account/sessions/sign-out')
-          ? () => Promise.resolve(json({ ok: true }))
-          : url.endsWith('/session/end')
-            ? (answers.end ??
-              (() => Promise.resolve(json({ recordId: null, detail: { ended: 'sign-out' } }))))
-            : null;
-    if (answer === null) return await never();
-    asked.push({
-      url,
-      method: init?.method ?? 'GET',
-      authorization: headers.get('authorization'),
-      session: headers.get(SESSION_HEADER),
-      body,
-    });
-    return await answer();
-  }) as unknown as typeof globalThis.fetch;
-  return { fetch, asked };
-}
-
-const TRIGGER = '.appbar .who__trigger';
+import { SIGNED_IN, TRIGGER, transport, trigger, never } from './c23-person-menu-support.ts';
 
 // eslint-disable-next-line max-lines-per-function -- one case per part of the capability row
 describe('C23 CS-2.9: show who is signed in, sign out, and reach the person’s own preferences in /settings/ (You)', () => {
@@ -112,8 +41,8 @@ describe('C23 CS-2.9: show who is signed in, sign out, and reach the person’s 
     expect(view.find('.who__menu .who__name')?.textContent).toBe('Mia Hart');
     expect(view.find('.who__menu .who__email')?.textContent).toBe('mia@alpha.local');
     const items = view.all('.who__menu [role="menuitem"]');
-    expect(items.map((item) => item.textContent)).toEqual(['Your settings', 'Sign out']);
-    expect(items[0]?.getAttribute('href')).toBe('/settings');
+    expect(items.map((item) => item.textContent)).toEqual(['Profile', 'Your settings', 'Sign out']);
+    expect(items[1]?.getAttribute('href')).toBe('/settings');
     expect(document.activeElement).toBe(items[0]);
     await view.unmount();
   });
@@ -134,7 +63,7 @@ describe('C23 CS-2.9: show who is signed in, sign out, and reach the person’s 
     const { view, seen, sessions } = await open('/projects/', { fetch, ...SIGNED_IN });
     await settle();
     await view.click(TRIGGER);
-    await view.click('.who__menu button[role="menuitem"]');
+    await view.click('.who__menu .who__sign-out');
     await settle();
     expect(sessions.session).toBeNull();
     expect(seen.at(-1)).toBe('/sign-in');
@@ -199,7 +128,7 @@ describe('C23 it draws no mockup surface: the kit’s avatar and menu, in the st
     await settle();
     await view.click(TRIGGER);
     expect(view.find('.who__menu')?.classList.contains('menu')).toBe(true);
-    expect(view.all('.who__menu .menu__opt')).toHaveLength(2);
+    expect(view.all('.who__menu .menu__opt')).toHaveLength(3);
     // The old words in the page header are gone: one place says who is signed in.
     expect(view.find('.topbar__who')).toBeNull();
     await view.unmount();
@@ -221,7 +150,7 @@ describe('C23 sign-out: check first, then act; it ends only its own session', ()
     const { view, seen, sessions } = await open('/projects/', { fetch, ...SIGNED_IN });
     await settle();
     await view.click(TRIGGER);
-    await view.click('.who__menu button[role="menuitem"]');
+    await view.click('.who__menu .who__sign-out');
     await settle();
     expect(sessions.session).toBeNull();
     expect(seen.at(-1)).toBe('/sign-in');
@@ -236,7 +165,7 @@ describe('C23 sign-out: check first, then act; it ends only its own session', ()
     const { view, sessions } = await open('/projects/', { fetch, ...SIGNED_IN });
     await settle();
     await view.click(TRIGGER);
-    await view.click('.who__menu button[role="menuitem"]');
+    await view.click('.who__menu .who__sign-out');
     await settle();
     expect(sessions.session).toBeNull();
     expect(document.body.textContent).not.toContain('offline');
@@ -254,7 +183,7 @@ describe('C23 sign-out: check first, then act; it ends only its own session', ()
     const { view, sessions } = await open('/projects/', { fetch, ...SIGNED_IN });
     await settle();
     await view.click(TRIGGER);
-    await view.click('.who__menu button[role="menuitem"]');
+    await view.click('.who__menu .who__sign-out');
     await settle();
     expect(sessions.session).toBeNull();
     const urls = (): string[] => asked.map((each) => each.url);
@@ -276,7 +205,7 @@ describe('C23 sign-out: check first, then act; it ends only its own session', ()
     const { view, sessions } = await open('/projects/', { fetch, ...SIGNED_IN });
     await settle();
     await view.click(TRIGGER);
-    await view.click('.who__menu button[role="menuitem"]');
+    await view.click('.who__menu .who__sign-out');
     await settle();
     const next = {
       portal: null,

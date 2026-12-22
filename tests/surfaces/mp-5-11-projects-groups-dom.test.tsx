@@ -12,31 +12,11 @@ import { ProjectsBoard } from '../../packages/ui/src/surfaces/ProjectsBoard.tsx'
 import type { ProjectRow } from '../../packages/ui/src/board/projects.ts';
 import { Projects } from '../../apps/web/src/screens/Projects.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { json } from './json-response.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
+import { row } from './project-row-fixture.ts';
 
 const NOW = new Date(2026, 8, 30, 10, 0);
-
-const row = (id: string, over: Partial<ProjectRow> = {}): ProjectRow => ({
-  id,
-  key: `TSK-${id}`,
-  name: `Task ${id}`,
-  rank: { number: null, calc: 'not ranked: missing ease' },
-  starred: false,
-  client: null,
-  assignee: null,
-  due: null,
-  completed: false,
-  stage: null,
-  status: 'Active',
-  statusPosition: 2000,
-  waitReason: null,
-  category: null,
-  awaitingDecision: false,
-  estimate: null,
-  actual: null,
-  comments: { client: 0, mentions: 0, latest: null },
-  ...over,
-});
 
 // Handed in with the last group first, so first-seen would be backwards.
 const ROWS: readonly ProjectRow[] = [
@@ -154,12 +134,6 @@ describe('MP-5-11 sort applies within groups, drawn', () => {
     ]);
   });
 });
-
-const json = (body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
 
 const task = (
   id: string,

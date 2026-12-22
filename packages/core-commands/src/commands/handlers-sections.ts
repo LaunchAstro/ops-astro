@@ -1,48 +1,56 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
-// The section blocks spread into `handlers.ts`'s table, which is at its line cap: the review
-// workspace's (C35, C57), the media uploads' (#2123) and Docs' (#2493), each in its own file,
-// and a side-chat thread's archive (#2209 C), the owner's alone.
 
+import type { Handlers } from './handler-types.ts';
+import type { ReviewRequest } from './review-requests.ts';
+import type { MediaRequest } from './media-requests.ts';
+import type { DocsRequest } from './docs-requests.ts';
 import { storeReadBack } from './media-store-readback.ts';
 import { mediaDeadline } from './media-deadline.ts';
-import type { Handler } from './handler-types.ts';
-import { REVIEW_HANDLERS } from './handlers-review.ts';
-import { DOCS_HANDLERS } from './handlers-docs.ts';
+import { refusePersonRunReview } from './review-run-verdict.ts';
+import { askReviewCapture, openReview } from './review-commands.ts';
+import { claimCaptureAsPerson, landCaptureAsPerson } from './review-captures.ts';
+import { carryPinsAsPerson } from './review-carry.ts';
+import { pinComment } from './review-pin.ts';
+import { decideChange, proposeChange } from './review-change.ts';
+import { makeChangeTaskAsPerson } from './review-change-task.ts';
+import { decideReview, recordAstraReview } from './review-decide.ts';
+import { fileDocsFolder, fileDocsPage, reviseDocsPage } from './docs.ts';
+import { moveFolder, renameFolder } from './docs-folders.ts';
 import { archiveConversation, unarchiveConversation } from './conversation-archive.ts';
 import { abandonUpload, completeUpload, startUpload, uploadParts } from './media-commands.ts';
 
-/** The media uploads' (#2123). */
-const MEDIA_HANDLERS: {
-  readonly [
-    K in
-      | 'media.store_read_back'
-      | 'media.upload_start'
-      | 'media.upload_parts'
-      | 'media.upload_complete'
-      | 'media.upload_abandon'
-  ]: Handler<K>;
-} = {
+export const SECTION_HANDLERS: Handlers<
+  | ReviewRequest['command']
+  | MediaRequest['command']
+  | DocsRequest['command']
+  | 'conversation.archive'
+  | 'conversation.unarchive'
+> = {
+  'review.open': openReview,
+  'review.capture': askReviewCapture,
+  'review.capture_claim': claimCaptureAsPerson,
+  'review.capture_land': landCaptureAsPerson,
+  'review.carry_pins': carryPinsAsPerson,
+  'review.pin_comment': pinComment,
+  'review.propose_change': proposeChange,
+  'review.decide_change': decideChange,
+  'review.make_change_task': makeChangeTaskAsPerson,
+  'review.decide': decideReview,
+  'review.record_astra_review': recordAstraReview,
+  'review.record_run_review': refusePersonRunReview,
+
   'media.store_read_back': mediaDeadline(storeReadBack),
   'media.upload_start': mediaDeadline(startUpload),
   'media.upload_parts': mediaDeadline(uploadParts),
   'media.upload_complete': mediaDeadline(completeUpload),
   'media.upload_abandon': mediaDeadline(abandonUpload),
-};
 
-const CONVERSATION_ARCHIVE_HANDLERS: {
-  readonly [K in 'conversation.archive' | 'conversation.unarchive']: Handler<K>;
-} = {
+  'docs.create_folder': fileDocsFolder,
+  'docs.create_page': fileDocsPage,
+  'docs.update_page': reviseDocsPage,
+  'docs.rename_folder': renameFolder,
+  'docs.move_folder': moveFolder,
+
   'conversation.archive': archiveConversation,
   'conversation.unarchive': unarchiveConversation,
-};
-
-export const SECTION_HANDLERS: typeof REVIEW_HANDLERS &
-  typeof MEDIA_HANDLERS &
-  typeof DOCS_HANDLERS &
-  typeof CONVERSATION_ARCHIVE_HANDLERS = {
-  ...REVIEW_HANDLERS,
-  ...MEDIA_HANDLERS,
-  ...DOCS_HANDLERS,
-  ...CONVERSATION_ARCHIVE_HANDLERS,
 };

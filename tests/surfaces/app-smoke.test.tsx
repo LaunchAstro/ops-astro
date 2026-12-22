@@ -35,6 +35,7 @@ function storage(seed: Record<string, string> = {}): StorageLike {
 }
 
 const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const BOARD_ROWS = 'tr[data-row]';
 
 const signedIn = (): SessionStore =>
   new SessionStore(storage({ 'ops-astro.session': JSON.stringify(SESSION) }));
@@ -87,6 +88,8 @@ function scripted(replies: readonly (() => Promise<Response>)[]): {
     // And the keys the frame holds (#2579), read once to decide what it offers.
     if (String(url).endsWith('/session/capabilities'))
       return Response.json({ ok: true, grants: [] });
+    // And the staff directory's profiles (#3369): unanswered, so no profile or presence shows.
+    if (String(url).endsWith('/account/profiles')) return new Response(null, { status: 503 });
     // The inbox above the board (INB-1g) reads on its own; it is answered
     // empty outside the queue, so each case's replies stay the board's.
     const inbox = inboxReply(String(url));
@@ -150,6 +153,7 @@ describe('the six read outcomes, in the mounted app', () => {
     expect(view.find('[data-outcome="ready"]')).not.toBeNull();
     expect(view.text()).toContain('Wire the board to the API');
     expect(view.find('a.cbd__nm')?.getAttribute('href')).toBe('/task/TSK-1');
+    expect(view.all(BOARD_ROWS)).toHaveLength(1);
     // The board read is the contract's: task.board with an explicit null board.
     expect(calls[0]).toBe('/api/b/alpha/task/board');
     await view.unmount();
@@ -245,7 +249,7 @@ describe('a failed read never becomes sample data', () => {
     const view = await open(fetch);
     await settle();
     expect(view.all('.cbd__tbl')).toHaveLength(0);
-    expect(view.all('tr[data-taskrow]')).toHaveLength(0);
+    expect(view.all(BOARD_ROWS)).toHaveLength(0);
     await view.unmount();
   });
 });

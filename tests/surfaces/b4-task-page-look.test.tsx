@@ -7,24 +7,11 @@
 // version and its controls inside it, and no Refresh above a failed read,
 // which draws its own Try again.
 
-import { act } from 'react';
+import { tick } from '../support/react-tick.ts';
 import { describe, expect, it } from 'vitest';
 import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount } from './mount.tsx';
-
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -108,8 +95,6 @@ describe('B4 the task page as the mockup draws it', () => {
       'Client',
       'Due date',
       'Estimate',
-      'Category',
-      'Stage',
       'Status',
       'Page link',
       'Handling',
@@ -121,7 +106,7 @@ describe('B4 the task page as the mockup draws it', () => {
     expect(values[1]).toBe('not set');
     expect(page.all('.tpr__facts .sb__state')[1]?.closest('[data-provenance="mock"]')).toBeNull();
     expect(values[2]).toBe('2026-10-07');
-    expect(values[6]).toBe('Active');
+    expect(values[4]).toBe('Active');
     await page.unmount();
   });
 });

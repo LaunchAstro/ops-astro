@@ -35,7 +35,7 @@
 // followed by a fresh `task.read`, because the whole reason the decision was
 // refused is that this page is no longer describing the record.
 
-import { act } from 'react';
+import { tick } from '../support/react-tick.ts';
 import { describe, expect, it } from 'vitest';
 import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
@@ -51,19 +51,6 @@ const EVIDENCE_BODY = {
   summary: 'Send the renewal quote to the client.',
   renderedAt: '2026-09-23T02:00:00.000Z',
   aFieldThisBuildHasNeverHeardOf: 'kept verbatim',
-};
-
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
 };
 
 const json = (body: unknown, status = 200): Response =>

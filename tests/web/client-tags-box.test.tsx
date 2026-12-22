@@ -3,7 +3,7 @@
 /* eslint-disable max-lines-per-function -- one suite on one stand-in, its cases in order */
 //
 // A client's tags on its record: the tags `record.get` lists, as chips whose
-// × removes one (`record.unlink`), and one type-ahead box. Focus reads the
+// × removes one (`record.unlink`), and one type-ahead box. Mount reads the
 // business's client tags (`client_tag.list`), never the task tags
 // (`tag.list`); typing filters them whatever the case and sends nothing; an
 // existing tag goes on by its id (`record.link`), and "Add" sends a name the
@@ -96,7 +96,7 @@ async function focused(options: { readonly refuse?: boolean; readonly canManage?
   if (input === null) throw new Error('no tag box');
   input.focus();
   await tick();
-  return shownView;
+  return { ...shownView, input };
 }
 
 type View = Awaited<ReturnType<typeof shown>>['view'];
@@ -119,11 +119,21 @@ describe("a client's tags box", () => {
     expect(changes.count).toBe(1);
   });
 
-  it("focus offers the business's client tags the client does not carry; task tags are never asked for", async () => {
-    const { view, asked } = await focused();
+  it('loads client tags on mount, shows unassigned tags on focus and saves nothing on blur', async () => {
+    const { view, asked, sent } = await shown();
+    expect(asked).toEqual(['/client_tag/list']);
+    expect(view.find('#client-tag-menu')).toBeNull();
+    const input = view.host.querySelector<HTMLInputElement>(INPUT);
+    input?.focus();
+    await tick();
     expect(rowsOf(view)).toEqual(['Nonprofit', 'Retail']);
-    expect(asked).toContain('/client_tag/list');
-    expect(asked).not.toContain('/tag/list');
+    await typeInto(view, INPUT, 'Hospitality');
+    input?.blur();
+    await tick();
+    expect(view.find('#client-tag-menu')).toBeNull();
+    expect(input?.value).toBe('Hospitality');
+    expect(asked).toEqual(['/client_tag/list']);
+    expect(sent).toEqual([]);
   });
 
   it('typing filters whatever its case and offers Add only for a name the business does not hold', async () => {
@@ -163,7 +173,27 @@ describe("a client's tags box", () => {
     expect(changes.count).toBe(1);
   });
 
-  it('Enter chooses the marked row, and Escape closes only the menu', async () => {
+  it('Enter during composition leaves the marked tag for a later Enter to choose', async () => {
+    const { view, input, sent } = await focused();
+    await typeInto(view, INPUT, 'i');
+    await press(view, INPUT, 'ArrowDown');
+    const enter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      isComposing: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    input.dispatchEvent(enter);
+    await tick();
+    expect(enter.defaultPrevented).toBe(false);
+    expect(sent).toEqual([]);
+    expect(view.find('#client-tag-menu [aria-selected="true"]')?.textContent).toBe('Retail');
+    await press(view, INPUT, 'Enter');
+    await tick();
+    expect(writes(sent)).toEqual([['/record/link', { recordId: CLIENT, tagRecordId: RETAIL }]]);
+  });
+
+  it('Escape closes only the menu and typing resets the marked row', async () => {
     const { view, sent } = await focused();
     await press(view, INPUT, 'ArrowDown');
     await press(view, INPUT, 'Escape');

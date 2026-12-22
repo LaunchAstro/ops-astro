@@ -1,28 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The drawn state corpus: every state a first-slice surface may print.
-//
-// Taken from the pinned mockup rather than invented (specification 13.2, and
-// [ui-reference CONTRACT.md:97]): eight run states in title case, eleven step
-// states in lower case, five tones and no sixth, three node kinds derived and
-// never stored, two gate presentation states and six read outcomes. Every
-// literal below is quoted from `assets/taskrun.js:47` and
-// `assets/taskgraph.js:89` at revision 7066bad.
-//
-// **This is the vocabulary a surface DRAWS, not the vocabulary the database
-// stores.** The runtime T1i landed keeps eight lower-case machine run states
-// and six step states (`migrations/0008_runtime.sql:99` and `:215`); the
-// mockup draws a different eight and a different eleven, because one is a
-// state machine and the other is a reading. `project.ts` is the seam between
-// them, and it is the only place the two vocabularies meet.
+// The pinned mockup's run and step labels and tones (specification 13.2,
+// assets/taskrun.js and assets/taskgraph.js at revision 7066bad).
+// project.ts maps stored states to the words a person sees.
 
 /**
  * Five tones and no sixth. A sixth is a change to the design system, not a
  * slice decision ([ui-reference CONTRACT.md:105]).
  */
 export type Tone = 'wait' | 'run' | 'gate' | 'done' | 'bad';
-
-export const TONES: readonly Tone[] = ['wait', 'run', 'gate', 'done', 'bad'];
 
 /** The mockup's eight, title case, verbatim (`assets/taskrun.js:49`). */
 export type PinnedRunState =
@@ -45,17 +31,6 @@ export const PINNED_RUN_TONE: Readonly<Record<PinnedRunState, Tone>> = {
   'Rolled back': 'bad',
   Failed: 'bad',
 };
-
-export const PINNED_RUN_STATES: readonly PinnedRunState[] = [
-  'Queued',
-  'Triage',
-  'Executing',
-  'Staged',
-  'Awaiting approval',
-  'Live',
-  'Rolled back',
-  'Failed',
-];
 
 /**
  * The mockup's eleven, lower case, verbatim (`assets/taskgraph.js:95`).
@@ -109,39 +84,6 @@ export const PINNED_STEP_WORD: Readonly<Record<PinnedStepState, string>> = {
   invalidated: 'Invalidated',
 };
 
-export const PINNED_STEP_STATES: readonly PinnedStepState[] = [
-  'pending',
-  'running',
-  'done',
-  'blocked',
-  'failed',
-  'refused',
-  'superseded',
-  'waiting',
-  'approved',
-  'rejected',
-  'invalidated',
-];
-
-/**
- * Three node kinds, derived and never stored (`assets/taskgraph.js:110`).
- * `terminal` is out-degree over the dependency records, so it is a fact about
- * the graph rather than a flag somebody remembered to set.
- */
-export type NodeKind = 'gate' | 'terminal' | 'job';
-
-export const NODE_KINDS: readonly NodeKind[] = ['gate', 'terminal', 'job'];
-
-/**
- * Two gate presentation states. Staleness is derived by comparing the
- * artefact's current version to the bound one, never read from a stored field,
- * because a stored field is free to disagree with the artefact
- * (`assets/taskgraph.js:497`).
- */
-export type GatePresentation = 'armed' | 'stale';
-
-export const GATE_PRESENTATIONS: readonly GatePresentation[] = ['armed', 'stale'];
-
 /**
  * Three absence voices, and they must stay distinct.
  *
@@ -153,5 +95,3 @@ export const GATE_PRESENTATIONS: readonly GatePresentation[] = ['armed', 'stale'
  * inherited authority ([ui-reference CONTRACT.md:176]).
  */
 export type AbsenceVoice = 'no-rows' | 'input-wrong' | 'not-built';
-
-export const ABSENCE_VOICES: readonly AbsenceVoice[] = ['no-rows', 'input-wrong', 'not-built'];

@@ -2,6 +2,7 @@
 // A route walk against the real API. Every client name is made up.
 import { useState, type ReactElement } from 'react';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { pathTo } from '../../apps/web/src/routes.ts';
 import { SCREENS } from '../../apps/web/src/screen-registry.tsx';
 import { harness } from '../authority/c32-clients-world.ts';
 
@@ -28,27 +29,51 @@ export function leadBoardApi() {
   return { client, calls };
 }
 
+/** The section tab row's Clients and Leads, which the frame draws and this walk mounts without. */
+function SectionTabs({ navigate }: { readonly navigate: (path: string) => void }): ReactElement {
+  return (
+    <nav aria-label="Clients">
+      <button
+        type="button"
+        id="clients-tab-clients"
+        onClick={() => navigate(pathTo('agency:clients'))}
+      >
+        Clients
+      </button>
+      <button type="button" id="clients-tab-leads" onClick={() => navigate(pathTo('agency:leads'))}>
+        Leads
+      </button>
+    </nav>
+  );
+}
+
 /** The screen registry's real page/card fallback, with the address changed by its own links. */
 export function LeadBoardWalk({ client }: { readonly client: OperationsClient }): ReactElement {
-  const [address, navigate] = useState('/clients/#leads');
-  return SCREENS['agency:clients']({
-    client,
-    grantKey: 'alpha:ada',
-    params: {},
-    notice: null,
-    storage: null,
-    address,
-    navigate,
-  });
+  const [address, navigate] = useState('/clients/leads/');
+  return (
+    <>
+      <SectionTabs navigate={navigate} />
+      {SCREENS['agency:clients']({
+        client,
+        grantKey: 'alpha:ada',
+        params: {},
+        notice: null,
+        storage: null,
+        address,
+        navigate,
+      })}
+    </>
+  );
 }
 
 /** The page stays mounted while its row opens the registered Clients card beside it. */
 export function LeadBoardDockWalk({ client }: { readonly client: OperationsClient }): ReactElement {
-  const [address, navigate] = useState('/clients/#leads');
+  const [address, navigate] = useState('/clients/leads/');
   const [panel, open] = useState<string | null>(null);
   const common = { client, grantKey: 'alpha:ada', params: {}, notice: null, storage: null };
   return (
     <>
+      <SectionTabs navigate={navigate} />
       <div data-lead-board-walk="">
         {SCREENS['agency:clients']({
           ...common,

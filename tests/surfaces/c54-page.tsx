@@ -13,24 +13,14 @@ import { afterEach, expect } from 'vitest';
 import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount, type Mounted } from './mount.tsx';
+import { pause, tick } from '../support/react-tick.ts';
 
 export const TASK_ID = '66666666-6666-4666-8666-666666666666';
 export const ATTEMPT_ID = '77777777-7777-4777-8777-777777777777';
 /** The shown attempt's run, which a budget stop on the page sits on. */
 export const RUN_ID = '88888888-8888-4888-8888-888888888888';
 
-export const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-export const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
+export { pause, tick };
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

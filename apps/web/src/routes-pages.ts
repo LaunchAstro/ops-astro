@@ -46,6 +46,15 @@ export const PAGE_ROUTES = {
     surface: 'none',
     authenticated: true,
   },
+  // The Clients section's Leads tab: the same client board read, narrowed to
+  // leads. It once sat at `/clients/#leads`, which still lands here.
+  'agency:leads': {
+    namespace: 'agency',
+    path: '/clients/leads/',
+    title: 'Leads',
+    surface: 'none',
+    authenticated: true,
+  },
   // A new client's onboarding in phases, drawn from made-up data under the
   // mock label until an onboarding read exists; no manifest page, so no rail
   // entry.

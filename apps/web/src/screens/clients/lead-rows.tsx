@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ReactElement } from 'react';
 import type { ClientBoardRow } from '../../../../../packages/core-wire/src/index.ts';
+import { initials } from './card-facts.ts';
+
 export type LeadRow = Pick<
   ClientBoardRow,
   'clientId' | 'name' | 'industry' | 'lifecycle' | 'mainContact' | 'createdAt'
@@ -9,19 +11,6 @@ export type LeadRow = Pick<
 export function leadAge(createdAt: string, now: number): number {
   return Math.max(0, Math.floor((now - Date.parse(createdAt)) / 86_400_000));
 }
-
-export function isLead(lifecycle: string | null): boolean {
-  return lifecycle?.replaceAll(/\s/gu, '').toLowerCase() === 'lead';
-}
-
-const initials = (name: string): string =>
-  name
-    .replaceAll('&', ' ')
-    .split(/\s+/u)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.slice(0, 1).toUpperCase())
-    .join('');
 
 export function LeadRows(props: {
   readonly rows: readonly LeadRow[];

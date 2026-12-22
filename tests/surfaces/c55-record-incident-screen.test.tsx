@@ -76,6 +76,8 @@ const frameAnswer = (url: string): Response | undefined => {
   if (url.endsWith('/chat/conversations')) return frameJson({ ok: true, conversations: [] });
   // The frame's held keys (#2579); unanswered, so nothing is hidden.
   if (url.endsWith('/session/capabilities')) return new Response(null, { status: 503 });
+  // The staff directory's profiles (#3369): unanswered, so no profile or presence shows.
+  if (url.endsWith('/account/profiles')) return new Response(null, { status: 503 });
   if (url.includes('/live?')) return new Response(null, { status: 503 });
   return undefined;
 };

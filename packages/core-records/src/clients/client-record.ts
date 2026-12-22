@@ -14,7 +14,7 @@ import type { TenantQuery } from '../tenancy/database.ts';
 import { readFieldDefinitions } from '../records/field-store.ts';
 import { refuseGenericWrite } from '../records/fields.ts';
 import { writeRecordData } from '../records/data-write.ts';
-import { clientAnchorOf, type ClientAnchor } from './client-record-read.ts';
+import { clientAnchorOf, type ClientAnchor } from './client-anchor.ts';
 import { checkValue, formatOf } from './client-fields.ts';
 
 const notFound = (): CommandRefusal =>

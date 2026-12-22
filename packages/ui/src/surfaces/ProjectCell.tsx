@@ -8,10 +8,8 @@
 
 import type { ReactNode } from 'react';
 import {
-  burnOf,
   commentBadge,
   dueWords,
-  estimateWords,
   rankCell,
   timeWords,
   type ProjectRow,
@@ -20,6 +18,7 @@ import {
 import { Avatar } from '../kit/marks.tsx';
 import { EditableCell } from './CellEditor.tsx';
 import { Clipped } from './board-parts.tsx';
+import { Actual, Estimate } from './ProjectTimeCells.tsx';
 import { ProjectName, isOpened } from './ProjectName.tsx';
 
 export interface CellContext {
@@ -84,46 +83,14 @@ function Assignee(props: { readonly row: ProjectRow }): ReactNode {
   return (
     <div className="cbd__name" title={who.name}>
       {who.agent ? (
-        <span className="cbd__av is-agent" aria-hidden="true">
+        <span className="av av--person cbd__av is-agent" aria-hidden="true">
           A
         </span>
       ) : (
-        <Avatar name={who.name} />
+        <Avatar name={who.name} personId={who.id} />
       )}
       <span className="cbd__nm">{who.agent ? `AI: ${who.name}` : short}</span>
     </div>
-  );
-}
-
-function Estimate(props: { readonly row: ProjectRow }): ReactNode {
-  const words = estimateWords(props.row.estimate);
-  if (props.row.estimate === null) return dash();
-  if (!words.tokens) return <span className="cbd__est">{words.text}</span>;
-  return (
-    <span className="cbd__tok" title={words.title}>
-      {words.text}
-      <span className="cbd__tokk">tokens</span>
-    </span>
-  );
-}
-
-function Actual(props: { readonly row: ProjectRow }): ReactNode {
-  const burn = burnOf(props.row.estimate, props.row.actual);
-  if (props.row.actual === null) return dash();
-  if (burn.fill === null) {
-    return (
-      <span className="brn" title={burn.title}>
-        <span className="brn__fig">{burn.figure}</span>
-      </span>
-    );
-  }
-  return (
-    <span className={burn.over ? 'brn is-over' : 'brn'} title={burn.title}>
-      <span className="brn__bar" aria-hidden="true">
-        <span className="brn__fill" style={{ width: `${String(Math.round(burn.fill * 100))}%` }} />
-      </span>
-      {burn.figure === null ? null : <span className="brn__fig">{burn.figure}</span>}
-    </span>
   );
 }
 

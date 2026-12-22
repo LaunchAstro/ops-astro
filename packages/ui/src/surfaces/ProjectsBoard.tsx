@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The Projects board (MP-5-8): the board machine handed the Projects rows,
-// the nine columns and their cells. It opens on the work order, the arrow
+// the columns and their cells. It opens on the work order, the arrow
 // under Rank (P-20), and the rows it is handed are already in that order, so
 // the sort's third press, the board's own order, is the work order too. The
 // Client column drops when one client is shown (P-23). The rows gather under
 // their statuses in the workflow's order, each banner with its waiting
 // reasons (MP-5-11). The chip row carries All tasks, on at load (#2347), the
-// viewer's own chip, a chip per category in scope, and the Review mode with
-// its live count (MP-5-12).
+// viewer's own chip and the Review mode with its live count (MP-5-12).
 
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { usePageToolbar } from './PageToolbar.tsx';
@@ -33,7 +32,7 @@ export interface ProjectsBoardProps {
   readonly rows: readonly ProjectRow[];
   readonly withheld?: number;
   readonly changedAt?: string | null;
-  /** The stage vocabulary, in its order; stages outside it sort after. */
+  /** The stage vocabulary, in its order: the stage editor's choices. */
   readonly stages: readonly string[];
   /** Where a row's record opens. */
   readonly href: (row: ProjectRow) => string;
@@ -158,13 +157,10 @@ export function ProjectsBoard(props: ProjectsBoardProps): ReactElement {
   const { facets, presets, modes } = useChips(props.rows, viewer, now, props);
   const clientFilters = clientFiltersIn(address, facets);
   const columns = useMemo(
-    () => projectColumns({ stages: props.stages, rows: props.rows, clientFilters }),
-    [props.stages, props.rows, clientFilters],
+    () => projectColumns({ rows: props.rows, clientFilters }),
+    [props.rows, clientFilters],
   );
-  const rows = useMemo(
-    () => sortRows(props.rows, WORK_ORDER, projectColumns({ stages: props.stages })),
-    [props.rows, props.stages],
-  );
+  const rows = useMemo(() => sortRows(props.rows, WORK_ORDER, projectColumns({})), [props.rows]);
   const cells = useCells(props, now);
   const target = props.rows.find((row) => row.id === props.target || row.key === props.target);
   const statuses = useMemo(() => statusOrder(props.rows), [props.rows]);

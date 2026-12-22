@@ -24,7 +24,7 @@
 
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import { advisoryLock, type TenantQuery } from '../tenancy/database.ts';
-import { clientAnchorOf } from '../clients/client-record-read.ts';
+import { clientAnchorOf } from '../clients/client-anchor.ts';
 
 /** The outside systems a record may carry an id from. */
 export const EXTERNAL_SYSTEMS = ['xero'] as const;

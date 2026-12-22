@@ -13,30 +13,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProjectsBoard } from '../../packages/ui/src/surfaces/ProjectsBoard.tsx';
 import type { ProjectRow } from '../../packages/ui/src/board/projects.ts';
 import { mount, type Mounted } from './mount.tsx';
+import { row as projectRow } from './project-row-fixture.ts';
 
 const NOW = new Date(2026, 11, 14, 10, 0);
 
-const row = (id: string, name: string, over: Partial<ProjectRow> = {}): ProjectRow => ({
-  id,
-  key: `T-${id}`,
-  name,
-  rank: { number: null, calc: 'not ranked: missing ease' },
-  starred: false,
-  client: null,
-  assignee: null,
-  due: null,
-  completed: false,
-  stage: null,
-  status: 'Active',
-  statusPosition: 2000,
-  waitReason: null,
-  category: null,
-  awaitingDecision: false,
-  estimate: null,
-  actual: null,
-  comments: { client: 0, mentions: 0, latest: null },
-  ...over,
-});
+const row = (id: string, name: string, over: Partial<ProjectRow> = {}): ProjectRow =>
+  projectRow(id, { key: `T-${id}`, name, ...over });
 
 const ROWS: readonly ProjectRow[] = [
   row('7', 'Agency Astro Google Ads'),

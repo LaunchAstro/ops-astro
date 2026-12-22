@@ -3,7 +3,7 @@
 //
 // UI-POLISH B4, the task page's second piece (TASK-PAGE.md S5, S6): the Team |
 // Agent perspective tabs (TP-12) with the working controls arranged under them,
-// none removed; the fact strip (DS-TASK-1) and the nine fields, every one now
+// none removed; the fact strip (DS-TASK-1) and the seven fields, every one now
 // the record's (MP-4-2), so none sits inside the shared mock label; and the
 // receipt drawn as the mockup's evidence box (DS-TASK-6).
 
@@ -15,19 +15,7 @@ import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount } from './mount.tsx';
 import { EXECUTION, RECEIPT } from './b4-task-perspectives-fixture.ts';
-
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
+import { pause, tick } from '../support/react-tick.ts';
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -198,7 +186,7 @@ describe('B4 switching perspective', () => {
 });
 
 describe('B4 the facts, the record’s and outside the mock label', () => {
-  it('marks none of the strip or the nine fields as a sample: every one is read', async () => {
+  it('marks none of the strip or the seven fields as a sample: every one is read', async () => {
     const { page } = await open();
     await tick();
 
@@ -210,20 +198,13 @@ describe('B4 the facts, the record’s and outside the mock label', () => {
       'Client',
       'Due date',
       'Estimate',
-      'Category',
-      'Stage',
       'Status',
       'Page link',
       'Handling',
     ]);
     const strip = marked(facts, '.mstrip .mstrip__k');
     expect(strip.mock).toStrictEqual([]);
-    expect(strip.real.map((key) => key.replace('derived', '').trim())).toStrictEqual([
-      'Whose move',
-      'Rank',
-      'Ad hoc',
-      'Client access',
-    ]);
+    expect(strip.real).toStrictEqual(['Whose move', 'Ad hoc', 'Client access', 'Rank']);
     // A field the read carries leaves the samples, and its mock label with it.
     expect(facts?.querySelectorAll('[data-provenance="mock"]').length).toBe(0);
     await page.unmount();

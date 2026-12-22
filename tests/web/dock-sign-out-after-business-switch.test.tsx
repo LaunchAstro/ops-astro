@@ -78,8 +78,8 @@ describe('MP-3-1 sign-out removes the dock', () => {
     expect(sessions.session?.businessKey).toBe('bravo');
     // Sign-out is in the person menu (C23).
     await view.click('.appbar .who__trigger');
-    expect(view.find('.who__menu button[role="menuitem"]')?.textContent).toBe('Sign out');
-    await view.click('.who__menu button[role="menuitem"]');
+    expect(view.find('.who__menu .who__sign-out')?.textContent).toBe('Sign out');
+    await view.click('.who__menu .who__sign-out');
     await settle();
     expect(sessions.session).toBeNull();
 

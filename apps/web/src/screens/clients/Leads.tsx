@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useState, type ReactElement } from 'react';
 import type { OperationsClient } from '../../operations/client.ts';
-import { isLead, leadAge, LeadRows, type LeadRow } from './lead-rows.tsx';
+import { isLead } from './board-model.tsx';
+import { leadAge, LeadRows, type LeadRow } from './lead-rows.tsx';
 import { EMPTY_LEAD_FACETS, LeadFilters, leadReading, type LeadFacets } from './lead-filters.tsx';
 
 export type { LeadRow } from './lead-rows.tsx';
@@ -11,6 +12,10 @@ export interface LeadsProps {
   readonly grantKey: string;
   readonly onOpen: (clientId: string) => void;
   readonly onCreated: (clientId: string) => void;
+  /** The page's title row, where the search and New lead go while Leads shows. */
+  readonly toolbar?: HTMLElement | null;
+  /** No title row to draw into: the search and New lead stay in the filter row. */
+  readonly inline?: boolean;
 }
 export function Leads(props: LeadsProps): ReactElement {
   return <LeadsOf key={props.grantKey} {...props} />;
@@ -18,7 +23,7 @@ export function Leads(props: LeadsProps): ReactElement {
 function leadMatches(row: LeadRow, value: LeadFacets, now: number): boolean {
   const asked = value.query.trim().toLowerCase();
   return (
-    isLead(row.lifecycle) &&
+    isLead(row) &&
     (!value.week || leadAge(row.createdAt, now) < 7) &&
     (!value.sitting || leadAge(row.createdAt, now) >= 14) &&
     [row.name, row.mainContact, row.industry, row.lifecycle].some((text) =>
@@ -52,6 +57,8 @@ function LeadsOf(props: LeadsProps): ReactElement {
         filtered={filtered}
         client={props.client}
         onCreated={props.onCreated}
+        toolbar={props.toolbar ?? null}
+        inline={props.inline ?? true}
       />
       {filtered ? <p className="leads__reading">Reading this as {reading}</p> : null}
       {rows.length === 0 ? (

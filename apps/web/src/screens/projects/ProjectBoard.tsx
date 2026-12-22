@@ -6,7 +6,7 @@ import { useAssignments } from '../task/assignment-context.tsx';
 import { AssignmentRecoveries } from '../task/AssignmentRecovery.tsx';
 import { useTimerState } from '../task/task-timer-context.tsx';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import { ProjectsBoard } from '@launchastro/ui';
+import { ProjectsBoard, withSubtaskTotals } from '@launchastro/ui';
 import { rowOf, rowActions, STAGES, type BoardPanelHost, type RowOpened } from '../projects-row.ts';
 import type { ClientView, TaskBoardResult } from '../../../../../packages/core-wire/src/index.ts';
 import type { ReadState } from '../../data/authorised-read.ts';
@@ -248,10 +248,13 @@ function ProjectBoardRead(
               hidden={props.hidden}
               widths={props.widths.widths}
               onWidths={props.widths.onWidths}
-              rows={rows.map((task) =>
-                Object.assign(rowOf(task), {
-                  starred: pins?.pinnedIds.includes(task.id) ?? false,
-                }),
+              // A task with subtasks draws its Estimates and Actual as totals.
+              rows={withSubtaskTotals(
+                rows.map((task) =>
+                  Object.assign(rowOf(task), {
+                    starred: pins?.pinnedIds.includes(task.id) ?? false,
+                  }),
+                ),
               )}
               withheld={admitted ? (answer.withheld ?? 0) : 0}
               changedAt={admitted ? (answer.changedAt ?? null) : null}

@@ -79,6 +79,7 @@ function Header(props: ViewProps): ReactElement {
           <th key={key} aria-sort={sorted(key)}>
             <button
               type="button"
+              className="table__sort"
               data-fleet-sort={key}
               onClick={() => {
                 setView(withSort(view, key));

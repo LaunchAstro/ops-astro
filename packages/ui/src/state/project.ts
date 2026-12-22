@@ -30,14 +30,7 @@
 // instruction. Mapping either pair onto one word would destroy in
 // the reading exactly what the migration's constraints exist to preserve.
 
-import {
-  PINNED_RUN_STATES,
-  PINNED_RUN_TONE,
-  PINNED_STEP_STATES,
-  PINNED_STEP_TONE,
-  PINNED_STEP_WORD,
-  type Tone,
-} from './corpus.ts';
+import { PINNED_RUN_TONE, PINNED_STEP_TONE, PINNED_STEP_WORD, type Tone } from './corpus.ts';
 
 /** Where a drawn word came from. Stamped on the element, not inferred. */
 export type StateReference = 'pinned' | 'new_behaviour' | 'unknown';
@@ -70,12 +63,8 @@ const drawn = (word: string, tone: Tone): DrawnEntry => ({
 });
 
 /**
- * Stored run state to drawn word.
- *
- * `Staged` and `Rolled back` are two of the mockup's eight and are absent from
- * the right-hand side deliberately: the runtime spells the first as a wait on
- * approval, and the second needs a reversal T1 does not have. `unreachedRunWords`
- * reports both rather than letting the gap go unnoticed.
+ * The runtime shows a wait for approval in place of the mockup's `Staged`.
+ * It has no reversal state for `Rolled back`.
  */
 const RUN_STATE: Readonly<Record<string, DrawnEntry>> = {
   requested: pinned('Queued', 'wait'),
@@ -181,41 +170,4 @@ export function drawPinnedStepWord(state: string): DrawnState {
   return tone === undefined || word === undefined
     ? fallback(state)
     : { word, tone, reference: 'pinned' };
-}
-
-/**
- * The words a run capability can draw: the mockup's eight plus every word this
- * projection mints. This is what the capability map's `states` field is checked
- * against, so a word added above and not registered fails the map's stale
- * state-set check rather than passing quietly.
- */
-export const DRAWN_RUN_VOCABULARY: readonly string[] = [
-  ...PINNED_RUN_STATES,
-  ...Object.values(RUN_STATE)
-    .concat(Object.values(WAIT_REASON))
-    .map((entry) => entry.word)
-    .filter((word) => !(PINNED_RUN_STATES as readonly string[]).includes(word)),
-];
-
-export const DRAWN_STEP_VOCABULARY: readonly string[] = [
-  ...PINNED_STEP_STATES,
-  ...Object.values(STEP_STATE)
-    .filter((entry) => entry.reference === 'new_behaviour')
-    .map((entry) => entry.word),
-];
-
-/**
- * The pinned words no stored state can reach.
- *
- * Reported rather than hidden: a corpus that lists a word nothing can produce
- * is a corpus that has stopped describing the product, and finding that out
- * from a test beats finding it out from a screen nobody could make appear.
- */
-export function unreachedRunWords(): ReadonlySet<string> {
-  const reached = new Set(
-    Object.values(RUN_STATE)
-      .concat(Object.values(WAIT_REASON))
-      .map((entry) => entry.word),
-  );
-  return new Set(PINNED_RUN_STATES.filter((word) => !reached.has(word)));
 }

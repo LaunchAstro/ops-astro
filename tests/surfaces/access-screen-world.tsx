@@ -143,6 +143,8 @@ function frameAnswer(
   if (at.endsWith('/inbox/count')) return json({ ok: true, owed: 0 });
   // As is the Team tab's unread (C71).
   if (at.endsWith('/chat/conversations')) return json({ ok: true, conversations: [] });
+  // And the staff directory's profiles (#3369): unanswered, so no profile or presence shows.
+  if (at.endsWith('/account/profiles')) return new Response(null, { status: 503 });
   if (at.includes('/live?')) return new Response(null, { status: 503 });
   return undefined;
 }

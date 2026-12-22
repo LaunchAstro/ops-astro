@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The Team panel's strip (MP-7-10): each teammate as two controls, the face
-// and the name, never one control doing two jobs by where it was pressed.
+// The Team panel's strip (MP-7-10): each teammate has separate controls
+// for their conversation, their work and their read-only profile.
 // The face opens the conversation when the host gives conversations and is a
 // plain face otherwise; the name is the door to their work when the host has
 // a view of it and plain text otherwise. Away is the word Away and a dashed
@@ -13,6 +13,8 @@
 import type { ReactElement } from 'react';
 import { Avatar, DoorMark } from '../kit/marks.tsx';
 import type { Teammate } from '../state/team.ts';
+import { useStaffProfiles } from '../state/staff-profiles.tsx';
+import { TeamProfile } from './TeamProfile.tsx';
 import { follow, type OpenHow } from './gesture.ts';
 
 /** A teammate's name as the door to their work (Projects scoped to them). */
@@ -38,7 +40,9 @@ function Face(props: {
 }): ReactElement {
   const { person } = props;
   const presence = props.on ? 'on' : person.away === null ? undefined : 'away';
-  const face = <Avatar name={person.name} kind="person-large" presence={presence} />;
+  const face = (
+    <Avatar name={person.name} personId={person.personId} kind="person-large" presence={presence} />
+  );
   if (props.onSelect === null) {
     const label = faceLabel(person, false);
     return (
@@ -90,20 +94,22 @@ function Chip(props: {
   readonly work: TeamWork | null;
 }): ReactElement {
   const { person, on } = props;
+  const profile = useStaffProfiles().people.get(person.personId);
   return (
-    <span
+    <div
       className={`tmc__p${on ? ' is-on' : ''}${person.away === null ? '' : ' tmc__p--away'}`}
       data-person={person.personId}
     >
       <Face person={person} on={on} onSelect={props.onSelect} />
       <Name person={person} work={props.work} />
       {person.away === null ? null : <span className="tmc__away">Away</span>}
+      {profile ? <TeamProfile profile={profile} /> : null}
       {props.unread > 0 ? (
         <span className="cbadge tmc__u" aria-label={`${String(props.unread)} unread`}>
           {props.unread}
         </span>
       ) : null}
-    </span>
+    </div>
   );
 }
 
