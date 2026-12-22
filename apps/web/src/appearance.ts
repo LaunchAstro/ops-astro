@@ -9,6 +9,7 @@
 // another device, the read below applies the stored value.
 
 import { useEffect } from 'react';
+import { readOpeningPreferences } from './data/opening-reads.ts';
 import { ownerOf, useDesk } from './data/owned.ts';
 import { savedSince } from './data/preference-saves.ts';
 import type { OperationsClient } from './operations/client.ts';
@@ -81,7 +82,7 @@ export function useStoredAppearance(
       return;
     }
     const tag = desk.read();
-    void client.read<unknown>('preference.read', {}).then((answer) => {
+    void readOpeningPreferences(client, grantKey).then((answer) => {
       const value = 'value' in answer ? appearanceIn(answer.value) : null;
       const drawn = desk.draws(tag) && !savedSince('appearance', tag);
       if (drawn && value !== null) applyAppearance(value, storage);
