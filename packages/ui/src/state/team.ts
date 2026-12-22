@@ -50,10 +50,17 @@ export interface TeamMessage {
   }[];
 }
 
-/** Any team conversation as the reader sees it: their read marker and its messages, oldest first. */
-export interface Readable {
+export interface ReadBoundary {
+  /** Incoming messages already read in the marker's millisecond, when known. */
+  readonly readAtMarker?: ReadonlySet<string> | undefined;
   /** Where the reader's own read marker sits; null before they have read any of it. */
   readonly lastRead: string | null;
+}
+
+/** The complete visible history in server order, before separating roots and replies. */
+export interface Readable extends ReadBoundary {
+  /** False while the list and the visible history disagree. */
+  readonly canMarkRead?: boolean;
   readonly messages: readonly TeamMessage[];
 }
 
@@ -70,6 +77,8 @@ export interface DirectThread extends Readable {
  * reads nothing after it. The panel draws what it is given and nothing more.
  */
 export interface GroupThread extends Readable {
+  /** Older group-only callers omit the kind. */
+  readonly kind?: 'group' | 'channel';
   readonly id: string;
   readonly name: string;
   /** Every member's person id, the reader included. Staff only: never a client or an agent. */
@@ -130,12 +139,17 @@ export type GroupAction =
   | { readonly do: 'read'; readonly id: string; readonly upTo: string }
   | { readonly do: 'send'; readonly id: string; readonly body: string };
 
-const timeOf = (iso: string): number => Date.parse(iso);
+export function isUnread(boundary: ReadBoundary, message: TeamMessage, me: string): boolean {
+  if (message.authorId === me) return false;
+  if (boundary.lastRead === null) return true;
+  const at = Date.parse(message.at);
+  const marker = Date.parse(boundary.lastRead);
+  return at > marker || (at === marker && boundary.readAtMarker?.has(message.id) === false);
+}
 
-/** Unread is derived from the read marker: others' messages after it. */
 export function unreadOf(thread: TeamConversation, me: string): number {
-  const read = thread.lastRead === null ? -Infinity : timeOf(thread.lastRead);
-  return thread.messages.filter((m) => m.authorId !== me && timeOf(m.at) > read).length;
+  if ('left' in thread && thread.left) return 0;
+  return thread.messages.filter((message) => isUnread(thread, message, me)).length;
 }
 
 /** The Team tab's one figure: every conversation's unread, uncapped. */
@@ -143,13 +157,13 @@ export function teamUnread(threads: readonly TeamConversation[], me: string): nu
   return threads.reduce((sum, thread) => sum + unreadOf(thread, me), 0);
 }
 
-/** The newest message's time, the point a read marker moves to. */
+/** Preserve the server's snapshot count in the timestamp, including for a final reply. */
 export function newestAt(thread: TeamConversation): string | null {
-  let newest: string | null = null;
-  for (const m of thread.messages) {
-    if (newest === null || timeOf(m.at) > timeOf(newest)) newest = m.at;
-  }
-  return newest;
+  return thread.messages.at(-1)?.at ?? null;
+}
+
+export function readReceipt(thread: TeamConversation, me: string): string | null {
+  return thread.canMarkRead === false || unreadOf(thread, me) === 0 ? null : newestAt(thread);
 }
 
 /** The conversation the panel opens on: the first with anything unread (R36). */

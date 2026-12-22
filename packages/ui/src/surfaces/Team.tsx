@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Empty } from '../primitives/Absence.tsx';
 import {
-  newestAt,
+  readReceipt,
   openingGroup,
   openingThread,
   teammatesOf,
@@ -75,8 +75,9 @@ function markRead(
   me: string,
   move: (upTo: string) => void,
 ): void {
-  const upTo = thread === undefined ? null : newestAt(thread);
-  if (thread !== undefined && upTo !== null && unreadOf(thread, me) > 0) move(upTo);
+  if (!thread) return;
+  const upTo = readReceipt(thread, me);
+  if (upTo !== null) move(upTo);
 }
 
 /** A group's send, or null once the reader has left it: they read what they had, and send nothing. */

@@ -37,15 +37,8 @@ import { commandOf } from './commands.ts';
 import { useChatCommands, type ChatRun } from './chat-commands.ts';
 import type { Talk } from './outbox.ts';
 import { useChatList } from './chat-list.tsx';
-import {
-  ChatMessages,
-  departed,
-  readMarker,
-  stale,
-  timeOf,
-  type Listed,
-  type Held,
-} from './chat-messages.ts';
+import { ChatMessages, type Listed, type Held } from './chat-messages.ts';
+import { departed, readable } from './chat-history.ts';
 
 export interface ChatModel {
   readonly list: Listed;
@@ -66,7 +59,7 @@ interface LocalList {
 }
 
 /** Outside the shell, the screen owns its list and the newest answer wins. */
-function useChatReads(client: OperationsClient, grantKey: string) {
+function useChatReads(client: OperationsClient, grantKey: string, me?: string) {
   const shared = useChatList();
   const [own, setOwn] = useState<LocalList>();
   const latest = useRef(0);
@@ -103,7 +96,7 @@ function useChatReads(client: OperationsClient, grantKey: string) {
   const local = own?.client === client && own.grantKey === grantKey ? own.list : null;
   const failed = shared ? shared.state.outcome === 'unavailable' : local === 'unavailable';
   const list = shared ? shared.listed : local === 'unavailable' ? null : local;
-  useLayoutEffect(() => messages.listed(list), [messages, list]);
+  useLayoutEffect(() => messages.listed(list, me), [messages, list, me]);
   const held = useSyncExternalStore(messages.subscribe, messages.snapshot);
   const refresh = shared?.reload ?? reload;
   const retryList = list === null && failed ? refresh : undefined;
@@ -116,8 +109,9 @@ export function useChat(
   grantKey: string,
   say: (because: string | null) => void,
   requested: string | null = null,
+  me?: string,
 ): ChatModel {
-  const { list, messages, held, reload, retryList } = useChatReads(client, grantKey);
+  const { list, messages, held, reload, retryList } = useChatReads(client, grantKey, me);
   useLayoutEffect(
     () => (requested === null ? undefined : messages.follow({ conversationId: requested })),
     [messages, requested],
@@ -169,22 +163,16 @@ function histories(list: ChatConversationsResult['conversations'], heldById: Hel
   for (const view of list) {
     const held = heldById[view.conversationId];
     if (!held || held === 'unavailable') continue;
+    if (held.reader !== undefined && held.reader !== me) continue;
     if (held.joinedAt !== view.joinedAt || held.departed !== departed(view)) continue;
-    // Nothing from before the reader's current join (a rejoin is a new window), as the
-    // server serves. A departed view draws a read asked since the list showed it departed,
-    // while that read agrees with it, all read: no marker is kept there to clear its unread.
-    const since = timeOf(view.joinedAt) ?? -Infinity;
     const left = departed(view);
-    const archive = held.departed && !stale(view, held) ? held.messages : [];
-    const messages = left ? archive : held.messages.filter((m) => Date.parse(m.at) >= since);
-    const lastRead = left ? (messages.at(-1)?.at ?? null) : readMarker(view, held);
-    const readable = { lastRead, messages };
+    const history = readable(view, held, me);
     const other = view.members.find((id) => id !== me);
-    if (view.kind === 'direct' && other !== undefined) threads.push({ with: other, ...readable });
+    if (view.kind === 'direct' && other !== undefined) threads.push({ with: other, ...history });
     else if (view.kind !== 'direct') {
-      const { conversationId: id, members } = view;
+      const { conversationId: id, kind, members } = view;
       const name = view.name ?? 'A group you left';
-      groups.push({ id, name, members, canManage: view.canManage, left, ...readable });
+      groups.push({ id, kind, name, members, canManage: view.canManage, left, ...history });
     }
   }
   return { threads, groups };

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { Fragment, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useState, type ReactElement, type ReactNode } from 'react';
 import { AddReaction, ReactionCounts, type ReactToMessage } from './ChatReactions.tsx';
 import { Avatar } from '../kit/marks.tsx';
 import { IconButton } from '../kit/controls.tsx';
 import { Icon } from '../primitives/Icon.tsx';
 import { Spill } from '../primitives/Status.tsx';
 import type { DrawnState } from '../state/project.ts';
-import type { TeamMessage, Teammate } from '../state/team.ts';
+import { isUnread, type ReadBoundary, type TeamMessage, type Teammate } from '../state/team.ts';
 
 export interface ChatTask {
   readonly key: string;
@@ -100,11 +100,18 @@ function MessageWords(props: {
   return <p className="msg__text">{words}</p>;
 }
 
-interface ChatMessagesProps {
+/** A late list can complete the opening marker once. Later reads leave the divider in place. */
+export function useOpeningBoundary({ lastRead, readAtMarker }: ReadBoundary): ReadBoundary {
+  const [opening, setOpening] = useState({ lastRead, readAtMarker });
+  if (opening.lastRead === lastRead && !opening.readAtMarker && readAtMarker)
+    setOpening({ lastRead, readAtMarker });
+  return opening;
+}
+
+interface ChatMessagesProps extends ReadBoundary {
   readonly conversationId: string;
   readonly name: string;
   readonly messages: readonly TeamMessage[];
-  readonly lastRead: string | null;
   readonly me: string;
   readonly people: readonly Teammate[];
   readonly tasks: ReadonlyMap<string, ChatTask>;
@@ -224,11 +231,7 @@ function Message({
 }
 
 export function ChatMessages(props: ChatMessagesProps): ReactElement {
-  const firstUnread = props.messages.findIndex(
-    (message) =>
-      message.authorId !== props.me &&
-      (props.lastRead === null || Date.parse(message.at) > Date.parse(props.lastRead)),
-  );
+  const firstUnread = props.messages.findIndex((message) => isUnread(props, message, props.me));
   return (
     <>
       {props.messages.map((message, index) => {
