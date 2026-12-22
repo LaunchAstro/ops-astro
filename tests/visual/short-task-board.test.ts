@@ -126,10 +126,11 @@ it.each(['light', 'dark'] as const)(
       page.setDefaultTimeout(5000);
       await page.locator('tr[data-row]').waitFor();
       await checkCompactColumn(page);
-      await checkMenu(page, 'stage');
+      // The Stage column, the other menu here, left the board in #3408.
+      expect(await page.locator('th[data-key="stage"]').count()).toBe(0);
       await checkMenu(page, 'assignee');
       const menu = page.locator('.cbd__ed [role="listbox"]');
-      await page.locator('td[data-key="stage"] .cbd__edb').click();
+      await page.locator('td[data-key="assignee"] .cbd__edb').click();
       await menu.waitFor();
       await page.setViewportSize({ width: 390, height: 700 });
       await menu.waitFor({ state: 'detached' });
