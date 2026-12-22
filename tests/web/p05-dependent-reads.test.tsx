@@ -237,7 +237,7 @@ it.each(['page', 'panel'] as const)(
     server.hold();
     const view = await mount(kind === 'page' ? page(server) : panel(server));
     await tick();
-    expect(server.streams()).toHaveLength(0);
+    expect(server.streams()).toEqual([['account']]);
     await act(() => {
       server.release();
     });
