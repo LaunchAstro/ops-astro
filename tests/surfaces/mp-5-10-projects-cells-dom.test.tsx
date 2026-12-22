@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // MP-5-10: the Projects board's inline cell editors, drawn on synthetic rows
-// (BOARDS P-37, CS-5.16). A click on the assignee, due or stage cell opens its
-// editor at once: the house menu for assignee and stage, a date field for due.
+// (BOARDS P-37, CS-5.16). A click on the assignee or due cell opens its
+// editor at once: the house menu for assignee, a date field for due.
 // A choice saves through what the page hands in. Cancelling and the row's
 // height are in mp-5-10-projects-cells-cancel-dom.test.tsx; the commands from
 // the Projects screen in mp-5-10-projects-cells-screen.test.tsx.
@@ -23,7 +23,7 @@ import {
 
 afterEach(unmount);
 
-describe('MP-5-10 assignee, due, stage and estimate edit in place, and open at once: the assignee menu', () => {
+describe('MP-5-10 assignee, due and estimate edit in place, and open at once: the assignee menu', () => {
   it('a click on the assignee opens its menu at once, the current person chosen; a choice saves', async () => {
     const { board, calls } = await open();
     await board.click(EDIT('menu', 'assignee'));
@@ -68,15 +68,18 @@ describe('MP-5-10 assignee, due, stage and estimate edit in place, and open at o
   });
 });
 
-describe('MP-5-10 assignee, due, stage and estimate edit in place, and open at once: the date field and the stage menu', () => {
-  it('the stage menu holds the vocabulary in order, then stages in use outside it', async () => {
-    const { board, calls } = await open();
-    await board.click(EDIT('flyer', 'stage'));
-    expect(labels(board, 'flyer', 'stage')).toStrictEqual(['Brief', 'Drafting', 'Review']);
-    await choose(board, 'flyer', 'stage', 'Drafting');
-    expect(calls.stages).toStrictEqual([['flyer', 'Drafting']]);
-  });
+it('stored stages and a supplied stage command expose no Stage column, editor or filter', async () => {
+  const { board, calls } = await open();
+  expect(board.all('tbody tr[data-row]')).toHaveLength(2);
+  expect(board.all('[data-key="stage"]')).toHaveLength(0);
+  expect(board.all('button[aria-label^="Change the stage"]')).toHaveLength(0);
+  await board.click('[data-funnel]');
+  await board.click('[data-showall]');
+  expect(board.all('[data-add^="stage:"]')).toHaveLength(0);
+  expect(calls.stages).toStrictEqual([]);
+});
 
+describe('MP-5-10 the due date field', () => {
   it('a typed day waits for Enter; a half-typed one is never saved', async () => {
     const { board, calls } = await open();
     await board.click(EDIT('menu', 'due'));
