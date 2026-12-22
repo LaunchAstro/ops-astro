@@ -287,6 +287,18 @@ export interface TaskTimeView {
   readonly entries: readonly TimeEntryView[];
   readonly running: { readonly entryId: string; readonly startedAt: string } | null;
   readonly totalMinutes: number;
+  /**
+   * The other people timing this task now (Q76, Q77), the reader never among
+   * them. A staff reader is sent names alone; an owner or admin of the
+   * business is also sent each start. Absent where no one else's time is sent.
+   */
+  readonly othersWorking?: readonly OtherWorking[];
+}
+
+/** Someone else timing a task now: `startedAt` only to an owner or admin (Q77). */
+export interface OtherWorking {
+  readonly person: PersonView;
+  readonly startedAt?: string;
 }
 
 /** One of the reader's own time entries. `minutes` is null while it runs. */
