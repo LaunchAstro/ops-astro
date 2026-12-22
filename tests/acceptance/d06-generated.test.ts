@@ -12,6 +12,8 @@
 // (EX-01, `handlers.ts`): `task.pickup` claims a fresh approved reservation,
 // and `task.heartbeat` and `task.handback` name a lease the person's own
 // pickup of fresh approved work just took (`role-case-bodies.ts` `ownLease`).
+// A third, `client.set_ai_permission`, is sent by the client's own login, as the
+// role-case matrix proves the administrator is refused it (`SCOPE_NOT_GRANTED`).
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -20,6 +22,7 @@ import { UNKEPT_ATTEMPTS } from '../../packages/core-commands/src/commands/paylo
 import { COMMAND_EFFECTS, classOf } from '../../packages/core-wire/src/index.ts';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import { grantTo } from '../commands/fixture.ts';
+import { clientAiCaller } from './client-ai-caller.ts';
 import {
   FIELDS_PAYLOAD_OPERATIONS,
   PAYLOAD_CELLS,
@@ -35,8 +38,7 @@ import {
   probeValue,
   surfacesOf,
   type Durable,
-  type Said,
-  type Surface,
+  type Send,
   type TopCell,
 } from './d06-cases.ts';
 import { inPart, suitePart } from '../../scripts/db-shards.ts';
@@ -72,15 +74,25 @@ if (serverUrl === undefined) {
   console.warn('acceptance/d06-generated: DATABASE_URL is unset, so nothing below ran.');
 }
 
-/** A valid body for one operation, as ada, on work of its own: nothing is shared between cells. */
-async function positive(name: CommandName, fixture: Harness): Promise<Record<string, unknown>> {
+/** A valid body and who sends it (unset: ada, or the inviter), on work of its own. */
+interface Positive {
+  readonly body: Record<string, unknown>;
+  readonly as?: { readonly token: string };
+}
+
+async function positive(name: CommandName, fixture: Harness): Promise<Positive> {
   const operationId = randomUUID();
+  if (name === 'client.set_ai_permission') {
+    // A client's AI choice is its own login's (6d453fcc); turning it off passes a shut gate.
+    const { caller, clientId } = await clientAiCaller(fixture.world);
+    return { body: { operationId, clientId, enabled: false }, as: caller };
+  }
   if (name === 'grant.revoke') {
     const { world } = fixture;
     const grantId = await world.db.app.withBusiness(world.alpha, async (tx) => {
       return await grantTo(tx, world.noah as Parameters<typeof grantTo>[1], 'read');
     });
-    return { operationId, grantId };
+    return { body: { operationId, grantId } };
   }
   if (name === 'delegation.revoke') {
     const { decided } = await fixture.approvedReservation();
@@ -90,18 +102,20 @@ async function positive(name: CommandName, fixture: Harness): Promise<Record<str
     });
     expect(picked.code, 'the pickup a delegation revoke needs').toBe('ok');
     const delegationId = (picked.body['detail'] as Record<string, unknown>)['delegationId'];
-    return { operationId, delegationId };
+    return { body: { operationId, delegationId } };
   }
   const prepared = await fixture.positiveBody(declarationFor(name));
   if (!('body' in prepared)) throw new Error(`d06: ${name} has no recipe: ${prepared.exception}`);
   // A read carries no attempt identity on the web surface, so it carries none anywhere.
-  return declarationFor(name).kind === 'read' ? prepared.body : { operationId, ...prepared.body };
+  return {
+    body: declarationFor(name).kind === 'read' ? prepared.body : { operationId, ...prepared.body },
+  };
 }
 
 // eslint-disable-next-line max-lines-per-function -- one fixture, and the cells that share it
 describe.skipIf(serverUrl === undefined)('D06: every operation, field and surface', () => {
   let harness: Harness;
-  let send: (surface: Surface, name: CommandName, body: Record<string, unknown>) => Promise<Said>;
+  let send: Send;
   let durable: () => Promise<Durable>;
   let signInIfDue: (() => Promise<boolean>) | undefined;
   const tally = new Tally();
@@ -141,16 +155,16 @@ describe.skipIf(serverUrl === undefined)('D06: every operation, field and surfac
 
     // First, a valid request succeeds, so a refusal below is not a refusal of everything.
     const valid = await positive(cell.operation, harness);
-    const control = await send(cell.surface, cell.operation, valid);
+    const control = await send(cell.surface, cell.operation, valid.body, valid.as);
     expect(control.code, `positive control for ${cell.operation}`).toBe('ok');
     tally.control(cell.operation, cell.surface);
 
     // The injected request is prepared the same way, on work of its own (a
     // fresh reservation, a fresh lease), so nothing but the field stands
     // between it and a success, and the clean retry below reaches that work.
-    const body = await positive(cell.operation, harness);
+    const { body, as } = await positive(cell.operation, harness);
     const before = await durable();
-    const answer = await send(cell.surface, cell.operation, inject(body, value));
+    const answer = await send(cell.surface, cell.operation, inject(body, value), as);
     // Counted on the answer, so a cell that goes red is still a cell that ran.
     tally.count(cell.operation, cell.surface, answer.code === code);
     expect(answer.code).toBe(code);
@@ -177,7 +191,7 @@ describe.skipIf(serverUrl === undefined)('D06: every operation, field and surfac
     // And the same request without the field succeeds, under a fresh identity:
     // the refused one is registered and replays its refusal.
     const retry = attempt ? { ...body, operationId: randomUUID() } : body;
-    const clean = await send(cell.surface, cell.operation, retry);
+    const clean = await send(cell.surface, cell.operation, retry, as);
     expect(clean.code, `the injected request, without the field`).toBe('ok');
     tally.retry(cell.operation, cell.surface);
   }
@@ -202,7 +216,7 @@ describe.skipIf(serverUrl === undefined)('D06: every operation, field and surfac
         ];
         if (own.includes(cell.operation)) continue;
         // eslint-disable-next-line no-await-in-loop -- one recipe at a time, as a person would
-        const body = await positive(cell.operation, fixture);
+        const { body } = await positive(cell.operation, fixture);
         const fields = body['fields'];
         if (typeof fields === 'object' && fields !== null && !Array.isArray(fields)) {
           carrying.push(cell.operation);
