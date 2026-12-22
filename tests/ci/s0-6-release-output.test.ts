@@ -51,10 +51,11 @@ const readJson = (path: string): Record<string, unknown> =>
 
 /** The release step as a process, with `environment` as its whole environment. */
 function releaseProcess(dist: string, out: string, environment: Record<string, string>) {
-  return spawnSync(process.execPath, ['scripts/ops/release.ts', '--dist', dist, '--out', out], {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'] ?? '', ...environment },
-  });
+  return spawnSync(
+    process.execPath,
+    ['scripts/ops/release.ts', '--dist', dist, '--out', out, '--checkout', STAMP],
+    { encoding: 'utf8', env: { PATH: process.env['PATH'] ?? '', ...environment } },
+  );
 }
 
 /** Calls the bundled function's GET in a process of its own. */
@@ -78,7 +79,7 @@ let out = '';
 describe('S0-6 the release step writes one build output', () => {
   beforeAll(async () => {
     out = join(scratch, 'out');
-    await release({ dist: webBuild('dist'), out });
+    await release({ dist: webBuild('dist'), out, checkout: STAMP });
   }, 120_000);
 
   outputCase();
@@ -116,14 +117,42 @@ function digestCase() {
     expect(record['build']).toBe(STAMP);
     expect(record['digest']).toBe(outputDigest(out));
     const again = join(scratch, 'again');
-    await release({ dist: webBuild('dist-again'), out: again });
+    await release({ dist: webBuild('dist-again'), out: again, checkout: STAMP });
     expect(readJson(join(again, 'build.json'))['digest']).toBe(record['digest']);
     writeFileSync(join(again, 'static/assets/a.js'), 'console.log(2);');
     expect(outputDigest(again)).not.toBe(record['digest']);
-    await expect(release({ dist: webBuild('unstamped', null), out: again })).rejects.toThrow(
-      'not stamped',
-    );
+    await expect(
+      release({ dist: webBuild('unstamped', null), out: again, checkout: STAMP }),
+    ).rejects.toThrow('not stamped');
   }, 120_000);
+
+  // #1353: the API is bundled from the checkout, so a web build of another
+  // commit, or a checkout with changes, must not be released under the stamp.
+  it('refuses a web build of another commit than the checkout, and a checkout with changes', async () => {
+    const mixed = join(scratch, 'mixed');
+    await expect(
+      release({
+        dist: webBuild('dist-older', '0123456789ab'),
+        out: mixed,
+        checkout: 'fedcba987654',
+      }),
+    ).rejects.toThrow('the web build is 0123456789ab but the API is fedcba987654');
+    await expect(
+      release({ dist: webBuild('dist-dirty', STAMP), out: mixed, checkout: `${STAMP}-dirty` }),
+    ).rejects.toThrow('uncommitted changes');
+    await expect(
+      release({
+        dist: webBuild('dist-both-dirty', `${STAMP}-dirty`),
+        out: mixed,
+        checkout: `${STAMP}-dirty`,
+      }),
+    ).rejects.toThrow('uncommitted changes');
+    // A web build marked `-dirty` at the checkout's commit is taken, as before.
+    await expect(
+      release({ dist: webBuild('dist-web-dirty', `${STAMP}-dirty`), out: mixed, checkout: STAMP }),
+    ).resolves.toMatchObject({ build: `${STAMP}-dirty` });
+    // On main each of these bundles the API before it resolves: a Vite build apiece.
+  }, 240_000);
 }
 
 function environmentCase() {

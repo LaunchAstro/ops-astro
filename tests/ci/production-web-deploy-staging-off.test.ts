@@ -131,7 +131,7 @@ it('the release step records its version and digest; production deploys that out
   const out = join(root, artefactName(STAGED));
   const run = spawnSync(
     process.execPath,
-    ['scripts/ops/release.ts', '--dist', dist, '--out', out],
+    ['scripts/ops/release.ts', '--dist', dist, '--out', out, '--checkout', STAGED],
     {
       encoding: 'utf8',
       env: { PATH: process.env['PATH'] ?? '', OPS_ASTRO_DEPLOYMENTS: at },
