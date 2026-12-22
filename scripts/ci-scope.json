@@ -8,7 +8,7 @@
     "`queueOnly` (CI-SPEED, light pull requests): checks whose heavy steps a pull request defers to the merge",
     "queue, the only way into main; a group, a push and any other event run them in full. Never a check that",
     "runs in full on a pull request (tests/ci/light-pull-requests-workflow.test.ts).",
-    "`alwaysRunTests` lists database-free pin and count contracts, and the repository-wide rules a merge group would otherwise test first (suite manifest, test names, source comments, column-grant contract). The pin and count tests job runs them on every PR, without an import or label filter."
+    "`alwaysRunTests` lists pin and count contracts, including the self-contained hosted migration guard, and the repository-wide rules a merge group would otherwise test first (suite manifest, test names, source comments, column-grant contract). The pin and count tests job runs them on every PR, without an import or label filter."
   ],
   "scopable": ["tests/", "apps/web/", "packages/ui/", "docs/"],
   "runsEverything": ["tests/support/", "tests/ci/", "tests/db/suites", "tests/db/shard-plan.json"],
@@ -36,6 +36,8 @@
     "tests/docs/source-comments.test.ts",
     "tests/docs/source-comment-cases-kept.test.ts",
     "tests/tenancy/column-grant-contract-names-every-migration-grant.test.ts",
-    "tests/tenancy/migration-reach-supersedes.test.ts"
+    "tests/tenancy/migration-reach-supersedes.test.ts",
+    "tests/tenancy/privilege-check-arguments-do-not-hide-dynamic-grants.test.ts",
+    "tests/tenancy/hosted-migrations.test.ts"
   ]
 }

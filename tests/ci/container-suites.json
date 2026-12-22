@@ -50,6 +50,7 @@
     "tests/support/migrated-template.test.ts",
     "tests/tenancy/migration-prefixes.test.ts",
     "tests/tenancy/migration-runner-guard.test.ts",
-    "tests/tenancy/api-metadata-disclosure.test.ts"
+    "tests/tenancy/api-metadata-disclosure.test.ts",
+    "tests/tenancy/hosted-migrations.test.ts"
   ]
 }

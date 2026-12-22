@@ -959,7 +959,13 @@ async function roleClasses(
 ): Promise<Readonly<Record<string, readonly string[]>>> {
   const rows = await admin.execute<{ rolname: string; class: string }>(
     `select r.rolname,
-            case when r.rolsuper then 'owner'
+            case when r.rolname = 'supabase_realtime_admin' then
+                   -- The shim's function owner survives disposal of a different database.
+                   case when not (r.rolcanlogin or r.rolinherit or r.rolsuper or r.rolbypassrls
+                                 or r.rolcreaterole or r.rolcreatedb or r.rolreplication)
+                             and not exists (select 1 from pg_auth_members where member = r.oid)
+                        then 'realtime fixture owner' else 'unclassified' end
+                 when r.rolsuper then 'owner'
                  when r.rolname = $1 then 'application group'
                  when r.rolname = 'ops_astro_mail' then 'mail'
                  when pg_has_role(r.rolname, $1, 'member') then 'application login'
@@ -979,6 +985,7 @@ async function roleClasses(
                  when r.rolname = 'ops_astro_sign_in' then 'sign-in'
                  when r.rolname = 'ops_astro_sign_in_owner' then 'sign-in owner'
                  when r.rolname = 'ops_astro_link_path' then 'link path'
+                 when r.rolname = 'ops_astro_live_receiver' then 'live receiver'
                  when r.rolcanlogin and not r.rolbypassrls and not r.rolcreaterole
                       and not r.rolcreatedb then 'outsider'
                  else 'unclassified' end as class
@@ -1150,6 +1157,8 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     // 20261210013841 (#2708): the links' path owns the live view and its two definers and holds
     // only record_links, proved in tests/records/live-record-links.test.ts.
     expect(classes['link path']).toStrictEqual(['ops_astro_link_path']);
+    // Receive-only privileges and forbidden API/Storage role switches are proved in live-receiver-role.test.ts.
+    expect(classes['live receiver']).toStrictEqual(['ops_astro_live_receiver']);
     expect(classes['application login']).toContain(world.db.loginRole);
     expect(classes['outsider']).toContain(world.db.restrictedRole);
   });
