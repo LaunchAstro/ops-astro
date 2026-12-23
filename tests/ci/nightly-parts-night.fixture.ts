@@ -14,6 +14,7 @@ import {
   SCAN,
   STUCK,
   takeSlots,
+  TICK,
   WAITS,
   nightLog,
   read,
@@ -95,8 +96,8 @@ const machine = ({ calls, clock, load }: Paths, put: (name: string, body: string
   put(
     'sleep',
     `${WAITS(calls)}
-t=$(( $(cat "${clock}") + \${1%%.*} )); echo $t >"${clock}"
-[ -n "\${RELEASE_AT:-}" ] && [ "$t" -ge "$RELEASE_AT" ] && [ ! -e "$HOME/released" ] && { rm -rf "$RELEASE_DIR"; : >"$HOME/released"; }
+${TICK(clock)}
+[ -n "\${RELEASE_AT:-}" ] && [ "$t" -ge "$RELEASE_AT" ] && [ -d "$RELEASE_DIR" ] && [ ! -e "$HOME/released" ] && { rm -rf "$RELEASE_DIR"; : >"$HOME/released"; }
 exit 0`,
   );
   put('mkdir', RACE);
@@ -148,7 +149,7 @@ if [ "$suite#$shard" = "\${FAIL_PART:-}" ]; then
   echo "AssertionError: expected 'SCOPE_NOT_GRANTED' to be 'ok'"
   exit 1
 fi
-[ "$suite#$shard" = "\${HANG_PART:-}" ] && /bin/sleep 30
+[ "$suite#$shard" = "\${HANG_PART:-}" ] && { echo $$ >"$HOME/stuck"; /bin/sleep 30; }
 exit 0`,
   );
 };

@@ -52,7 +52,7 @@ describe('a command that outlives KILL while its output is read', () => {
     ['gh issue create', 3, 'NIGHTLY-REPORT FAIL tests/a.test.ts: gh exited 124'],
   ] as const)('does not hold the night: %s', (hangCall, code, reached) => {
     withNight(
-      { hangCall, failPart: 'tests/a.test.ts#1/2', env: { NIGHTLY_STEP_LIMIT: '100' } },
+      { hangCall, failPart: 'tests/a.test.ts#1/2', env: { NIGHTLY_STEP_LIMIT: '20' } },
       ({ status, log, home, realMs }) => {
         expect(realMs, log).toBeLessThan(18_000);
         expect(status, log).toBe(code);

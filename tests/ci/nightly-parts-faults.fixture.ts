@@ -7,13 +7,22 @@ import { expect } from 'vitest';
 
 // A process that shrugs off TERM and does not return while a limit is watched. It
 // ends by itself after 20 real seconds, so a script with no limit leaves none behind.
-export const STUCK = `trap '' TERM; for _ in $(seq 20); do /bin/sleep 1; done`;
+export const STUCK = `echo $$ >"$HOME/stuck"; trap '' TERM; for _ in $(seq 20); do /bin/sleep 1; done`;
 
 const LOCK = '$HOME/.local/state/m5-heavy/lock';
 const ROUND = `echo "OA-Merge round run pid=1" >"${LOCK}/holder"`;
 /** Records who holds the shared lock while a step runs. */
 export const HOLDER = (calls: string): string =>
   `echo "HOLDER $(cat "${LOCK}/holder" 2>/dev/null || echo nobody)" >>"${calls}"`;
+/**
+ * The fake clock. A wait of the night's own (a minute) moves it; a look at whether a
+ * command has ended moves it only while a stand-in is stuck, so a slow machine can
+ * never bring a healthy command to its limit.
+ */
+export const TICK = (clock: string): string => `t=$(cat "${clock}")
+if [ "$1" = 60 ] || kill -0 "$(cat "$HOME/stuck" 2>/dev/null || echo none)" 2>/dev/null; then
+  t=$(( t + \${1%%.*} )); echo $t >"${clock}"
+fi`;
 /** Records whether the shared lock is there while the night waits its minute. */
 export const WAITS = (calls: string): string =>
   `[ "$1" = 60 ] && { [ -d "${LOCK}" ] && echo "WAIT held" || echo "WAIT free"; } >>"${calls}"`;

@@ -16,14 +16,14 @@ describe('a history scan step that never returns', () => {
     'is stopped at its limit and reported as failed, never as a pass (%s)',
     (hangScan) => {
       withNight(
-        { hangScan, env: { NIGHTLY_SCAN_LIMIT: '100' } },
+        { hangScan, env: { NIGHTLY_SCAN_LIMIT: '20' } },
         ({ status, log, calls, home, seconds }) => {
           expect(status, log).toBe(1);
           expect(log).toContain(`NIGHTLY-HISTORY FAIL ${hangScan}`);
-          expect(log).toContain('over the 100s scan limit');
+          expect(log).toContain('over the 20s scan limit');
           expect(log).not.toMatch(/NIGHTLY-(HISTORY|PARTS) PASS/u);
           expect(calls).toContain('[nightly parts: history red on main]');
-          expect(calls).toContain(`Red parts: ${hangScan} (over the 100s limit)`);
+          expect(calls).toContain(`Red parts: ${hangScan} (over the 20s limit)`);
           expect(calls).toContain('did not finish');
           // The other scan step and the parts still run.
           expect(lines(calls, 'SCAN')).toEqual(['SCAN content', 'SCAN secrets']);
@@ -92,11 +92,11 @@ describe('the clean-up', () => {
     'ends inside its limit when git worktree %s never returns, and says so',
     (hangCleanup) => {
       withNight(
-        { hangCleanup, env: { NIGHTLY_CLEANUP_LIMIT: '100' } },
+        { hangCleanup, env: { NIGHTLY_CLEANUP_LIMIT: '20' } },
         ({ status, log, calls, home, seconds }) => {
           expect(status, log).toBe(0);
           expect(log).toMatch(
-            new RegExp(`NIGHTLY-CLEANUP FAIL worktree ${hangCleanup}.*100s limit`, 'u'),
+            new RegExp(`NIGHTLY-CLEANUP FAIL worktree ${hangCleanup}.*20s limit`, 'u'),
           );
           expect(log).toContain('== nightly-parts end');
           // The steps after the stuck one still run.
