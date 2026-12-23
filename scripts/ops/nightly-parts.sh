@@ -9,6 +9,10 @@
 # and it defers the rest of the night if it is still waiting at the deadline.
 # Round test runs come first (Q80): a lock taken while a part runs pauses the
 # night after that part, which is never killed for it.
+# No step can hold the night for good (#3750): every outside command runs under
+# a limit, the history scan steps wait and defer like the parts, clean-up lets
+# go of the lock and the slot first, and nothing it runs works from a folder
+# macOS guards, where a privacy prompt would block it until someone clicks.
 # Exit 0 when every part passed or the night was deferred; 1 when a part was
 # red; 2 when the run could not start; 3 when a red part could not be reported.
 # Usage: nightly-parts.sh [--list <repo> | --file-issue <suite> <log> <sha>]
@@ -18,7 +22,8 @@ REPO=LaunchAstro/ops-astro
 LABEL=nightly-parts
 # The digest ci.yml's `database conformance` and the fast gate pin: postgres:17-alpine.
 PG_IMAGE=postgres@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
-CLONE=${NIGHTLY_CLONE:-$HOME/Desktop/Agents/repos/ops-astro/main}
+# Its own clone, never one under Desktop, Documents or Downloads.
+CLONE=${NIGHTLY_CLONE:-$HOME/.local/state/ops-astro-nightly-parts/clone}
 LOGS=${NIGHTLY_LOGS:-$HOME/Library/Logs/ops-astro-nightly-parts}
 SLOTS=$HOME/.oa-gate-slots
 MAX_SLOTS=3
@@ -33,8 +38,58 @@ ADMIT_LOAD=${NIGHTLY_ADMIT_LOAD:-12}
 # Local time after which the night stops waiting and defers what is left.
 DEADLINE=${NIGHTLY_DEADLINE:-06:00}
 PART_LIMIT=${NIGHTLY_PART_LIMIT:-2700}
+# Seconds one history scan step, one clean-up step, and any other outside
+# command may take. The content scan took 45 minutes on 24 December 2026.
+SCAN_LIMIT=${NIGHTLY_SCAN_LIMIT:-5400}
+CLEANUP_LIMIT=${NIGHTLY_CLEANUP_LIMIT:-300}
+STEP_LIMIT=${NIGHTLY_STEP_LIMIT:-900}
 # The bot login a standing schedule posts as; the plist names it, never the repo.
 GH_USER=${NIGHTLY_GH_USER:-}
+
+RUNNING=""
+# end_group <pid>: ends the process group this script started under that number;
+# 1 when it is still there after KILL.
+end_group() {
+  kill -TERM -"$1" 2>/dev/null || return 0
+  for _ in $(seq 1 10); do kill -0 -"$1" 2>/dev/null || return 0; sleep 1; done
+  kill -KILL -"$1" 2>/dev/null
+  for _ in $(seq 1 10); do kill -0 -"$1" 2>/dev/null || return 0; sleep 1; done
+  return 1
+}
+# limited <seconds> <command...>: the command in a process group of its own, no
+# stdin; its exit code, or 124 once it is past the limit and was ended. One that
+# outlives KILL is left behind, never waited for.
+limited() {
+  local limit=$1 pid t0 tick=0
+  shift
+  t0=$(date +%s)
+  set -m
+  ( "$@" ) </dev/null &
+  pid=$!
+  RUNNING=$pid
+  set +m
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ $(( $(date +%s) - t0 )) -ge "$limit" ]; then
+      if end_group "$pid"; then wait "$pid" 2>/dev/null; else echo "nightly-parts: process group $pid outlived KILL; left behind" >&2; fi
+      RUNNING=""
+      return 124
+    fi
+    # Quick commands end within the first second.
+    if [ $tick -lt 10 ]; then sleep 0.1; tick=$(( tick + 1 )); else sleep 1; fi
+  done
+  RUNNING=""
+  wait "$pid"
+}
+git() { limited "$STEP_LIMIT" command git "$@"; }
+docker() { limited "$STEP_LIMIT" command docker "$@"; }
+# A report is up to four calls while the lock is held, so each is short.
+gh() { limited 120 command gh "$@"; }
+
+# guarded <path>: a folder macOS asks about before a program may open files in it.
+guarded() {
+  case "$1/" in "$HOME/Desktop/"* | "$HOME/Documents/"* | "$HOME/Downloads/"*) return 0 ;; esac
+  return 1
+}
 
 # The split suites, in the plan's order; a plan with none is refused, never a
 # green night. With --counts, each line is "<suite> <parts>".
@@ -116,23 +171,27 @@ LOG=$LOGS/$(date +%F).log
 exec >>"$LOG" 2>&1
 echo "== nightly-parts $(date '+%F %T %Z') pid $$"
 
-SLOT="" WT="" CID="" RUNNING="" SCRATCH="" LOCKED="" RED=0 UNREPORTED=0
+SLOT="" WT="" CID="" SCRATCH="" LOCKED="" RED=0 UNREPORTED=0
 # The exit code so far: 3 once a red part went unreported, else 1 once one was red.
 verdict() { [ $UNREPORTED -eq 1 ] && echo 3 || echo $RED; }
-end_group() {
-  kill -TERM -"$1" 2>/dev/null || return 0
-  for _ in $(seq 1 10); do kill -0 -"$1" 2>/dev/null || return 0; sleep 1; done
-  kill -KILL -"$1" 2>/dev/null
-  return 0
-}
 drop_db() { [ -n "$CID" ] && docker rm -f -v "$CID" >/dev/null 2>&1; CID=""; }
+# tidy <what> <command...>: one clean-up step, under its own limit; a step that
+# fails or is ended says so and stops nothing after it.
+tidy() {
+  local what=$1 rc
+  shift
+  limited "$CLEANUP_LIMIT" "$@" >/dev/null 2>&1; rc=$?
+  [ $rc -eq 0 ] || echo "NIGHTLY-CLEANUP FAIL $what$([ $rc -eq 124 ] && echo " (ended at its ${CLEANUP_LIMIT}s limit)")"
+}
+# The lock and the slot go first: whatever a later step does, a round can start.
 cleanup() {
-  [ -n "$RUNNING" ] && end_group "$RUNNING"
-  drop_db
-  [ -n "$WT" ] && { git -C "$CLONE" worktree remove --force "$WT" >/dev/null 2>&1; git -C "$CLONE" worktree prune >/dev/null 2>&1; }
-  [ -n "$SCRATCH" ] && rm -rf "$SCRATCH"
-  [ -n "$SLOT" ] && rm -rf "$SLOT"
-  [ -n "$LOCKED" ] && rm -rf "$SHARED_LOCK"
+  local running=$RUNNING
+  [ -n "$LOCKED" ] && rm -rf "$SHARED_LOCK"; LOCKED=""
+  [ -n "$SLOT" ] && rm -rf "$SLOT"; SLOT=""
+  [ -n "$running" ] && { end_group "$running" || echo "NIGHTLY-CLEANUP FAIL process group $running outlived KILL"; }
+  [ -n "$CID" ] && tidy "database $CID" command docker rm -f -v "$CID"
+  [ -n "$WT" ] && { tidy "worktree remove $WT" command git -C "$CLONE" worktree remove --force "$WT"; tidy "worktree prune" command git -C "$CLONE" worktree prune; }
+  [ -n "$SCRATCH" ] && tidy "scratch $SCRATCH" rm -rf "$SCRATCH"
   echo "== nightly-parts end $(date '+%F %T %Z')"
 }
 trap cleanup EXIT; trap 'exit 130' INT TERM HUP
@@ -168,8 +227,10 @@ lock_dirs() {
 }
 # holder_of <lock>: its holder line, and a note when the pid it names is gone.
 # A dead holder is reported, never broken: the deadline covers it.
+# Nor is a holder read in a folder macOS guards: opening it could block.
 holder_of() {
   local line pid
+  guarded "$1" && { echo 'a holder not read (its folder is guarded by macOS)'; return; }
   line=$(head -1 "$1/holder" 2>/dev/null) || line=""
   [ -n "$line" ] || { echo 'an unnamed holder'; return; }
   pid=$(printf '%s' "$line" | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p')
@@ -186,12 +247,16 @@ busy() {
   awk -v l="$l" -v cap="$ADMIT_LOAD" 'BEGIN { exit !(l + 0 >= cap + 0) }' \
     && echo "1-minute load $l (a part starts only under $ADMIT_LOAD)"
 }
-# gate <what>: wait, never skip, until the M5 is free; at the deadline, defer
-# the rest of the night, report the red parts of the suite it was in, and exit
-# with what is known so far.
+# gate <what> [before-deadline]: wait, never skip, until the M5 is free; at the
+# deadline, defer the rest of the night, report the red parts of the suite it
+# was in, and exit with what is known so far. With the second word the step
+# starts only before the deadline, on a free M5 too.
 gate() {
   local why said=""
-  while why=$(busy); [ -n "$why" ]; do
+  while :; do
+    why=$(busy)
+    [ -z "$why" ] && [ -n "${2:-}" ] && [ "$(date +%s)" -ge "$DEADLINE_AT" ] && why="the deadline has passed"
+    [ -n "$why" ] || return 0
     if [ "$(date +%s)" -ge "$DEADLINE_AT" ]; then
       echo "NIGHTLY-PARTS DEFERRED before $1 at the $DEADLINE deadline: $why${SHA:+ sha=$SHA}"
       [ -z "${RED_PARTS:-}" ] || file_issue "$suite" "$out" "$SHA" || UNREPORTED=1
@@ -201,6 +266,8 @@ gate() {
     sleep 60
   done
 }
+
+guarded "$CLONE" && setup_failed "the clone is in a folder macOS guards ($CLONE); a privacy prompt there would block the night"
 
 # The shared lock, then a gate slot (the slot code of the round's m5-gate.sh).
 mkdir -p "$SLOTS" "$HEAVY"
@@ -222,6 +289,15 @@ while :; do
 done
 echo "nightly-parts: slot ${SLOT##*/}, load $(load), shared heavy lock $SHARED_LOCK"
 
+# Made only when it is missing: main alone, its whole history, no files checked
+# out. It is moved into place whole, so a clone that was cut off is never used.
+if [ ! -d "$CLONE" ]; then
+  echo "nightly-parts: no clone at $CLONE; making it"
+  mkdir -p "$(dirname "$CLONE")"
+  git clone -q --no-checkout --single-branch --branch main "https://github.com/$REPO.git" "$CLONE.part-$$" \
+    && mv "$CLONE.part-$$" "$CLONE" \
+    || { tidy "partial clone" rm -rf "$CLONE.part-$$"; setup_failed "no clone, and it could not be made ($CLONE)"; }
+fi
 git -C "$CLONE" fetch -q origin main || setup_failed "fetch of origin/main"
 SHA=$(git -C "$CLONE" rev-parse origin/main) || setup_failed "no origin/main"
 mkdir -p "$HOME/trials"
@@ -229,7 +305,7 @@ WT=$HOME/trials/nightly-parts-$(date +%Y%m%d-%H%M%S)
 git -C "$CLONE" worktree add -q --detach "$WT" "$SHA" || setup_failed "worktree at $SHA"
 cd "$WT" || setup_failed "cd $WT"
 echo "nightly-parts: main $SHA"
-nice -n 15 pnpm install --frozen-lockfile --prefer-offline >"$SCRATCH/install.log" 2>&1 \
+limited "$STEP_LIMIT" nice -n 15 pnpm install --frozen-lockfile --prefer-offline >"$SCRATCH/install.log" 2>&1 \
   || { tail -40 "$SCRATCH/install.log"; setup_failed "pnpm install"; }
 SUITES=$(parts "$WT" counts) || setup_failed "the shard plan"
 
@@ -254,44 +330,52 @@ fresh_db() {
 # (scripts/db-shards.ts assignShards); --list exits 3 and needs no database.
 part_name() {
   local named
-  named=$(DATABASE_URL=postgres://list.invalid/none node scripts/db-conformance.mjs \
+  named=$(DATABASE_URL=postgres://list.invalid/none limited "$STEP_LIMIT" node scripts/db-conformance.mjs \
     --manifest "$SCRATCH/manifest.json" --shard "$1" --list 2>/dev/null)
   [ "$(printf '%s\n' "$named" | grep -c .)" -eq 1 ] && echo "$named"
 }
 
-# run_part <i/k> <name> <log>: one part, in a process group the subshell leads,
-# under PART_LIMIT seconds (124 past it); masked output to <log> and the night's log.
+# run_part <i/k> <name> <log>: one part, under PART_LIMIT seconds (124 past it);
+# masked output to <log> and the night's log.
+part_output() {
+  nice -n 15 node scripts/db-conformance.mjs --manifest "$SCRATCH/manifest.json" --shard "$1" 2>&1 \
+    | sed -u "s/$PW/[masked]/g" | tee "$2"
+}
 run_part() {
-  local shard=$1 name=$2 out=$3 t0 rc
-  t0=$(date +%s)
-  set -m
-  ( nice -n 15 node scripts/db-conformance.mjs --manifest "$SCRATCH/manifest.json" --shard "$shard" 2>&1 \
-    | sed -u "s/$PW/[masked]/g" | tee "$out" ) &
-  RUNNING=$!
-  set +m
-  while kill -0 "$RUNNING" 2>/dev/null; do
-    if [ $(( $(date +%s) - t0 )) -ge "$PART_LIMIT" ]; then
-      end_group "$RUNNING"; wait "$RUNNING" 2>/dev/null; RUNNING=""
-      echo "nightly-parts: $name over the ${PART_LIMIT}s part limit" | tee -a "$out"
-      return 124
-    fi
-    sleep 5
-  done
-  wait "$RUNNING"; rc=$?
-  RUNNING=""
+  local rc
+  limited "$PART_LIMIT" part_output "$1" "$3"; rc=$?
+  [ $rc -ne 124 ] || echo "nightly-parts: $2 over the ${PART_LIMIT}s part limit" | tee -a "$3"
   return $rc
 }
 
 # Keep the detailed scan log local. Paths or commit metadata rejected by a
 # content scanner must not be copied into a public issue body.
 history_log=$LOGS/$(date +%F)-history.log
-if nice -n 15 sh scripts/gate/full-history.sh "$WT" "$SHA" >"$history_log" 2>&1; then
+: >"$history_log"
+# suite, out and RED_PARTS are what gate reports when it defers mid-scan.
+suite=history out=$SCRATCH/history-summary.log RED_PARTS=""
+: >"$out"
+for step in content secrets; do
+  gate "the history scan ($step)" before-deadline
+  t0=$(date +%s)
+  limited "$SCAN_LIMIT" nice -n 15 sh scripts/gate/full-history.sh "$WT" "$SHA" "$step" >>"$history_log" 2>&1; rc=$?
+  took=$(( $(date +%s) - t0 ))
+  if [ $rc -eq 0 ]; then
+    echo "nightly-parts: history scan step $step clean seconds=$took"
+  elif [ $rc -eq 124 ]; then
+    RED=1 RED_PARTS="${RED_PARTS:+$RED_PARTS, }$step (over the ${SCAN_LIMIT}s limit)"
+    echo "NIGHTLY-HISTORY FAIL $step seconds=$took over the ${SCAN_LIMIT}s scan limit sha=$SHA log=$history_log"
+    echo "The history scan step '$step' did not finish inside its ${SCAN_LIMIT}s limit and was ended. That is no finding, and no pass either: this night did not check that part of the history." >>"$out"
+  else
+    RED=1 RED_PARTS="${RED_PARTS:+$RED_PARTS, }$step"
+    echo "NIGHTLY-HISTORY FAIL $step seconds=$took exit=$rc sha=$SHA log=$history_log"
+    echo "The whole-history content scan failed (step '$step'). Inspect the private history log on the runner." >>"$out"
+  fi
+done
+if [ -z "$RED_PARTS" ]; then
   echo "NIGHTLY-HISTORY PASS sha=$SHA"
 else
-  RED=1
-  echo "NIGHTLY-HISTORY FAIL sha=$SHA log=$history_log"
-  echo 'The whole-history content scan failed. Inspect the private history log on the runner.' >"$SCRATCH/history-summary.log"
-  file_issue history "$SCRATCH/history-summary.log" "$SHA" || UNREPORTED=1
+  file_issue history "$out" "$SHA" || UNREPORTED=1
 fi
 # Each part of each suite on its own: its own gate, Postgres and limit. A red
 # suite files one report, after its last part, naming every red part.

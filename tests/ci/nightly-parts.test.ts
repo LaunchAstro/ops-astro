@@ -199,6 +199,8 @@ const withSlots = (plant: (slots: string) => void, check: (slots: string, log: s
     const bin = join(home, 'bin');
     mkdirSync(bin);
     writeFileSync(join(bin, 'sysctl'), '#!/bin/bash\necho "{ 1.00 1.00 1.00 }"\n', { mode: 0o755 });
+    // The clone is missing and cannot be made (#3750), so the run ends there.
+    writeFileSync(join(bin, 'git'), '#!/bin/bash\nexit 128\n', { mode: 0o755 });
     run([], {
       HOME: home,
       PATH: `${bin}:${process.env['PATH'] ?? ''}`,
