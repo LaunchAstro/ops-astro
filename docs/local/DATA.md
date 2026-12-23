@@ -483,9 +483,14 @@ waits: a grant, version or delegation that ended during the wait refuses the
 claim, and the lease is not written. It runs only at read committed, where the
 second look has a snapshot of its own. It holds none of the rows it reads, so
 the second look says nothing of a change after it; pickup's own locks do that.
-The application role still writes
-delegations, grants, gate decisions and actors, so a new lease is only as
-trustworthy as those rows; the delegation mint behind this path is the next step. It runs as its own
+A new lease
+is only as trustworthy as the rows it rests on, and each of those is written
+only through a function of its own, described below: a gate decision by
+`record_gate_decision`, a grant by `issue_grant`, a delegation by
+`mint_delegation` and `renew_delegation`, and an acting identity by
+`create_person_actor`, `create_agent_actor` and `create_worker_actor`. The
+application role keeps a few column updates on them, and an owner's script may
+write a new business's first ones. It runs as its own
 role, `ops_astro_lease_path` (no login, no bypass, not the owner, and the
 application group cannot set it), so row security and the made-up guard judge
 its one insert as the application's; its search path is `pg_catalog, pg_temp`, PUBLIC may not execute it, and a call naming

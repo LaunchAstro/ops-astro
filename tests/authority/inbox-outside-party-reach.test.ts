@@ -8,7 +8,6 @@
 // and in the email paths, while staff holding the same grant still read it.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import { shareRecord } from '../../packages/core-records/src/authority/shares.ts';
 import {
   readableNow,
@@ -18,6 +17,7 @@ import {
 } from '../../packages/core-records/src/inbox/access.ts';
 import { raiseInboxItem } from '../../packages/core-records/src/inbox/items.ts';
 import { readInboxItems } from '../../packages/core-records/src/inbox/read.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { insertActor, insertPerson } from '../identity/fixture.ts';
 import {
@@ -48,7 +48,7 @@ beforeAll(async () => {
   outside = await w.db.app.withBusiness(w.alpha, async (tx) => {
     const personId = await insertPerson(tx, 'outside');
     await insertActor(tx, personId);
-    const granted = await issueGrant(tx, [], {
+    const granted = await seedGrant(tx, {
       subject: { kind: 'person', id: personId },
       collection: 'task',
       action: 'read',
