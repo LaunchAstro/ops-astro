@@ -184,7 +184,8 @@ describe.skipIf(serverUrl === undefined)('a delegation is written only through i
     // An agent mints nothing: the table's own guard (0008) refuses it first.
     expect(await mint(s, by(s.decider, { minter: agent }))).toMatch(/^23514 .*not a person actor/u);
     expect(await mint(s, by(stranger))).toBe('not_covered');
-    expect(await mint(s, by(other.decider))).toMatch(/^23503 /u);
+    // Another business's person is nobody here, to the table's guard (0008) as to its keys.
+    expect(await mint(s, by(other.decider))).toMatch(/^23514 .*not a person actor/u);
     expect(await mint(s, by(s.decider), other.business)).toMatch(/^23514 |^23503 /u);
   });
 
