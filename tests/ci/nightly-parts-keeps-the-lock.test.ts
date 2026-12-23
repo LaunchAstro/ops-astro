@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // #3750: no scan step and no part of scripts/ops/nightly-parts.sh runs unless the night
 // holds the M5's shared lock itself, and while it waits it holds nothing up.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { free, lines } from './nightly-parts-faults.fixture.ts';
@@ -61,6 +63,20 @@ describe('a night that waits', () => {
       expect(new Set(lines(calls, 'WAIT'))).toEqual(new Set(['WAIT free']));
       allUnderItsOwnLock(calls, log, 3);
       free(home);
+    });
+  });
+});
+
+describe('a night that finds every gate slot taken', () => {
+  it('stops waiting at the deadline, and says it deferred', () => {
+    withNight({ slotsTaken: true }, ({ status, log, calls, home, seconds }) => {
+      expect(status, log).toBe(0);
+      expect(log).toContain('every gate slot is taken; waiting');
+      expect(log).toContain('NIGHTLY-PARTS DEFERRED before the night at the 02:10 deadline');
+      expect(seconds).toBeLessThan(720);
+      expect(lines(calls, 'SCAN')).toEqual([]);
+      expect(existsSync(join(home, '.local/state/m5-heavy/lock'))).toBe(false);
+      expect(existsSync(join(home, '.oa-gate-slots/slot-3/pid'))).toBe(true);
     });
   });
 });

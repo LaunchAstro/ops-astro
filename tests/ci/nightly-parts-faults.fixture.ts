@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // #3750: the faults nightly-parts-night.fixture.ts can put in its fake M5, as shell
 // for its stand-ins, and what the cases look at afterwards.
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from 'vitest';
 
@@ -55,3 +55,20 @@ export const free = (home: string): void => {
 };
 export const lines = (calls: string, word: string): string[] =>
   calls.split('\n').filter((line) => line.startsWith(`${word} `));
+
+/** All three gate slots, held by a process that is alive: this one. */
+export const takeSlots = (home: string): void => {
+  for (const slot of ['slot-1', 'slot-2', 'slot-3']) {
+    mkdirSync(join(home, '.oa-gate-slots', slot), { recursive: true });
+    writeFileSync(join(home, '.oa-gate-slots', slot, 'pid'), `${String(process.pid)}\n`);
+  }
+};
+
+export const read = (path: string): string => (existsSync(path) ? readFileSync(path, 'utf8') : '');
+// The night's log, or what the script printed before it had one.
+export const nightLog = (logs: string, done: { stdout: string; stderr: string }): string => {
+  const day = (existsSync(logs) ? readdirSync(logs) : []).find(
+    (name) => name.endsWith('.log') && !name.includes('history'),
+  );
+  return day ? read(join(logs, day)) : done.stdout + done.stderr;
+};

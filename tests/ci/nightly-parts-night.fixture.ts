@@ -3,19 +3,21 @@
 // run scripts/ops/nightly-parts.sh on (#3665, #3750): fakes on PATH for git, pnpm, docker, gh, sysctl (load), node (`-e`
 // passes through), sleep (moves a clock) and date (`+%s` reads it).
 import { spawnSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { HANG, HOLDER, RACE, SCAN, STUCK, WAITS } from './nightly-parts-faults.fixture.ts';
+import {
+  HANG,
+  HOLDER,
+  RACE,
+  SCAN,
+  STUCK,
+  takeSlots,
+  WAITS,
+  nightLog,
+  read,
+} from './nightly-parts-faults.fixture.ts';
 
 const repo = resolve(import.meta.dirname, '../..');
 const script = join(repo, 'scripts/ops/nightly-parts.sh');
@@ -63,6 +65,7 @@ export type Night = {
    * a round takes it just as the night wants it back, and ends at releaseAfter.
    */
   lockLost?: 'stays' | 'ends' | 'gone' | 'race';
+  slotsTaken?: boolean;
   /** No clone yet: git clone works, fails or never returns. */
   noClone?: 'ok' | 'fail' | 'hang';
   /** The clone's folder under HOME, when it is not the script's default. */
@@ -82,15 +85,6 @@ type Result = {
   realMs: number;
   /** Every outside command the run started: its folder, name and arguments. */
   argv: string[];
-};
-
-const read = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : '');
-// The night's log, or what the script printed before it had one.
-const nightLog = (logs: string, done: { stdout: string; stderr: string }) => {
-  const day = (existsSync(logs) ? readdirSync(logs) : []).find(
-    (name) => name.endsWith('.log') && !name.includes('history'),
-  );
-  return day ? read(join(logs, day)) : done.stdout + done.stderr;
 };
 
 type Paths = { calls: string; clock: string; load: string; argv: string };
@@ -260,6 +254,7 @@ const night = (opts: Night = {}, again = false): Result => {
   const scan = join(home, 'scan.sh');
   writeFileSync(scan, SCAN(calls, clock));
   const planted = plantLocks(home, opts);
+  if (opts.slotsTaken) takeSlots(home);
   const clone = join(home, opts.cloneIn ?? '.local/state/ops-astro-nightly-parts/clone');
   if (!opts.noClone) mkdirSync(clone, { recursive: true });
   const logs = join(home, 'logs');

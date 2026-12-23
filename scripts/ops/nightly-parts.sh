@@ -364,6 +364,7 @@ while :; do
   done
   allow_stops
   drop_lock
+  [ "$(date +%s)" -lt "$DEADLINE_AT" ] || { echo "NIGHTLY-PARTS DEFERRED before the night at the $DEADLINE deadline: every gate slot is taken"; exit 0; }
   echo "nightly-parts: every gate slot is taken; waiting"
   sleep 60
 done
