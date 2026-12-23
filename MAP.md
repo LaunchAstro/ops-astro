@@ -27,7 +27,9 @@ single section.
 
 The tool is `scripts/repo-map.mjs` with `scripts/repo-map/`, a copy of Code Factory's
 `orchestration/repo-map.mjs` and its `repo-map/` folder at commit `e7e52681` (LaunchAstro/code-factory).
-Change it there first, then copy it here byte for byte. Its cases are
+Change it there first, then copy it here byte for byte. One change is ahead
+of that commit and still to be copied back: `repo-map/status.mjs` lists open
+minor bugs and counts unrated ones. Its cases are
 `tests/ci/repo-map-*cases.mjs` (`pnpm map:cases`).
 
 ## How the parts connect
@@ -49,12 +51,13 @@ points up a layer or past a package's `src/index.ts` fails.
 ## Which parts work
 
 [docs/map/status.md](docs/map/status.md) gives each section's state (built,
-partial or not started), its done and total tickets, and its open major bugs
-by ticket number, from the Work Map Sync named at its top. It is ticket
-progress, not proof that a part is deployed or switched on: for that, read
+partial or not started), its done and total tickets, its open major and
+minor bugs by ticket number, and how many open bugs have no rating yet, from
+the Work Map Sync named at its top. It is ticket progress, not proof that a
+part is deployed or switched on: for that, read
 [ARCHITECTURE.md](ARCHITECTURE.md) and [the local slice](docs/local/README.md),
-which say what is built and what proves it. Security tickets are never
-listed.
+which say what is built and what proves it. Security tickets are never listed
+or counted.
 
 The file is never edited by hand. After a complete Work Map Sync, whoever
 runs the Work Map writes it with

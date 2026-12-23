@@ -35,8 +35,26 @@ const snapshot = {
     },
     bugs: {
       byNode: {
-        half: { tickets: [bug(11, 'OPEN'), bug(12, 'OPEN'), bug(13, 'CLOSED'), bug(14, 'OPEN')] },
-        none: { tickets: [bug(15, 'OPEN'), bug(9, 'OPEN')] },
+        half: {
+          tickets: [
+            bug(11, 'OPEN'),
+            bug(12, 'OPEN'),
+            bug(13, 'CLOSED'),
+            bug(14, 'OPEN'),
+            bug(16, 'OPEN'),
+            bug(19, 'OPEN'),
+            bug(21, 'CLOSED'),
+          ],
+        },
+        none: {
+          tickets: [
+            bug(15, 'OPEN'),
+            bug(9, 'OPEN'),
+            bug(17, 'OPEN'),
+            bug(18, 'OPEN'),
+            bug(20, 'OPEN'),
+          ],
+        },
       },
     },
   },
@@ -47,6 +65,12 @@ const snapshot = {
     [`${R}#14`]: 'major',
     [`${R}#15`]: 'major',
     [`${R}#9`]: 'major',
+    [`${R}#16`]: 'bug',
+    [`${R}#17`]: 'unknown',
+    [`${R}#18`]: 'minor',
+    [`${R}#19`]: 'minor',
+    [`${R}#20`]: 'bug',
+    [`${R}#21`]: 'bug',
   },
 };
 const cache = {
@@ -54,6 +78,8 @@ const cache = {
     [`${R}#14`]: { labels: ['severity:major', 'sensitive'] },
     [`${R}#15`]: { labels: ['security'] },
     [`${R}#11`]: { labels: ['bug'] },
+    [`${R}#19`]: { labels: ['security'] },
+    [`${R}#20`]: { labels: ['bug', 'sensitive'] },
   },
 };
 
@@ -93,19 +119,38 @@ test('each section gets its state from the done and total ticket counts', (t) =>
   const r = status(root);
   assert.equal(r.status, 0, r.stderr);
   const text = readFileSync(join(root, OUT), 'utf8');
-  assert.match(text, /^\| done \| Done part \| built \| 4 of 4 \| none \|$/mu);
-  assert.match(text, /^\| half \| Half part \| partial \| 2 of 5 \| #11 \|$/mu);
-  assert.match(text, /^\| none \| Unstarted part \| not started \| 0 of 3 \| #9 \|$/mu);
-  assert.match(text, /^\| empty \| No tickets \| not started \| 0 of 0 \| none \|$/mu);
-  assert.match(text, /^\| gone \| Not in the snapshot \| unknown \| no data \| none \|$/mu);
+  assert.match(text, /^\| done \| Done part \| built \| 4 of 4 \|/mu);
+  assert.match(text, /^\| half \| Half part \| partial \| 2 of 5 \|/mu);
+  assert.match(text, /^\| none \| Unstarted part \| not started \| 0 of 3 \|/mu);
+  assert.match(text, /^\| empty \| No tickets \| not started \| 0 of 0 \|/mu);
+  assert.match(text, /^\| gone \| Not in the snapshot \| unknown \| no data \|/mu);
   assert.match(text, /2026-12-22T03:22:21\.279Z/u);
 });
 
-test('closed, minor and security-labelled bugs never appear, nor any ticket title', (t) => {
+test('each section lists its open major and minor bugs and counts the unrated ones', (t) => {
+  const root = repo(t);
+  const r = status(root);
+  assert.equal(r.status, 0, r.stderr);
+  const text = readFileSync(join(root, OUT), 'utf8');
+  assert.match(
+    text,
+    /^\| Section \| Title \| State \| Tickets done \| Open major bugs \| Open minor bugs \| Open unrated bugs \|$/mu,
+  );
+  assert.match(text, /^\| done \| Done part \| built \| 4 of 4 \| none \| none \| 0 \|$/mu);
+  assert.match(text, /^\| half \| Half part \| partial \| 2 of 5 \| #11 \| #12 \| 1 \|$/mu);
+  assert.match(text, /^\| none \| Unstarted part \| not started \| 0 of 3 \| #9 \| #18 \| 1 \|$/mu);
+  assert.match(text, /^\| empty \| No tickets \| not started \| 0 of 0 \| none \| none \| 0 \|$/mu);
+  assert.match(
+    text,
+    /^\| gone \| Not in the snapshot \| unknown \| no data \| none \| none \| 0 \|$/mu,
+  );
+});
+
+test('closed and security-labelled bugs never appear or count, nor any ticket title', (t) => {
   const root = repo(t);
   status(root);
   const text = readFileSync(join(root, OUT), 'utf8');
-  for (const n of ['#12', '#13', '#14', '#15'])
+  for (const n of ['#13', '#14', '#15', '#16', '#17', '#19', '#20', '#21'])
     assert.doesNotMatch(text, new RegExp(`${n}\\b`, 'u'));
   assert.doesNotMatch(text, /private title text/u);
 });
