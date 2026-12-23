@@ -24,7 +24,7 @@ import {
 } from '../../packages/core-custody/src/index.ts';
 import { writeTaskComment } from '../../packages/core-commands/src/commands/tasks-comment.ts';
 import type { TaskRow } from '../../packages/core-commands/src/commands/context.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import {
   raiseMentions,
   readMentions,
@@ -188,7 +188,7 @@ async function clientOfA(tx: TenantQuery): Promise<string> {
     [tx.businessId, w.task],
   );
   const client = await insertPerson(tx, 'Cleo');
-  const granted = await issueGrant(tx, [], {
+  const granted = await seedGrant(tx, {
     subject: { kind: 'person', id: client },
     scope: { kind: 'party', id: row?.client ?? '' },
     collection: 'task',

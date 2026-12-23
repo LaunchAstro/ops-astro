@@ -11,12 +11,12 @@
 
 import { readFileSync } from 'node:fs';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import { SESSION_ABSOLUTE_SECONDS } from '../../packages/core-records/src/index.ts';
 import { readEnvFile } from '../../packages/core-records/src/env-file.ts';
 import { localServiceToken } from '../../scripts/local/signing-key.mjs';
 import { WEB, root } from './harness.mjs';
 import { identityOf } from './i10-open-page.mjs';
+import { seedGrant } from '../support/as-owner.ts';
 
 /** What ND1's person may do: enough to open a task, edit it and comment. */
 const MEMBER_GRANTS = [
@@ -110,7 +110,7 @@ async function seedMember(tx, { subject, name, grantedBy }) {
   for (const [collection, action] of MEMBER_GRANTS) {
     // One grant at a time: they share the transaction's connection.
     // oxlint-disable-next-line no-await-in-loop
-    const issued = await issueGrant(tx, [], {
+    const issued = await seedGrant(tx, {
       subject: { kind: 'person', id: person },
       scope: { kind: 'business', id: null },
       collection,
@@ -118,7 +118,7 @@ async function seedMember(tx, { subject, name, grantedBy }) {
       parentGrantId: null,
       grantedByActorId: grantedBy,
     });
-    if (!issued.ok) throw new Error(`ND1: issueGrant refused ${issued.refusal.code}`);
+    if (!issued.ok) throw new Error(`ND1: seedGrant refused ${issued.refusal.code}`);
   }
   return person;
 }

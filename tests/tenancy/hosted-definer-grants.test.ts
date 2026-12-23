@@ -24,6 +24,7 @@ import {
 } from '../support/fresh-database.ts';
 import { insertBusiness } from '../identity/fixture.ts';
 import { classify, describeOutcome } from './restricted-calls-cases.ts';
+import { APPLICATION_CONTRACT } from './hosted-definer-contract.ts';
 
 const SHIM = readFileSync(new URL('../support/realtime-shim.sql', import.meta.url), 'utf8');
 
@@ -65,17 +66,6 @@ alter default privileges in schema public grant execute on functions to anon, au
 const API_CONTRACT: Readonly<Record<string, readonly ApiRole[]>> = {
   'ops_carry_may_join(text)': ['authenticated'],
 };
-
-/** The application's own roles on the definers it calls (migrations' grants). */
-const APPLICATION_CONTRACT: readonly (readonly [string, string])[] = [
-  ['public.enrolment_token_find(text)', 'ops_astro_app'],
-  ['public.factor_login_live_elsewhere(uuid)', 'ops_astro_app'],
-  ['public.login_address_held_elsewhere(text)', 'ops_astro_app'],
-  ['public.model_route_room(text,integer)', 'ops_astro_broker'],
-  ['public.password_reset_token_find(text)', 'ops_astro_app'],
-  ['public.record_gate_decision(jsonb,text,text,text)', 'ops_astro_app'],
-  ['public.take_lease(uuid,uuid,uuid,uuid,uuid,timestamp with time zone,text)', 'ops_astro_app'],
-];
 
 /** The migration under test, run again by the cases that plant what it must refuse. */
 const REVOKE = readFileSync(

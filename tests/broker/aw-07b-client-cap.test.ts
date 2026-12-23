@@ -12,7 +12,7 @@ import { expect, it as vitestIt } from 'vitest';
 import { askOne } from '../../packages/core-custody/src/broker-email.ts';
 import { emailDailyBatch } from '../../packages/core-custody/src/index.ts';
 import { raiseInboxItem } from '../../packages/core-records/src/index.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { insertAgentActor } from '../identity/fixture.ts';
 import { attemptsOf, itemFor, noDatabase, useEmailWorld, w } from './email-world.ts';
 import {
@@ -141,7 +141,7 @@ async function delegatedAgent(): Promise<string> {
                $5, now() + interval '1 hour', 'record', $6)`,
       [tx.businessId, agent, w.person, actor?.id, 'b'.repeat(64), w.otherTask],
     );
-    const granted = await issueGrant(tx, [], {
+    const granted = await seedGrant(tx, {
       subject: { kind: 'actor', id: agent },
       scope: { kind: 'record', id: w.otherTask },
       collection: 'task',

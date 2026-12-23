@@ -18,7 +18,8 @@
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { issueGrant, revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import {
   raiseInboxItem,
   readInboxItems,
@@ -83,7 +84,7 @@ describe.skipIf(serverUrl === undefined)('INB-1 three records', () => {
 
   const grantRead = async (scope: { kind: 'record' | 'party'; id: string }): Promise<string> =>
     await inAlpha(async (tx) => {
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: ada },
         scope,
         collection: 'task',
@@ -303,7 +304,7 @@ describe.skipIf(serverUrl === undefined)('INB-1 three records', () => {
         [tx.businessId, taskB],
       );
       if (task === undefined) throw new Error('client B task missing');
-      const granted = await issueGrant(tx, [], {
+      const granted = await seedGrant(tx, {
         subject: { kind: 'person', id: bea },
         scope: { kind: 'party', id: task.clientId },
         collection: 'task',
@@ -375,7 +376,7 @@ describe.skipIf(serverUrl === undefined)('INB-1 three records', () => {
       return [person, await insertActor(tx, person)] as const;
     });
     await inAlpha(async (tx) => {
-      const shared = await issueGrant(tx, [], {
+      const shared = await seedGrant(tx, {
         subject: { kind: 'person', id: cleo },
         scope: { kind: 'record', id: taskA },
         collection: 'task',
@@ -453,7 +454,7 @@ describe.skipIf(serverUrl === undefined)('INB-1 three records', () => {
                  $5, now() + interval '1 hour', 'record', $6)`,
         [tx.businessId, agent, ada, adaActor, 'a'.repeat(64), task],
       );
-      const granted = await issueGrant(tx, [], {
+      const granted = await seedGrant(tx, {
         subject: { kind: 'actor', id: agent },
         scope: { kind: 'record', id: task },
         collection: 'task',

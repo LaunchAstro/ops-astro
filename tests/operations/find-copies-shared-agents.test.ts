@@ -16,6 +16,7 @@ import {
   plantDelegation,
   plantGrant,
 } from './find-copies-agents.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const test = it.skipIf(serverUrl === undefined);
 let harness: Harness;
@@ -131,7 +132,8 @@ test('an agent acting only for two people one text names stands for neither of t
     };
     await plantDelegation(tx, planted.agent, planted.a.person, planted.a.actor);
     await plantDelegation(tx, planted.agent, planted.b.person, planted.b.actor);
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.grants
          (business_id, id, subject_kind, subject_id, scope_kind, collection, action, granted_by_actor_id)
        values ($1, $2, 'actor', $3, 'business', 'tasks', 'read', $4)`,

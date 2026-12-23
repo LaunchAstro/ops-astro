@@ -31,7 +31,7 @@ import { isCommandRefusal } from '../../packages/core-commands/src/commands/refu
 
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
 
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 import type { BusinessId } from '../../packages/core-records/src/index.ts';
 
@@ -198,7 +198,7 @@ export const clientPerson: (
     const personId = await insertPerson(tx, subject);
     const actorId = await insertActor(tx, personId);
     await insertMapping(tx, await insertLogin(tx, subject), personId, by.actorId);
-    const issued = await issueGrant(tx, [], {
+    const issued = await seedGrant(tx, {
       subject: { kind: 'person', id: personId },
       scope: { kind: 'party', id: client },
       collection: 'task',

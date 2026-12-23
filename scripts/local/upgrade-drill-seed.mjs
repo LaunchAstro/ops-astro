@@ -12,6 +12,7 @@ import { existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { asOwnerOf, insertFirstGrant } from '../first-grants.ts';
 
 /** A failure whose message the drill wrote itself, so it carries no record data. */
 export class Failure extends Error {}
@@ -83,14 +84,16 @@ async function productAt(tree) {
         ? commands.executeCommand(...args)
         : credentials.withCredentialKeys(keys, () => commands.executeCommand(...args)),
     isCommandRefusal: commands.isCommandRefusal,
-    issueGrant: (await load('core-records/src/authority/grants.ts')).issueGrant,
     installTaskSpine: (await load('core-records/src/tasks/install.ts')).installTaskSpine,
   };
 }
 
-/** A business and one person who may sign in and work its tasks, written as the application. */
+/**
+ * A business and one person who may sign in and work its tasks, written as the application; the
+ * person's grants, which nobody in a new business can give, are the owner's.
+ */
 // eslint-disable-next-line max-lines-per-function -- one business, enrolled in one place
-async function enrolBusiness(app, key, { issueGrant, installTaskSpine }) {
+async function enrolBusiness(app, key, { installTaskSpine }) {
   const [business, person, actor, login] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   const subject = `${key}-${randomUUID()}`;
   await app.withBusiness(business, async (tx) => {
@@ -125,19 +128,16 @@ async function enrolBusiness(app, key, { issueGrant, installTaskSpine }) {
       await tx.query(sql, [business, ...values]);
     }
     await installTaskSpine(tx);
+  });
+  await asOwnerOf(app.owner, business, async (tx) => {
     for (const action of ['read', 'write', 'comment', 'assign', 'decide']) {
       // oxlint-disable-next-line no-await-in-loop
-      const issued = await issueGrant(tx, [], {
-        subject: { kind: 'person', id: person },
-        scope: { kind: 'business', id: null },
+      await insertFirstGrant(tx, {
+        personId: person,
+        actorId: actor,
         collection: 'task',
         action,
-        canDelegate: false,
-        parentGrantId: null,
-        grantedByActorId: actor,
       });
-      if (!issued.ok)
-        throw new Failure(`the seed's ${action} grant was refused: ${issued.refusal.code}`);
     }
   });
   return { business, presented: { provider: 'supabase', subject } };

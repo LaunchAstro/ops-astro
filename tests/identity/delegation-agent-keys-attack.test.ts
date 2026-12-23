@@ -21,11 +21,7 @@ import {
   type Delegation,
   type MintRequest,
 } from '../../packages/core-records/src/authority/delegations.ts';
-import {
-  issueGrant,
-  revokeGrant,
-  type Action,
-} from '../../packages/core-records/src/authority/grants.ts';
+import { revokeGrant, type Action } from '../../packages/core-records/src/authority/grants.ts';
 import { installTaskSpine } from '../../packages/core-records/src/tasks/install.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import {
@@ -41,6 +37,7 @@ import {
   insertMembership,
   insertPerson,
 } from './fixture.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -82,7 +79,7 @@ describe.skipIf(serverUrl === undefined)('attack: a delegation key no agent may 
 
   const grant = async (person: string, actor: string, collection: string, action: Action) =>
     await db.app.withBusiness(business, async (tx) => {
-      const issued = await issueGrant(tx, [{ kind: 'person', id: person }], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: person },
         scope: { kind: 'business', id: null },
         collection,

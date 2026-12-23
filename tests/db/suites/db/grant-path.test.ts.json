@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#3698: a grant is written only through public.issue_grant, which refuses a giver without the live key to give it, a holder or scope outside the business, a grant wider than the one it is cut from, and a key revoked while its write waited; the application role holds no insert and may only write a revocation, once"
+}

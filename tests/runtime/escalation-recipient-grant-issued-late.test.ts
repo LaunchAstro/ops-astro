@@ -17,7 +17,7 @@ import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { isRetryableViolation } from '../../packages/core-commands/src/commands/register-store.ts';
 import { decide, gateSigningKey } from '../../packages/core-runtime/src/index.ts';
 import type { Database, TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { enrol, type Member } from '../commands/fixture.ts';
 import { afterFirstGrantHold, letDeciderEndAccess } from './escalation-access-end-harness.ts';
 import {
@@ -231,7 +231,7 @@ async function shortLivedDecide(decider: Member, taskId: string): Promise<string
     const [clock] = await tx.query<{ readonly at: Date }>(
       `select clock_timestamp() + interval '3 seconds' as at`,
     );
-    const issued = await issueGrant(tx, [], {
+    const issued = await seedGrant(tx, {
       subject: { kind: 'person', id: decider.personId },
       scope: { kind: 'record', id: taskId },
       collection: 'task',

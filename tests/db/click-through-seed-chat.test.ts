@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import type { BusinessId } from '../../packages/core-records/src/tenancy/database.ts';
 import type { VerifiedSubject } from '../../packages/core-records/src/identity/verified-subject.ts';
 import {
@@ -269,8 +269,8 @@ async function grantBea(bravo: string): Promise<void> {
   );
   // Write lists her own tab row; read-any would read any conversation of bravo.
   const issued = await world.db.app.withBusiness(bravo as BusinessId, async (tx) => [
-    await issueGrant(tx, [], { ...BEA_GRANT(bea!), action: 'write' }),
-    await issueGrant(tx, [], { ...BEA_GRANT(bea!), action: 'read' }),
+    await seedGrant(tx, { ...BEA_GRANT(bea!), action: 'write' }),
+    await seedGrant(tx, { ...BEA_GRANT(bea!), action: 'read' }),
   ]);
   expect(
     issued.map((one) => one.ok),

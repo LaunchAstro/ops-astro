@@ -17,7 +17,7 @@ import { executeCommand } from '../../packages/core-commands/src/commands/envelo
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import { verifyAuditChain } from '../../packages/core-commands/src/commands/audit.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { agentWorld, codeOf, type AgentWorld, type Decider } from './agent-fixture.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
@@ -91,7 +91,7 @@ const clientPerson = async (client: string): Promise<Member> =>
     const personId = await insertPerson(tx, subject);
     const actorId = await insertActor(tx, personId);
     await insertMapping(tx, await insertLogin(tx, subject), personId, decider.actorId);
-    const issued = await issueGrant(tx, [], {
+    const issued = await seedGrant(tx, {
       subject: { kind: 'person', id: personId },
       scope: { kind: 'party', id: client },
       collection: 'task',

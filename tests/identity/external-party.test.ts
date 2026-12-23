@@ -20,7 +20,8 @@ import {
   isCommandRefusal as isRefusal,
   type CommandRefusal as Refusal,
 } from '../../packages/core-records/src/register.ts';
-import { issueGrant, revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import type { TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
 import {
   createFreshDatabase,
@@ -75,7 +76,7 @@ describe.skipIf(serverUrl === undefined)('login_resolution: the external party',
     scope: { kind: 'record' | 'business'; id: string | null },
     expiresAt: Date | null = null,
   ): Promise<string> => {
-    const issued = await issueGrant(tx, [], {
+    const issued = await seedGrant(tx, {
       subject: { kind: 'person', id: personId },
       scope,
       collection: 'task',

@@ -111,6 +111,8 @@ export const PART_GROUPS: readonly (readonly [string, string])[] = [
   ...LIVE_LINK_GROUPS,
   // 20261223062700 (#681): a decision is written by record_gate_decision alone.
   ['s', 'gate_decisions'],
+  // 20261223094500 (#3698): a grant is written by issue_grant alone, and revoked by column grant.
+  ['s', 'grants'],
 ];
 export const PART_EXECUTES: readonly string[] = [
   ...MANDATE_EXECUTES,
@@ -121,6 +123,8 @@ export const PART_EXECUTES: readonly string[] = [
   ...LIVE_LINK_EXECUTES,
   // 20261223062700 (#681): the decision path, the one way a gate decision is written.
   'public.record_gate_decision',
+  // 20261223094500 (#3698): the grant path, the one way a grant is written.
+  'public.issue_grant',
 ];
 export const PART_UPDATES: readonly {
   readonly table: string;
@@ -132,6 +136,8 @@ export const PART_UPDATES: readonly {
   ...SITE_UPDATES,
   ...LOGIN_UPDATES,
   ...CLIENT_REFERENCE_UPDATES,
+  // 20261223094500 (#3698): a grant is revoked, once, and nothing else of it is changed.
+  { table: 'public.grants', from: '20261223094500', columns: ['revoked_at'] },
 ];
 
 /** Grants a part's migration takes back, keyed by table: the live links' (#2708). */
@@ -139,4 +145,6 @@ export const PART_REVOKED: typeof LIVE_LINK_REVOKED = {
   ...LIVE_LINK_REVOKED,
   // 20261223062700 takes back insert: record_gate_decision writes a decision.
   'public.gate_decisions': { from: '20261223062700', letters: 'i' },
+  // 20261223094500 takes back insert and update: issue_grant writes a grant.
+  'public.grants': { from: '20261223094500', letters: 'iu' },
 };

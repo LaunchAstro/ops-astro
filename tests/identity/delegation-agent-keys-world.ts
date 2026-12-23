@@ -15,7 +15,7 @@ import {
   type DelegationDecision,
   type MintRequest,
 } from '../../packages/core-records/src/authority/delegations.ts';
-import { issueGrant, type Action } from '../../packages/core-records/src/authority/grants.ts';
+import { type Action } from '../../packages/core-records/src/authority/grants.ts';
 import { installTaskSpine } from '../../packages/core-records/src/tasks/install.ts';
 import { createFreshDatabase, type FreshDatabase } from '../support/fresh-database.ts';
 import {
@@ -25,6 +25,7 @@ import {
   insertMembership,
   insertPerson,
 } from './fixture.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 /** What Ada holds over the whole business: every key the proofs mint or ask. */
 const ADA_HOLDS: readonly (readonly [string, Action])[] = [
@@ -66,7 +67,7 @@ export async function buildKeysWorld(): Promise<KeysWorld> {
     const helper = await insertAgentActor(tx);
     for (const [collection, action] of ADA_HOLDS) {
       // oxlint-disable-next-line no-await-in-loop -- one transaction, one connection
-      const issued = await issueGrant(tx, [{ kind: 'person', id: ada }], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: ada },
         scope: { kind: 'business', id: null },
         collection,

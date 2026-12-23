@@ -981,6 +981,7 @@ async function roleClasses(
                  when r.rolname = 'ops_astro_upkeep' then 'upkeep'
                  when r.rolname = 'ops_astro_lease_path' then 'lease path'
                  when r.rolname = 'ops_astro_decision_path' then 'decision path'
+                 when r.rolname = 'ops_astro_grant_path' then 'grant path'
                  when r.rolname = 'ops_astro_map_path' then 'map path'
                  when r.rolname = 'ops_astro_trace' then 'trace'
                  when r.rolname = 'ops_astro_sign_in' then 'sign-in'
@@ -1017,6 +1018,7 @@ const DEFINERS: readonly string[] = [
   'enrolment_token_find(text)',
   'factor_login_live_elsewhere(uuid)',
   'handback_reports_append_only()',
+  'issue_grant(text,uuid,text,uuid,text,text,boolean,boolean,uuid,uuid,timestamp with time zone)',
   // #2656: the live updates' eight (20261207100000, #1277), each with its reason in
   // `LIVE_DEFINERS`, called on a hosted world as anon, authenticated and every caller here.
   'live_access_emit()',
@@ -1148,6 +1150,9 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     // 20261223062700 (#681): the decision path's role owns public.record_gate_decision and inserts
     // decisions under row security, proved in tests/db/gate-decision-path.test.ts.
     expect(classes['decision path']).toStrictEqual(['ops_astro_decision_path']);
+    // 20261223094500 (#3698): the grant path's role owns public.issue_grant and inserts grants under
+    // row security, proved in tests/db/grant-path.test.ts.
+    expect(classes['grant path']).toStrictEqual(['ops_astro_grant_path']);
     // 20261006181500: the map read models' role owns their four writers and writes the summary and
     // frontier under row security, proved in tests/db/click-through-seed-map.test.ts.
     expect(classes['map path']).toStrictEqual(['ops_astro_map_path']);
@@ -1502,6 +1507,13 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
       expect(fn?.config).toStrictEqual(['search_path=pg_catalog, pg_temp']);
       expect(fn?.firedBy).toStrictEqual([]);
     });
+  });
+
+  it('the grant path is a definer, fired by nothing and under row security', () => {
+    const fn = functions.find((each) => each.definer && each.signature.startsWith('issue_grant('));
+    expect(fn?.trigger).toBe(false);
+    expect(fn?.config).toStrictEqual(['search_path=pg_catalog, pg_temp']);
+    expect(fn?.firedBy).toStrictEqual([]);
   });
 
   it('the decision path is a definer, fired by nothing and under row security', () => {

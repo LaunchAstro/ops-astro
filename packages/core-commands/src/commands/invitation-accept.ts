@@ -189,7 +189,7 @@ async function inviterHolds(tx: TenantQuery, held: Held): Promise<boolean> {
   return held.roleKey !== 'admin' || (await holds('manage'));
 }
 
-/** Step 3: spend, accept, seat, owe the login, audit; `false` when the spend found nothing. */
+/** Step 3: spend, accept, seat, owe the login, audit; `false` when the spend or the seat did not hold. */
 async function seat(tx: TenantQuery, found: Found, held: Held): Promise<boolean> {
   const { businessId } = tx;
   const spent = await tx.query<{ id: string }>(
@@ -228,7 +228,7 @@ async function seat(tx: TenantQuery, found: Found, held: Held): Promise<boolean>
      values ($1, gen_random_uuid(), $2, $3, true, $4)`,
     [businessId, loginId, held.personId, held.inviter],
   );
-  await seatAs(tx, held);
+  if (!(await seatAs(tx, held))) return false;
   await oweAndAudit(tx, found, held, loginId);
   return true;
 }
