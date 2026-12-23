@@ -773,6 +773,7 @@
         "apps/web/build-stamp.ts",
         "apps/web/vite.config.ts",
         "scripts/ops/**",
+        "tests/ops/test_beta.py",
         "tests/ci/*deploy*",
         "tests/ci/preview-*",
         "apps/api/pass-deadline.ts",
