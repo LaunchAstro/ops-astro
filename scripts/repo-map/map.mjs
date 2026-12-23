@@ -31,6 +31,11 @@ export function readMap(file) {
   } catch (error) {
     throw new Error(`cannot read the map ${file}: ${error.message}`, { cause: error });
   }
+  return validMap(map, file);
+}
+
+/** The parsed map itself when it is valid; throws with every problem found in `name`. */
+export function validMap(map, name) {
   const problems = [];
   if (map?.schema !== SCHEMA) problems.push(`schema must be "${SCHEMA}"`);
   if (!Array.isArray(map?.shared)) problems.push('shared must be a list of globs');
@@ -48,6 +53,9 @@ export function readMap(file) {
   }
   if (map?.tests !== undefined && !Array.isArray(map.tests))
     problems.push('tests, when given, must be a list of globs');
+  const names = map?.repositories ?? [];
+  if (!Array.isArray(names) || !names.every((r) => /^[\w.-]+\/[\w.-]+$/u.test(r)))
+    problems.push('repositories, when given, must be a list of owner/name');
   const globs = [
     ...(Array.isArray(map?.shared) ? map.shared : []),
     ...(Array.isArray(map?.tests) ? map.tests : []),
@@ -58,7 +66,7 @@ export function readMap(file) {
   for (const g of globs)
     if (typeof g !== 'string' || !g) problems.push(`not a glob: ${JSON.stringify(g)}`);
   if (problems.length > 0)
-    throw new Error(`the map ${file} is not valid:\n  ${problems.join('\n  ')}`);
+    throw new Error(`the map ${name} is not valid:\n  ${problems.join('\n  ')}`);
   return map;
 }
 

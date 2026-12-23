@@ -112,6 +112,7 @@ test('a file renamed into an unowned path counts as added', (t) => {
 test('an invalid map stops with every problem named', (t) => {
   const bad = {
     schema: 'repo-map/1',
+    repositories: ['product'],
     shared: [],
     sections: [
       { id: 'engine', title: 'Engine', does: '', paths: ['a/**'] },
@@ -124,6 +125,7 @@ test('an invalid map stops with every problem named', (t) => {
   assert.match(r.stderr, /section engine: does is empty/u);
   assert.match(r.stderr, /section engine: id appears twice/u);
   assert.match(r.stderr, /not a glob: ""/u);
+  assert.match(r.stderr, /repositories, when given, must be a list of owner\/name/u);
 });
 
 test('a missing map and a missing --base are errors, not a pass', (t) => {
