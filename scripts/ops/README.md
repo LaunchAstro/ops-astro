@@ -48,10 +48,26 @@ deploy that carries the own-site migration (`20261018020000_own_business_site`).
 
 `nightly-parts.sh` first scans the whole history at its pinned main revision,
 then runs the suites `tests/db/shard-plan.json` splits into parts
-on `main`'s head at 02:00 (#2302), each through `scripts/db-conformance.mjs` on
-its own throwaway Postgres, once the M5's load is under 27 and a gate slot in
-`~/.oa-gate-slots` is free. A red suite opens one `nightly-parts` issue, or
-comments on the one open for it, as the plist's `NIGHTLY_GH_USER`. Logs:
+on `main`'s head at 02:00 (#2302). Each part runs on its own through
+`scripts/db-conformance.mjs --shard i/k`, on its own throwaway Postgres, under
+its own time limit (`NIGHTLY_PART_LIMIT`, 2700 s).
+
+It runs only while the M5 is free (#3665). Before the night and before each
+part it waits until no heavy lock is held and the 1-minute load is under 12
+(`NIGHTLY_ADMIT_LOAD`). The heavy locks are `~/.local/state/m5-heavy/lock`,
+the M5's one shared lock, which the job holds while it runs, and every
+directory listed in `~/.local/state/m5-heavy/locks.conf` (one a line, `#`
+comments). A round lists its own lock folder there. A lock exists while its
+directory does; a `holder` file inside names who holds it. If the job is still
+waiting at 06:00 local (`NIGHTLY_DEADLINE`), it logs `NIGHTLY-PARTS DEFERRED`
+with the reason and exits 0. It starts once a night: a second start the same
+night does nothing. It also takes a gate slot in `~/.oa-gate-slots`.
+
+A red suite opens one `nightly parts: <suite> red on main` issue, or comments
+on the open one with that exact title, as the plist's `NIGHTLY_GH_USER`. The
+body names the red parts and their failing assertions. The `nightly-parts`
+label is added afterwards when the login may add it. A report that does not
+land logs `NIGHTLY-REPORT FAIL` and the night exits 3. Logs:
 `~/Library/Logs/ops-astro-nightly-parts/<date>.log`. Detailed history findings
 stay in `<date>-history.log` beside it, and never enter an issue body. Configure
 `HUB_GATE_TERMS` with the external private-list path and, where required,
