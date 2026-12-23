@@ -1399,6 +1399,11 @@ direct SQL.
   write-off stops one (#2321, `recovery/written-off-replacements.ts`): one at
   nothing recorded before #2282 stopped none. The queue never offers it. Each
   phase is one transaction per business.
+  Every business has its turn at a phase before any has the next. One whose
+  key does not resolve, or whose phase fails, is logged by name and has no
+  later phase in that pass; the failed phase rolls back whole, and the
+  businesses after it go on (#841). Start-up recovery still stops at the
+  first failure.
   T3e1 names drops (`recovery/drop.ts`, 0038). A drop is never a person's
   cancellation, and each keeps its cause on the attempt: `provider_unavailable`
   (the provider's fault) and `connection_lost` (the network's), which a worker
