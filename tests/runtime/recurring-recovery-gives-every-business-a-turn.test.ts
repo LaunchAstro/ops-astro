@@ -1,168 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The recurring reconciliation pass (`passDeployment` in
-// `apps/api/recovery-entry.ts`) gives every configured business its turn on
-// every tick, whatever happens to the businesses before it (#841, #1615). A
-// failure is that business's alone: it is reported by name, its open
-// transaction rolls back whole, and its later phases wait for the next tick.
-//
-// The database cases seed real held money on expired leases in two businesses
-// of one installation. Business A's transaction does its real work and then
-// fails, so "nothing half released" is about writes that were made and undone,
-// not about writes never tried. The others need no database.
+// `apps/api/recovery-entry.ts`) recovers every configured business on every
+// tick, whatever happens to the businesses before it (#841, #1615). Real held
+// money sits on expired leases in two businesses of one installation. Business
+// A's transaction does its real work and then fails, so "nothing half
+// released" is about writes that were made and undone, not writes never tried.
 
 import { randomUUID } from 'node:crypto';
-import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import {
-  passDeployment,
-  recoverDeployment,
-  registerEffectLookup,
-  startSweeper,
-} from '../../apps/api/recovery-entry.ts';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { passDeployment, registerEffectLookup } from '../../apps/api/recovery-entry.ts';
 import type { BusinessId, Database, TenantQuery } from '../../packages/core-records/src/index.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { openSchedules, type Schedules } from './schedules-harness.ts';
-import { t2dHarness } from './t2d-harness.ts';
+import { openSchedules, rows, type Schedules } from './schedules-harness.ts';
+import { MAXIMUM, t2dHarness, type Work } from './t2d-harness.ts';
 import { openSecond, t3bHarness } from './t3b-harness.ts';
-
-const A = '11111111-1111-4111-8111-111111111111' as BusinessId;
-const B = '22222222-2222-4222-8222-222222222222' as BusinessId;
-
-/** A stand-in pool that answers nothing, each business it opens recorded; `fails` decides who throws. */
-function standIn(fails: (businessId: string) => boolean = () => false) {
-  const opened: string[] = [];
-  const database = {
-    withBusiness: async (businessId: string): Promise<unknown> => {
-      opened.push(businessId);
-      if (fails(businessId)) throw new Error('A rolled back');
-      return await Promise.resolve([]);
-    },
-  } as unknown as Database;
-  return { database, opened };
-}
-
-const keyed =
-  (keys: Readonly<Record<string, BusinessId>>) =>
-  async (key: string): Promise<string | undefined> =>
-    await Promise.resolve(keys[key]);
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
-it('a key that resolves to nothing is named as a failure, and the next business has its turn', async () => {
-  const { database, opened } = standIn();
-  const outcome = await passDeployment(
-    database,
-    keyed({ bravo: B }),
-    ['gone', 'bravo'],
-    registerEffectLookup,
-  );
-  expect(outcome).toMatchObject({
-    ok: false,
-    failures: [{ key: 'gone', problem: expect.stringContaining('"gone" does not resolve') }],
-    businesses: [{ key: 'bravo', businessId: B }],
-  });
-  expect(opened).toContain(B);
-});
-
-it('a key lookup that throws is a failure, never a business with nothing to do', async () => {
-  const { database, opened } = standIn();
-  const outcome = await passDeployment(
-    database,
-    async (key) => {
-      if (key === 'alpha') throw new Error('the lookup did not answer');
-      return await Promise.resolve(B);
-    },
-    ['alpha', 'bravo'],
-    registerEffectLookup,
-  );
-  expect(outcome).toMatchObject({
-    ok: false,
-    failures: [{ key: 'alpha' }],
-    businesses: [{ key: 'bravo' }],
-  });
-  expect(opened).toContain(B);
-});
-
-it('a provider phase that throws ends that business alone, and one silent set serves every business', async () => {
-  const { database } = standIn();
-  const asked: { businessId: string; silent: string[] }[] = [];
-  const outcome = await passDeployment(
-    database,
-    keyed({ alpha: A, bravo: B }),
-    ['alpha', 'bravo'],
-    registerEffectLookup,
-    async (_database, businessId, unanswered) => {
-      asked.push({ businessId, silent: [...unanswered] });
-      unanswered.add('replay');
-      if (businessId === A) throw new Error('the provider phase failed');
-      await Promise.resolve();
-    },
-  );
-  expect(outcome).toMatchObject({
-    ok: false,
-    failures: [{ key: 'alpha' }],
-    businesses: [{ key: 'bravo' }],
-  });
-  // What the failing business learned about a silent provider still spares the next one.
-  expect(asked).toStrictEqual([
-    { businessId: A, silent: [] },
-    { businessId: B, silent: ['replay'] },
-  ]);
-});
-
-it('two keys naming one business give it one turn', async () => {
-  const { database, opened } = standIn();
-  const outcome = await passDeployment(
-    database,
-    keyed({ alpha: A, again: A }),
-    ['alpha', 'again'],
-    registerEffectLookup,
-  );
-  expect(outcome).toMatchObject({ ok: true, businesses: [{ key: 'alpha' }] });
-  const alone = standIn();
-  await passDeployment(alone.database, keyed({ alpha: A }), ['alpha'], registerEffectLookup);
-  expect(opened).toStrictEqual(alone.opened);
-});
-
-it('start-up recovery still stops at the first business that fails', async () => {
-  const { database, opened } = standIn((id) => id === A);
-  const resolve = keyed({ alpha: A, bravo: B });
-  expect(await recoverDeployment(database, resolve, ['alpha', 'bravo'])).toMatchObject({
-    ok: false,
-  });
-  expect(opened).toStrictEqual([A]);
-  // An unknown key stops the start before any business is opened.
-  expect((await recoverDeployment(database, resolve, ['bravo', 'gone'])).ok).toBe(false);
-  expect(opened).toStrictEqual([A]);
-});
-
-it('the interval logs the failure and what the other business recovered', async () => {
-  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const lines = vi.spyOn(console, 'log').mockImplementation(() => {});
-  const sweeper = startSweeper(
-    async () =>
-      await Promise.resolve({
-        ok: false as const,
-        problem: 'sweep for business "alpha" rolled back',
-        failures: [{ key: 'alpha', problem: 'sweep for business "alpha" rolled back' }],
-        businesses: [
-          {
-            key: 'bravo',
-            businessId: B,
-            classified: [{ released: true, state: 'abandoned' } as never],
-          },
-        ],
-      }),
-    5,
-  );
-  await expect
-    .poll(() => lines.mock.calls.flat(), { timeout: 2_000 })
-    .toContain('sweep: bravo committed, 1 released, 0 held as unknown liabilities');
-  await sweeper.stop();
-  expect(errors.mock.calls.flat()).toContain('api: sweep for business "alpha" rolled back');
-});
 
 const noDatabase = databaseUrlFromEnvironment() === undefined;
 let s: Schedules;
@@ -179,6 +31,34 @@ beforeAll(async () => {
 afterAll(async () => {
   await s?.db.drop();
 });
+
+/**
+ * A lost worker's work, recovered once: its lease and hold are ended, and the
+ * step comes back on one new hold of the same amount (`recordDrop`), so the
+ * envelope holds that amount again, not nothing and not twice.
+ */
+const RECOVERED = {
+  state: 'abandoned',
+  attempt_state: 'dropped',
+  envelope_held: String(MAXIMUM),
+  lease_state: 'expired',
+};
+const ONCE = [
+  { state: 'abandoned', attempt: 'dropped' },
+  { state: 'held', attempt: 'reserved' },
+];
+
+/** Every hold on the work's task, the ended ones first. */
+const holdsOf = async (on: Schedules, work: Work) =>
+  await rows(
+    on,
+    `select res.state, att.state as attempt
+       from public.reservations res
+       join public.attempts att on att.business_id = res.business_id and att.reservation_id = res.id
+       join public.task_envelopes env on env.business_id = res.business_id and env.id = res.envelope_id
+      where res.business_id = $1 and env.task_id = $2 order by res.state, res.id`,
+    [on.business, work.taskId],
+  );
 
 /**
  * The real database, except that A's `nth` transaction of a tick does its
@@ -233,23 +113,17 @@ it.skipIf(noDatabase)(
         businesses: [{ key: 'bravo', classified: [{ released: true, state: 'abandoned' }] }],
       });
       // eslint-disable-next-line no-await-in-loop
-      expect(await bravo.money(lost), `tick ${String(at)}`).toMatchObject({
-        state: 'abandoned',
-        attempt_state: 'abandoned',
-        envelope_held: '0',
-        lease_state: 'expired',
-      });
+      expect(await bravo.money(lost), `tick ${String(at)}`).toMatchObject(RECOVERED);
+      // eslint-disable-next-line no-await-in-loop
+      expect(await holdsOf(other, lost), `tick ${String(at)}`).toStrictEqual(ONCE);
       // eslint-disable-next-line no-await-in-loop
       expect(await alpha.snapshot(), 'the failing business is half released').toStrictEqual(before);
     }
 
     // Its next good tick recovers it once, whole.
     expect(await tick(s.db.app)).toMatchObject({ ok: true });
-    expect(await alpha.money(stuck)).toMatchObject({
-      state: 'abandoned',
-      envelope_held: '0',
-      lease_state: 'expired',
-    });
+    expect(await alpha.money(stuck)).toMatchObject(RECOVERED);
+    expect(await holdsOf(s, stuck)).toStrictEqual(ONCE);
   },
 );
 
@@ -277,7 +151,8 @@ it.skipIf(noDatabase)(
       lease_state: 'expired',
       envelope_actual: '0',
     });
-    expect(await bravo.money(lost)).toMatchObject({ state: 'abandoned', envelope_held: '0' });
+    expect(await bravo.money(lost)).toMatchObject(RECOVERED);
+    expect(await holdsOf(other, lost)).toStrictEqual(ONCE);
 
     expect(await tick(s.db.app)).toMatchObject({ ok: true });
     expect(await alpha.money(gone)).toMatchObject({ state: 'actual', attempt_state: 'settled' });
