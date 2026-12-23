@@ -10,7 +10,8 @@
 
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
-import { batchLeavesOut, readScopeMap } from '../../scripts/ci-scope.ts';
+import { batchLeavesOut } from '../../scripts/ci-scope-batch.ts';
+import { readScopeMap } from '../../scripts/ci-scope.ts';
 
 const root = resolve(import.meta.dirname, '../..');
 const map = readScopeMap(join(root, 'scripts/ci-scope.json'));
