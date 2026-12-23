@@ -38,6 +38,7 @@ import { claimStopped, leaseReason } from './lease-ownership.ts';
 import type { LockRequest, LockSet } from './locks.ts';
 import { only } from './only.ts';
 import { mintAgentDelegation } from './pickup-mint.ts';
+import type { AgentPickupRequest, PersonPickupRequest, PickupRequest } from './pickup-request.ts';
 import { authoritySubjects, claimantMayWork, keptStop } from './pickup-authority.ts';
 import { reserve } from './decide.ts';
 import { classifyUnderLocks, loseLease, holdCoveringGrants } from './recovery.ts';
@@ -47,6 +48,8 @@ import { appendRunEvent, type RunEvent } from './run-events.ts';
 import { stepWrittenOff } from './step-written-off.ts';
 import { callsSpentOf, remainingOf, stopAtSpentHold, toppedUpHeld } from './budget-stop.ts';
 import { COUNTED_CAUSES, countedHold } from '../../core-custody/src/index.ts';
+
+export type { AgentPickupRequest, PersonPickupRequest, PickupRequest } from './pickup-request.ts';
 
 export interface QueueEntry {
   readonly reservationId: string;
@@ -140,32 +143,6 @@ export async function queue(
     proposedByActorId: row.proposed_by_actor_id,
   }));
 }
-
-interface PickupCommon {
-  readonly reservationId: string;
-  /** The person whose approval is the recorded work authorisation. Named by the decision, not by the claimant. */
-  readonly authorisedByPersonId: string;
-  readonly collection: string;
-  readonly leaseSeconds: number;
-}
-
-export interface AgentPickupRequest extends PickupCommon {
-  readonly claimant: 'agent';
-  readonly agentActorId: string;
-  /** The approving person's acting identity. The delegation's ceiling is their live grants. */
-  readonly mintedByActorId: string;
-  /** The launch's delegation it was sent under: the pickup's is that one's child (#2178). */
-  readonly launchDelegationId?: string;
-}
-
-export interface PersonPickupRequest extends PickupCommon {
-  readonly claimant: 'person';
-  /** The verified session's person and actor, never a body field. */
-  readonly personId: string;
-  readonly actorId: string;
-}
-
-export type PickupRequest = AgentPickupRequest | PersonPickupRequest;
 
 interface PickedUpCommon {
   readonly leaseId: string;

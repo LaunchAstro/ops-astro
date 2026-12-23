@@ -40,6 +40,7 @@ export {
   type RouteChoice,
   type RouteReach,
 } from './data-class.ts';
+export { RESEARCH_PRICE, researchOperation, type ResearchOperation } from './research.ts';
 export { readAuthMessage, type AuthMessage } from './auth-message.ts';
 export {
   EMAIL_NOTHING_HAPPENED,

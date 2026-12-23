@@ -21,4 +21,4 @@ export {
 export { relinkContact } from './contact-relink.ts';
 export { updateContact, type LineChange } from './contact-update.ts';
 export { listContacts, type ContactLineView, type ContactView } from './contact-reads.ts';
-export { isContactOf } from './contact-locks.ts';
+export { isContactOf, NOT_A_MEMBER } from './contact-locks.ts';

@@ -13,7 +13,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Targets } from './egress-probes.ts';
+import type { Targets } from '../../scripts/proofs/egress-probes.ts';
 
 export interface Listener {
   readonly label: string;

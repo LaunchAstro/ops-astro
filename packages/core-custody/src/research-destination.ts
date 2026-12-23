@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { Destination } from './destination.ts';
 import { parseExtras, type Extras } from './egress-routes.ts';
-import type { Destination } from './egress.ts';
 import { BRAVE_WEB_PATH, BRAVE_CONTEXT_PATH } from './brave-answer.ts';
 
 /** Only custody reaches Brave. A fake replaces this origin in a test's own configuration. */

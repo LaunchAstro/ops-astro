@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { timingSafeEqual } from 'node:crypto';
 import { payloadDigest } from '../../../core-digest/src/index.ts';
-import type { DelegationCredentialKeys } from './credential-keys.ts';
+import type { DelegationCredentialKeys } from '../../../core-records/src/index.ts';
 
 export const HISTORICAL_SECRET_PREFIX = 'secret-digest-v1:';
 // No canonical JSON value begins with `o`. This input cannot collide with a secret value.

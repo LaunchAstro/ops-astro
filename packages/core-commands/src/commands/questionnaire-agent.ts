@@ -11,8 +11,12 @@
 // client person's only and has no row here. `form` reads the client's website onboarding
 // questionnaire instead, inside the same delegation (`questionnaire-website-read.ts`).
 
-import { isUuid, type Delegation, type TenantQuery } from '../../../core-records/src/index.ts';
-import { holdAgentClientModelUse } from '../../../core-records/src/authority/agent-model-binding.ts';
+import {
+  holdAgentClientModelUse,
+  isUuid,
+  type Delegation,
+  type TenantQuery,
+} from '../../../core-records/src/index.ts';
 import type { CommandName } from '../../../core-wire/src/index.ts';
 import type { AgentCall, AgentRequest } from './agent-call.ts';
 import { serveDelegated } from './agent-last-check.ts';

@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { canonicalPayload } from '../../packages/core-digest/src/index.ts';
-import { HISTORICAL_SECRET_DOMAIN } from '../../packages/core-records/src/authority/historical-secret-digest.ts';
+import { HISTORICAL_SECRET_DOMAIN } from '../../packages/core-commands/src/authority/historical-secret-digest.ts';
 import { secretDigestCutoff } from '../../scripts/ops/secret-digest-migration.ts';
 
 const run = promisify(execFile);

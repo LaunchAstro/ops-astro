@@ -51,10 +51,10 @@ module.exports = {
       severity: 'error',
       comment:
         'The packages are layered: records at the bottom, the runtime on it, the command ' +
-        'package on both, and the apps on top. The wire contract and the payload digest are ' +
-        'leaves beside them. Records imports none of the others.',
+        'package on both, and the apps on top. The wire contract, the payload digest and the ' +
+        'reference contract are leaves beside them. Records imports none of the others.',
       from: { path: '^packages/core-records/' },
-      to: { path: '^packages/core-(runtime|commands|wire|digest)/' },
+      to: { path: '^packages/core-(runtime|commands|wire|digest|reference)/' },
     },
     {
       name: 'layer-runtime-below-commands',
@@ -81,6 +81,22 @@ module.exports = {
       to: { path: '^packages/', pathNot: '^packages/core-digest/' },
     },
     {
+      name: 'layer-reference-is-a-leaf',
+      severity: 'error',
+      comment:
+        'The reference contract is a leaf: it imports no other package. It loads a schema ' +
+        'library, so the web, which takes the wire contract, never imports it.',
+      from: { path: '^packages/core-reference/' },
+      to: { path: '^packages/', pathNot: '^packages/core-reference/' },
+    },
+    {
+      name: 'web-loads-no-reference-schemas',
+      severity: 'error',
+      comment: 'The reference schemas and their library stay out of the browser bundle.',
+      from: { path: '^apps/web/' },
+      to: { path: '^packages/core-reference/' },
+    },
+    {
       name: 'sandbox-imports-no-package',
       severity: 'error',
       comment:
@@ -97,7 +113,7 @@ module.exports = {
         'database code never load in it (AW-01): its entry and every module it runs on ' +
         'import no other package.',
       from: {
-        path: '^packages/core-custody/src/(custody-main|custody-request|custody-plan|egress|egress-answer|egress-lookup|egress-routes|object-xml|object-answers|object-signature|object-send|object-message|object-call|object-operands|credentials|secret-spellings|redaction|research-destination|research-echo|brave-answer|stream-decode|carry-rule|plan-answer|json-depth|plan-words|plan-fragments|plan-shape|plan-token|plan-token-production|token-file|token-lock|token-refresh)\\.ts$',
+        path: '^packages/core-custody/src/(custody-main|custody-request|custody-plan|destination|egress|egress-answer|egress-lookup|egress-routes|object-xml|object-answers|object-signature|object-send|object-message|object-call|object-operands|credentials|secret-spellings|redaction|research-destination|research-echo|brave-answer|stream-decode|carry-rule|plan-answer|json-depth|plan-words|plan-fragments|plan-shape|plan-token|plan-token-production|token-file|token-lock|token-refresh)\\.ts$',
       },
       to: { path: '^packages/', pathNot: '^packages/core-custody/' },
     },

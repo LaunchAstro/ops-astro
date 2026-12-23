@@ -32,14 +32,12 @@
 // held a row, judged by its storage size. The guard stops a mistake; the owner
 // can remove it on purpose, as the owner can write the mark by hand.
 import { createHash, randomBytes } from 'node:crypto';
+import type { OwnerQuery } from './owner-query.ts';
 import { GUARD, GUARDED, installStatements, LEDGER, STANDS } from './made-up-install.ts';
 import { anyUnvouched, signInMetadataMissing } from './made-up-sign-ins.ts';
 import { viewPastTheGuard } from './made-up-live-links.ts';
 
-/** The one call this needs from the owner connection. */
-export interface OwnerQuery {
-  execute<Row>(text: string, parameters?: readonly unknown[]): Promise<readonly Row[]>;
-}
+export type { OwnerQuery } from './owner-query.ts';
 
 const MARK = 'ops-astro made-up data; businesses: ';
 const PEOPLE = '; people: ';

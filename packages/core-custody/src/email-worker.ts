@@ -33,14 +33,15 @@ import { deliverOwedPasswordLinks } from './broker-password-link.ts';
 import { DAY_MS } from './email-class.ts';
 import { activeWorker } from './worker-standing.ts';
 import { whomToTry, owedInvitationIds } from './mail-candidates.ts';
-import { emailAtOnce, emailDailyBatch, type EmailTiming } from './email-timing.ts';
+import {
+  emailAtOnce,
+  emailDailyBatch,
+  type DeliveryPass,
+  type EmailTiming,
+  type PassTiming,
+} from './email-timing.ts';
 
-export type DeliveryPass =
-  | { readonly ok: true; readonly emails: number }
-  | { readonly ok: false; readonly code: 'WORKER_REQUIRED' };
-
-/** A pass's timing: fixed, or read again before each send (a sender check grown stale is re-run). */
-export type PassTiming = EmailTiming | (() => Promise<EmailTiming>);
+export type { DeliveryPass, PassTiming } from './email-timing.ts';
 
 const read = async (timing: PassTiming): Promise<EmailTiming> =>
   typeof timing === 'function' ? await timing() : timing;

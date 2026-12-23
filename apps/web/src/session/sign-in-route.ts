@@ -9,7 +9,12 @@
 
 import { CSRF_HEADER, SIGN_IN_PATHS } from '../../../../packages/core-wire/src/index.ts';
 import { isWireRefusal, type WireRefusal } from '../operations/results.ts';
-import type { ApiRoute } from './sign-in.ts';
+
+/** Where the API is served from: empty for the page's own origin. */
+export interface ApiRoute {
+  readonly apiOrigin: string;
+  readonly fetch: typeof globalThis.fetch;
+}
 
 /** The `business` step's answer, read into a closed set. */
 export type BusinessAnswer =

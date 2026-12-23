@@ -45,6 +45,7 @@ export * from './clients/client-record-read.ts';
 export * from './clients/client-fields.ts';
 export * from './clients/ai-permission.ts';
 export * from './clients/privacy.ts';
+export { holdAgentClientModelUse } from './authority/agent-model-binding.ts';
 export {
   readableRecordIds,
   readableScope,

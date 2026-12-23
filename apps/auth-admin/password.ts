@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { withinDeadline } from './deadline.ts';
 import { readBounded } from '../api/auth/factors.ts';
-import type { LoginPasswordSet } from '../../packages/core-custody/src/broker-login-password.ts';
+import type { LoginPasswordSet } from '../../packages/core-custody/src/index.ts';
 
 /** One fixed provider, one user's password alone. The privileged key stays in the Edge Function. */
 export function providerPassword(

@@ -7,7 +7,7 @@ import { timingSafeEqual } from 'node:crypto';
 import {
   historicalSecretDigestMatches,
   isHistoricalSecretDigest,
-} from '../../../core-records/src/authority/historical-secret-digest.ts';
+} from '../authority/historical-secret-digest.ts';
 import { canonicalPayload, payloadDigest } from '../../../core-digest/src/index.ts';
 import type { CredentialKeysDecision } from '../../../core-records/src/index.ts';
 import { COMMAND_EFFECTS, classOf, type CommandName } from '../../../core-wire/src/index.ts';

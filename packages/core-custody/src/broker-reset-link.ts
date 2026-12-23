@@ -11,7 +11,7 @@ import type { ModelOperation } from '../../core-connectors/src/index.ts';
 import { reserveFresh, sendRoute } from './broker-email-route.ts';
 import { roomFor } from './email-class.ts';
 import type { MailSettings } from './broker-email.ts';
-import type { PassTiming } from './email-worker.ts';
+import type { PassTiming } from './email-timing.ts';
 import { activeWorker } from './worker-standing.ts';
 import { recordAttempt } from './password-link-rows.ts';
 import { resetLoginsAt, resetLoginAdmitted } from './password-reset-login.ts';

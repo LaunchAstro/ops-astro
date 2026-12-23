@@ -18,8 +18,8 @@ import {
   referenceExportFileSchema as fileSchema,
   referenceExportIdSchema as uuid,
   type ReferenceExportFile,
-} from '../../packages/core-wire/src/reference-import.ts';
-export type { ReferenceExportFile } from '../../packages/core-wire/src/reference-import.ts';
+} from '../../packages/core-reference/src/index.ts';
+export type { ReferenceExportFile } from '../../packages/core-reference/src/index.ts';
 
 export type ReferenceExportEntry =
   | { readonly kind: 'file'; readonly file: ReferenceExportFile }

@@ -27,6 +27,8 @@ import {
   connect,
   connectAsAdmin,
   isBusinessId,
+  parseCredentialKeys,
+  withCredentialKeys,
   type AdminConnection,
   type BusinessId,
 } from '../../packages/core-records/src/index.ts';
@@ -34,10 +36,6 @@ import { HELD_ELSEWHERE } from '../api/held-elsewhere.ts';
 import { occurrenceRound, type SweepOutcome } from '../api/occurrence-sweeper.ts';
 import { parseRecoveryScope } from '../api/recovery-entry.ts';
 import { createBusinessResolver } from '../api/server.ts';
-import {
-  parseCredentialKeys,
-  withCredentialKeys,
-} from '../../packages/core-records/src/authority/credential-keys.ts';
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 

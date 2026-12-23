@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { handedCredentialKeys } from '../../../core-records/src/authority/credential-keys.ts';
+import { handedCredentialKeys } from '../../../core-records/src/index.ts';
 
 export type AuditOutcome = 'applied' | 'refused' | 'replayed' | 'failed';
 

@@ -7,8 +7,10 @@
 export {
   configuredCredentialKeys,
   DERIVED_SCHEME,
+  handedCredentialKeys,
   KEY_FILE_VARIABLE,
   LEGACY_SCHEME,
+  parseCredentialKeys,
   withCredentialKeys,
   type CredentialKeysDecision,
   type DelegationCredentialKeys,

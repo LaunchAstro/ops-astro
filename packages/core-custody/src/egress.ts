@@ -34,16 +34,12 @@ import {
   resolveBySystem,
   type Resolve,
 } from './egress-lookup.ts';
-import { pathAllowed, type Extras, type Method } from './egress-routes.ts';
+import type { Destination } from './destination.ts';
+import { pathAllowed, type Method } from './egress-routes.ts';
 
 export type { OnChunk, Outbound, OutboundFault } from './egress-answer.ts';
 export type { Resolve } from './egress-lookup.ts';
-
-/** A listed origin, with any fixed headers and non-POST routes of its own (AW-13). */
-export interface Destination extends Extras {
-  readonly key: string;
-  readonly origin: string;
-}
+export type { Destination } from './destination.ts';
 
 export type DestinationRefusal = 'DESTINATION_MALFORMED' | 'DESTINATION_FORBIDDEN';
 

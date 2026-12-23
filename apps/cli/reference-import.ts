@@ -13,7 +13,7 @@ import {
   referenceImportDetailSchema as receiptSchema,
   type ReferenceImportDetail,
   type ReferenceImportUpload,
-} from '../../packages/core-wire/src/reference-import.ts';
+} from '../../packages/core-reference/src/index.ts';
 export type ReferenceImportReceipt = Pick<
   ReferenceImportDetail,
   'copied' | 'skipped' | 'planned' | 'refused'

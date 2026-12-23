@@ -8,7 +8,7 @@ import { lockPurposeDelegation, refuseCommand } from '../../core-records/src/ind
 import type { Subject, TenantQuery } from '../../core-records/src/index.ts';
 import { lockedInstant } from './clock.ts';
 import { personWriteLive } from './lease-ownership.ts';
-import type { PickupRequest } from './pickup.ts';
+import type { PickupRequest } from './pickup-request.ts';
 import { checkAuthorityAt } from './recovery.ts';
 import { refuse, type RuntimeResult } from './refusals.ts';
 
