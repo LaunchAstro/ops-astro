@@ -2,10 +2,12 @@
 //
 // What the lease guard's two suites share (`20261004040200_lease_pickup_path`): a
 // statement written straight as the application role in a transaction that
-// always rolls back, approved work nobody has picked up, and a person's own
-// pickup through the production command entry. Not a suite.
+// always rolls back, approved work nobody has picked up, an agent's delegation
+// for it, and a person's own pickup through the production command entry. Not a
+// suite.
 
 import { randomUUID } from 'node:crypto';
+import { mintDelegation } from '../../packages/core-records/src/authority/delegations.ts';
 import {
   appliedDetail,
   approve,
@@ -55,6 +57,28 @@ export async function approvedWork(s: Schedules): Promise<Detail> {
   const taskId = await createTask(s, `lease guard ${randomUUID()}`);
   const proposal = await propose(s, taskId, { maximumMinor: 2_000, purpose: freshPurpose() });
   return { ...(await approve(s, proposal)), taskId };
+}
+
+/** A delegation for the agent on `taskId`, from the approving person, ending at `expires`. */
+export async function agentDelegation(
+  s: Schedules,
+  taskId: unknown,
+  expires: Date,
+): Promise<string> {
+  return await s.db.app.withBusiness(s.business, async (tx) => {
+    const minted = await mintDelegation(tx, {
+      agentActorId: s.agentActorId,
+      delegatePersonId: s.decider.personId,
+      mintedByActorId: s.decider.actorId,
+      purpose: `lease_guard_${randomUUID().slice(0, 8)}`,
+      collections: ['task'],
+      actions: ['read', 'comment', 'write'],
+      purposeScope: { kind: 'record', id: String(taskId) },
+      expiresAt: expires,
+    });
+    if (!minted.ok) throw new Error(`mint refused ${minted.refusal.code}`);
+    return minted.value.delegation.id;
+  });
 }
 
 /** The decider picks the reservation up as themselves, on the person route. */
