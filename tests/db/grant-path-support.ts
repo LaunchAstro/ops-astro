@@ -20,6 +20,15 @@ export const DIRECT = `insert into public.grants
    granted_by_actor_id)
   values ($1, gen_random_uuid(), 'person', $2, 'business', null, 'task', 'decide', $3)`;
 
+/** A call naming nothing. */
+export const NOTHING: readonly null[] = Array.from({ length: 11 }, () => null);
+/** A record put in the trash, and a client archived, by an actor. */
+export const TRASH = `update public.records
+    set deleted_at = now(), deleted_by_actor_id = $2, trash_batch_id = gen_random_uuid()
+  where id = $1`;
+export const ARCHIVE =
+  'update public.clients set archived_at = now(), archived_by_actor_id = $2 where id = $1';
+
 export interface Asked {
   readonly holder: string;
   readonly by: string;

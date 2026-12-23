@@ -3,9 +3,8 @@
 // The grant path's own checks (20261223094500_grant_path, #3698). The
 // application role inserts no grant and changes nothing of one but its
 // revocation, once; `public.issue_grant` writes grants, as its definer, and
-// only what the giver may give. `issueGrant` calls it after its own checks, so
-// these are the barrier behind them, called straight as the application role
-// with no code path in front.
+// only what the giver may give. `issueGrant` calls it after its own checks; these
+// call it straight as the application role, with no code path in front.
 
 /* oxlint-disable no-await-in-loop -- one call after another, in one world */
 import { randomUUID } from 'node:crypto';
@@ -17,6 +16,9 @@ import { addClient, agentOwnedBy, enrol, type Member } from '../commands/fixture
 import { insertActor, insertPerson } from '../identity/fixture.ts';
 import { createTask, racer, type Schedules } from '../runtime/schedules-harness.ts';
 import {
+  ARCHIVE,
+  NOTHING,
+  TRASH,
   DIRECT,
   ISSUE,
   giveAt,
@@ -184,9 +186,7 @@ describe.skipIf(serverUrl === undefined)('a grant is written only through its pa
     });
     expect(await give({ ...asked, by: elsewhere.actorId })).toBe('refused');
     const trashed = await createTask(s, 'in the trash');
-    await s.db.admin.execute('update public.records set deleted_at = now() where id = $1', [
-      trashed,
-    ]);
+    await s.db.admin.execute(TRASH, [trashed, manager.actorId]);
     const sharer = await holding('task', 'share');
     expect(await give({ holder: outside, by: sharer.actorId, scope: ['record', trashed] })).toBe(
       'refused',
@@ -211,9 +211,7 @@ describe.skipIf(serverUrl === undefined)('a grant is written only through its pa
     expect(await give({ ...asked, key, scope: ['business', null] })).toBe('refused');
     const wide = await holding('access', 'share');
     expect(await give({ ...asked, by: wide.actorId, key, scope: ['party', second] })).toBe('given');
-    await s.db.admin.execute('update public.clients set archived_at = now() where id = $1', [
-      second,
-    ]);
+    await s.db.admin.execute(ARCHIVE, [second, manager.actorId]);
     expect(await give({ ...asked, by: wide.actorId, key, scope: ['party', second] })).toBe(
       'refused',
     );
@@ -241,6 +239,8 @@ describe.skipIf(serverUrl === undefined)('a grant is written only through its pa
   });
 
   it('runs only at read committed, and only in a business', async () => {
+    const nothing = await asApp(s, s.business, ISSUE, NOTHING);
+    expect(nothing).toMatchObject({ accepted: true, rows: [{ id: null }] });
     const asked = { holder: member.personId, by: manager.actorId };
     for (const isolation of ['repeatable read', 'serializable'])
       await expect(giveAt(s, isolation, s.business, asked)).rejects.toMatchObject({

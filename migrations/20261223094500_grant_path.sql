@@ -27,7 +27,7 @@
 --
 -- One that is not covered answers null and leaves no row, so its caller
 -- refuses as it always has. It takes no lock of its own: its callers hold the
--- access lock or the task.
+-- access lock or the task. A call naming nothing answers null.
 --
 -- An installation's first grants, which nobody there can give, are the owner's
 -- to insert (`scripts/first-grants.ts`).
@@ -83,12 +83,16 @@ declare
   judged_at timestamptz;
   covered boolean;
 begin
+  if holder_kind is null or holder_id is null or reach_kind is null or on_collection is null
+     or may_do is null or delegable is null or permits_delegation is null or given_by is null then
+    return null;
+  end if;
   if business is null then
-    raise exception 'grants: a grant is given in the caller''s own business'
+    raise exception 'grants: authority is given in the caller''s own business'
       using errcode = 'insufficient_privilege';
   end if;
   if current_setting('transaction_isolation') <> 'read committed' then
-    raise exception 'grants: a grant is given only at read committed'
+    raise exception 'grants: authority is given only at read committed'
       using errcode = 'check_violation';
   end if;
 
