@@ -15,6 +15,7 @@ import {
 } from '../../packages/core-records/src/tenancy/database.ts';
 import type { Decision, ProposedGrant } from '../../packages/core-records/src/authority/grants.ts';
 import { APPLICATION_ROLE, databaseUrlFromEnvironment } from './fresh-database.ts';
+import { OWNER_URLS } from './owner-urls.ts';
 
 const INSTALL = [
   'create schema if not exists test_fixture',
@@ -34,12 +35,19 @@ const INSTALL = [
 
 const installed = new Map<string, Promise<void>>();
 
-async function install(database: string): Promise<void> {
+/** The harness says where it made the database; one it did not make is on the settings' server. */
+function ownerUrl(database: string): string {
+  const known = OWNER_URLS.get(database);
+  if (known !== undefined) return known;
   const server = databaseUrlFromEnvironment();
   if (server === undefined) throw new Error('asOwner: no DATABASE_ADMIN_URL');
   const url = new URL(server);
   url.pathname = `/${database}`;
-  const owner = connectAsAdmin(url.toString(), { source: 'harness' });
+  return url.toString();
+}
+
+async function install(database: string): Promise<void> {
+  const owner = connectAsAdmin(ownerUrl(database), { source: 'harness' });
   try {
     await owner.transaction(async (execute) => {
       // Two workers may ask for one shared database at once.

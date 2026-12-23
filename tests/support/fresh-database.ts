@@ -14,6 +14,7 @@
 // DDL is refused by the server rather than by good manners.
 
 import { randomBytes, randomUUID } from 'node:crypto';
+import { OWNER_URLS } from './owner-urls.ts';
 import {
   connect,
   connectAsAdmin,
@@ -204,6 +205,7 @@ async function createDatabase(
   }
 
   const admin = connectAsAdmin(urlFor(serverUrl, name), { source: 'migration', log });
+  OWNER_URLS.set(name, urlFor(serverUrl, name));
   const appUrl = urlFor(serverUrl, name, loginRole, password);
   // A pool cannot be reopened once ended, so `app` is a fixed face over one
   // that `closeSessions` replaces. A new pool connects on its first query.
