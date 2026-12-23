@@ -33,7 +33,7 @@ export function Elapsed(props: {
         ? { 'data-others-working-clock': '' }
         : props.clock === 'team'
           ? { 'data-team-timing-clock': '' }
-        : { 'data-task-timer-elapsed': '', 'data-started-at': props.startedAt };
+          : { 'data-task-timer-elapsed': '', 'data-started-at': props.startedAt };
   return (
     <span className={props.className} {...where}>
       {shown}
