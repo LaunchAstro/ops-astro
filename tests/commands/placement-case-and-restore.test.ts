@@ -140,19 +140,18 @@ describe.skipIf(serverUrl === undefined)('placement', () => {
       (await readBoard(tx, taskTypeId, board, null)).map((task) => task.id),
     );
 
-  /** Whether a backend in this database is parked on a lock, by the deadline. */
-  const blockedOnLock = async (deadline: number): Promise<boolean> => {
+  /** Whether `waiters` backends in this database are parked on a lock, by the deadline. */
+  const blockedOnLock = async (deadline: number, waiters = 1): Promise<boolean> => {
     const rows = await db.admin.execute<{ readonly pid: number }>(
       `select pid from pg_stat_activity
-        where datname = current_database() and state = 'active' and wait_event_type = 'Lock'
-        limit 1`,
+        where datname = current_database() and state = 'active' and wait_event_type = 'Lock'`,
     );
-    if (rows.length > 0) return true;
+    if (rows.length >= waiters) return true;
     if (Date.now() > deadline) return false;
     await new Promise((resolve) => {
       setTimeout(resolve, 25);
     });
-    return await blockedOnLock(deadline);
+    return await blockedOnLock(deadline, waiters);
   };
 
   beforeAll(async () => {
@@ -339,37 +338,101 @@ describe.skipIf(serverUrl === undefined)('placement', () => {
       return await deadlocksPast(floor, deadline);
     };
 
+    /**
+     * An app connection whose waits look for a deadlock only after 30 seconds.
+     * The setting is the owner's to give, so it goes on the login for as long as
+     * this connection takes to start, and every other connection keeps the default.
+     */
+    const patientConnection = async (): Promise<Database> => {
+      const patient = connect(db.appUrl, { source: 'runtime' });
+      const login = `alter role "${db.loginRole}" in database "${db.name}"`;
+      await db.admin.execute(`${login} set deadlock_timeout = '30s'`);
+      try {
+        await patient.withBusiness(business, async (tx) => await tx.query('select 1'));
+      } catch (cause) {
+        await patient.close();
+        throw cause;
+      } finally {
+        await db.admin.execute(`${login} reset deadlock_timeout`);
+      }
+      return patient;
+    };
+
+    /** trash(D) as the envelope runs it, on a connection with no retry: its batch, or what it threw. */
+    const trashUnretried = async (on: Database, d: string): Promise<unknown> => {
+      try {
+        return await on.withBusiness(business, async (tx) => {
+          const patience = await tx.query<{ readonly held: string }>(
+            `select current_setting('deadlock_timeout') as held`,
+          );
+          expect(patience[0]?.held).toBe('30s');
+          // What the envelope does for task.trash(D): the target, locked, first.
+          await tx.query(`select id from records where business_id = $1 and id = $2 for update`, [
+            business,
+            d,
+          ]);
+          // trash(D)'s walk: its id-ordered lock needs the child trash(R) holds.
+          const result = await trashSubtree(tx, { rootId: d, actorId: worker.actorId });
+          return 'batchId' in result ? result.batchId : result;
+        });
+      } catch (cause) {
+        return { threw: String(cause) };
+      }
+    };
+
+    /**
+     * trash(R) and trash(D) in a deadlock that cancels trash(R), however slow the
+     * machine is. The server cancels the side whose check finds the cycle, and
+     * each wait is checked once, `deadlock_timeout` after it began. So trash(R)'s
+     * wait on D is the one that closes the cycle, and trash(D) checks later.
+     */
+    const closeTheCycle = async (
+      { r, sibling, d }: { readonly r: string; readonly sibling: string; readonly d: string },
+      operationId: string,
+    ) => {
+      const patient = await patientConnection();
+      try {
+        const { trashes, waited } = await db.app.withBusiness(business, async (gate) => {
+          // The task between D's child and D, held, stops trash(R) short of D.
+          await gate.query(`select id from records where business_id = $1 and id = $2 for update`, [
+            business,
+            sibling,
+          ]);
+          const trashingR = as(worker, 'task.trash', r, { operationId }, second);
+          const stopped = await blockedOnLock(Date.now() + 5_000);
+          const trashingD = trashUnretried(patient, d);
+          // Both wait before the gate opens and trash(R) goes on to D.
+          const both = await blockedOnLock(Date.now() + 5_000, 2);
+          return { trashes: Promise.all([trashingR, trashingD]), waited: stopped && both };
+        });
+        const [answerR, batchD] = await trashes;
+        return { answerR, batchD, waited };
+      } finally {
+        await patient.close();
+      }
+    };
+
     it('applies trash(R) on its retry when trash(D) under it holds D and waits on a child', async () => {
       const r = await create();
-      // A child of D whose id sorts below D's, so trash(R)'s id-ordered lock
-      // takes it before it reaches D. Of two tasks under R, the higher id is D
-      // and the lower is reparented under it: three commands, not a draw
-      // repeated until an id lands below D's (R5-THERMO-3).
-      const [x, y] = [await create({ parentId: r }), await create({ parentId: r })];
-      const [low, d] = x < y ? [x, y] : [y, x];
+      // Three tasks under R, in id order. The lowest goes under D, the highest,
+      // so trash(R)'s id-ordered lock takes D's child first, then the task
+      // between them, then D: commands in a known order, not a draw repeated
+      // until an id lands below D's (R5-THERMO-3).
+      const [low, sibling, d] = [
+        await create({ parentId: r }),
+        await create({ parentId: r }),
+        await create({ parentId: r }),
+      ].toSorted() as [string, string, string];
       expect(seen(await as(worker, 'task.reparent', low, { parentId: d }))).toStrictEqual({
         applied: true,
       });
-      const sibling = await create({ parentId: r });
       const children: readonly string[] = [low];
       const before = await deadlocks();
       const operationId = randomUUID();
-      let trashingR: Promise<Answer | { readonly threw: string }> | undefined;
-      let waited = false;
-      let batchD: unknown;
-      await db.app.withBusiness(business, async (tx) => {
-        // What the envelope does for task.trash(D): the target, locked, first.
-        await tx.query(`select id from records where business_id = $1 and id = $2 for update`, [
-          business,
-          d,
-        ]);
-        trashingR = as(worker, 'task.trash', r, { operationId }, second);
-        waited = await blockedOnLock(Date.now() + 2_000);
-        // trash(D)'s walk: its id-ordered lock needs the child trash(R) holds.
-        const result = await trashSubtree(tx, { rootId: d, actorId: worker.actorId });
-        batchD = 'batchId' in result ? result.batchId : result;
-      });
-      expect(seen((await trashingR) ?? { threw: 'no trash ran' })).toStrictEqual({ applied: true });
+      const { answerR, batchD, waited } = await closeTheCycle({ r, sibling, d }, operationId);
+      // trash(D) was not the side cancelled.
+      expect(batchD).toStrictEqual(expect.any(String));
+      expect(seen(answerR)).toStrictEqual({ applied: true });
       expect(waited).toBe(true);
       // The two walks did not queue: the server broke a deadlock between them.
       expect(await deadlocksPast(before, Date.now() + 5_000)).toBeGreaterThan(before);
