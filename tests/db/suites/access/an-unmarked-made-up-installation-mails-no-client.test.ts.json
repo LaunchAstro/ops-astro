@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#319 S0-5: on a made-up installation without the owner's test mark, a client's invitation link and a client's password reset are refused where custody asks the first-client gate, leaving no token, attempt, mail or request; a teammate's of each still goes."
+}
