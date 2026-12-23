@@ -31,8 +31,11 @@ const CALL_MESSAGE = '20261013010000_model_call_message.sql';
 const RUN_OUTCOMES = '20261019105500_run_outcomes.sql';
 /** A call's place and the attempt's limit (#1623 R3): columns on model_calls, which the snapshot reads. */
 const TURN_PLACE = '20261019115000_turn_provenance_and_call_limit.sql';
-/** What today's runtime writes its decisions through (#681). */
-const WRITE_PATHS: ReadonlySet<string> = new Set(['20261223062700_gate_decision_path.sql']);
+/** What today's runtime writes its decisions (#681) and delegations (#3697) through. */
+const WRITE_PATHS: ReadonlySet<string> = new Set([
+  '20261223062700_gate_decision_path.sql',
+  '20261223100500_delegation_path.sql',
+]);
 const ALL = readMigrations('migrations');
 let beforeDirectory: string;
 

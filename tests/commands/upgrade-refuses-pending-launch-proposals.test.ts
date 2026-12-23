@@ -28,8 +28,11 @@ const LINK = '20261011155623_proposal_launch_delegation';
 const GUARD = '20261011193804_pending_launch_proposals_refuse_upgrade';
 /** The run outcome (#1623 R1): today's runtime reads a stopped attempt's outcome at pickup. */
 const RUN_OUTCOMES = '20261019105500_run_outcomes.sql';
-/** What today's runtime writes its decisions through (#681). */
-const WRITE_PATHS: ReadonlySet<string> = new Set(['20261223062700_gate_decision_path.sql']);
+/** What today's runtime writes its decisions (#681) and delegations (#3697) through. */
+const WRITE_PATHS: ReadonlySet<string> = new Set([
+  '20261223062700_gate_decision_path.sql',
+  '20261223100500_delegation_path.sql',
+]);
 
 let prefixDirectory: string;
 let w: AiWorld;

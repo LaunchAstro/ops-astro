@@ -150,7 +150,11 @@ async function upgraded(): Promise<void> {
   const migrations = readMigrations('migrations');
   const index = migrations.findIndex((m) => m.version === MIGRATION);
   if (index <= 0) throw new Error('the agent record migration is not after an installed prefix');
-  await applyMigrations(db.admin, migrations.slice(0, index));
+  // With the delegation path (20261223100500, #3697): today's mint writes through it.
+  await applyMigrations(
+    db.admin,
+    migrations.filter((m, at) => at < index || m.version.startsWith('20261223100500')),
+  );
   alpha = await install('alpha');
   bravo = await install('bravo');
   revisionBefore = (await heldBy(alpha.solo.task)).revision;
