@@ -23,7 +23,7 @@ import { DEFAULT_CONNECTIONS, connections, staleLines } from './repo-map/connect
 import { DEFAULT_MAP, addedSince, compile, git, lines, readMap } from './repo-map/map.mjs';
 import { DEFAULT_PRIVATE_LABELS, DEFAULT_STATUS, statusText } from './repo-map/status.mjs';
 
-export { compile, globToRegExp, readMap } from './repo-map/map.mjs';
+export { compile, globMatcher, readMap } from './repo-map/map.mjs';
 
 const VALUED = new Set([
   '--map',

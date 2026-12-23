@@ -1,7 +1,6 @@
 # Agent instructions
 
-Read [MAP.md](MAP.md) first: what each part of this repository is, how the
-parts connect, which parts work, and where new code goes.
+Read [MAP.md](MAP.md) first.
 
 ## Direction
 
@@ -50,7 +49,7 @@ Code Factory builds run the
 
 ## References
 
-For API schema comments, see [the checked comment baseline](docs/local/DATA.md#api-exposed-comments).
+API schema comments: [checked comment baseline](docs/local/DATA.md#api-exposed-comments).
 
 For naming or public copy, read [Product identity](docs/product-identity.md).
 
