@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// An older checkout in the upgrade drill runs on the packages its own lockfile
+// names, never on today's (#3739). A package upgrade had taken away what the
+// older code called, and the drill stopped before it wrote a row.
+//
+// No case here needs a database or the network. The two run-side upgrade
+// suites run a real older version through the whole drill.
+
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { installLocked } from '../../scripts/local/upgrade-drill-packages.ts';
+// @ts-expect-error -- a plain script, with no types of its own
+import { seed } from '../../scripts/local/upgrade-drill-seed.mjs';
+
+let folder: string;
+let storeBefore: string | undefined;
+
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'drill-packages-'));
+  storeBefore = process.env['pnpm_config_store_dir'];
+  // A store of the case's own, with nothing in it.
+  process.env['pnpm_config_store_dir'] = join(folder, 'store');
+});
+
+afterEach(() => {
+  if (storeBefore === undefined) delete process.env['pnpm_config_store_dir'];
+  else process.env['pnpm_config_store_dir'] = storeBefore;
+  rmSync(folder, { recursive: true, force: true });
+});
+
+function pnpm(cwd: string, ...args: string[]): void {
+  const run = spawnSync('pnpm', args, { cwd, encoding: 'utf8' });
+  expect(run.status, run.stdout + run.stderr).toBe(0);
+}
+
+/** The pnpm this repository pins, so no fixture makes Corepack fetch another. */
+const { packageManager } = JSON.parse(readFileSync('package.json', 'utf8')) as {
+  packageManager: string;
+};
+
+const json = (path: string, value: unknown) => writeFileSync(path, JSON.stringify(value));
+
+/** A `parse5` 0.0.1 of our own, packed, whose install script would leave a file. */
+function packOlder(body: string): void {
+  const source = join(folder, 'source');
+  mkdirSync(source, { recursive: true });
+  json(join(source, 'package.json'), {
+    name: 'parse5',
+    version: '0.0.1',
+    packageManager,
+    scripts: { postinstall: "node -e \"fs.writeFileSync('ran', '')\"" },
+  });
+  writeFileSync(join(source, 'index.js'), body);
+  pnpm(source, 'pack', '--pack-destination', join(folder, 'tree'));
+}
+
+const touched = () => {
+  throw new Error('the seed reached the database');
+};
+
+/** An older checkout, locked to that package and naming an older pnpm. */
+function olderTree(): string {
+  const tree = join(folder, 'tree');
+  mkdirSync(tree);
+  packOlder('export const older = true;');
+  const manifest = {
+    name: 'older',
+    private: true,
+    dependencies: { parse5: 'file:./parse5-0.0.1.tgz' },
+  };
+  json(join(tree, 'package.json'), { ...manifest, packageManager });
+  writeFileSync(join(tree, 'pnpm-workspace.yaml'), 'packages: []\n');
+  pnpm(tree, 'install', '--lockfile-only', '--offline');
+  json(join(tree, 'package.json'), { ...manifest, packageManager: 'pnpm@11.0.0' });
+  return tree;
+}
+
+describe('the older checkout’s packages', () => {
+  it('are the ones its own lockfile names, with no install script run', () => {
+    const tree = olderTree();
+    const lockedPackages = () =>
+      readFileSync(join(tree, 'pnpm-lock.yaml'), 'utf8')
+        .split(/^---\n/mu)
+        .at(-1);
+    const locked = lockedPackages();
+    expect(locked).toContain('parse5@file:parse5-0.0.1.tgz');
+    expect(installLocked(tree)).toBeNull();
+    // By the pnpm in hand: the older one it named would have been a download.
+    expect(JSON.parse(readFileSync(join(tree, 'package.json'), 'utf8'))).toMatchObject({
+      packageManager,
+    });
+    const installed = join(tree, 'node_modules/parse5');
+    expect(JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'))).toMatchObject({
+      version: '0.0.1',
+    });
+    expect(existsSync(join(installed, 'ran'))).toBe(false);
+    expect(lockedPackages()).toBe(locked);
+  });
+
+  it('are refused when a package is not the one the lockfile’s hash names', () => {
+    const tree = olderTree();
+    packOlder('export const older = "changed";');
+    expect(installLocked(tree)).toMatch(/INTEGRITY/u);
+  });
+
+  it('stop the seed when one is missing, naming the command that fetches them, before any row', async () => {
+    const head = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+    await expect(seed({ withBusiness: touched }, head)).rejects.toThrow(
+      `(ERR_PNPM_NO_OFFLINE_TARBALL); fetch them first: ` +
+        `node scripts/local/upgrade-drill-fetch.mjs --commit ${head}`,
+    );
+  });
+});
+
+interface Job {
+  readonly steps: readonly { readonly run?: string }[];
+}
+
+describe('CI fetches them before a drill needs them', () => {
+  const { jobs } = parse(readFileSync('.github/workflows/ci.yml', 'utf8')) as {
+    jobs: Record<string, Job>;
+  };
+  const jobRunning = (command: string) =>
+    Object.values(jobs)
+      .map((job) => job.steps.map((step) => step.run ?? ''))
+      .find((runs) => runs.some((run) => run.includes(command))) ?? [];
+
+  it.each([
+    ['local checks', 'container-suites.json'],
+    ['database conformance', 'pnpm run db:conformance'],
+  ])('in %s', (check, suites) => {
+    const runs = jobRunning(suites);
+    const fetched = runs.indexOf(
+      `node scripts/ci-scope.ts '${check}' -- node scripts/local/upgrade-drill-fetch.mjs`,
+    );
+    expect(fetched).toBeGreaterThan(runs.indexOf('pnpm install --frozen-lockfile'));
+    expect(fetched).toBeLessThan(runs.findIndex((run) => run.includes(suites)));
+  });
+
+  it('in the nightly look-ahead', () => {
+    const { jobs: nightly } = parse(readFileSync('.github/workflows/lookahead.yml', 'utf8')) as {
+      jobs: Record<string, Job>;
+    };
+    const runs = Object.values(nightly).flatMap((job) => job.steps.map((step) => step.run ?? ''));
+    const fetched = runs.indexOf('node scripts/local/upgrade-drill-fetch.mjs');
+    expect(fetched).toBeGreaterThan(runs.indexOf('pnpm install --frozen-lockfile'));
+    expect(fetched).toBeLessThan(runs.findIndex((run) => run.includes('pnpm run db:conformance')));
+  });
+
+  it('for the base commit, on a pull request that adds a migration', () => {
+    const run = jobRunning('verify:upgrade-drill').find((one) =>
+      one.includes('verify:upgrade-drill'),
+    );
+    expect(run).toMatch(
+      /upgrade-drill-fetch\.mjs --commit "\$BASE_SHA"\n\s*pnpm run verify:upgrade-drill/u,
+    );
+  });
+});

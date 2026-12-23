@@ -818,7 +818,9 @@
         "tests/**/*production-unit*",
         "scripts/m5/**",
         "scripts/local/upgrade-drill-changes.mjs",
-        "scripts/local/upgrade-drill-seed.mjs"
+        "scripts/local/upgrade-drill-seed.mjs",
+        "scripts/local/upgrade-drill-packages.ts",
+        "scripts/local/upgrade-drill-fetch.mjs"
       ]
     },
     {
