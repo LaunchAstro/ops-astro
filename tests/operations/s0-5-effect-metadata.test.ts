@@ -22,6 +22,7 @@ import {
 } from '../../packages/core-wire/src/index.ts';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
 import { type Prepared } from '../acceptance/role-case-bodies.ts';
+import { enrolCaller } from '../acceptance/cast.ts';
 import { clientAiCaller } from '../acceptance/client-ai-caller.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { grantTo, type Member } from '../commands/fixture.ts';
@@ -53,6 +54,24 @@ async function clientScoped(): Promise<ReadonlySet<string>> {
      select t::text as name from reach`,
   );
   return new Set(rows.map((row) => row.name));
+}
+
+/**
+ * A teammate's message the admin has read and not marked. The recipe marks the admin's own
+ * message, which sending already did, up to a time no message carries, so it moves nothing.
+ */
+async function readNotMarked(): Promise<Prepared> {
+  const { db, alpha, ada } = harness.world;
+  const chat = { membership: true, actions: ['comment'], collections: ['chat'] } as const;
+  const teammate = await enrolCaller(db, alpha, 'alpha', 's05-writes-first', chat);
+  const message = { teammateId: ada.personId, body: 'before chat.mark_read' };
+  const sent = await harness.asPerson('chat.send_direct', message, 'alpha', teammate);
+  if (sent.code !== 'ok') throw new Error(`message before mark refused ${sent.code}`);
+  const { conversationId } = sent.body['detail'] as { conversationId: string };
+  const read = await harness.asPerson('chat.messages', { conversationId });
+  const upTo = (read.body['messages'] as { at: string }[] | undefined)?.at(-1)?.at;
+  if (upTo === undefined) throw new Error(`read before mark answered ${read.code}, no message`);
+  return { body: { conversationId, upTo } };
 }
 
 /** The positive recipe, or one made here where it changes nothing or there is none. */
@@ -101,6 +120,7 @@ async function bodyFor(declaration: CommandDeclaration): Promise<Prepared> {
     if (left.code !== 'ok') throw new Error(`leave before join refused ${left.code}`);
     return channel;
   }
+  if (declaration.name === 'chat.mark_read') return await readNotMarked();
   return await referenceAwareBody(harness, declaration);
 }
 
