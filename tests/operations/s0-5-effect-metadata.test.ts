@@ -190,6 +190,8 @@ describe.skipIf(serverUrl === undefined)('S0-5 gate coverage: the effect metadat
       // eslint-disable-next-line no-await-in-loop
       found.push(...declaredFaults(declaration, tables, scoped), ...(await runFaults(declaration)));
     }
-    expect(found).toStrictEqual([]);
+    // The faults as the message: the JSON report keeps only `expected [ Array(1) ] to
+    // strictly equal []`, never the item, so a red named no command (22 Dec 2026).
+    expect(found, found.join('\n')).toStrictEqual([]);
   }, 300_000);
 });
