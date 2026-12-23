@@ -157,10 +157,11 @@ describe.skipIf(serverUrl === undefined)('a delegation is written only through i
     const clientId = randomUUID();
     await addClient(s.db.app, s.business, clientId, s.decider);
     const forClient = await createTask(s, 'for the client');
-    await s.db.admin.execute('update public.records set uuid_7 = $2 where id = $1', [
-      forClient,
-      clientId,
-    ]);
+    await s.db.admin.execute(
+      `update public.records set data = data || jsonb_build_object('client', $2::text)
+        where id = $1`,
+      [forClient, clientId],
+    );
     const staff = await enrol(s.db.app, s.business, 'staff');
     await s.db.app.withBusiness(s.business, async (tx) => {
       await grantTo(tx, staff, 'read', { kind: 'party', id: clientId });
@@ -180,7 +181,8 @@ describe.skipIf(serverUrl === undefined)('a delegation is written only through i
   it("refuses a minter who is not that person's own acting identity", async () => {
     const stranger = await enrol(s.db.app, s.business, 'stranger');
     expect(await mint(s, by(s.decider, { minter: stranger.actorId }))).toBe('not_covered');
-    expect(await mint(s, by(s.decider, { minter: agent }))).toBe('not_covered');
+    // An agent mints nothing: the table's own guard (0008) refuses it first.
+    expect(await mint(s, by(s.decider, { minter: agent }))).toMatch(/^23514 .*not a person actor/u);
     expect(await mint(s, by(stranger))).toBe('not_covered');
     expect(await mint(s, by(other.decider))).toMatch(/^23503 /u);
     expect(await mint(s, by(s.decider), other.business)).toMatch(/^23514 |^23503 /u);

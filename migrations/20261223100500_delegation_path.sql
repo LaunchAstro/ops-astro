@@ -26,7 +26,8 @@
 -- The renewal locks the lease, then the delegation, in the order every caller
 -- does, and copies the lease's expiry only while that lease is the
 -- delegation's own, live by the clock after both waits and inside a lease's
--- lifetime. Otherwise it changes nothing and answers false.
+-- lifetime. Otherwise it changes nothing and answers false. A call naming nothing
+-- answers null, of either.
 --
 -- Going back is a forward migration granting insert and update again and
 -- dropping the trigger.
@@ -84,6 +85,11 @@ declare
   launched boolean;
   covered boolean;
 begin
+  if minted is null or agent is null or person is null or minter is null or for_purpose is null
+     or on_collections is null or may_do is null or on_record is null or digest is null
+     or key_id is null or ends_at is null then
+    return null;
+  end if;
   if business is null then
     raise exception 'delegations: a delegation is minted in the caller''s own business'
       using errcode = 'insufficient_privilege';
@@ -194,6 +200,9 @@ as $$
 declare
   business constant uuid := public.app_business_id();
 begin
+  if renewed is null or by_lease is null then
+    return null;
+  end if;
   if business is null then
     raise exception 'delegations: a delegation is renewed in the caller''s own business'
       using errcode = 'insufficient_privilege';
