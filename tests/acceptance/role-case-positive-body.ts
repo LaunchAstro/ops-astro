@@ -226,6 +226,13 @@ export function createPositiveBody(
       case 'task.cancel':
       case 'task.restart':
         return await lineageBody(declaration.name, context);
+      case 'time.team':
+        // Owners and admins alone (#3660, Q77); every matrix member is a member.
+        return {
+          exception:
+            'executed alternative: an admin is served it in audit-per-operation and ' +
+            'the-timing-list-answers-only-owners-and-admins-of-its-business',
+        };
       case 'grant.revoke':
         // Its positive control is case (f): the admin revokes a member's read
         // through this route, and the member's next read is refused. A body

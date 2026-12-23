@@ -21,6 +21,7 @@ import { hubOf } from '../../data/live.ts';
 import { tabRollupFloor } from '../../data/rollup-floor.ts';
 import { pathTo } from '../../routes.ts';
 import { RecordState } from '../../views/record-state.tsx';
+import { TeamTiming } from './team-timing.tsx';
 import {
   daysOf,
   finishedMinutes,
@@ -68,6 +69,7 @@ export function MyTime(props: MyTimeProps): ReactElement {
           <span data-act="next-week">Next week</span>
         </Button>
       </div>
+      <TeamTiming client={props.client} grantKey={props.grantKey} />
       <Week key={`${props.grantKey}:${start.toISOString()}`} {...props} start={start} />
     </div>
   );

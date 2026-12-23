@@ -71,5 +71,6 @@ export const DECLARED_READS: string[] = [
   'team.list',
   'time.mine',
   'time.running',
+  'time.team',
   'trace.read',
 ];

@@ -1068,6 +1068,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'time.set_note',
   'time.start',
   'time.stop',
+  'time.team',
   'trace.read',
 ];
 
