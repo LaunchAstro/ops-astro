@@ -4,7 +4,9 @@
 // #3697), and the insert the application role may no longer make. Not a suite.
 
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { Schedules } from '../runtime/schedules-harness.ts';
+import { racer, type Schedules } from '../runtime/schedules-harness.ts';
+import { asOwner } from '../support/as-owner.ts';
+import { hold, waitingOn } from '../support/lock-waits.ts';
 import { asApp } from './lease-guard-support.ts';
 
 export const MINT = `select public.mint_delegation($1, $2, $3, $4, $5, $6::text[], $7::text[], $8,
@@ -70,6 +72,44 @@ export async function mintKept(s: Schedules, asked: Asked): Promise<string> {
   });
   if (outcome !== 'minted') throw new Error(`the mint answered ${String(outcome)}`);
   return String(values[0]);
+}
+
+/**
+ * One mint as the application role, kept, that waits inside its insert: the insert's foreign key
+ * locks the person's row, which is held until `during`, if any, has committed.
+ */
+export async function mintThroughAWait(
+  s: Schedules,
+  asked: Asked,
+  during?: () => Promise<void>,
+): Promise<string | undefined> {
+  const held = await hold(s.db.appUrl, s.business, async (tx) => {
+    await asOwner(tx, 'select id from public.people where id = $1 for update', [asked.person]);
+  });
+  const database = racer(s);
+  try {
+    const minting = database.withBusiness(
+      s.business,
+      async (tx) => await tx.query<{ readonly outcome: string }>(MINT, parameters(asked)),
+    );
+    await waitingOn(s.db.admin, 'transactionid', 'mint_delegation');
+    await during?.();
+    await held.letGo();
+    return (await minting)[0]?.outcome;
+  } finally {
+    await held.letGo();
+    await database.close();
+  }
+}
+
+/** The delegations stored under a purpose, as the owner reads them. */
+export async function rowsFor(s: Schedules, purpose: string): Promise<readonly unknown[]> {
+  return await s.db.admin.execute(
+    `select id, delegate_person_id as person, actions,
+            (revoked_at is null and settled_at is null and expires_at > now()) as live
+       from public.delegations where purpose = $1`,
+    [purpose],
+  );
 }
 
 export async function expiryOf(s: Schedules, delegationId: string): Promise<string> {

@@ -12,13 +12,10 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { asOwner } from '../support/as-owner.ts';
-import { hold, waitingOn } from '../support/lock-waits.ts';
 import { addClient, agentOwnedBy, enrol, grantTo, type Member } from '../commands/fixture.ts';
 import {
   createTask,
   openSchedules,
-  racer,
   seedSchedules,
   type Schedules,
 } from '../runtime/schedules-harness.ts';
@@ -30,7 +27,9 @@ import {
   launchOf,
   mint,
   mintKept,
+  mintThroughAWait,
   parameters,
+  rowsFor,
   soon,
   type Asked,
 } from './delegation-path-support.ts';
@@ -69,6 +68,16 @@ describe.skipIf(serverUrl === undefined)('a delegation is written only through i
     task,
     ...more,
   });
+
+  /** A person who holds `task:read` over the business, and that grant. */
+  const reader = async (name: string): Promise<{ giver: Member; grant: string }> => {
+    const giver = await enrol(s.db.app, s.business, name);
+    const grant = await s.db.app.withBusiness(
+      s.business,
+      async (tx) => await grantTo(tx, giver, 'read'),
+    );
+    return { giver, grant };
+  };
 
   it('the application role cannot insert a delegation itself', async () => {
     expect(await asApp(s, s.business, DIRECT, parameters(by(s.decider)))).toMatchObject(DENIED);
@@ -190,11 +199,7 @@ describe.skipIf(serverUrl === undefined)('a delegation is written only through i
   });
 
   it('refuses an expiry already past, and a grant that ended', async () => {
-    const brief = await enrol(s.db.app, s.business, 'brief');
-    const grant = await s.db.app.withBusiness(
-      s.business,
-      async (tx) => await grantTo(tx, brief, 'read'),
-    );
+    const { giver: brief, grant } = await reader('brief');
     const reading = by(brief, { actions: ['read'] });
     expect(await mint(s, reading)).toBe('minted');
     expect(await mint(s, { ...reading, ends: soon(-5) })).toMatch(/^23514 |^not_covered$/u);
@@ -228,35 +233,24 @@ describe.skipIf(serverUrl === undefined)('a delegation is written only through i
   });
 
   it('refuses a person whose grant was revoked while the mint waited, and keeps no row', async () => {
-    const giver = await enrol(s.db.app, s.business, 'revoked-in-flight');
-    const grant = await s.db.app.withBusiness(
-      s.business,
-      async (tx) => await grantTo(tx, giver, 'read'),
-    );
+    const { giver, grant } = await reader('revoked-in-flight');
     const asked = by(giver, { actions: ['read'], purpose: 'waited' });
-    // The insert's foreign key locks the person's row, so this parks the mint.
-    const held = await hold(s.db.appUrl, s.business, async (tx) => {
-      await asOwner(tx, 'select id from public.people where id = $1 for update', [giver.personId]);
-    });
-    const database = racer(s);
-    try {
-      const minting = database.withBusiness(
-        s.business,
-        async (tx) => await tx.query<{ readonly outcome: string }>(MINT, parameters(asked)),
-      );
-      await waitingOn(s.db.admin, 'transactionid', 'mint_delegation');
+    const outcome = await mintThroughAWait(s, asked, async () => {
       await s.db.admin.execute('update public.grants set revoked_at = now() where id = $1', [
         grant,
       ]);
-      await held.letGo();
-      expect((await minting)[0]?.outcome).toBe('not_covered');
-    } finally {
-      await held.letGo();
-      await database.close();
-    }
-    expect(
-      await s.db.admin.execute(`select 1 from public.delegations where purpose = 'waited'`),
-    ).toHaveLength(0);
+    });
+    expect(outcome).toBe('not_covered');
+    expect(await rowsFor(s, 'waited')).toEqual([]);
+  });
+
+  it('writes the delegation of a person whose grant is still held after the same wait', async () => {
+    const { giver } = await reader('held-in-flight');
+    const asked = by(giver, { id: randomUUID(), actions: ['read'], purpose: 'waited_and_held' });
+    expect(await mintThroughAWait(s, asked)).toBe('minted');
+    expect(await rowsFor(s, 'waited_and_held')).toEqual([
+      { id: asked.id, person: giver.personId, actions: ['read'], live: true },
+    ]);
   });
 
   it('both run as their own role, pinned, under row security, for the application group alone', async () => {
