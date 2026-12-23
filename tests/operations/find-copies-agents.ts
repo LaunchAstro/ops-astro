@@ -49,7 +49,8 @@ export async function plantDelegation(
   actor: string,
 ): Promise<string> {
   const id = randomUUID();
-  await tx.query(
+  await asOwner(
+    tx,
     `insert into public.delegations
        (business_id, id, agent_actor_id, delegate_person_id, minted_by_actor_id, purpose,
         collections, actions, credential_hash, expires_at, purpose_scope_kind, purpose_scope_id)

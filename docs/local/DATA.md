@@ -521,6 +521,23 @@ production's bootstrap, the local and staging seed, the upgrade drill).
 `tests/db/grant-path.test.ts` proves it; a test that needs a grant nobody gave
 plants it through `tests/support/as-owner.ts`.
 
+`mint_delegation` and `renew_delegation` (migration 20261223100500, #3697) are the
+only ways the application writes a delegation and moves its expiry, on the same
+pattern. The application group holds `select` on `delegations` and updates only
+`revoked_at`, `revocation_cause` and `settled_at`; the trigger
+`delegations_end_once` lets it write each end once. `mintDelegation` calls the mint
+after its own checks. The mint inserts, then judges in one later statement: the
+minter is the delegating person's own acting identity; no action is one an agent
+never holds; the expiry is ahead and a child's parent still live, by the clock; and
+the person holds every pair the purpose reaches, over the business, as `EFFECTIVE`
+judges. A launch may rest instead on a grant for its own task, or on one its
+launcher's active acting identity holds. It answers `minted`, `already_live` or
+`not_covered`, and the last leaves no row. The heartbeat calls the renewal after it
+renews the lease. The renewal locks the lease, then the delegation, and copies the
+expiry only from that delegation's own live lease, inside a lease's lifetime. Both
+run only at read committed and belong to `ops_astro_delegation_path` (no login, no
+bypass, no member). `tests/db/delegation-path.test.ts` proves it.
+
 The map read models' four writers (`map_summary_refresh` and its three
 triggers, WF-1) follow the same pattern (migration 20261006181500): they belong
 to `ops_astro_map_path` (no login, no bypass, not the owner), which reads what

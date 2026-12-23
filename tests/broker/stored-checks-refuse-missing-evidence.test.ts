@@ -14,6 +14,7 @@ import { expect, it as vitestIt } from 'vitest';
 import { liveWork } from '../runtime/schedules-harness.ts';
 import { noDatabase, s, useBrokerWorld } from './broker-world.ts';
 import { people, stopped, usePeople } from './budget-answers-world.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const it = noDatabase ? vitestIt.skip : vitestIt;
 
@@ -23,6 +24,10 @@ usePeople();
 /** One statement as the application role in the world's business. */
 const asApp = async (sql: string, params: readonly unknown[]): Promise<unknown> =>
   await s.db.app.withBusiness(s.business, async (tx) => await tx.query(sql, params));
+
+/** The application role inserts no delegation (#3697), so the stored check is asked of the owner. */
+const asOwnerIn = async (sql: string, params: readonly unknown[]): Promise<unknown> =>
+  await s.db.app.withBusiness(s.business, async (tx) => await asOwner(tx, sql, params));
 
 /** A picked-up attempt, still unmarked, and its step. */
 async function pickedUp(): Promise<{ readonly attemptId: string; readonly stepId: string }> {
@@ -37,7 +42,7 @@ async function pickedUp(): Promise<{ readonly attemptId: string; readonly stepId
 
 it('a keyed delegation credential with no key id is refused', async () => {
   const work = await liveWork(s, `null guard key ${randomUUID()}`, 2_000);
-  const copy = asApp(
+  const copy = asOwnerIn(
     `insert into public.delegations
      select * from jsonb_populate_record(null::public.delegations,
        (select to_jsonb(d) || jsonb_build_object(

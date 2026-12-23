@@ -5,9 +5,9 @@
 //
 // The code refuses a delegated decision before it reaches a table
 // (`authority/delegations.ts`, `DELEGATION_EXCLUDES_DECISION`). These cases
-// hold the two barriers behind it, written directly, as the application role
-// for a delegation and as the owner for a decision (the application role holds
-// no insert there, #681), so no code path stands in front of them: `delegations_never_decide`
+// hold the two barriers behind it, written directly as the owner (the application
+// role inserts neither, #681 and #3697), so no code path stands in front of them:
+// `delegations_never_decide`
 // (0008_agent_authority.sql:186) on insert and on update, and
 // `gate_decisions.decided_by_person_id not null` (0012_runtime_decisions.sql:36).
 // A valid delegation written the same way is the control, so the refusals are
@@ -34,6 +34,7 @@ import {
   insertPerson,
 } from '../identity/fixture.ts';
 import { sqlRefusal } from '../runtime/gate-negatives-cases.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 const HEX64 = 'a'.repeat(64);
@@ -77,14 +78,15 @@ describe.skipIf(serverUrl === undefined)('a decision is never delegated, in the 
     await db?.drop();
   });
 
-  /** One delegation row, written as the application role with nothing in front of it. */
+  /** One delegation row, written as the owner (the application role may not, #3697), with nothing in front of it. */
   const insertDelegation = async (
     tx: TenantQuery,
     purpose: string,
     actions: readonly string[],
   ): Promise<string> => {
     const id = randomUUID();
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.delegations
          (business_id, id, agent_actor_id, delegate_person_id, minted_by_actor_id, purpose,
           collections, actions, credential_hash, expires_at, purpose_scope_kind, purpose_scope_id)
@@ -122,7 +124,27 @@ describe.skipIf(serverUrl === undefined)('a decision is never delegated, in the 
     expect(await delegationsFor('control_read_write')).toBe(1);
   });
 
-  it('refuses decide written as the application role, by insert and by update', async () => {
+  it('the application role writes no delegation and changes no action, decide or not', async () => {
+    const denied = { code: '42501', constraint: null, column: null };
+    const id = await db.app.withBusiness(
+      business,
+      async (tx) => await insertDelegation(tx, 'application_denied', ['read']),
+    );
+    for (const statement of [
+      `insert into public.delegations select * from public.delegations where id = $1`,
+      `update public.delegations set actions = array_append(actions, 'write') where id = $1`,
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop
+      const refused = await sqlRefusal(
+        db.app.withBusiness(business, async (tx) => {
+          await tx.query(statement, [id]);
+        }),
+      );
+      expect(refused).toStrictEqual(denied);
+    }
+  });
+
+  it('refuses decide written by anyone, by insert and by update', async () => {
     // Two checks refuse `decide` here: `delegations_never_decide` and
     // `delegations_actions_known`, whose list leaves `decide` out. Postgres
     // evaluates check constraints in name order, so the one it reports is
@@ -146,7 +168,8 @@ describe.skipIf(serverUrl === undefined)('a decision is never delegated, in the 
     );
     const updated = await sqlRefusal(
       db.app.withBusiness(business, async (tx) => {
-        await tx.query(
+        await asOwner(
+          tx,
           `update public.delegations set actions = array_append(actions, 'decide')
             where business_id = $1 and id = $2`,
           [tx.businessId, id],
@@ -166,14 +189,13 @@ describe.skipIf(serverUrl === undefined)('a decision is never delegated, in the 
   });
 
   it('refuses decide on delegations_never_decide alone, by insert and by update', async () => {
-    // The owner lifts `delegations_actions_known` inside one transaction, the
-    // statements run as the application role, and the transaction ends in the
-    // refusal, so the lifted check comes back with it.
+    // The owner lifts `delegations_actions_known` inside one transaction and
+    // writes, and the transaction ends in the refusal, so the lifted check
+    // comes back with it.
     const alone = async (statement: string, parameters: readonly unknown[]) =>
       await sqlRefusal(
         db.admin.transaction(async (execute) => {
           await execute(`alter table public.delegations drop constraint delegations_actions_known`);
-          await execute(`set local role ops_astro_app`);
           await execute(`select set_config('app.business_id', $1, true)`, [business]);
           await execute(statement, parameters);
         }),

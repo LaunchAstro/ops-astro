@@ -108,7 +108,7 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   // C39-T (20261005154858, 20261013053949): attempt, token and owed login, written once.
   ['si', 'enrolment_tokens invitation_delivery_attempts login_provisions'],
   ['siu', 'invitations'],
-  ['siu', 'actor_logins attempts budget_caps business_settings delegations gates'],
+  ['siu', 'actor_logins attempts budget_caps business_settings gates'],
   ['siu', 'planned_steps proposal_lineages proposal_versions task_launches'],
   // AW-02 and SL11-30: a historical run and a lease's holder are never rewritten; the
   // application moves their states by COLUMN_UPDATES, and takes a lease by take_lease.

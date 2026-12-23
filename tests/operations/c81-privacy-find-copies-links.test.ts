@@ -183,7 +183,8 @@ test('find-copies lists the agent acting for a person through a delegation, and 
       `insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'agent', null)`,
       [world.alpha, ids.agentG],
     );
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.delegations
          (business_id, id, agent_actor_id, delegate_person_id, minted_by_actor_id, purpose,
           collections, actions, credential_hash, expires_at, purpose_scope_kind, purpose_scope_id)
