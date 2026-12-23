@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createHash } from 'node:crypto';
 import type { AdminConnection, Database } from '../../packages/core-records/src/index.ts';
+import { providerTime } from '../../packages/core-connectors/src/index.ts';
 import { createAuthAdminClient, type AuthAdminClient } from './auth-admin-client.ts';
 import { parseRecoveryScope } from './recovery-entry.ts';
 import { createBusinessResolver, type ApiConfig } from './server.ts';
@@ -67,8 +68,10 @@ export function hostedAuth(
           throw new Error('A password-set business is unavailable.');
         return rows.filter((row): row is string => row !== undefined);
       },
-      dispatchPassword: async (request) => {
+      dispatchPassword: async (request, heard) => {
         const answer = await client({ job: 'password', ...request });
+        const at = answer.ok ? providerTime(answer.at) : undefined;
+        if (at !== undefined) heard.providerAt = at;
         return answer.ok && answer.value === 'done'
           ? 'set'
           : !answer.ok && answer.code === 'REFUSED'

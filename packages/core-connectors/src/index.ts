@@ -28,6 +28,8 @@ export {
   AUTH_UPDATE_USER_PASSWORD,
   authPasswordAdapter,
   PASSWORD_REFUSED_STATUS,
+  providerTime,
+  readProviderTime,
 } from './auth-password.ts';
 export {
   effectiveClass,

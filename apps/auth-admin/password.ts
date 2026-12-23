@@ -1,14 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { withinDeadline } from './deadline.ts';
 import { readBounded } from '../api/auth/factors.ts';
-import type { LoginPasswordSet } from '../../packages/core-custody/src/broker-login-password.ts';
+import {
+  setHeard,
+  type LoginPasswordSet,
+  type PasswordHeard,
+} from '../../packages/core-custody/src/broker-login-password.ts';
+
+/** One user's new password set at the provider; a set answer's provider time goes into `heard`. */
+export type SetProviderPassword = (
+  subject: string,
+  password: string,
+  deadlineAt: number,
+  heard?: PasswordHeard,
+) => Promise<LoginPasswordSet>;
 
 /** One fixed provider, one user's password alone. The privileged key stays in the Edge Function. */
 export function providerPassword(
   issuer: string,
   key: string,
   send: typeof fetch = globalThis.fetch,
-): (subject: string, password: string, deadlineAt: number) => Promise<LoginPasswordSet> {
+): SetProviderPassword {
   const base = new URL(issuer);
   if (base.protocol !== 'https:' && !(base.protocol === 'http:' && base.hostname === '127.0.0.1')) {
     throw new Error('GOTRUE_URL must use TLS or loopback.');
@@ -16,7 +28,7 @@ export function providerPassword(
   if (base.username !== '' || base.password !== '' || base.search !== '' || base.hash !== '') {
     throw new Error('GOTRUE_URL must name only the provider.');
   }
-  return async (subject, password, deadlineAt) => {
+  return async (subject, password, deadlineAt, heard) => {
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(subject)) return 'fault';
     const url = new URL(`${base.pathname.replace(/\/+$/u, '')}/admin/users/${subject}`, base);
     if (!Number.isFinite(deadlineAt)) return 'fault';
@@ -47,7 +59,7 @@ export function providerPassword(
       });
       if (echoed || remaining.includes(password)) return 'fault';
       if (typeof body !== 'object' || body === null || Array.isArray(body)) return 'fault';
-      return (body as Record<string, unknown>)['id'] === subject ? 'set' : 'fault';
+      return (body as Record<string, unknown>)['id'] === subject ? setHeard(body, heard) : 'fault';
     });
   };
 }

@@ -15,6 +15,7 @@
 import {
   AUTH_UPDATE_USER_PASSWORD,
   PASSWORD_REFUSED_STATUS,
+  readProviderTime,
   type AdapterRequest,
 } from '../../core-connectors/src/index.ts';
 import type { Broker } from './broker-types.ts';
@@ -22,9 +23,22 @@ import type { Admit } from './custody.ts';
 
 export type LoginPasswordSet = 'set' | 'refused' | 'fault';
 
+/** What a set password's answer told beyond its outcome: when the provider set it (#1042). */
+export interface PasswordHeard {
+  providerAt?: Date;
+}
+
+/** A set answer: its provider time, when it carries one, left in `heard`. */
+export function setHeard(body: unknown, heard: PasswordHeard | undefined): 'set' {
+  const providerAt = readProviderTime(body);
+  if (heard !== undefined && providerAt !== undefined) heard.providerAt = providerAt;
+  return 'set';
+}
+
 /**
  * Set the password of the login whose provider id is `id`: set, refused, or a fault. With
  * `admit`, custody sends only once it admits; not admitted is a fault with nothing sent.
+ * A set answer's provider time, when it carries one, goes into `heard`.
  */
 export async function setLoginPassword(
   broker: Broker,
@@ -32,6 +46,7 @@ export async function setLoginPassword(
   password: string,
   admit?: Admit,
   deadlineAt?: number,
+  heard?: PasswordHeard,
 ): Promise<LoginPasswordSet> {
   const operation = broker.operations.get(AUTH_UPDATE_USER_PASSWORD.key);
   const route = broker.routes.find((entry) => entry.provider === operation?.provider);
@@ -72,7 +87,7 @@ export async function setLoginPassword(
     return 'fault';
   }
   if (echoes(outbound.body, id, password)) return 'fault';
-  return operation.answer(body)?.text === id ? 'set' : 'fault';
+  return operation.answer(body)?.text === id ? setHeard(body, heard) : 'fault';
 }
 
 /** A JSON text's string literals, one by one. */

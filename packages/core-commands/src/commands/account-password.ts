@@ -46,7 +46,7 @@ import {
   type VerifiedSubject,
 } from '../../../core-records/src/index.ts';
 import { type LoginPasswordSet } from '../../../core-custody/src/index.ts';
-import { audited, endIn, openPasswordWindow, UNSET } from './account-password-steps.ts';
+import { audited, endIn, endInOwn, openPasswordWindow, UNSET } from './account-password-steps.ts';
 
 import {
   dispatchPassword,
@@ -207,7 +207,7 @@ async function setAndEnd(
   reset: PasswordReset,
 ): Promise<LoginPasswordSet | 'ended'> {
   let set: LoginPasswordSet = 'fault';
-  const seen: { ended?: boolean; invalid?: boolean } = {};
+  const seen: { ended?: boolean; invalid?: boolean; providerAt?: Date } = {};
   let ended = false;
   const unset = () => (set === 'set' ? undefined : found.subject);
   try {
@@ -235,15 +235,16 @@ async function setAndEnd(
       // before it (C52-A). After the wait, so no key is held through it; before
       // the endings below, which take session keys.
       await holdSubjectEnding(tx, found.subject);
-      await endIn(tx, own.session, unset());
+      const providerAt = set === 'set' ? seen.providerAt : undefined;
+      await endInOwn(tx, own.session, found.subject, providerAt);
       if (ended && set === 'set') {
         await audited(tx, own.session);
         await stampFirstPassword(tx, found.tokenId);
       }
-      await settleResetWindow(tx, window);
+      await settleResetWindow(tx, window, providerAt);
     };
     await (set === 'set'
-      ? waitForNextSecond(database, found.business, settle)
+      ? waitForNextSecond(database, found.business, settle, seen.providerAt)
       : database.withBusiness(found.business, settle));
   }
   return seen.ended === true || seen.invalid === true ? 'ended' : set;
