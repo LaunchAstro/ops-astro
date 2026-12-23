@@ -32,6 +32,8 @@ export interface DiscoveryRule {
   /** A person without one, such as a client's login. */
   readonly outsider: readonly Way[];
   readonly agent: readonly Way[];
+  /** The only member roles it is served to; every member's when absent. */
+  readonly roles?: readonly string[];
 }
 
 const ANYWHERE: readonly HeldAt[] = ['business', 'party', 'record'];
@@ -122,6 +124,8 @@ const EXCEPTIONS: Readonly<Partial<Record<CommandName, Exception>>> = {
   'task.receipt': TEAM_ONLY,
   'task.todos': TEAM_ONLY,
   'team.list': TEAM_ONLY,
+  // Who is timing what, for an owner or admin over the tasks they may read.
+  'time.team': { ...team([READS_TASK]), roles: ['owner', 'admin'] },
   'trace.read': team([on('operations:read', ON_TASK), READS_TASK]),
 
   // A second key, asked by the handler after the door.

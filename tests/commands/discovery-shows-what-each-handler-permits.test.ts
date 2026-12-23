@@ -21,6 +21,11 @@ const at = (kind: HeldGrant['scope']['kind'], ...keys: string[]): HeldGrant[] =>
 const shown = (grants: readonly HeldGrant[], member = true): readonly CommandName[] =>
   reachableBy(ROWS, { kind: 'person', member, grants }).map((one) => one.command);
 
+const shownTo = (role: string | null, grants: readonly HeldGrant[]): readonly CommandName[] =>
+  reachableBy(ROWS, { kind: 'person', member: role !== null, role, grants }).map(
+    (one) => one.command,
+  );
+
 const shownToAgent = (grants: readonly HeldGrant[]): readonly CommandName[] =>
   reachableBy(ROWS, { kind: 'agent', grants }).map((one) => one.command);
 
@@ -173,5 +178,26 @@ describe('a call the handler refuses for its second key or its standing is not l
     ]) {
       expect(names, command).not.toContain(command);
     }
+  });
+});
+
+describe('who is timing what is listed to an owner or admin who may read a task', () => {
+  it.each(['owner', 'admin'])('an %s holding task:read at any scope is shown it', (role) => {
+    for (const kind of ['business', 'party', 'record'] as const) {
+      expect(shownTo(role, at(kind, 'task:read')), kind).toContain('time.team');
+    }
+  });
+
+  it.each(['owner', 'admin'])('an %s who may read no task is not', (role) => {
+    expect(shownTo(role, [])).not.toContain('time.team');
+    expect(shownTo(role, at('business', 'time:read', 'time:write'))).not.toContain('time.team');
+  });
+
+  it('any other member, a person outside the business and an unstated role are not', () => {
+    const grants = at('business', 'task:read', 'time:read');
+    for (const role of ['member', 'a role added later', null]) {
+      expect(shownTo(role, grants), String(role)).not.toContain('time.team');
+    }
+    expect(shown(grants)).not.toContain('time.team');
   });
 });

@@ -191,15 +191,22 @@ export interface HeldGrant {
 // Which commands `principal` may call, and where (issue 55), by each row's own `discovery` rule:
 // what its door and its handler ask, which a grant at one client or task may answer. An agent
 // reaches queue and pickup holding nothing (8.2) and never the person-only app. A person's writes
-// pass the envelope's own standing check (`member`, from the session).
+// pass the envelope's own standing check (`member`, from the session). A call served to some member
+// roles alone is listed only when `role`, also the session's, is one of them.
 export function reachableBy(
   rows: readonly CatalogueRow[],
   principal:
-    | { readonly kind: 'person'; readonly grants: readonly HeldGrant[]; readonly member: boolean }
+    | {
+        readonly kind: 'person';
+        readonly grants: readonly HeldGrant[];
+        readonly member: boolean;
+        readonly role?: string | null;
+      }
     | { readonly kind: 'agent'; readonly grants: readonly HeldGrant[] },
 ): { readonly command: CommandName; readonly surfaces: readonly string[] }[] {
   const agent = principal.kind === 'agent';
   const caller = agent ? 'agent' : principal.member ? 'member' : 'outsider';
+  const role = principal.kind === 'person' ? (principal.role ?? '') : '';
   const admits = (way: Way) =>
     way.every(({ key, at }) =>
       principal.grants.some(
@@ -214,6 +221,7 @@ export function reachableBy(
         row.kind === 'read' ||
         admitsSelfWrite(principal.member, row.command),
     )
+    .filter((row) => caller !== 'member' || (row.discovery.roles?.includes(role) ?? true))
     .filter(
       (row) =>
         (agent && row.agent === 'before-pickup') ||

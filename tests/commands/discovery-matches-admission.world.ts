@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // What `discovery-matches-admission.test.ts` asks the real doors with: one business, one client
-// with one task, a member and a person outside the business who hold nothing, and the body each
-// call needs to reach its grant check. Every ask issues its grants, asks, and rolls back.
+// with one task, and an owner, an admin, a member and a person outside the business who hold
+// nothing. Every ask issues its grants, asks, and rolls back.
 
 import { randomUUID } from 'node:crypto';
 import { createFreshDatabase, type FreshDatabase } from '../support/fresh-database.ts';
@@ -14,14 +14,10 @@ import type { BusinessId, TenantQuery } from '../../packages/core-records/src/te
 import type { Session } from '../../packages/core-records/src/identity/login-resolution.ts';
 import type { Action } from '../../packages/core-records/src/authority/grants.ts';
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
-import type {
-  CommandDeclaration,
-  CommandName,
-  HeldGrant,
-} from '../../packages/core-wire/src/index.ts';
+import type { CommandName, HeldGrant } from '../../packages/core-wire/src/index.ts';
 
 export type Body = Readonly<Record<string, unknown>>;
-export type Standing = 'member' | 'outsider';
+export type Standing = 'owner' | 'admin' | 'member' | 'outsider';
 
 export interface World {
   readonly db: FreshDatabase;
@@ -40,9 +36,6 @@ const keyOf = (key: string): { collection: string; action: Action } => {
   const [collection = '', action = ''] = key.split(':');
   return { collection, action: action as Action };
 };
-
-/** The made-up id of a row this world does not hold: the call is judged before it is looked up. */
-export const NO_ROW = '00000000-0000-4000-8000-00000000000a';
 
 async function outsideThe(business: BusinessId, db: FreshDatabase): Promise<Member> {
   return await db.app.withBusiness(business, async (tx) => {
@@ -148,22 +141,34 @@ export async function createWorld(): Promise<World> {
   await installSpine(db.app, business);
   const { admin, run } = await adminOf(db, business);
   const work = await workOf(run);
-  const member = await enrol(db.app, business, 'member');
-  const outsider = await outsideThe(business, db);
+  const people: Readonly<Record<Standing, Member>> = {
+    owner: await enrol(db.app, business, 'owner'),
+    admin: await enrol(db.app, business, 'admin'),
+    member: await enrol(db.app, business, 'member'),
+    outsider: await outsideThe(business, db),
+  };
+  const referenceOf = async (standing: Standing) =>
+    await seedForeignReference(db.admin, business, work.client, people[standing]);
   return {
     db,
     business,
     ...work,
     sessions: {
-      member: sessionOf(business, member, 'member'),
-      outsider: sessionOf(business, outsider, null),
+      owner: sessionOf(business, people.owner, 'owner'),
+      admin: sessionOf(business, people.admin, 'admin'),
+      member: sessionOf(business, people.member, 'member'),
+      outsider: sessionOf(business, people.outsider, null),
     },
     references: {
-      member: await seedForeignReference(db.admin, business, work.client, member),
-      outsider: await seedForeignReference(db.admin, business, work.client, outsider),
+      owner: await referenceOf('owner'),
+      admin: await referenceOf('admin'),
+      member: await referenceOf('member'),
+      outsider: await referenceOf('outsider'),
     },
     conversations: [
-      await conversationOn(db, business, work.task, member),
+      await conversationOn(db, business, work.task, people.owner),
+      await conversationOn(db, business, work.task, people.admin),
+      await conversationOn(db, business, work.task, people.member),
       await conversationOn(db, business, work.task, admin),
     ],
   };
@@ -200,85 +205,6 @@ export async function holding<T>(
 export function taskFor(world: World, name: CommandName): string {
   if (name === 'task.cancel') return world.live.task;
   return name === 'task.restart' ? world.ended.task : world.task;
-}
-
-const HANDLER_BODIES: Readonly<Partial<Record<CommandName, Body>>> = {
-  'client.set_ai_permission': { enabled: false },
-  // One word for itself is refused once the task is read, so this world needs no site.
-  'live_correction.request': { page: 'about', word: 'friendly', replacement: 'friendly' },
-  'onboarding.start': { templateKey: 'standard' },
-  'task.cancel': { reason: 'the test cancels it' },
-  'task.duplicate': { title: 'A copy', stepNames: [] },
-  'task.propose': PROPOSAL,
-  'time.log': { duration: '30m' },
-};
-
-/** The body of a write: each identifier its row takes, naming this world's rows where it has one. */
-export function writeBody(world: World, session: Standing, row: CommandDeclaration): Body {
-  const { name } = row;
-  const lineage = name === 'task.restart' ? world.ended.lineage : world.live.lineage;
-  const named: Readonly<Record<string, string>> = {
-    recordId: name.startsWith('record.') ? world.client : taskFor(world, name),
-    clientId: world.client,
-    clientRecordId: world.client,
-    taskId: world.task,
-    lineageId: lineage,
-    referenceId: world.references[session],
-  };
-  const revoked: Readonly<Partial<Record<CommandName, readonly string[]>>> = {
-    'delegation.revoke': ['delegationId'],
-    'grant.revoke': ['grantId'],
-  };
-  const fields = revoked[name] ?? row.untargetedIdentifiers ?? ['recordId'];
-  return {
-    operationId: randomUUID(),
-    ...Object.fromEntries(fields.map((field) => [field, named[field] ?? NO_ROW])),
-    ...(name === 'task.duplicate' ? { client: world.client } : {}),
-    ...HANDLER_BODIES[name],
-  };
-}
-
-const ZONED = { from: '2026-01-01T00:00:00Z', to: '2026-02-01T00:00:00Z' };
-const PARTY = { name: 'A name', address: 'An address' };
-
-/** The bodies a read is asked with: it is permitted when any of them is served. */
-export function readBodies(world: World, standing: Standing, name: CommandName): readonly Body[] {
-  const { client, task } = world;
-  const bodies: Readonly<Partial<Record<CommandName, readonly Body[]>>> = {
-    'automation.history': [{ activationId: NO_ROW }],
-    'chat.messages': [{ conversationId: NO_ROW }],
-    'client.ai_permission': [{ clientId: client }],
-    'client_login.get': [{ clientId: client }],
-    'conversation.read': world.conversations.map((conversationId) => ({ conversationId })),
-    'definition.attribution': [{ digest: 'a'.repeat(64) }],
-    'docs.page': [{ pageId: NO_ROW }],
-    'finance.agent_costs': [ZONED],
-    'live_correction.read': [{ correctionId: NO_ROW }],
-    'live_correction.receipts': [{ correctionId: NO_ROW }],
-    'map.frontier': [{ recordId: task }],
-    'map.view': [{ recordId: task }],
-    'preset.plan': [{ recordTypeKey: 'task', presetKey: 'p', fields: [] }],
-    'privacy.draft_breach_notices': [
-      { incidentId: NO_ROW, oaic: PARTY, people: [PARTY], containment: 'c', steps: 's' },
-    ],
-    'questionnaire.get': [{ clientId: client }],
-    'questionnaire.handoff': [{ clientId: client }],
-    'record.get': [{ recordId: client }],
-    'reference.list': [{ clientId: client }],
-    'reference.sign_read': [{ referenceId: world.references[standing] }],
-    'review.picture': [{ pictureId: NO_ROW }],
-    'review.read': [{ reviewId: NO_ROW }],
-    'task.board': [{ board: null }],
-    'task.execution': [{ recordId: task }],
-    'task.ledger': [{ timeZone: 'Australia/Brisbane' }],
-    'task.mentionable': [{ recordId: task }],
-    'task.read': [{ recordId: task }],
-    'task.receipt': [{ attemptId: NO_ROW }],
-    'task.search': [{ query: 'task' }],
-    'time.mine': [{ since: '2026-01-01T00:00:00Z', until: '2026-01-08T00:00:00Z' }],
-    'trace.read': [{ recordId: task }],
-  };
-  return bodies[name] ?? [{}];
 }
 
 export async function revisionOf(tx: TenantQuery, id: string): Promise<number> {

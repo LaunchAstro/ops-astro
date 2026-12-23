@@ -30,14 +30,13 @@ import { isReadName } from '../../packages/core-commands/src/reads/catalogue.ts'
 import { serveUnaudited } from '../../packages/core-commands/src/reads/dispatch.ts';
 import type { ReadRequest } from '../../packages/core-commands/src/reads/requests.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { readBodies, writeBody } from './discovery-matches-admission.bodies.ts';
 import {
   createWorld,
   holding,
-  readBodies,
   revisionOf,
   scopeId,
   taskFor,
-  writeBody,
   type Body,
   type Standing,
   type World,
@@ -157,7 +156,7 @@ async function readAdmits(world: World, tx: TenantQuery, name: CommandName, stan
     const request = { ...body, read: name } as unknown as ReadRequest;
     // eslint-disable-next-line no-await-in-loop -- one read after another, on one transaction
     const code = codeOf((await serveUnaudited(tx, session, request)).outcome);
-    const absent = NOT_HELD.has(name) && (standing === 'member' || OUTSIDERS_TOO.has(name));
+    const absent = NOT_HELD.has(name) && (standing !== 'outsider' || OUTSIDERS_TOO.has(name));
     if (code !== 'SCOPE_NOT_GRANTED' && (code !== 'NOT_FOUND' || absent)) return true;
   }
   return false;
@@ -241,11 +240,12 @@ function callersOf(
 /** Every caller whose listing and admission differ for one call, as plain lines. */
 async function differences(world: World, row: CommandDeclaration): Promise<readonly string[]> {
   const listing = ROWS.find((one) => one.command === row.name);
-  const named = Object.values(listing?.discovery ?? {})
-    .flat(2)
+  const named = (['member', 'outsider', 'agent'] as const)
+    .flatMap((caller) => listing?.discovery[caller] ?? [])
+    .flat()
     .flatMap((need) => (need.key === null ? [] : [need.key]));
   const wrong: string[] = [];
-  for (const standing of ['member', 'outsider'] as const) {
+  for (const standing of ['owner', 'admin', 'member', 'outsider'] as const) {
     const asked = new Set<string>([...(listing?.authority ?? []), ...named]);
     const done = new Set<string>();
     // Asked again while the call keeps asking about a key no caller has held yet.
@@ -258,7 +258,8 @@ async function differences(world: World, row: CommandDeclaration): Promise<reado
         const admitted = await admits(world, row, caller, asked);
         const listed = reachableBy(ROWS, {
           kind: 'person',
-          member: standing === 'member',
+          member: standing !== 'outsider',
+          role: world.sessions[standing].roleKey,
           grants: caller.grants,
         }).some((one) => one.command === row.name);
         if (listed === admitted) continue;
