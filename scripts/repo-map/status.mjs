@@ -24,6 +24,14 @@ export function stateOf(node) {
   return { state, done: `${node.completed} of ${node.total}` };
 }
 
+const list = (set) =>
+  set.size > 0
+    ? [...set]
+        .toSorted((a, b) => a - b)
+        .map((n) => `#${n}`)
+        .join(', ')
+    : 'none';
+
 /**
  * One section's open bugs, leaving out privately labelled tickets: the major
  * and minor ones by number, and how many carry no rating (the Sync's `bug` or
@@ -43,13 +51,6 @@ function openBugs(snapshot, cache, id, privateLabels) {
     if (Object.hasOwn(rated, rating)) rated[rating].add(Number(n));
     else unrated.add(t.key);
   }
-  const list = (set) =>
-    set.size > 0
-      ? [...set]
-          .toSorted((a, b) => a - b)
-          .map((n) => `#${n}`)
-          .join(', ')
-      : 'none';
   return { major: list(rated.major), minor: list(rated.minor), unrated: unrated.size };
 }
 
