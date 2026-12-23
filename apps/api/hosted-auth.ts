@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createHash } from 'node:crypto';
+import type { ResetDependencies } from '../../packages/core-commands/src/commands/account-password.ts';
 import type { AdminConnection, Database } from '../../packages/core-records/src/index.ts';
 import { providerTime } from '../../packages/core-connectors/src/index.ts';
 import { createAuthAdminClient, type AuthAdminClient } from './auth-admin-client.ts';
@@ -38,6 +39,26 @@ async function provisionAccepted(
   if (owed !== undefined) await client({ job: 'provision', business, id: owed.id });
 }
 
+/**
+ * A reset's password set through the login administrator. When the provider
+ * set it goes into `heard`; without it the reset refuses new sign-ins for a
+ * minute (#1042).
+ */
+export const hostedPassword =
+  (client: AuthAdminClient): NonNullable<ResetDependencies['dispatchPassword']> =>
+  async (request, heard) => {
+    const answer = await client({ job: 'password', ...request });
+    const at = answer.ok ? providerTime(answer.at) : undefined;
+    if (at !== undefined) heard.providerAt = at;
+    return answer.ok && answer.value === 'done'
+      ? 'set'
+      : !answer.ok && answer.code === 'REFUSED'
+        ? 'invalid'
+        : !answer.ok && answer.code === 'PASSWORD_REFUSED'
+          ? 'refused'
+          : 'fault';
+  };
+
 export function hostedAuth(
   settings: Readonly<Record<string, string | undefined>>,
   database: Database,
@@ -68,18 +89,7 @@ export function hostedAuth(
           throw new Error('A password-set business is unavailable.');
         return rows.filter((row): row is string => row !== undefined);
       },
-      dispatchPassword: async (request, heard) => {
-        const answer = await client({ job: 'password', ...request });
-        const at = answer.ok ? providerTime(answer.at) : undefined;
-        if (at !== undefined) heard.providerAt = at;
-        return answer.ok && answer.value === 'done'
-          ? 'set'
-          : !answer.ok && answer.code === 'REFUSED'
-            ? 'invalid'
-            : !answer.ok && answer.code === 'PASSWORD_REFUSED'
-              ? 'refused'
-              : 'fault';
-      },
+      dispatchPassword: hostedPassword(client),
     },
   };
 }
