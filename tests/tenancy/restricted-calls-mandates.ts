@@ -87,6 +87,11 @@ export const PART_GRANTS: readonly { readonly from: string; readonly line: strin
   ...TRACE_GRANTS,
   ...SIGN_IN_GRANTS,
   ...SITE_GRANTS,
+  // 20261223062700 (#681): the owner stamp reads a membership for share as the decision path.
+  {
+    from: '20261223062700',
+    line: 'ops_astro_decision_path UPDATE public.memberships.joined_at',
+  },
 ];
 
 /**
@@ -104,6 +109,8 @@ export const PART_GROUPS: readonly (readonly [string, string])[] = [
   ...CLIENT_REFERENCE_GROUPS,
   ...EXTERNAL_ID_GROUPS,
   ...LIVE_LINK_GROUPS,
+  // 20261223062700 (#681): a decision is written by record_gate_decision alone.
+  ['s', 'gate_decisions'],
 ];
 export const PART_EXECUTES: readonly string[] = [
   ...MANDATE_EXECUTES,
@@ -112,6 +119,8 @@ export const PART_EXECUTES: readonly string[] = [
   ...CLIENT_RECORD_EXECUTES,
   ...SIGN_IN_EXECUTES,
   ...LIVE_LINK_EXECUTES,
+  // 20261223062700 (#681): the decision path, the one way a gate decision is written.
+  'public.record_gate_decision',
 ];
 export const PART_UPDATES: readonly {
   readonly table: string;
@@ -126,4 +135,8 @@ export const PART_UPDATES: readonly {
 ];
 
 /** Grants a part's migration takes back, keyed by table: the live links' (#2708). */
-export const PART_REVOKED: typeof LIVE_LINK_REVOKED = LIVE_LINK_REVOKED;
+export const PART_REVOKED: typeof LIVE_LINK_REVOKED = {
+  ...LIVE_LINK_REVOKED,
+  // 20261223062700 takes back insert: record_gate_decision writes a decision.
+  'public.gate_decisions': { from: '20261223062700', letters: 'i' },
+};

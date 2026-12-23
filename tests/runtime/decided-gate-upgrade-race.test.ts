@@ -78,11 +78,13 @@ const onDisk = readMigrations('migrations');
 // And the agent record's columns (20261011115838): that runtime's inbox raise
 // asks who the task is assigned to, joining an agent's owner. They add only
 // two columns to actors, so the runner still applies the rest onto these rows.
+// And 20261223062700's decision path (#681): that runtime writes its decisions through it.
 const THROUGH_0029 = onDisk.filter(
   (m) =>
     m.version.slice(0, 4) <= '0029' ||
     ['0105', '0108'].includes(m.version.slice(0, 4)) ||
-    m.version.startsWith('20261011115838'),
+    m.version.startsWith('20261011115838') ||
+    m.version.startsWith('20261223062700'),
 );
 const UPGRADE = onDisk.find((m) => m.version.startsWith('0030'));
 
@@ -367,12 +369,12 @@ async function asTheRunnerApplies(admin: AdminConnection, migration: Migration):
   });
 }
 
-/** The newest migration applied, less the three seeded ahead of their turn (0105, 0108, 20261011115838). */
+/** The newest migration applied, less the four seeded ahead of their turn (0105, 0108, 20261011115838, 20261223062700). */
 async function lastApplied(db: EmptyDatabase): Promise<string | undefined> {
   const [row] = await db.admin.execute<{ readonly last: string }>(
     `select max(version) as last from ops.schema_migrations
       where version not like '0105%' and version not like '0108%'
-        and version not like '20261011115838%'`,
+        and version not like '20261011115838%' and version not like '20261223062700%'`,
   );
   return row?.last.slice(0, 4);
 }

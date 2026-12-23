@@ -30,7 +30,7 @@ describe.skipIf(serverUrl === undefined)('INB-1 clearing guards', () => {
   it('INB-1 no decision: no notification path writes a decision or clears without one', async () => {
     const gate = await w.proposed('no decision from notifications');
     const writes =
-      /\b(?:insert\s+into|update|delete\s+from)\s+(?:public\.)?(?:gates|gate_decisions|proposal_\w+|reservations|envelopes)\b/iu;
+      /\b(?:insert\s+into|update|delete\s+from)\s+(?:public\.)?(?:gates|gate_decisions|proposal_\w+|reservations|envelopes)\b|\brecord_gate_decision\b/iu;
     const inbox = join(import.meta.dirname, '..', '..', 'packages/core-records/src/inbox');
     for (const file of readdirSync(inbox)) {
       expect(readFileSync(join(inbox, file), 'utf8'), file).not.toMatch(writes);

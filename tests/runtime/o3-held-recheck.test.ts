@@ -235,7 +235,8 @@ describe.skipIf(serverUrl === undefined)('propose and reject rediscover their he
     expect(codeOf(outcome as CommandResult)).toBe('applied');
     expect(attempts).toHaveLength(2);
     expect(ran(attempts[0]!, HELD_BY_VERSION)).toBe(2);
-    expect(ran(attempts[0]!, /insert into public\.gate_decisions/u)).toBe(0);
+    // However a decision is written: the path (#681), or an insert of its own.
+    expect(ran(attempts[0]!, /insert into public\.gate_decisions|record_gate_decision/u)).toBe(0);
     expect(ran(attempts[0]!, AUDIT_INSERT)).toBe(0);
     // The retry locked the revived hold and classified it with the lineage.
     expect(await reservation(reservationId)).toStrictEqual({

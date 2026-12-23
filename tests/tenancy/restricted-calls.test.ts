@@ -980,6 +980,7 @@ async function roleClasses(
                  when r.rolname = 'ops_astro_restore_drill' then 'restore drill'
                  when r.rolname = 'ops_astro_upkeep' then 'upkeep'
                  when r.rolname = 'ops_astro_lease_path' then 'lease path'
+                 when r.rolname = 'ops_astro_decision_path' then 'decision path'
                  when r.rolname = 'ops_astro_map_path' then 'map path'
                  when r.rolname = 'ops_astro_trace' then 'trace'
                  when r.rolname = 'ops_astro_sign_in' then 'sign-in'
@@ -1049,6 +1050,7 @@ const DEFINERS: readonly string[] = [
   'ops_live_may_receive(text)',
   'password_reset_token_find(text)',
   'planned_runs_origin_is_approved()',
+  'record_gate_decision(jsonb,text,text,text)',
   'take_lease(uuid,uuid,uuid,uuid,uuid,timestamp with time zone,text)',
 ];
 
@@ -1143,6 +1145,9 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     // 20261004040200: the pickup path's role owns public.take_lease and inserts leases under row security,
     // proved in tests/db/take-lease-path.test.ts.
     expect(classes['lease path']).toStrictEqual(['ops_astro_lease_path']);
+    // 20261223062700 (#681): the decision path's role owns public.record_gate_decision and inserts
+    // decisions under row security, proved in tests/db/gate-decision-path.test.ts.
+    expect(classes['decision path']).toStrictEqual(['ops_astro_decision_path']);
     // 20261006181500: the map read models' role owns their four writers and writes the summary and
     // frontier under row security, proved in tests/db/click-through-seed-map.test.ts.
     expect(classes['map path']).toStrictEqual(['ops_astro_map_path']);
@@ -1497,6 +1502,15 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
       expect(fn?.config).toStrictEqual(['search_path=pg_catalog, pg_temp']);
       expect(fn?.firedBy).toStrictEqual([]);
     });
+  });
+
+  it('the decision path is a definer, fired by nothing and under row security', () => {
+    const fn = functions.find(
+      (each) => each.definer && each.signature === 'record_gate_decision(jsonb,text,text,text)',
+    );
+    expect(fn?.trigger).toBe(false);
+    expect(fn?.config).toStrictEqual(['search_path=pg_catalog, pg_temp']);
+    expect(fn?.firedBy).toStrictEqual([]);
   });
 
   it("the occurrence run's origin check is a trigger fired only by an insert of a run, pinned", () => {

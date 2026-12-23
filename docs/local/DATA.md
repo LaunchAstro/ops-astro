@@ -486,6 +486,25 @@ its one insert as the application's; its search path is `pg_catalog, pg_temp`, P
 nothing answers null. `tests/db/take-lease-path.test.ts` and
 `tests/db/lease-holder-guard.test.ts` prove it.
 
+`record_gate_decision` (migration 20261223062700, #681) is the one way a gate
+decision is written, on the same pattern. The application group holds only
+`select` on `gate_decisions`; `decide` calls the function after its own checks
+under the locks. It takes the signed v3 payload, its digest, its signature and
+the chain hash, and reads every other column from the payload, so the row and
+the payload cannot disagree. It inserts, then judges in one later statement,
+because only the insert waits: the gate is pending, unexpired by the clock and
+on that version, lineage and round; the version and lineage are live and the
+task is not in the trash; the actor is that person's own active actor holding
+live `decide` on the task, or across the business once the gate is escalated;
+and `seq` and `prev` follow the chain's head. A refusal raises and leaves no
+row. It runs only at read committed. It belongs to `ops_astro_decision_path`
+(no login, no bypass, no member), which inserts decisions, reads what the checks
+read, and holds update on `memberships.joined_at` only because the owner stamp
+reads a membership `for share`. It cannot check the signature or who is signed
+in, and it does not ask four eyes, the evidence digests, the change rounds or
+the budget: those stay in `decide`. `tests/db/gate-decision-path.test.ts`
+proves it.
+
 The map read models' four writers (`map_summary_refresh` and its three
 triggers, WF-1) follow the same pattern (migration 20261006181500): they belong
 to `ops_astro_map_path` (no login, no bypass, not the owner), which reads what
