@@ -36,6 +36,7 @@ import {
   askBusiness,
   giveCode,
   NOT_SIGNED_IN,
+  reportRefused,
   signIn,
   STEP_TIMING,
   type ApiRoute,
@@ -251,6 +252,8 @@ export function useSignInSteps(
         mine.token = granted.token;
         mine.refreshToken = granted.refreshToken;
       }
+      // Told even for an attempt the page has let go: the password was still refused.
+      reportRefused(via, email, granted);
       if (!still(mine)) return;
       if (!granted.ok) return retire(grantWords(granted));
       await find(mine, granted.token, false);

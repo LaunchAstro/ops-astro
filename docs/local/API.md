@@ -440,6 +440,13 @@ query or a header, and every answer is `private, no-store`
   for no bearer, a bad one and a good one alike, and a good one's session is
   ended in every business and signed out at the provider.
 
+The page also posts `{ email }` to `/api/session/refused` when the provider
+refuses a password (#1452), under the same own-pages check, with no bearer. It
+counts one failed sign-in for that address towards the `sign-in-failures`
+alert. No login is looked up. Every well-formed report gets the same empty 204,
+including those past the 60 an API instance counts in a minute. Any other
+body, or one over 512 bytes, is `COMMAND_BODY_INVALID` 400.
+
 An unknown login, a login admitted nowhere, a login its business refuses and a
 login held in two businesses all get the wrong-password answer:
 `AUTH_UNKNOWN_LOGIN` 401, byte for byte the door's. Before sign-in, no answer
