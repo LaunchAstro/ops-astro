@@ -45,6 +45,7 @@ import { join } from 'node:path';
 
 import { connectAsAdmin } from '../packages/core-records/src/tenancy/database.ts';
 import { migrate, type MigrationOutcome } from '../packages/core-records/src/tenancy/migrate.ts';
+import { markTestOnly } from './ops/test-mark.ts';
 
 /**
  * The same server, connected to a database other than the configured one:
@@ -86,6 +87,7 @@ export function templateEnabled(): boolean {
 /** What the template's content follows from, besides the migrations. */
 const HARNESS = [
   'scripts/migrated-template.ts',
+  'scripts/ops/test-mark.ts',
   'packages/core-records/src/tenancy/migrate.ts',
   'packages/core-records/src/tenancy/statements.ts',
   'packages/core-records/src/tenancy/migration-ids.ts',
@@ -226,6 +228,8 @@ async function buildFromEmpty(serverUrl: string, name: string): Promise<Migratio
   let migration: MigrationOutcome;
   try {
     migration = await migrate(admin, 'migrations');
+    // A row, so every clone carries it: made-up data only, which runs client-data commands (#319).
+    await markTestOnly(admin);
   } finally {
     await admin.close();
   }

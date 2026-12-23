@@ -12,6 +12,7 @@ import {
   databaseUrlFromEnvironment,
   type EmptyDatabase,
 } from './fresh-database.ts';
+import { admitCommands } from './test-mark.ts';
 
 const SHIM = readFileSync(new URL('realtime-shim.sql', import.meta.url), 'utf8');
 
@@ -29,6 +30,7 @@ export async function createRealtimeDatabase(part: string): Promise<RealtimeData
       await execute(SHIM);
     });
     await migrate(empty.admin, 'migrations');
+    await admitCommands(empty.admin);
   } catch (error) {
     await empty.drop();
     throw error;

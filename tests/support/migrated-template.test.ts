@@ -114,11 +114,14 @@ describe('the template name', () => {
     onTestFinished(() => rmSync(root, { recursive: true, force: true }));
     const tenancy = 'packages/core-records/src/tenancy';
     const self = 'scripts/migrated-template.ts';
+    const mark = 'scripts/ops/test-mark.ts';
     cpSync(tenancy, join(root, tenancy), { recursive: true });
     cpSync(self, join(root, self));
+    cpSync(mark, join(root, mark));
     expect(templateName('migrations', root)).toBe(templateName());
-    for (const file of ['migrate.ts', 'statements.ts', 'database.ts', 'migration-ids.ts']) {
-      const path = join(root, tenancy, file);
+    const tracked = ['migrate.ts', 'statements.ts', 'database.ts', 'migration-ids.ts'];
+    for (const file of [...tracked.map((name) => join(tenancy, name)), mark]) {
+      const path = join(root, file);
       const before = readFileSync(path);
       writeFileSync(path, '// one byte more\n', { flag: 'a' });
       expect(templateName('migrations', root), file).not.toBe(templateName());
@@ -195,6 +198,16 @@ function aClone() {
     const cloned = await catalogueOf(clone.admin);
     expect(cloned.length).toBeGreaterThan(onDisk.length);
     expect(cloned).toStrictEqual(await catalogueOf(fromEmpty.admin));
+    // The test mark is a row, which no catalogue shows: each carries it (#319).
+    const marks = await Promise.all(
+      [clone, fromEmpty].map(
+        async (db) => await db.admin.execute('select mode, test_only from ops.installation'),
+      ),
+    );
+    expect(marks).toMatchObject([
+      [{ mode: 'made-up', test_only: true }],
+      [{ mode: 'made-up', test_only: true }],
+    ]);
     const facts = await onServer((server) => databaseFactsOf(server, clone.name));
     expect(facts).toStrictEqual(
       await onServer((server) => databaseFactsOf(server, fromEmpty.name)),

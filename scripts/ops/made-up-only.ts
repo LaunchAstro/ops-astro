@@ -35,6 +35,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { GUARD, GUARDED, installStatements, LEDGER, STANDS } from './made-up-install.ts';
 import { anyUnvouched, signInMetadataMissing } from './made-up-sign-ins.ts';
 import { viewPastTheGuard } from './made-up-live-links.ts';
+import { markTestOnly } from './test-mark.ts';
 
 /** The one call this needs from the owner connection. */
 export interface OwnerQuery {
@@ -243,6 +244,8 @@ async function writeMark(
   );
   if (row === undefined) throw new Error('made-up-only: no mark statement');
   await admin.execute(row.statement);
+  // The same word in the row the first-client gate reads (#319).
+  await markTestOnly(admin);
 }
 
 /**

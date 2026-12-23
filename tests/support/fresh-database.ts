@@ -31,6 +31,7 @@ import {
   ensureMigratedTemplate,
   templateEnabled,
 } from './migrated-template.ts';
+import { admitCommands } from './test-mark.ts';
 
 export { APPLICATION_ROLE };
 
@@ -265,6 +266,7 @@ export async function createFreshDatabase(
   const empty = await createEmptyDatabase(options);
   try {
     const migration = await migrate(empty.admin, options.migrationsDirectory ?? 'migrations');
+    await admitCommands(empty.admin);
     return { ...empty, migration };
   } catch (error) {
     // As above: a caller whose `createFreshDatabase` threw has nothing to drop.

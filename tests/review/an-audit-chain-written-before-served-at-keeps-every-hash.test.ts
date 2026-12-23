@@ -11,6 +11,7 @@ import {
   databaseUrlFromEnvironment,
   type EmptyDatabase,
 } from '../support/fresh-database.ts';
+import { admitCommands } from '../support/test-mark.ts';
 import { insertBusiness } from '../identity/fixture.ts';
 import { enrol, grantTo, installSpine, type Member } from '../commands/fixture.ts';
 import {
@@ -40,6 +41,7 @@ describe.skipIf(!configured)('the served_at upgrade of an existing chain', () =>
     const index = migrations.findIndex((m) => m.version === SERVED_AT);
     if (index <= 0) throw new Error('the served_at migration is not after an installed prefix');
     await applyMigrations(db.admin, migrations.slice(0, index));
+    await admitCommands(db.admin);
     business = await insertBusiness(db.app, `a2370-upgrade-${randomUUID()}`);
     await installSpine(db.app, business);
     writer = await enrol(db.app, business, 'a2370-upgrade-writer');

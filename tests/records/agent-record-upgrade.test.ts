@@ -14,6 +14,7 @@ import {
   databaseUrlFromEnvironment,
   type EmptyDatabase,
 } from '../support/fresh-database.ts';
+import { admitCommands } from '../support/test-mark.ts';
 import {
   applyMigrations,
   readMigrations,
@@ -151,6 +152,7 @@ async function upgraded(): Promise<void> {
   const index = migrations.findIndex((m) => m.version === MIGRATION);
   if (index <= 0) throw new Error('the agent record migration is not after an installed prefix');
   await applyMigrations(db.admin, migrations.slice(0, index));
+  await admitCommands(db.admin);
   alpha = await install('alpha');
   bravo = await install('bravo');
   revisionBefore = (await heldBy(alpha.solo.task)).revision;

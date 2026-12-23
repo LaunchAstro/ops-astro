@@ -12,6 +12,7 @@ import {
   databaseUrlFromEnvironment,
   type EmptyDatabase,
 } from '../support/fresh-database.ts';
+import { admitCommands } from '../support/test-mark.ts';
 import { insertBusiness } from '../identity/fixture.ts';
 import { enrol, grantTo, installSpine, type Member } from './fixture.ts';
 import {
@@ -42,6 +43,7 @@ describe.skipIf(!configured)('P20 upgrade of an existing chain', () => {
     const index = migrations.findIndex((m) => m.version === FIELD_CHANGES);
     if (index <= 0) throw new Error('the field-changes migration is not after an installed prefix');
     await applyMigrations(db.admin, migrations.slice(0, index));
+    await admitCommands(db.admin);
     business = await insertBusiness(db.app, `p20-upgrade-${randomUUID()}`);
     await installSpine(db.app, business);
     writer = await enrol(db.app, business, 'p20-upgrade-writer');

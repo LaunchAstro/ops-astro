@@ -12,6 +12,7 @@ import {
   databaseUrlFromEnvironment,
   type EmptyDatabase,
 } from '../support/fresh-database.ts';
+import { admitCommands } from '../support/test-mark.ts';
 import {
   applyMigrations,
   readMigrations,
@@ -50,6 +51,7 @@ async function notedBeforeTheMarks(
 }> {
   db = await createEmptyDatabase({ part: 'sup' });
   await applyMigrations(db.admin, migrations.slice(0, marks));
+  await admitCommands(db.admin);
   const business = await insertBusiness(db.app, 'task-scores-upgrade');
   const spine = await installSpine(db.app, business);
   const writer = await enrol(db.app, business, 'writer');

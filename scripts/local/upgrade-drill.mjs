@@ -40,6 +40,7 @@ import {
 } from '../../packages/core-records/src/tenancy/migrate.ts';
 import { connect, connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
 import { readEnvFile } from '../../packages/core-records/src/env-file.ts';
+import { markTestOnly } from '../ops/test-mark.ts';
 import { Failure, baseCommit, seed } from './upgrade-drill-seed.mjs';
 import * as changes from './upgrade-drill-changes.mjs';
 
@@ -227,6 +228,8 @@ async function drill({ url, from, directory, base }) {
     );
     if (owner?.above !== true) throw new Refused('the owner role is subject to row security');
     await applyMigrations(db.admin, all.slice(0, at + 1));
+    // Made-up data only, or the seed's commands are refused (#319).
+    await markTestOnly(db.admin);
     await seed(db.app, commit);
     // The application stopped: the seed's pool is closed and holds no session.
     await db.closeSessions();

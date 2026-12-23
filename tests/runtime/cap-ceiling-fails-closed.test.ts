@@ -22,6 +22,7 @@ import {
   databaseUrlFromEnvironment,
   type EmptyDatabase,
 } from '../support/fresh-database.ts';
+import { admitCommands } from '../support/test-mark.ts';
 import {
   applyMigrations,
   migrate,
@@ -267,6 +268,7 @@ describe.skipIf(serverUrl === undefined).each([
 
   beforeAll(async () => {
     built = await build();
+    await admitCommands(built.db.admin);
     w = await openWorld(built.db, `failsclosed-${label.replaceAll(' ', '-')}`);
   }, 120_000);
 

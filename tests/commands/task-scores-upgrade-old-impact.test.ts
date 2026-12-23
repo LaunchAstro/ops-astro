@@ -13,6 +13,7 @@ import {
   databaseUrlFromEnvironment,
   type EmptyDatabase,
 } from '../support/fresh-database.ts';
+import { admitCommands } from '../support/test-mark.ts';
 import { insertBusiness } from '../identity/fixture.ts';
 import { enrol, grantTo, installSpine } from './fixture.ts';
 
@@ -63,6 +64,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('MP-4-9a upgrade pro
 
     await db.closeSessions();
     await applyMigrations(db.admin, migrations);
+    await admitCommands(db.admin);
 
     const created = await executeCommand(db.app, business, writer.presented, 'api', {
       command: 'task.create',

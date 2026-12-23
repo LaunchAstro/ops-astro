@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { createEmptyDatabase, type EmptyDatabase } from '../support/fresh-database.ts';
+import { admitCommands } from '../support/test-mark.ts';
 import { insertBusiness } from '../identity/fixture.ts';
 import { enrol, grantTo, installSpine, type Member } from '../commands/fixture.ts';
 import { ownedRankServer, appliedTask } from './task-rank-core-world.ts';
@@ -59,6 +60,7 @@ async function installedBeforeDate(db: EmptyDatabase): Promise<UpgradeWorld> {
     db.admin,
     migrations.filter((m) => m.version !== START_MIGRATION),
   );
+  await admitCommands(db.admin);
   const business = await insertBusiness(db.app, `rankcore-upgrade-${randomUUID()}`);
   const spine = await installSpine(db.app, business);
   const owner = await enrol(db.app, business, 'rankcore-upgrade-owner');
