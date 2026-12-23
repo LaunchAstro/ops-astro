@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createHash } from 'node:crypto';
-import type { ResetDependencies } from '../../packages/core-commands/src/commands/account-password.ts';
+import type { ResetDependencies } from '../../packages/core-commands/src/index.ts';
 import type { AdminConnection, Database } from '../../packages/core-records/src/index.ts';
 import { providerTime } from '../../packages/core-connectors/src/index.ts';
 import { createAuthAdminClient, type AuthAdminClient } from './auth-admin-client.ts';
