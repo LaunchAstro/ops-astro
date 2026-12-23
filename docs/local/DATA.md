@@ -500,10 +500,8 @@ and `seq` and `prev` follow the chain's head. A refusal raises and leaves no
 row. It runs only at read committed. It belongs to `ops_astro_decision_path`
 (no login, no bypass, no member), which inserts decisions, reads what the checks
 read, and holds update on `memberships.joined_at` only because the owner stamp
-reads a membership `for share`. It cannot check the signature or who is signed
-in, and it does not ask four eyes, the evidence digests, the change rounds or
-the budget: those stay in `decide`. `tests/db/gate-decision-path.test.ts`
-proves it.
+reads a membership `for share`. `decide` keeps every check it made before.
+`tests/db/gate-decision-path.test.ts` proves it.
 
 The map read models' four writers (`map_summary_refresh` and its three
 triggers, WF-1) follow the same pattern (migration 20261006181500): they belong
