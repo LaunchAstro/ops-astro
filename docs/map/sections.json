@@ -333,7 +333,8 @@
         "tests/api/served-identity-names-each-dirty-file-exactly.test.ts",
         "tests/api/t2b-identity-route.test.ts",
         "tests/api/t2b-identity.test.ts",
-        "tests/rich-text/core.test.ts"
+        "tests/rich-text/core.test.ts",
+        "apps/web/src/data/opening-reads.ts"
       ]
     },
     {
@@ -796,7 +797,10 @@
         "tests/operations/deployed-journeys-run-against-a-named-origin.test.ts",
         "tests/api/function-outbox-before-response.test.ts",
         "tests/api/function-outbox-waits-for-own-events.test.ts",
-        "tests/rich-text/impact-report.test.tsx"
+        "tests/rich-text/impact-report.test.tsx",
+        "apps/api/held-elsewhere.ts",
+        "apps/web/connection-policy.ts",
+        "apps/web/page-function.ts"
       ]
     },
     {
@@ -1026,7 +1030,9 @@
         "tests/web/work-log-uncommitted-owner-change-keeps-the-refresh-search.test.tsx",
         "tests/web/work-log-window.test.ts",
         "tests/web/write-race-support.tsx",
-        "tests/web/writing-support.tsx"
+        "tests/web/writing-support.tsx",
+        "tests/web/due-tone-and-comment-door.test.tsx",
+        "tests/web/my-time-week.test.ts"
       ]
     },
     {
@@ -1099,7 +1105,8 @@
         "apps/web/src/data/dock-counts.ts",
         "packages/ui/src/surfaces/ChatBrowse.tsx",
         "packages/ui/src/surfaces/ChatDescription.tsx",
-        "tests/web/chat-task-chips.test.tsx"
+        "tests/web/chat-task-chips.test.tsx",
+        "tests/api/c71-g-*.test.ts"
       ]
     },
     {
