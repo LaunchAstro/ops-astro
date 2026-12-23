@@ -6,21 +6,56 @@ import { readFileSync } from 'node:fs';
 export const SCHEMA = 'repo-map/1';
 export const DEFAULT_MAP = 'docs/map/sections.json';
 const ID = /^[a-z][a-z0-9-]{0,39}$/u;
+/** "**" does not cross a line end. */
+const LINE_END = /[\n\r\u2028\u2029]/u;
 
-/** "**" spans folders, "*" stays inside one, "?" is one character. */
-export function globToRegExp(glob) {
-  let out = '';
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i];
-    if (c === '*' && glob[i + 1] === '*') {
-      const slash = glob[i + 2] === '/';
-      out += slash ? '(?:.*/)?' : '.*';
-      i += slash ? 2 : 1;
-    } else if (c === '*') out += '[^/]*';
-    else if (c === '?') out += '[^/]';
-    else out += c.replaceAll(/[.+^${}()|[\]\\]/gu, '\\$&');
+/** One part of a glob, a wildcard or a character: from the places the match may be at, to where it may be after it. */
+function step(part, at, chars) {
+  const next = Array.from(at, () => false);
+  // Whether a "**/" has begun and is still open.
+  let inside = false;
+  for (let i = 0; i < at.length; i++) {
+    // The character just before this place.
+    const c = chars[i - 1];
+    if (part === '?') next[i] = i > 0 && at[i - 1] && c !== '/';
+    else if (part === '*') next[i] = at[i] || (i > 0 && next[i - 1] && c !== '/');
+    else if (part === '**') next[i] = at[i] || (i > 0 && next[i - 1] && !LINE_END.test(c));
+    else if (part === '**/') {
+      next[i] = at[i] || (inside && c === '/');
+      inside = at[i] || (inside && !LINE_END.test(c));
+    } else next[i] = i > 0 && at[i - 1] && c === part;
   }
-  return new RegExp(`^${out}$`, 'u');
+  return next;
+}
+
+/**
+ * Whether a path matches the glob: "**" spans folders, "*" stays inside one, "?" is one character.
+ * The glob's literal text must first appear in the path in order, which settles most paths cheaply;
+ * then one pass over the path for each part of the glob, so no glob can make it run away.
+ */
+export function globMatcher(glob) {
+  const wild = glob.search(/[*?]/u);
+  if (wild === -1) return (path) => path === glob;
+  const prefix = glob.slice(0, wild);
+  const literals = glob
+    .slice(wild)
+    .split(/\*\*\/|\*\*|[*?]/u)
+    .filter(Boolean);
+  const parts = glob.slice(wild).match(/\*\*\/|\*\*|[^]/gu);
+  return (path) => {
+    if (!path.startsWith(prefix)) return false;
+    let from = prefix.length;
+    for (const literal of literals) {
+      const found = path.indexOf(literal, from);
+      if (found === -1) return false;
+      from = found + literal.length;
+    }
+    const rest = path.slice(prefix.length);
+    const chars = [...rest];
+    let at = [true, ...chars.map(() => false)];
+    for (const part of parts) at = step(part, at, chars);
+    return at.at(-1);
+  };
 }
 
 /** Reads and validates a map file; throws with every problem found. */
@@ -66,7 +101,7 @@ export function readMap(file) {
 export function compile(map) {
   const rule = (section, glob) => ({
     section,
-    re: globToRegExp(glob),
+    matches: globMatcher(glob),
     weight: glob.replaceAll(/[*?]/gu, '').length,
   });
   const rules = [
@@ -75,7 +110,7 @@ export function compile(map) {
   ];
   return (path) => {
     let best = null;
-    for (const r of rules) if (r.re.test(path) && (!best || r.weight > best.weight)) best = r;
+    for (const r of rules) if (r.matches(path) && (!best || r.weight > best.weight)) best = r;
     return best ? (best.section ?? 'shared') : null;
   };
 }
