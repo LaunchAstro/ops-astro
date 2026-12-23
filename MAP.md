@@ -32,9 +32,19 @@ Change it there first, then copy it here byte for byte. Its cases are
 
 ## How the parts connect
 
-[ARCHITECTURE.md](ARCHITECTURE.md) describes the core packages and the one-way
-layering that `pnpm deps:cruise` enforces. A generated connections file
-between sections and packages is not here yet (LaunchAstro/ops-astro#3670).
+[docs/map/connections.md](docs/map/connections.md) lists, for each workspace
+package folder, the packages it depends on, and for each section, the
+sections its source imports from. It is generated from the code (test files
+left out), so it cannot drift:
+
+- `pnpm map:connections` rewrites it; commit the result with the change that
+  moved an import or a dependency.
+- `pnpm map:connections:check` fails a pull request whose file is out of
+  date, printing each added (`+`) and removed (`-`) line.
+
+[ARCHITECTURE.md](ARCHITECTURE.md) explains the core packages and the one-way
+layering between them, which `pnpm deps:cruise` enforces: an import that
+points up a layer or past a package's `src/index.ts` fails.
 
 ## Which parts work
 

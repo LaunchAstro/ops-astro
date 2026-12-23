@@ -41,6 +41,7 @@ export const STEPS: readonly (readonly [string, string] | readonly [string, stri
     ['deps:cruise', 'structural dependency rules'],
     ['map:cases', 'the section map check refuses an unowned new file'],
     ['map:check', 'every new file belongs to a section'],
+    ['map:connections:check', 'the connections file matches the code'],
     ['db:cases', 'the database gate refuses a skip, a missing suite and an empty run'],
     ['local:cases', 'the local scripts never reuse a database on another major'],
     ['node:cases', 'the node:test suites vitest does not read'],
