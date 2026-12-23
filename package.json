@@ -62,6 +62,7 @@
     "map:check": "node scripts/repo-map.mjs check --base origin/main",
     "map:connections": "node scripts/repo-map.mjs connections --write",
     "map:connections:check": "node scripts/repo-map.mjs connections --check",
+    "map:status": "node scripts/repo-map.mjs status",
     "map:cases": "node --test tests/ci/repo-map-cases.mjs tests/ci/repo-map-connections-cases.mjs tests/ci/repo-map-status-cases.mjs",
     "deps:cases": "node --test tests/ci/deps-cruise-cases.mjs tests/ci/db-shard-declaration-cruise.test.mjs",
     "db:conformance": "node scripts/db-conformance.mjs",
