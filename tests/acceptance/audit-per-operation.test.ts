@@ -22,6 +22,7 @@
 
 import { clientAiCaller } from './client-ai-caller.ts';
 import { reviewRun } from './review-run-recipe.ts';
+import { sendAsAdmin } from './send-as-admin.ts';
 import { randomUUID } from 'node:crypto';
 import { PINNED_OPERATION_NAMES } from './operation-inventory.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -338,25 +339,6 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
         const p = await pickUpBy(ada, await freshAgent(), 'work whose delegation is revoked');
         return personCell(ada, name, { delegationId: p.delegationId }, null);
       }
-      case 'time.team': {
-        // Owners and admins alone (#3660, Q77): ada is a member here, so she
-        // answers this one call as an admin and is a member again after it.
-        const cell = personCell(ada, name, {}, null);
-        const role = async (key: string) =>
-          await w.h.world.db.admin.execute(
-            'update public.memberships set role_key = $3 where business_id = $1 and person_id = $2',
-            [w.h.world.alpha, ada.personId, key],
-          );
-        const send = async (): Promise<Answer> => {
-          await role('admin');
-          try {
-            return await cell.send();
-          } finally {
-            await role('member');
-          }
-        };
-        return { ...cell, send };
-      }
       default: {
         const prepared = await w.h.positiveBody(declaration);
         if ('exception' in prepared) throw new Error(`audit: no body for ${name}`);
@@ -409,6 +391,13 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     return personCell(caller, 'client.set_ai_permission', { clientId, enabled: false }, null);
   }
 
+  /** Owners and admins alone (#3660, Q77): ada is a member here, and an admin for this one call. */
+  function teamTimersCell(): Cell {
+    const { ada } = w.h.world;
+    const cell = personCell(ada, 'time.team', {}, null);
+    return { ...cell, send: () => sendAsAdmin(w.h.world, ada, cell.send) };
+  }
+
   const appliedAny = async (declaration: CommandDeclaration): Promise<Cell> =>
     declaration.name === 'run.delegate_child' || declaration.name === 'run.child_handback'
       ? await childCell(declaration.name)
@@ -422,7 +411,9 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
               ? await clientChoiceCell()
               : declaration.name === 'review.record_run_review'
                 ? await runReviewCell()
-                : await applied(declaration);
+                : declaration.name === 'time.team'
+                  ? teamTimersCell()
+                  : await applied(declaration);
 
   /** A live lease ada holds as herself (EX-01), on work she proposed and approved. */
   async function adaLease(
