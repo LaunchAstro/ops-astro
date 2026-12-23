@@ -26,10 +26,8 @@ single section.
   types and bug ratings stay in the Work Map's settings.
 
 The tool is `scripts/repo-map.mjs` with `scripts/repo-map/`, a copy of Code Factory's
-`orchestration/repo-map.mjs` and its `repo-map/` folder at commit `e7e52681` (LaunchAstro/code-factory).
-Change it there first, then copy it here byte for byte. One change is ahead
-of that commit and still to be copied back: `repo-map/status.mjs` lists open
-minor bugs and counts unrated ones. Its cases are
+`orchestration/repo-map.mjs` and its `repo-map/` folder at commit `10d585c0` (LaunchAstro/code-factory).
+Change it there first, then copy it here byte for byte. Its cases are
 `tests/ci/repo-map-*cases.mjs` (`pnpm map:cases`).
 
 ## How the parts connect
