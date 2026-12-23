@@ -127,6 +127,17 @@ async function businessIdFor(admin, key) {
   return id;
 }
 
+/**
+ * One transaction of the owner's in `businessId`, tagged as the seed's: the made-up guard notes any
+ * other write by the owner, and the next run would refuse the database (`made-up-only.ts`).
+ */
+async function asSeedOwner(businessId, run) {
+  return await asOwnerOf(admin, businessId, async (tx) => {
+    await tx.query(`select 1 from ${SEED_TAG}`);
+    return await run(tx);
+  });
+}
+
 async function seedPerson(tx, member) {
   return await ensure(
     tx,
@@ -784,7 +795,7 @@ try {
     const businessId = businessIds[tag];
     if (businessId === undefined) throw new Error(`local-seed: unknown business ${agent.business}`);
     // oxlint-disable-next-line no-await-in-loop
-    const agentActor = await asOwnerOf(admin, businessId, (tx) => ensureAgentActor(tx, agent));
+    const agentActor = await asSeedOwner(businessId, (tx) => ensureAgentActor(tx, agent));
     // oxlint-disable-next-line no-await-in-loop
     await database.withBusiness(businessId, async (tx) => {
       const seededAgent = await seedAgent(tx, agent, agentActor);
@@ -828,9 +839,7 @@ try {
       // oxlint-disable-next-line no-await-in-loop
       person.personId = await database.withBusiness(businessId, (tx) => seedPerson(tx, member));
       // oxlint-disable-next-line no-await-in-loop
-      person.actorId = await asOwnerOf(admin, businessId, (tx) =>
-        seedPersonActor(tx, person.personId),
-      );
+      person.actorId = await asSeedOwner(businessId, (tx) => seedPersonActor(tx, person.personId));
     }
     // oxlint-disable-next-line no-await-in-loop
     const login = await database.withBusiness(businessId, (tx) => seedLogin(tx, member, person));
@@ -840,7 +849,7 @@ try {
       person.personId === null
         ? { granted: 0, revoked: 0 }
         : // oxlint-disable-next-line no-await-in-loop
-          await asOwnerOf(admin, businessId, (tx) => seedGrants(tx, member, person));
+          await asSeedOwner(businessId, (tx) => seedGrants(tx, member, person));
     console.log(
       `local-seed: ${member.email} login ${login.loginId} ` +
         `${login.mapped ? `person ${person.personId} role ${member.role}` : 'no membership'} ` +
