@@ -33,13 +33,15 @@ export const VERSION = '20261007174205_run_reference_scopes';
  * Later migrations today's runtime needs: the agent record's columns (it seeds
  * these rows; its inbox raise joins an agent's owner), a conversation call's
  * message (#1531, read by the snapshot), launch delegations (its pickup
- * authority check) and the run outcome (#1623 R1, read at pickup).
+ * authority check), the run outcome (#1623 R1, read at pickup) and the path a
+ * decision is written through (#681).
  */
 const LATER: ReadonlySet<string> = new Set([
   '20261011115838_agent_record.sql',
   '20261013010000_model_call_message.sql',
   '20261011125541_task_launches.sql',
   '20261019105500_run_outcomes.sql',
+  '20261223062700_gate_decision_path.sql',
 ]);
 export const ALL: readonly Migration[] = readMigrations('migrations');
 export const noDatabase: boolean = databaseUrlFromEnvironment() === undefined;
