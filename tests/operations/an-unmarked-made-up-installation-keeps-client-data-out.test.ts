@@ -12,18 +12,11 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { COMMAND_SURFACE } from '../../packages/core-wire/src/index.ts';
 import { STOP_CONTROLS } from '../../packages/core-commands/src/commands/first-client-gate.ts';
+import { createHarness } from '../acceptance/role-case-harness.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { unmark } from '../support/test-mark.ts';
 import { digest, changed } from './s0-5-readiness-digest.ts';
-import {
-  admin,
-  modeToReal,
-  names,
-  openGateWorld,
-  outcome,
-  readiness,
-  type GateWorld,
-} from './s0-5-gate-world.ts';
+import { admin, modeToReal, names, outcome, readiness, type GateWorld } from './s0-5-gate-world.ts';
 
 if (serverUrl === undefined) {
   console.warn('operations/an-unmarked-made-up-installation: DATABASE_URL is unset, so none ran.');
@@ -50,7 +43,8 @@ async function delegationBody(): Promise<Record<string, unknown>> {
 }
 
 async function prepare(): Promise<void> {
-  gate = await openGateWorld();
+  // No agent holds a pickup yet: the stop controls' fixtures each make their own.
+  gate = { harness: await createHarness('s05_unmarked'), credential: '' };
   const { harness } = gate;
   for (const declaration of STOPS) {
     /* eslint-disable no-await-in-loop -- one fixture after the other, on one world */

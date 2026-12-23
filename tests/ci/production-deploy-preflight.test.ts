@@ -128,9 +128,8 @@ describe.skipIf(serverUrl === undefined)(
     it('marks the installation with the made-up seed, which the first-client gate reads', async () => {
       await db.admin.execute('update ops.installation set test_only = false');
       await markMadeUp(db.admin, []);
-      expect(await db.admin.execute('select test_only from ops.installation')).toStrictEqual([
-        { test_only: true },
-      ]);
+      const [row] = await db.admin.execute('select test_only from ops.installation');
+      expect(row).toStrictEqual({ test_only: true });
     });
 
     it('passes one on real data, from before the mark too, and refuses it with the mark on', async () => {
