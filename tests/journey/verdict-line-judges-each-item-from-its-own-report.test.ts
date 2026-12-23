@@ -80,3 +80,40 @@ it('a skipped test fails its component by that detail, beside a passing control'
   expect(skipped?.detail).toBe(`${SUITE}: skipped`);
   expect(skipped?.detail).not.toContain('no verdict in this run');
 });
+
+// 22 Dec 2026: staging-hosted-roles ended `verdict failed ...: skipped; no
+// executed assertions` and nothing else; its describe block's `beforeAll` had
+// failed under load. The verdict now names the first test that did not run and
+// the hook error that stopped it, and still fails.
+it('a skip names its first test and the hook error that caused it, and still fails', () => {
+  const skipped = (names: readonly string[]): ItemResult => ({
+    ...result(SUITE, []),
+    report: {
+      success: false,
+      errors: [],
+      testResults: [
+        {
+          name: resolve(root, SUITE),
+          message: '',
+          assertionResults: names.map((fullName) => ({ status: 'skipped', fullName })),
+        },
+      ],
+    },
+    hookErrors: [
+      { suite: 'locks beside hosted Supabase', error: 'Error: Hook timed out in 60000ms.' },
+    ],
+  });
+  expect(verdictLine(SUITE, skipped(['locks applies', 'locks refuses']))).toBe(
+    `db-conformance: verdict failed ${SUITE}: the report says the run failed; ` +
+      'skipped (2 of 2 did not run, first: locks applies); no executed assertions; ' +
+      'a hook failed in locks beside hosted Supabase: Error: Hook timed out in 60000ms.',
+  );
+});
+
+it('a hook error alone fails the verdict, beside a passing control', () => {
+  const ok = result(SUITE, PASSED);
+  expect(verdictLine(SUITE, ok)).toMatch(/^db-conformance: verdict ok /u);
+  expect(
+    verdictLine(SUITE, { ...ok, hookErrors: [{ suite: 'teardown', error: 'Error: x' }] }),
+  ).toBe(`db-conformance: verdict failed ${SUITE}: a hook failed in teardown: Error: x`);
+});
