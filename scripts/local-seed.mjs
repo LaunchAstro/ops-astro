@@ -35,7 +35,7 @@ import { ensureCredentialKeyFile } from '../packages/core-records/src/authority/
 import { declarationOf } from '../packages/core-wire/src/surface.ts';
 import { readEnvFile } from '../packages/core-records/src/env-file.ts';
 import { admitMadeUp, bindSeed, markMadeUp, SEED_TAG } from './ops/made-up-only.ts';
-import { asOwnerOf, insertFirstGrant } from './ops/first-grants.ts';
+import { asOwnerOf, insertFirstActor, insertFirstGrant } from './ops/first-grants.ts';
 import { GRANTS_BY_ROLE } from './local-seed-roles.ts';
 import { PEOPLE, BUSINESS_KEYS, agentAddress, externalAddress } from './local/synthetic-logins.mjs';
 import { vouchSignIns } from './ops/made-up-sign-ins.ts';
@@ -128,7 +128,7 @@ async function businessIdFor(admin, key) {
 }
 
 async function seedPerson(tx, member) {
-  const personId = await ensure(
+  return await ensure(
     tx,
     async () => {
       const rows = await tx.query('select id from public.people where display_name = $1', [
@@ -145,8 +145,11 @@ async function seedPerson(tx, member) {
       return id;
     },
   );
+}
 
-  const actorId = await ensure(
+/** The person's own acting identity, the owner's to write: nobody in a new business may make one. */
+async function seedPersonActor(tx, personId) {
+  return await ensure(
     tx,
     async () => {
       const rows = await tx.query(
@@ -157,16 +160,10 @@ async function seedPerson(tx, member) {
     },
     async () => {
       const id = randomUUID();
-      await tx.query(
-        `insert into public.actors (business_id, id, kind, person_id, active)
-         values ($1, $2, 'person', $3, true)`,
-        [tx.businessId, id, personId],
-      );
+      await insertFirstActor(tx, { id, personId });
       return id;
     },
   );
-
-  return { personId, actorId };
 }
 
 async function seedLogin(tx, member, person) {
@@ -509,18 +506,14 @@ function ensureAgentActor(tx, agent) {
     },
     async () => {
       const id = randomUUID();
-      await tx.query(
-        `insert into public.actors (business_id, id, kind, active) values ($1, $2, 'agent', true)`,
-        [tx.businessId, id],
-      );
+      await insertFirstActor(tx, { id, personId: null });
       return id;
     },
   );
 }
 
 /** One agent actor, its login and the mapping, all idempotent by lookup. */
-async function seedAgent(tx, agent) {
-  const actorId = await ensureAgentActor(tx, agent);
+async function seedAgent(tx, agent, actorId) {
   const loginId = await ensure(
     tx,
     async () => {
@@ -791,8 +784,10 @@ try {
     const businessId = businessIds[tag];
     if (businessId === undefined) throw new Error(`local-seed: unknown business ${agent.business}`);
     // oxlint-disable-next-line no-await-in-loop
+    const agentActor = await asOwnerOf(admin, businessId, (tx) => ensureAgentActor(tx, agent));
+    // oxlint-disable-next-line no-await-in-loop
     await database.withBusiness(businessId, async (tx) => {
-      const seededAgent = await seedAgent(tx, agent);
+      const seededAgent = await seedAgent(tx, agent, agentActor);
       const cap = await seedCap(tx);
       console.log(
         `local-seed: ${agent.business} agent actor ${seededAgent.actorId} ` +
@@ -828,12 +823,17 @@ try {
       throw new Error(`local-seed: unknown business ${member.business}`);
     // The whole seed runs on one connection and one business at a time, so
     // these are sequential by construction rather than by choice.
+    const person = { personId: null, actorId: null };
+    if (member.role !== 'none') {
+      // oxlint-disable-next-line no-await-in-loop
+      person.personId = await database.withBusiness(businessId, (tx) => seedPerson(tx, member));
+      // oxlint-disable-next-line no-await-in-loop
+      person.actorId = await asOwnerOf(admin, businessId, (tx) =>
+        seedPersonActor(tx, person.personId),
+      );
+    }
     // oxlint-disable-next-line no-await-in-loop
-    const { person, login } = await database.withBusiness(businessId, async (tx) => {
-      const found =
-        member.role === 'none' ? { personId: null, actorId: null } : await seedPerson(tx, member);
-      return { person: found, login: await seedLogin(tx, member, found) };
-    });
+    const login = await database.withBusiness(businessId, (tx) => seedLogin(tx, member, person));
     if (person.personId !== null) people.set(member.email, person);
     // The owner's to write: nobody in a new business holds the key to give them.
     const grants =

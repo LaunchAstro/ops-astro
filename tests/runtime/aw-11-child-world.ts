@@ -54,10 +54,11 @@ export async function insertHelper(on: Schedules): Promise<Helper> {
   const actorId = randomUUID();
   const subject = `helper-${randomUUID()}`;
   await on.db.app.withBusiness(on.business, async (tx) => {
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      on.business,
-      actorId,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [on.business, actorId],
+    );
     await tx.query(
       `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)
        values ($1, $2, $3, $4, $5)`,

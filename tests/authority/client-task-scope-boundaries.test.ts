@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
-import { seedGrant } from '../support/as-owner.ts';
+import { asOwner, seedGrant } from '../support/as-owner.ts';
 import {
   readableRecordIds,
   readableScope,
@@ -62,7 +62,7 @@ it.each(['agent', 'worker', 'group'] as const)(
     const subject = { kind: kind === 'group' ? ('group' as const) : ('actor' as const), id };
     await w.db.app.withBusiness(w.alpha, async (tx) => {
       if (kind !== 'group')
-        await tx.query('insert into public.actors (business_id, id, kind) values ($1, $2, $3)', [
+        await asOwner(tx, 'insert into public.actors (business_id, id, kind) values ($1, $2, $3)', [
           w.alpha,
           id,
           kind,

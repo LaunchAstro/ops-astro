@@ -43,6 +43,7 @@ import {
   stepOf,
   useBrokerWorld,
 } from './broker-world.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 /** Every case needs the database; without one the file is skipped. */
 const it = noDatabase ? vitestIt.skip : vitestIt;
@@ -72,10 +73,11 @@ async function otherPersonsAgent(): Promise<Partial<ModelCaller>> {
       // eslint-disable-next-line no-await-in-loop
       await grantTo(tx, other, action, undefined, true);
     }
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      s.business,
-      agent,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [s.business, agent],
+    );
     await tx.query(
       `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)
        values ($1, $2, $3, $4, $5)`,

@@ -23,6 +23,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, it } from 'vitest';
 import { createFreshDatabase, databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { plantAccessManager } from './scan-login-manager.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 type Database = Awaited<ReturnType<typeof createFreshDatabase>>;
 type Run = { readonly code: number | null; readonly stderr: string };
@@ -93,7 +94,8 @@ async function bravoWithLogin(db: Database, subject: string) {
       'insert into public.people (business_id, id, display_name) values ($1, $2, $3)',
       [business, person, 'Bea Bravo'],
     );
-    await tx.query(
+    await asOwner(
+      tx,
       "insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'person', $3)",
       [business, actor, person],
     );
@@ -130,7 +132,8 @@ async function bravoWithAgentLogin(db: Database, subject: string) {
     [business, 'bravo', 'Bravo'],
   );
   await db.app.withBusiness(business, async (tx) => {
-    await tx.query(
+    await asOwner(
+      tx,
       "insert into public.actors (business_id, id, kind, active) values ($1, $2, 'agent', true)",
       [business, agent],
     );

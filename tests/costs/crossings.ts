@@ -17,6 +17,7 @@ import {
 } from '../../packages/core-records/src/authority/delegations.ts';
 import { sweepLostWorkers } from '../../packages/core-runtime/src/index.ts';
 import type { CostWorld, Started } from './world.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 export interface Agent {
   readonly actorId: string;
@@ -28,10 +29,11 @@ export async function anotherAgent(w: CostWorld): Promise<Agent> {
   const actorId = randomUUID();
   const subject = `cost-agent-${randomUUID()}`;
   await w.controls.fixture.db.app.withBusiness(w.alpha, async (tx) => {
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      w.alpha,
-      actorId,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [w.alpha, actorId],
+    );
     await tx.query(
       `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)
        values ($1, $2, $3, $4, $5)`,

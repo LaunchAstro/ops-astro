@@ -954,7 +954,8 @@ const TABLE_CALLERS: readonly CallerName[] = [
  * tests/db/take-lease-path.test.ts; record_gate_decision (20261223062700, #681) in
  * tests/db/gate-decision-path.test.ts; issue_grant (20261223094500, #3698) in
  * tests/db/grant-path.test.ts; the mint and the renewal (20261223100500, #3697) in
- * tests/db/delegation-path.test.ts; the map read models' four writers of the summary and
+ * tests/db/delegation-path.test.ts; the three identity functions (20261223103000, #3699) in
+ * tests/db/actor-path.test.ts; the map read models' four writers of the summary and
  * frontier (20261006181500) in tests/db/click-through-seed-map.test.ts; and the links' live
  * view and two definers, holding only record_links (20261210013841, #2708), in
  * tests/records/live-record-links.test.ts.
@@ -964,6 +965,7 @@ const WRITE_PATHS: readonly string[] = [
   'ops_astro_decision_path',
   'ops_astro_grant_path',
   'ops_astro_delegation_path',
+  'ops_astro_actor_path',
   'ops_astro_map_path',
   'ops_astro_link_path',
 ];
@@ -1030,6 +1032,9 @@ const DEFINERS: readonly string[] = [
   'contact_link_set_main(uuid,uuid)',
   'contact_link_set_role(uuid,text)',
   'conversation_agent_members_close()',
+  'create_agent_actor(uuid,uuid,text)',
+  'create_person_actor(uuid,uuid,uuid,uuid)',
+  'create_worker_actor(uuid)',
   'delete_record_links(uuid[])',
   'end_contact_link(uuid,uuid)',
   'enrolment_token_find(text)',
@@ -1515,15 +1520,19 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     });
   });
 
-  it.each(['issue_grant(', 'mint_delegation(', 'renew_delegation('])(
-    'the path %s) is a definer, fired by nothing and under row security',
-    (name) => {
-      const fn = functions.find((each) => each.definer && each.signature.startsWith(name));
-      expect(fn?.trigger).toBe(false);
-      expect(fn?.config).toStrictEqual(['search_path=pg_catalog, pg_temp']);
-      expect(fn?.firedBy).toStrictEqual([]);
-    },
-  );
+  it.each([
+    'issue_grant(',
+    'mint_delegation(',
+    'renew_delegation(',
+    'create_agent_actor(',
+    'create_person_actor(',
+    'create_worker_actor(',
+  ])('the path %s) is a definer, fired by nothing and under row security', (name) => {
+    const fn = functions.find((each) => each.definer && each.signature.startsWith(name));
+    expect(fn?.trigger).toBe(false);
+    expect(fn?.config).toStrictEqual(['search_path=pg_catalog, pg_temp']);
+    expect(fn?.firedBy).toStrictEqual([]);
+  });
 
   it('the decision path is a definer, fired by nothing and under row security', () => {
     const fn = functions.find(

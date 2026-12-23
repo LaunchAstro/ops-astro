@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The grants a new business starts with, written by the database's owner
-// (#3698). The application gives a grant only through `public.issue_grant`,
-// under a key the giver already holds, and in a new business nobody holds one.
+// The people and grants a new business starts with, written by the database's
+// owner (#3698, #3699). The application gives a grant only through
+// `public.issue_grant` and makes an acting identity only through
+// `public.create_person_actor` and its like, under a key somebody there already
+// holds, and in a new business nobody holds one.
 // So production's bootstrap, the local and staging seed and the upgrade
 // drill's seed write the first ones here, on the owner's connection.
 
@@ -43,5 +45,17 @@ export async function insertFirstGrant(tx: TenantQuery, grant: FirstGrant): Prom
         granted_by_actor_id)
      values ($1, gen_random_uuid(), 'person', $2, 'business', $3, $4, $5)`,
     [tx.businessId, grant.personId, grant.collection, grant.action, grant.actorId],
+  );
+}
+
+/** An acting identity: a person's own, or an agent's; `tx` is the owner's, never the application's. */
+export async function insertFirstActor(
+  tx: TenantQuery,
+  actor: { readonly id: string; readonly personId: string | null },
+): Promise<void> {
+  await tx.query(
+    `insert into public.actors (business_id, id, kind, person_id)
+     values ($1, $2, case when $3::uuid is null then 'agent' else 'person' end, $3)`,
+    [tx.businessId, actor.id, actor.personId],
   );
 }

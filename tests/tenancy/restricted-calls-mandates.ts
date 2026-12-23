@@ -125,6 +125,9 @@ export const PART_GROUPS: readonly (readonly [string, string])[] = [
   // 20261223100500 (#3697): a delegation is written by mint_delegation alone, renewed by renew_delegation
   // and ended by column grant.
   ['s', 'delegations'],
+  // 20261223103000 (#3699): an identity is written by its kind's function alone, and named and ended by
+  // column grant.
+  ['s', 'actors'],
 ];
 export const PART_EXECUTES: readonly string[] = [
   ...MANDATE_EXECUTES,
@@ -140,6 +143,10 @@ export const PART_EXECUTES: readonly string[] = [
   // 20261223100500 (#3697): the delegation path, the one way a delegation is written or renewed.
   'public.mint_delegation',
   'public.renew_delegation',
+  // 20261223103000 (#3699): the identity paths, the one way each kind of actor is written.
+  'public.create_agent_actor',
+  'public.create_person_actor',
+  'public.create_worker_actor',
 ];
 export const PART_UPDATES: readonly {
   readonly table: string;
@@ -159,6 +166,12 @@ export const PART_UPDATES: readonly {
     from: '20261223100500',
     columns: ['revocation_cause', 'revoked_at', 'settled_at'],
   },
+  // 20261223103000 (#3699): an identity is named and ended, and nothing else of it is changed.
+  {
+    table: 'public.actors',
+    from: '20261223103000',
+    columns: ['active', 'deactivated_at', 'display_name'],
+  },
 ];
 
 /** Grants a part's migration takes back, keyed by table: the live links' (#2708). */
@@ -170,4 +183,6 @@ export const PART_REVOKED: typeof LIVE_LINK_REVOKED = {
   'public.grants': { from: '20261223094500', letters: 'iu' },
   // 20261223100500 takes back insert and update: mint_delegation writes a delegation.
   'public.delegations': { from: '20261223100500', letters: 'iu' },
+  // 20261223103000 takes back insert, update and delete: each kind's function writes an identity.
+  'public.actors': { from: '20261223103000', letters: 'iud' },
 };

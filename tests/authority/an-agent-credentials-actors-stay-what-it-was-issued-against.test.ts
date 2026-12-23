@@ -18,6 +18,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { openSchedules, racer, type Schedules } from '../runtime/schedules-harness.ts';
 import { enrol, type Member } from '../commands/fixture.ts';
 import { waitingOn } from '../automations/race-hold.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const noDatabase = process.env['DATABASE_URL'] === undefined;
 
@@ -32,10 +33,11 @@ afterAll(async () => {
 const anAgent = async (): Promise<string> => {
   const id = randomUUID();
   await s.db.app.withBusiness(s.business, async (tx) => {
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      s.business,
-      id,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [s.business, id],
+    );
   });
   return id;
 };
@@ -66,7 +68,7 @@ async function issuedWhileChanging(agent: string, settle: 'commit' | 'rollback')
   let sent: Promise<PromiseSettledResult<unknown>> | undefined;
   try {
     await changer.withBusiness(s.business, async (tx) => {
-      await tx.query(TO_WORKER, [agent]);
+      await asOwner(tx, TO_WORKER, [agent]);
       sent = issue(agent).then(
         (value) => ({ status: 'fulfilled', value }) as const,
         (reason: unknown) => ({ status: 'rejected', reason }) as const,
@@ -117,11 +119,12 @@ it.skipIf(noDatabase)(
     await issue(agent);
     await issue(await anAgent(), issuer);
     const changed = await Promise.allSettled([
-      s.db.app.withBusiness(s.business, async (tx) => await tx.query(TO_WORKER, [agent])),
+      s.db.app.withBusiness(s.business, async (tx) => await asOwner(tx, TO_WORKER, [agent])),
       s.db.app.withBusiness(
         s.business,
         async (tx) =>
-          await tx.query(
+          await asOwner(
+            tx,
             `update public.actors set kind = 'agent', person_id = null where id = $1`,
             [issuer.actorId],
           ),

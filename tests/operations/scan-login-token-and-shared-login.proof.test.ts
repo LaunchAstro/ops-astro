@@ -13,6 +13,7 @@ import { expect, it } from 'vitest';
 import { grantAccess } from '../../packages/core-records/src/authority/access.ts';
 import { createFreshDatabase, databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { plantAccessManager } from './scan-login-manager.ts';
+import { seedActor } from '../support/as-owner.ts';
 
 type Run = { code: number | null; stdout: string; stderr: string };
 
@@ -176,10 +177,7 @@ it('business to business and person to person cleanup preserves a shared login i
         person,
         'Bea Bravo',
       ]);
-      await tx.query(
-        "insert into public.actors (business_id,id,kind,person_id) values ($1,$2,'person',$3)",
-        [bravo, actor, person],
-      );
+      await seedActor(tx, actor, person);
       await tx.query(
         "insert into public.logins (business_id,id,provider,subject) values ($1,$2,'supabase',$3)",
         [bravo, login, record.userId],

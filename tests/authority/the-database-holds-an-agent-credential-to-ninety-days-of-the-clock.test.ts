@@ -34,6 +34,7 @@ import {
   issuerIn,
   type Issuer,
 } from './agent-credential-issuer.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const it = serverUrl === undefined ? vitestIt.skip : vitestIt;
 
@@ -50,7 +51,8 @@ afterAll(async () => {
 /** A fresh agent actor for a credential row written straight to the table. */
 async function agentFor(tx: TenantQuery): Promise<string> {
   const agent = randomUUID();
-  await tx.query(
+  await asOwner(
+    tx,
     `insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'agent', null)`,
     [tx.businessId, agent],
   );

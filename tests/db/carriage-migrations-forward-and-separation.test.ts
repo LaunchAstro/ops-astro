@@ -27,6 +27,7 @@ import {
   openMembership,
   type CarriageBusiness,
 } from '../api/carriage-fixture.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -53,7 +54,8 @@ describe.skipIf(serverUrl === undefined)('the carriage migrations', () => {
         `insert into people (business_id, id, display_name) values ($1, $1, 'Early Example')`,
         [business],
       );
-      await tx.query(
+      await asOwner(
+        tx,
         `insert into actors (business_id, id, kind, person_id) values ($1, $1, 'person', $1)`,
         [business],
       );

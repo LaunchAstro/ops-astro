@@ -173,7 +173,7 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   // written once and never changed; an activation names its standing adoption
   // by the column grant in COLUMN_UPDATES.
   ['si', 'occurrence_dispatches standing_approval_revocations standing_approvals'],
-  ['siud', 'actors businesses field_defs logins memberships people person_identifiers'],
+  ['siud', 'businesses field_defs logins memberships people person_identifiers'],
   // 0028 revokes delete on these two: identity history is kept (0002).
   ['siu', 'person_logins person_merges'],
   ['siud', 'record_types record_unique_values records'],

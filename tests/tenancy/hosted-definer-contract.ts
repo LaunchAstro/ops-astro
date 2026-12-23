@@ -5,6 +5,9 @@
 
 /** The application's own roles on the definers it calls (migrations' grants). */
 export const APPLICATION_CONTRACT: readonly (readonly [string, string])[] = [
+  ['public.create_agent_actor(uuid,uuid,text)', 'ops_astro_app'],
+  ['public.create_person_actor(uuid,uuid,uuid,uuid)', 'ops_astro_app'],
+  ['public.create_worker_actor(uuid)', 'ops_astro_app'],
   ['public.enrolment_token_find(text)', 'ops_astro_app'],
   ['public.factor_login_live_elsewhere(uuid)', 'ops_astro_app'],
   [

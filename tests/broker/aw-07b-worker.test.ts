@@ -30,6 +30,7 @@ import {
   timing,
   useTimingWorld,
 } from './email-timing-world.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const it = noDatabase ? vitestIt.skip : vitestIt;
 
@@ -40,7 +41,8 @@ useTimingWorld();
 async function workerOf(business: string, active = true): Promise<string> {
   const id = randomUUID();
   await w.db.app.withBusiness(business, async (tx) => {
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.actors (business_id, id, kind, person_id, active, deactivated_at)
        values ($1, $2, 'worker', null, $3, $4)`,
       [tx.businessId, id, active, active ? null : new Date()],

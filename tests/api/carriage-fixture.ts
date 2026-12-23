@@ -24,6 +24,7 @@ import {
   insertPerson,
 } from '../identity/fixture.ts';
 import { asIssued } from '../support/realtime-hub.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 export interface Party {
   readonly person: string;
@@ -61,7 +62,8 @@ async function party(tx: TenantQuery, name: string, sub: string, linker?: string
 
 async function agentOf(tx: TenantQuery, owner: Party, sub: string): Promise<Agent> {
   const actor = await insertAgentActor(tx);
-  await tx.query(
+  await asOwner(
+    tx,
     `update actors set display_name = 'M5 models', owner_person_id = $3
       where business_id = $1 and id = $2`,
     [tx.businessId, actor, owner.person],

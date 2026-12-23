@@ -11,6 +11,7 @@ import { aiWorld, type AiWorld } from './ai-assign-world.ts';
 import { codeOf } from './agent-fixture.ts';
 import { enrol, grantTo } from './fixture.ts';
 import { insertLogin } from '../identity/fixture.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 let w: AiWorld;
 beforeAll(async () => {
@@ -51,7 +52,8 @@ it.each([
     let childId = '';
     if (revocation === 'child delegation.revoke') {
       await w.world.db.app.withBusiness(w.world.business, async (tx) => {
-        await tx.query(
+        await asOwner(
+          tx,
           `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
           [tx.businessId, helperActorId],
         );

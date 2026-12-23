@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { asOwnerOf, insertFirstGrant } from '../../scripts/ops/first-grants.ts';
 import type { AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 /** Plants the manager; answers their acting identity. */
 export async function plantAccessManager(
@@ -18,7 +19,8 @@ export async function plantAccessManager(
       'insert into public.people (business_id, id, display_name) values ($1, $2, $3)',
       [businessId, personId, 'Access Manager'],
     );
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'person', $3)`,
       [businessId, actorId, personId],
     );

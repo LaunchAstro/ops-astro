@@ -29,6 +29,7 @@ import { composeApi } from '../../apps/api/server.ts';
 import type { ServedIdentity } from '../../apps/api/identity.ts';
 import { runtimeKeys, type RuntimeKeys } from '../../packages/core-runtime/src/runtime-config.ts';
 import { signBearer, TEST_ISSUER, testSignIn } from '../support/sign-in.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 /**
  * The business key to its identifier, on the administrative connection: the
@@ -177,10 +178,11 @@ export async function createApiFixture(part: string): Promise<ApiFixture> {
     // The agent identity a seed installs: an `agent` actor, a login of its own,
     // and a mapping in `actor_logins` and in neither person table.
     agentActorId = randomUUID();
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      business,
-      agentActorId,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [business, agentActorId],
+    );
     const subject = `agent-${randomUUID()}`;
     const loginId = await insertLogin(tx, subject);
     await tx.query(

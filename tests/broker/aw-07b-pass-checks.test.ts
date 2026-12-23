@@ -30,6 +30,7 @@ import {
   w,
 } from './email-world.ts';
 import { freshInbox, preferences } from './email-timing-world.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const it = noDatabase ? vitestIt.skip : vitestIt;
 
@@ -41,7 +42,8 @@ beforeAll(async () => {
   if (noDatabase) return;
   workerActor = randomUUID();
   await w.db.app.withBusiness(w.alpha, async (tx) => {
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.actors (business_id, id, kind, person_id, active) values ($1, $2, 'worker', null, true)`,
       [tx.businessId, workerActor],
     );
@@ -141,7 +143,8 @@ it('AW-07b delivery worker: deactivated while its first send is with custody, it
   await freshInbox();
   const actor = randomUUID();
   await w.db.app.withBusiness(w.alpha, async (tx) => {
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.actors (business_id, id, kind, person_id, active) values ($1, $2, 'worker', null, true)`,
       [tx.businessId, actor],
     );

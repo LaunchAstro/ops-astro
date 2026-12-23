@@ -9,7 +9,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { findCopies } from './c81-privacy-runbook-finder.ts';
-import { asOwner } from '../support/as-owner.ts';
+import { asOwner, seedActor } from '../support/as-owner.ts';
 
 const test = it.skipIf(serverUrl === undefined);
 let harness: Harness;
@@ -42,10 +42,7 @@ async function plantSignedInPerson(name: string) {
       `insert into public.people (business_id, id, display_name) values ($1, $2, $3)`,
       [world.alpha, ids.person, name],
     );
-    await tx.query(
-      `insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'person', $3)`,
-      [world.alpha, ids.actor, ids.person],
-    );
+    await seedActor(tx, ids.actor, ids.person);
     await tx.query(
       `insert into public.logins (business_id, id, provider, subject) values ($1, $2, 'dry-run', $3)`,
       [world.alpha, ids.login, `sub-${randomUUID()}`],
@@ -126,10 +123,7 @@ test('RD-2 find-copies lists a row naming only the agent of a credential the per
   const agent = randomUUID();
   const agentGrant = randomUUID();
   await world.db.app.withBusiness(world.alpha, async (tx) => {
-    await tx.query(
-      `insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'agent', null)`,
-      [world.alpha, agent],
-    );
+    await seedActor(tx, agent);
     await tx.query(
       `insert into public.agent_credentials
          (business_id, id, agent_actor_id, issued_by_person_id, issued_by_actor_id, purpose, scope,
@@ -167,22 +161,13 @@ test('find-copies lists the agent acting for a person through a delegation, and 
       `insert into public.people (business_id, id, display_name) values ($1, $2, 'Rhea Delegate')`,
       [world.alpha, ids.personA],
     );
-    await tx.query(
-      `insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'person', $3)`,
-      [world.alpha, ids.actorPA, ids.personA],
-    );
+    await seedActor(tx, ids.actorPA, ids.personA);
     await tx.query(
       `insert into public.people (business_id, id, display_name) values ($1, $2, 'Otto Unrelated')`,
       [world.alpha, ids.personB],
     );
-    await tx.query(
-      `insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'person', $3)`,
-      [world.alpha, ids.actorPB, ids.personB],
-    );
-    await tx.query(
-      `insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'agent', null)`,
-      [world.alpha, ids.agentG],
-    );
+    await seedActor(tx, ids.actorPB, ids.personB);
+    await seedActor(tx, ids.agentG);
     await asOwner(
       tx,
       `insert into public.delegations
@@ -248,14 +233,8 @@ test('the login an issued agent signs in with is found, and its id kept for the 
       `insert into public.people (business_id, id, display_name) values ($1, $2, 'Kit Issuer')`,
       [world.alpha, ids.person],
     );
-    await tx.query(
-      `insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'person', $3)`,
-      [world.alpha, ids.actor, ids.person],
-    );
-    await tx.query(
-      `insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'agent', null)`,
-      [world.alpha, ids.agent],
-    );
+    await seedActor(tx, ids.actor, ids.person);
+    await seedActor(tx, ids.agent);
     await tx.query(
       `insert into public.agent_credentials
          (business_id, id, agent_actor_id, issued_by_person_id, issued_by_actor_id, purpose, scope,

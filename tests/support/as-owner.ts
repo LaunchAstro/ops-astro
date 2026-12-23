@@ -133,3 +133,16 @@ export async function seedGrant(
   if (made === undefined) throw new Error('seedGrant: the insert returned no row');
   return { ok: true, value: made.id };
 }
+
+/** An acting identity the owner plants under a chosen id: a person's own, or an agent for none. */
+export async function seedActor(
+  tx: TenantQuery,
+  id: string,
+  personId: string | null = null,
+): Promise<void> {
+  await asOwner(
+    tx,
+    'insert into public.actors (business_id, id, kind, person_id) values ($1, $2, $3, $4)',
+    [tx.businessId, id, personId === null ? 'agent' : 'person', personId],
+  );
+}

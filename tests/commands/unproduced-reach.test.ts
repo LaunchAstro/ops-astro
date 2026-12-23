@@ -35,6 +35,7 @@ import { readAuditEvents } from '../../packages/core-commands/src/commands/audit
 import type { BusinessId } from '../../packages/core-records/src/tenancy/database.ts';
 import type { VerifiedSubject } from '../../packages/core-records/src/identity/login-resolution.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -82,7 +83,8 @@ describe.skipIf(serverUrl === undefined)(
         // The agent identity as `agent-path.test.ts` installs it: an `agent`
         // actor, a login of its own, and a mapping in `actor_logins` only.
         agentActorId = randomUUID();
-        await tx.query(
+        await asOwner(
+          tx,
           `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
           [business, agentActorId],
         );

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#3699: an acting identity is written only through public.create_person_actor, create_agent_actor and create_worker_actor, which refuse a person let in by nobody who may or by themselves, an agent for no active member and a key revoked while the write waited; the application role inserts and deletes none, and an ended identity stays ended"
+}

@@ -16,7 +16,7 @@ import { readEnvFile } from '../../packages/core-records/src/env-file.ts';
 import { localServiceToken } from '../../scripts/local/signing-key.mjs';
 import { WEB, root } from './harness.mjs';
 import { identityOf } from './i10-open-page.mjs';
-import { seedGrant } from '../support/as-owner.ts';
+import { asOwner, seedGrant } from '../support/as-owner.ts';
 
 /** What ND1's person may do: enough to open a task, edit it and comment. */
 const MEMBER_GRANTS = [
@@ -87,7 +87,8 @@ async function seedMember(tx, { subject, name, grantedBy }) {
     person,
     name,
   ]);
-  await tx.query(
+  await asOwner(
+    tx,
     `insert into public.actors (business_id, id, kind, person_id, active)
      values ($1,$2,'person',$3,true)`,
     [tx.businessId, actor, person],

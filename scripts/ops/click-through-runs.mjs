@@ -174,10 +174,12 @@ async function ensureHelper(w) {
     );
     if (held !== undefined) return held.actor_id;
     const [actorId, loginId] = [randomUUID(), randomUUID()];
-    await tx.query(
-      `insert into public.actors (business_id, id, kind, active) values ($1, $2, 'agent', true)`,
-      [tx.businessId, actorId],
+    const [made] = await tx.query(
+      `select public.create_agent_actor($2, a.person_id, null) as id
+         from public.actors a where a.business_id = $1 and a.id = $3`,
+      [tx.businessId, actorId, w.cast.adminActorId],
     );
+    if (made?.id !== actorId) throw new Error('click-through: the helper agent was not made');
     await tx.query(
       `insert into public.logins (business_id, id, provider, subject) values ($1,$2,'supabase',$3)`,
       [tx.businessId, loginId, subject],

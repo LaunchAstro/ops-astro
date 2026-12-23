@@ -24,7 +24,8 @@ export async function plantActingPerson(
     `insert into public.people (business_id, id, display_name) values (${BUSINESS}, $1, $2)`,
     [person, name],
   );
-  await tx.query(
+  await asOwner(
+    tx,
     `insert into public.actors (business_id, id, kind, person_id) values (${BUSINESS}, $1, 'person', $2)`,
     [actor, person],
   );
@@ -34,7 +35,8 @@ export async function plantActingPerson(
 /** An agent acting for no person of its own; answers its id. */
 export async function plantAgent(tx: Query): Promise<string> {
   const agent = randomUUID();
-  await tx.query(
+  await asOwner(
+    tx,
     `insert into public.actors (business_id, id, kind, person_id) values (${BUSINESS}, $1, 'agent', null)`,
     [agent],
   );

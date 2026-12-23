@@ -538,6 +538,22 @@ expiry only from that delegation's own live lease, inside a lease's lifetime. Bo
 run only at read committed and belong to `ops_astro_delegation_path` (no login, no
 bypass, no member). `tests/db/delegation-path.test.ts` proves it.
 
+`create_person_actor`, `create_agent_actor` and `create_worker_actor` (migration
+20261223103000, #3699) are the only ways the application writes an acting identity,
+one for each kind, on the same pattern. The application group holds `select` on
+`actors` and updates only `display_name`, `active` and `deactivated_at`; it deletes
+none, and the trigger `actors_end_once` keeps an ended identity ended. A person's is
+made when an invitation is accepted, and whoever let them in must be another
+person's active actor holding live `access:manage` over the business, or
+`access:share` over it or at the invitation's client. An agent's is made for an
+active member with an active actor of their own: theirs when it is named, nobody's
+when it holds an agent credential. The business has one worker, and asking again
+answers it. The first two insert, then judge in one later statement, answer null for
+one they do not cover, leave no row, and run only at read committed. All belong to
+`ops_astro_actor_path` (no login, no bypass, no member). A new business's first
+people are the owner's to write (`scripts/first-grants.ts`).
+`tests/db/actor-path.test.ts` proves it.
+
 The map read models' four writers (`map_summary_refresh` and its three
 triggers, WF-1) follow the same pattern (migration 20261006181500): they belong
 to `ops_astro_map_path` (no login, no bypass, not the owner), which reads what

@@ -23,6 +23,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, it } from 'vitest';
 import { createFreshDatabase, databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { plantAccessManager } from './scan-login-manager.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 type Database = Awaited<ReturnType<typeof createFreshDatabase>>;
 type Run = { readonly code: number | null; readonly stderr: string };
@@ -95,7 +96,8 @@ async function bravoWithLogin(db: Database, subject: string) {
       'insert into public.people (business_id, id, display_name) values ($1, $2, $3)',
       [business, person, 'Bea Bravo'],
     );
-    await tx.query(
+    await asOwner(
+      tx,
       "insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'person', $3)",
       [business, actor, person],
     );
@@ -218,7 +220,7 @@ it('business to business and person to person cleanup preserves a mapping commit
       expect(waiting, 'cleanup read its business list and is waiting for the subject lock').toBe(true);
       await tx.query('insert into public.businesses (business_id, id, key, name) values ($1, $1, $2, $3)', [bravo, 'bravo', 'Bravo']);
       await tx.query('insert into public.people (business_id, id, display_name) values ($1, $2, $3)', [bravo, person, 'Bea Bravo']);
-      await tx.query("insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'person', $3)", [bravo, actor, person]);
+      await asOwner(tx, "insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'person', $3)", [bravo, actor, person]);
       await tx.query("insert into public.logins (business_id, id, provider, subject) values ($1, $2, 'supabase', $3)", [bravo, login, userId]);
       await tx.query('insert into public.person_logins (business_id, id, login_id, person_id, linked_by_actor_id) values ($1, $2, $3, $4, $5)', [bravo, randomUUID(), login, person, actor]);
       // The trigger legitimately admits this mapping: this transaction owns

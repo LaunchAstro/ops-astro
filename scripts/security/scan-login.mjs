@@ -103,11 +103,14 @@ async function member(tx, subject) {
     personId,
     SCAN_PERSON,
   ]);
-  await tx.query(
-    `insert into public.actors (business_id, id, kind, person_id, active)
-     values ($1, $2, 'person', $3, true)`,
-    [id, actorId, personId],
-  );
+  const manager = await accessManager(tx);
+  if (manager === undefined) stop(`nobody manages access in ${SCAN_BUSINESS}`);
+  const [made] = await tx.query('select public.create_person_actor($1, $2, $3, null) as id', [
+    actorId,
+    personId,
+    manager,
+  ]);
+  if (made?.id !== actorId) stop('the scan person was not let in');
   await tx.query(
     `insert into public.logins (business_id, id, provider, subject) values ($1,$2,'supabase',$3)`,
     [id, loginId, subject],
@@ -122,8 +125,6 @@ async function member(tx, subject) {
      values ($1,$2,$3,'member',true)`,
     [id, randomUUID(), personId],
   );
-  const manager = await accessManager(tx);
-  if (manager === undefined) stop(`nobody manages access in ${SCAN_BUSINESS}`);
   for (const [collection, action] of SCAN_GRANTS) {
     // eslint-disable-next-line no-await-in-loop -- one per grant, in order, in one transaction
     const issued = await issueGrant(tx, [], {
