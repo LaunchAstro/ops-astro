@@ -12,7 +12,7 @@ import { existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { asOwnerOf, insertFirstGrant } from '../first-grants.ts';
+import { asOwnerOf, insertFirstGrant } from '../ops/first-grants.ts';
 
 /** A failure whose message the drill wrote itself, so it carries no record data. */
 export class Failure extends Error {}

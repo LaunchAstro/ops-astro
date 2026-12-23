@@ -30,7 +30,7 @@
 -- access lock or the task. A call naming nothing answers null.
 --
 -- An installation's first grants, which nobody there can give, are the owner's
--- to insert (`scripts/first-grants.ts`).
+-- to insert (`scripts/ops/first-grants.ts`).
 --
 -- Going back is a forward migration granting insert and update again and
 -- dropping the trigger.

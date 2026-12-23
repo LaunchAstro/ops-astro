@@ -35,7 +35,7 @@ import { ensureCredentialKeyFile } from '../packages/core-records/src/authority/
 import { declarationOf } from '../packages/core-wire/src/surface.ts';
 import { readEnvFile } from '../packages/core-records/src/env-file.ts';
 import { admitMadeUp, bindSeed, markMadeUp, SEED_TAG } from './ops/made-up-only.ts';
-import { asOwnerOf, insertFirstGrant } from './first-grants.ts';
+import { asOwnerOf, insertFirstGrant } from './ops/first-grants.ts';
 import { GRANTS_BY_ROLE } from './local-seed-roles.ts';
 import { PEOPLE, BUSINESS_KEYS, agentAddress, externalAddress } from './local/synthetic-logins.mjs';
 import { vouchSignIns } from './ops/made-up-sign-ins.ts';

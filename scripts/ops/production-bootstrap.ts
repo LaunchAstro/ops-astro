@@ -23,7 +23,7 @@ import type {
   AdminConnection,
   TenantQuery,
 } from '../../packages/core-records/src/tenancy/database.ts';
-import { insertFirstGrant } from '../first-grants.ts';
+import { insertFirstGrant } from './first-grants.ts';
 import { databaseProject, projectRefs, Refusal } from './staging-reset.ts';
 
 export interface Owner {

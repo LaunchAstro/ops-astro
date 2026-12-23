@@ -516,7 +516,7 @@ questionnaire keys of a client's login. A grant with no parent goes to a person
 and is never delegable. One it does not cover answers null and leaves no row. It
 runs only at read committed. It belongs to `ops_astro_grant_path` (no login, no
 bypass, no member), which inserts grants and reads what the checks read. A new
-business's first grants are the owner's to write (`scripts/first-grants.ts`:
+business's first grants are the owner's to write (`scripts/ops/first-grants.ts`:
 production's bootstrap, the local and staging seed, the upgrade drill).
 `tests/db/grant-path.test.ts` proves it; a test that needs a grant nobody gave
 plants it through `tests/support/as-owner.ts`.

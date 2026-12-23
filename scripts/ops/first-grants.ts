@@ -6,11 +6,11 @@
 // So production's bootstrap, the local and staging seed and the upgrade
 // drill's seed write the first ones here, on the owner's connection.
 
-import type { Action } from '../packages/core-records/src/authority/grants.ts';
+import type { Action } from '../../packages/core-records/src/authority/grants.ts';
 import type {
   AdminConnection,
   TenantQuery,
-} from '../packages/core-records/src/tenancy/database.ts';
+} from '../../packages/core-records/src/tenancy/database.ts';
 
 export interface FirstGrant {
   readonly personId: string;

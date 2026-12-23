@@ -4,7 +4,7 @@
 // leaves one there: the scan login's grants are theirs to give (#3698). Not a suite.
 
 import { randomUUID } from 'node:crypto';
-import { asOwnerOf, insertFirstGrant } from '../../scripts/first-grants.ts';
+import { asOwnerOf, insertFirstGrant } from '../../scripts/ops/first-grants.ts';
 import type { AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
 
 /** Plants the manager; answers their acting identity. */
