@@ -51,6 +51,8 @@ export interface ScopeMap {
   readonly visualDrift: readonly string[];
   readonly queueOnly: readonly string[];
   readonly alwaysRunTests: readonly string[];
+  /** Suites a self-hosted merge group runs only when it changes a path under one of their prefixes. */
+  readonly batchOnlyWhenTouched?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** A field of an object, or undefined when either is not there. */
@@ -103,7 +105,43 @@ export const readScopeMap = (path: string): ScopeMap => {
     if (!isPrefixList(map[key]))
       throw new Error(`${path}: ${key} must be a list of non-empty strings`);
   }
+  const only = map['batchOnlyWhenTouched'];
+  if (
+    only !== undefined &&
+    (typeof only !== 'object' || only === null || !Object.values(only).every(isPrefixList))
+  )
+    throw new Error(`${path}: batchOnlyWhenTouched must map suites to lists of non-empty strings`);
   return map as unknown as ScopeMap;
+};
+
+/**
+ * The suites a pre-check batch leaves out: on a merge group run by the
+ * self-hosted M5 runner (RUNNER_ENVIRONMENT), each `batchOnlyWhenTouched` suite
+ * none of whose inputs the group changed. Anything else, a group whose changed
+ * files could not be read or are none included, leaves nothing out, so it
+ * fails towards running (Q85: d06-generated stays in the nightly on main and in
+ * a batch that touches its inputs).
+ */
+export const batchLeavesOut = (
+  event: string,
+  runner: string,
+  changed: readonly string[] | undefined,
+  rules: Readonly<Record<string, readonly string[]>>,
+): string[] => {
+  if (event !== 'merge_group' || runner !== 'self-hosted') return [];
+  if (changed === undefined || changed.length === 0) return [];
+  return Object.entries(rules)
+    .filter(([, inputs]) => !changed.some((path) => inputs.some((p) => path.startsWith(p))))
+    .map(([suite]) => suite);
+};
+
+/** A merge group's changed files against its base, or undefined when they cannot be read. */
+const groupChanges = (root: string): string[] | undefined => {
+  try {
+    return changedFiles(pullRequestBase(root), root);
+  } catch {
+    return undefined;
+  }
 };
 
 /**
@@ -251,8 +289,27 @@ function main(argv: readonly string[]): number {
   const subject = check === 'isolation tests' ? isolationSuites(root) : named;
   let run = checkRuns(check, scope, changed, map, subject);
   const extra: string[] = [];
-  if (check === 'database conformance' && run && !scope.everything && shardAt !== -1) {
-    const scoped = suitesInScope(scope, named);
+  const leftOut =
+    check === 'database conformance' && given === 'merge_group' && shardAt !== -1
+      ? batchLeavesOut(
+          given,
+          process.env['RUNNER_ENVIRONMENT'] ?? '',
+          groupChanges(root),
+          map.batchOnlyWhenTouched ?? {},
+        )
+      : [];
+  for (const suite of leftOut) {
+    console.error(
+      `ci-scope: ${suite}: left out of this pre-check batch, none of its inputs changed`,
+    );
+  }
+  if (
+    check === 'database conformance' &&
+    run &&
+    shardAt !== -1 &&
+    (!scope.everything || leftOut.length > 0)
+  ) {
+    const scoped = suitesInScope(scope, named).filter((suite) => !leftOut.includes(suite));
     run = shardInScope(scoped, root, parseShard(own[shardAt + 1])).length > 0;
     const path = join(mkdtempSync(join(tmpdir(), 'ci-scope-')), 'scoped-suites.json');
     const keep = (kind: readonly string[]): string[] => kind.filter((s) => scoped.includes(s));
