@@ -17,7 +17,7 @@ import {
   scopeRequest,
   type ClientTaskWorld,
 } from './client-task-scope-world.ts';
-import { asOwner } from '../support/as-owner.ts';
+import { seedActor } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 const it = serverUrl === undefined ? vitestIt.skip : vitestIt;
@@ -34,11 +34,7 @@ it.each(['revoked grant', 'ended membership', 'moved client'] as const)(
     const task = await clientTask(w, w.client);
     const delegation = await w.db.app.withBusiness(w.alpha, async (tx) => {
       const agent = randomUUID();
-      await asOwner(
-        tx,
-        "insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')",
-        [w.alpha, agent],
-      );
+      await seedActor(tx, agent);
       const minted = await mintDelegation(
         tx,
         {
