@@ -48,16 +48,19 @@ const ONCE = [
   { state: 'held', attempt: 'reserved' },
 ];
 
-/** Every hold on the work's task, the ended ones first. */
+/** Every hold on the work's task, the ended ones first, as plain values. */
 const holdsOf = async (on: Schedules, work: Work) =>
-  await rows(
-    on,
-    `select res.state, att.state as attempt
-       from public.reservations res
-       join public.attempts att on att.business_id = res.business_id and att.reservation_id = res.id
-       join public.task_envelopes env on env.business_id = res.business_id and env.id = res.envelope_id
-      where res.business_id = $1 and env.task_id = $2 order by res.state, res.id`,
-    [on.business, work.taskId],
+  Array.from(
+    await rows<{ readonly state: string; readonly attempt: string }>(
+      on,
+      `select res.state, att.state as attempt
+         from public.reservations res
+         join public.attempts att on att.business_id = res.business_id and att.reservation_id = res.id
+         join public.task_envelopes env on env.business_id = res.business_id and env.id = res.envelope_id
+        where res.business_id = $1 and env.task_id = $2 order by res.state, res.id`,
+      [on.business, work.taskId],
+    ),
+    ({ state, attempt }) => ({ state, attempt }),
   );
 
 /**
