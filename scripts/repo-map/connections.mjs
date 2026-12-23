@@ -7,7 +7,7 @@
 // everything (see ../repo-map.md).
 import { readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
-import { git, globToRegExp, lines } from './map.mjs';
+import { git, globMatcher, lines } from './map.mjs';
 
 export const DEFAULT_CONNECTIONS = 'docs/map/connections.md';
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/u;
@@ -55,14 +55,16 @@ function workspaceGlobs(root) {
 /** The workspace packages, by folder: from the workspace globs, else every manifest below the root. */
 function workspacePackages(root, tracked) {
   const globs = workspaceGlobs(root);
-  const res = globs?.map((g) => globToRegExp(g.replace(/\/$/u, '')));
+  const matchers = globs?.map((g) => globMatcher(g.replace(/\/$/u, '')));
   const dirs = new Set();
   for (const file of tracked) {
     const parts = file.split('/');
     for (let n = 1; n < parts.length; n++) {
       const dir = parts.slice(0, n).join('/');
       if (
-        res ? res.some((re) => re.test(dir)) : parts.length === n + 1 && parts[n] === 'package.json'
+        matchers
+          ? matchers.some((matches) => matches(dir))
+          : parts.length === n + 1 && parts[n] === 'package.json'
       )
         dirs.add(dir);
     }
@@ -171,7 +173,7 @@ export function connections(root, map, owner) {
   const tracked = lines(git(root, ['ls-files']));
   const packages = workspacePackages(root, tracked);
   const byName = new Map(packages.filter((p) => p.name).map((p) => [p.name, p]));
-  const tests = (Array.isArray(map.tests) ? map.tests : DEFAULT_TESTS).map((g) => globToRegExp(g));
+  const tests = (Array.isArray(map.tests) ? map.tests : DEFAULT_TESTS).map((g) => globMatcher(g));
   const ctx = {
     tracked,
     files: new Set(tracked),
@@ -179,7 +181,7 @@ export function connections(root, map, owner) {
     names: [...byName.keys()].toSorted((a, b) => b.length - a.length),
     dirs: packages.map((p) => p.dir).toSorted((a, b) => b.length - a.length),
     owner,
-    isTest: (f) => tests.some((re) => re.test(f)),
+    isTest: (f) => tests.some((matches) => matches(f)),
     sectionEdges: new Map(map.sections.map((s) => [s.id, new Set()])),
     packageEdges: new Map(packages.map((p) => [p.dir, new Set()])),
   };
