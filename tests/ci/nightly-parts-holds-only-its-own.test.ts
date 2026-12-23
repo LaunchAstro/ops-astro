@@ -43,19 +43,21 @@ describe('a Postgres that never answers', () => {
 // The stand-in leaves a process that holds the command's output for 25 real seconds.
 describe('a command that outlives KILL while its output is read', () => {
   it.each([
-    ['rev-parse', 2],
-    ['docker run', 2],
-    ['docker port', 2],
-    ['--list', 1],
-    ['gh auth token', 3],
-    ['gh issue list', 3],
-    ['gh issue create', 3],
-  ] as const)('does not hold the night: %s', (hangCall, code) => {
+    ['rev-parse', 2, 'setup failed: no origin/main'],
+    ['docker run', 2, 'setup failed: a Postgres for tests/a.test.ts#1/2'],
+    ['docker port', 2, 'setup failed: a Postgres for tests/a.test.ts#1/2'],
+    ['--shard 1/2 --list', 1, 'NIGHTLY-PARTS FAIL'],
+    ['gh auth token', 3, 'NIGHTLY-REPORT FAIL tests/a.test.ts: no gh login'],
+    ['gh issue list', 3, 'NIGHTLY-REPORT FAIL tests/a.test.ts: gh issue list failed'],
+    ['gh issue create', 3, 'NIGHTLY-REPORT FAIL tests/a.test.ts: gh exited 124'],
+  ] as const)('does not hold the night: %s', (hangCall, code, reached) => {
     withNight(
-      { hangCall, failPart: 'tests/a.test.ts#1/2', env: { NIGHTLY_STEP_LIMIT: '20' } },
+      { hangCall, failPart: 'tests/a.test.ts#1/2', env: { NIGHTLY_STEP_LIMIT: '100' } },
       ({ status, log, home, realMs }) => {
         expect(realMs, log).toBeLessThan(18_000);
         expect(status, log).toBe(code);
+        // The night got as far as that command, and no other step ended it.
+        expect(log).toContain(reached);
         free(home);
       },
     );
@@ -65,6 +67,7 @@ describe('a command that outlives KILL while its output is read', () => {
     withNight({ stopDuring: 'rev-parse' }, ({ status, log, home, realMs }) => {
       expect(realMs, log).toBeLessThan(18_000);
       expect(status, log).toBe(130);
+      expect(log).toContain('nightly-parts: slot slot-1');
       expect(log).toContain('== nightly-parts end');
       free(home);
     });

@@ -234,6 +234,8 @@ let_go() {
 # The lock and the slot go first: whatever a later step does, a round can start.
 cleanup() {
   local running=$RUNNING
+  # A stop may land while a command's output goes to a file; this goes to the log.
+  exec >>"$LOG" 2>&1
   let_go
   [ -n "$running" ] && { end_group "$running" || echo "NIGHTLY-CLEANUP FAIL process group $running outlived KILL"; }
   drop_db
