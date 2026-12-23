@@ -93,7 +93,7 @@ function screen(client: OperationsClient, stepUp: () => Promise<StepUpResult>): 
   );
 }
 
-it('#1465: the top-up opens the code prompt, and a good code sends the same top-up exactly once more', async () => {
+it('the top-up opens the code prompt, and a good code sends the same top-up exactly once more', async () => {
   const api = server();
   const stepUp = goodCode;
   const page = await mount(screen(api.client(), stepUp));
@@ -130,7 +130,7 @@ it('#1465: the top-up opens the code prompt, and a good code sends the same top-
   }
 });
 
-it('#1465: a refused code sends nothing more and says why', async () => {
+it('a refused code sends nothing more and says why', async () => {
   const api = server();
   const stepUp = refusedCode;
   const page = await mount(screen(api.client(), stepUp));
