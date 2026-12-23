@@ -14,23 +14,19 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { revokeDelegation } from '../../packages/core-records/src/authority/delegations.ts';
 import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
-import type { TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { hold, waitingOn } from '../support/lock-waits.ts';
 import { cutTransaction } from '../support/cut-transaction.ts';
 import { enrol, grantTo, type Member } from '../commands/fixture.ts';
 import {
   openSchedules,
-  racer,
   reasonOf,
   settle,
   type Detail,
   type Schedules,
 } from '../runtime/schedules-harness.ts';
-import { agentDelegation, approvedWork } from './lease-guard-support.ts';
+import { agentDelegation, approvedWork, claimBehind, takeLease } from './lease-guard-support.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
-const TAKE = `select public.take_lease($1, $2, $3, $4, $5, $6, $7)::int as fence`;
 
 /** Whole seconds, so every claim names one instant. */
 const inTenMinutes = (): Date => new Date(Math.floor(Date.now() / 1000) * 1000 + 600_000);
@@ -74,11 +70,6 @@ describe.skipIf(serverUrl === undefined)('a lease claim against concurrent write
     'task',
   ];
 
-  const take = async (tx: TenantQuery, parameters: readonly unknown[]): Promise<number> => {
-    const [row] = await tx.query<{ readonly fence: number }>(TAKE, parameters);
-    return Number(row?.fence);
-  };
-
   const leasesOn = async (taskId: unknown) =>
     await s.db.admin
       .execute<{ readonly holder: string; readonly fence: number }>(
@@ -94,35 +85,6 @@ describe.skipIf(serverUrl === undefined)('a lease claim against concurrent write
     expect(await leasesOn(work['taskId'])).toStrictEqual([]);
   };
 
-  /**
-   * What `first` locks is held open on its own connection; the claim `second`
-   * names is seen parked behind it; `meanwhile` commits on a third connection;
-   * the first transaction then ends `ending`.
-   */
-  async function claimBehind(
-    first: (tx: TenantQuery) => Promise<unknown>,
-    second: readonly unknown[],
-    ending: 'commit' | 'rollback',
-    meanwhile: () => Promise<unknown> = async () => await Promise.resolve(),
-  ): Promise<PromiseSettledResult<number>> {
-    const competitor = await hold(s.db.appUrl, s.business, first, ending);
-    const database = racer(s);
-    try {
-      // Settled as it starts, so its refusal is never an unhandled rejection.
-      const claiming = settle([
-        database.withBusiness(s.business, async (tx) => await take(tx, second)),
-      ]);
-      await waitingOn(s.db.admin, 'transactionid', 'take_lease');
-      await meanwhile();
-      await competitor.letGo();
-      const [settled] = await claiming;
-      return settled as PromiseSettledResult<number>;
-    } finally {
-      await competitor.letGo().catch(() => null);
-      await database.close();
-    }
-  }
-
   /** The claim `second` names, behind the decider's own claim on `reservation`. */
   const claimBehindCompetitor = async (
     reservation: unknown,
@@ -131,7 +93,8 @@ describe.skipIf(serverUrl === undefined)('a lease claim against concurrent write
     meanwhile?: () => Promise<unknown>,
   ) =>
     await claimBehind(
-      async (tx) => await take(tx, claim(reservation, s.decider.actorId)),
+      s,
+      async (tx) => await takeLease(tx, claim(reservation, s.decider.actorId)),
       second,
       ending,
       meanwhile,
@@ -225,7 +188,9 @@ describe.skipIf(serverUrl === undefined)('a lease claim against concurrent write
     const revoked = await writer('revoked-same-lease-id');
     const lease = randomUUID();
     const second = await claimBehind(
-      async (tx) => await take(tx, claim(elsewhere['reservationId'], s.decider.actorId, lease)),
+      s,
+      async (tx) =>
+        await takeLease(tx, claim(elsewhere['reservationId'], s.decider.actorId, lease)),
       claim(work['reservationId'], revoked.member.actorId, lease),
       'rollback',
       revoked.revoke,
@@ -237,6 +202,7 @@ describe.skipIf(serverUrl === undefined)('a lease claim against concurrent write
     const work = await approvedWork(s);
     const revoked = await writer('revoked-locked-holder');
     const second = await claimBehind(
+      s,
       async (tx) =>
         await tx.query(
           'select 1 from public.actors where business_id = $1 and id = $2 for update',
@@ -253,14 +219,17 @@ describe.skipIf(serverUrl === undefined)('a lease claim against concurrent write
     const work = await approvedWork(s);
     const parameters = claim(work['reservationId'], s.decider.actorId);
     const [snapshot] = await settle([
-      s.db.app.withBusiness(s.business, async (tx) => await take(tx, parameters), {
+      s.db.app.withBusiness(s.business, async (tx) => await takeLease(tx, parameters), {
         isolation: 'repeatable read',
       }),
     ]);
     const answer = snapshot as PromiseSettledResult<number>;
     await refused(work, answer, /^23514 .*only at read committed/u);
     // Control: the same claim, each statement on its own snapshot.
-    const each = await s.db.app.withBusiness(s.business, async (tx) => await take(tx, parameters));
+    const each = await s.db.app.withBusiness(
+      s.business,
+      async (tx) => await takeLease(tx, parameters),
+    );
     expect(each).toBe(1);
   });
 
@@ -268,13 +237,13 @@ describe.skipIf(serverUrl === undefined)('a lease claim against concurrent write
     const work = await approvedWork(s);
     const parameters = claim(work['reservationId'], s.decider.actorId);
     const cut = await cutTransaction(s.db.appUrl, s.business, 'before-commit', async (tx) => {
-      await take(tx, parameters);
+      await takeLease(tx, parameters);
     });
     expect(cut.status).toBe('rejected');
     expect(await leasesOn(work['taskId'])).toStrictEqual([]);
     const retried = await s.db.app.withBusiness(
       s.business,
-      async (tx) => await take(tx, parameters),
+      async (tx) => await takeLease(tx, parameters),
     );
     expect(retried).toBe(1);
   });
@@ -283,13 +252,13 @@ describe.skipIf(serverUrl === undefined)('a lease claim against concurrent write
     const work = await approvedWork(s);
     const parameters = claim(work['reservationId'], s.decider.actorId);
     const cut = await cutTransaction(s.db.appUrl, s.business, 'after-commit', async (tx) => {
-      await take(tx, parameters);
+      await takeLease(tx, parameters);
     });
     expect(cut.status).toBe('rejected');
     for (const retry of [parameters, claim(work['reservationId'], s.decider.actorId)]) {
       // oxlint-disable-next-line no-await-in-loop -- one retry at a time
       const [again] = await settle([
-        s.db.app.withBusiness(s.business, async (tx) => await take(tx, retry)),
+        s.db.app.withBusiness(s.business, async (tx) => await takeLease(tx, retry)),
       ]);
       expect(reasonOf(again as PromiseSettledResult<unknown>)).toMatch(/^23505 /u);
     }
