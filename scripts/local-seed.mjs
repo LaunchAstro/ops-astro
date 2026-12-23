@@ -127,6 +127,17 @@ async function businessIdFor(admin, key) {
   return id;
 }
 
+/**
+ * One transaction of the owner's in `businessId`, tagged as the seed's: the made-up guard notes any
+ * other write by the owner, and the next run would refuse the database (`made-up-only.ts`).
+ */
+async function asSeedOwner(businessId, run) {
+  return await asOwnerOf(admin, businessId, async (tx) => {
+    await tx.query(`select 1 from ${SEED_TAG}`);
+    return await run(tx);
+  });
+}
+
 async function seedPerson(tx, member) {
   const personId = await ensure(
     tx,
@@ -840,7 +851,7 @@ try {
       person.personId === null
         ? { granted: 0, revoked: 0 }
         : // oxlint-disable-next-line no-await-in-loop
-          await asOwnerOf(admin, businessId, (tx) => seedGrants(tx, member, person));
+          await asSeedOwner(businessId, (tx) => seedGrants(tx, member, person));
     console.log(
       `local-seed: ${member.email} login ${login.loginId} ` +
         `${login.mapped ? `person ${person.personId} role ${member.role}` : 'no membership'} ` +
