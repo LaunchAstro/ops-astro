@@ -333,6 +333,7 @@
         "tests/api/served-identity-names-each-dirty-file-exactly.test.ts",
         "tests/api/t2b-identity-route.test.ts",
         "tests/api/t2b-identity.test.ts",
+        "scripts/db-conformance-detail.ts",
         "tests/rich-text/core.test.ts",
         "apps/web/src/data/opening-reads.ts"
       ]
@@ -594,6 +595,11 @@
         "tests/web/mp-2-1-isolation-api.test.tsx",
         "tests/web/mp-2-1-isolation.test.tsx",
         "tests/web/mp-3-1-isolation-api.test.tsx",
+        "apps/api/business-turns.ts",
+        "apps/api/refused-password-report.ts",
+        "tests/api/a-reset-settles-in-the-provider-time.test.ts",
+        "tests/api/the-hosted-reset-carries-the-provider-time.test.ts",
+        "tests/operations/scan-login-manager.ts",
         "tests/web/mp-3-1-isolation-world.tsx",
         "tests/web/verified-json-write-boundary.test.ts"
       ]
@@ -748,6 +754,9 @@
         "scripts/publication-receipt.sh",
         "tests/placeholder.test.ts",
         "scripts/repo-map.mjs",
+        "scripts/ci/test-summary.mjs",
+        "scripts/ci/test-summary/**",
+        "scripts/vitest-progress.mjs",
         "scripts/repo-map/**",
         "tests/ci/repo-map-*cases.mjs"
       ]
@@ -817,6 +826,7 @@
         "tests/**/*restore*",
         "tests/**/*production-unit*",
         "scripts/m5/**",
+        "scripts/local/upgrade-drill-errors.ts",
         "scripts/local/upgrade-drill-changes.mjs",
         "scripts/local/upgrade-drill-seed.mjs"
       ]
@@ -1031,6 +1041,9 @@
         "tests/web/work-log-window.test.ts",
         "tests/web/write-race-support.tsx",
         "tests/web/writing-support.tsx",
+        "tests/web/p05-assignment-own-agent-held.test.tsx",
+        "tests/api/timing-list-signals-reach-only-its-business-owners-and-admins.test.ts",
+        "tests/web/the-timing-list-counts-up-for-owners-and-shows-staff-nothing.test.tsx",
         "tests/web/due-tone-and-comment-door.test.tsx",
         "tests/web/my-time-week.test.ts"
       ]
