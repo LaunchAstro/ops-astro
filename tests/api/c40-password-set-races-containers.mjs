@@ -8,6 +8,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { generateSigningKeys } from '../../scripts/local/signing-key.mjs';
+import { testNetworks } from '../support/test-networks.ts';
 
 const pgImage = 'postgres@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24';
 const authImage =
@@ -23,8 +24,12 @@ writeFileSync(
   `import base from ${JSON.stringify(join(process.cwd(), 'vitest.config.ts'))};\nexport default { ...base, test: { ...base.test, include: ['tests/api/c40-password-set-races.test.ts'] } };\n`,
 );
 
+const networks = testNetworks();
 const docker = (...args) =>
-  execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  execFileSync('docker', networks.labelled(args), {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
 
 async function sparePort() {
   const server = createServer();
@@ -55,6 +60,7 @@ try {
   console.log(
     `Proof head: ${execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()}`,
   );
+  networks.open();
   docker('network', 'create', network);
   docker(
     'run',
@@ -165,4 +171,5 @@ try {
   }
   spawnSync('docker', ['network', 'rm', network], { stdio: 'ignore' });
   rmSync(directory, { recursive: true, force: true });
+  networks.close();
 }

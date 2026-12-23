@@ -28,6 +28,7 @@
     "tests/ci/staging-reset-refuses-unvouched-sign-in.test.ts",
     "tests/ci/staging-reset-refuses-unwritable-record-before-emptying.test.ts",
     "tests/ci/staging-reset-seeds-beside-provider-sign-ins.test.ts",
+    "tests/ci/test-networks.test.ts",
     "tests/ci/the-production-worker-starts-without-a-heartbeat-url-and-not-without-its-other-settings.test.ts",
     "tests/ci/upgrade-drill-declared.test.ts",
     "tests/ci/upgrade-drill.test.ts",

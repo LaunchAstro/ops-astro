@@ -44,3 +44,25 @@ export const STAND_SCRIPT =
 /** On staging: through the pooler's relay, speak, idle past the first-bytes limit, speak again. */
 export const IDLE_SCRIPT =
   "const s=require('net').connect(6543,'pooler.example.test',()=>s.write('a'));let n=0;s.on('data',()=>{n+=1;if(n===1)setTimeout(()=>s.write('b'),12000);else{console.log('twice');process.exit(0)}});s.on('close',()=>{console.log('closed after '+n);process.exit(0)})";
+
+/** The override naming one run's hops, networks and volumes, with the run's labels. */
+export const overrideFor = (
+  names: (suffix: string) => string,
+  labels: Readonly<Record<string, string>>,
+): string =>
+  JSON.stringify({
+    services: {
+      egress: { container_name: names('relay'), labels },
+      'egress-out': { container_name: names('out'), labels },
+    },
+    networks: {
+      staging: { name: names('staging'), labels },
+      'egress-link': { name: names('egress-link'), labels },
+      egress: { name: names('egress'), labels },
+    },
+    volumes: {
+      'ops-astro-staging-app': { name: names('app') },
+      'ops-astro-staging-backups-data': { name: names('backups-data') },
+      'ops-astro-staging-tls': { name: names('tls') },
+    },
+  });

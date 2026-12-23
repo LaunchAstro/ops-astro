@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { backupStoreSql } from '../support/backup-store-sql.ts';
+import { testNetworks } from '../support/test-networks.ts';
 import { carriedThroughPsql } from './staging-backup-reach-carried.fixture.ts';
 import {
   OPERATOR,
@@ -37,8 +38,14 @@ const image =
   ).services['backups']?.image ?? '';
 const dockerUp = spawnSync('docker', ['info'], { stdio: 'ignore' }).status === 0;
 const live = dockerUp || process.env['CI'] ? describe : describe.skip;
+const networks = testNetworks();
 const docker = (args: string[], env: NodeJS.ProcessEnv = process.env, input?: string) => {
-  const result = spawnSync('docker', args, { encoding: 'utf8', env, input, timeout: 180_000 });
+  const result = spawnSync('docker', networks.labelled(args), {
+    encoding: 'utf8',
+    env,
+    input,
+    timeout: 180_000,
+  });
   return { status: result.status, out: `${result.stdout}${result.stderr}`.trim() };
 };
 
@@ -87,11 +94,13 @@ live('S0-3 store reach, live', () => {
     );
 
   beforeAll(() => {
+    networks.open();
+    const { labels } = networks;
     writeFileSync(
       override,
       JSON.stringify({
-        services: { backups: { container_name: names('backups') } },
-        networks: Object.fromEntries(STAGING_NETS.map((n) => [n, { name: names(n) }])),
+        services: { backups: { container_name: names('backups'), labels } },
+        networks: Object.fromEntries(STAGING_NETS.map((n) => [n, { name: names(n), labels }])),
         volumes: {
           'ops-astro-staging-backups-data': { name: names('backups-data') },
           'ops-astro-staging-tls': { name: names('tls') },
@@ -138,6 +147,7 @@ live('S0-3 store reach, live', () => {
   afterAll(() => {
     compose(['down', '-v', '--timeout', '1']);
     rmSync(scratch, { recursive: true, force: true });
+    networks.close();
   }, 120_000);
 
   it('a fresh store server takes backup-store.sql and its upgrades, and makes its own backup identity', () => {

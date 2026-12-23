@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, it } from 'vitest';
 import { readDefinition } from '../../scripts/ops/deploy.ts';
+import { testNetworks } from '../support/test-networks.ts';
 import { WORKER_UNIT } from './staging-placeholders.fixture.ts';
 
 const scratch = mkdtempSync(join(tmpdir(), 'sol-1357-'));
@@ -65,6 +66,8 @@ it('the real Compose merge of the base and the worker file equals staging after 
 
 it('the base processes start without worker settings', () => {
   const run = `${prefix}-base`;
+  const networks = testNetworks();
+  const { labels } = networks;
   const isolated = join(scratch, 'base-isolated.json');
   const root = new URL('../../', import.meta.url).pathname;
   const parked = Object.fromEntries(
@@ -77,10 +80,13 @@ it('the base processes start without worker settings', () => {
     JSON.stringify({
       name: run,
       services: Object.fromEntries(
-        names.map((name) => [name, { container_name: `${run}-${name}` }]),
+        names.map((name) => [name, { container_name: `${run}-${name}`, labels }]),
       ),
       networks: Object.fromEntries(
-        ['production', 'egress-link', 'egress'].map((name) => [name, { name: `${run}-${name}` }]),
+        ['production', 'egress-link', 'egress'].map((name) => [
+          name,
+          { name: `${run}-${name}`, labels },
+        ]),
       ),
       volumes: {
         'ops-astro-backups-data': { name: `${run}-data` },
@@ -116,6 +122,7 @@ it('the base processes start without worker settings', () => {
     { stdio: 'pipe' },
   );
   const image = String(definition.services.backups?.image);
+  networks.open();
   try {
     execFileSync(
       'docker',
@@ -147,5 +154,6 @@ it('the base processes start without worker settings', () => {
     );
   } finally {
     compose([base, isolated], ['down', '-v', '--timeout', '0'], parked);
+    networks.close();
   }
 }, 120_000);
