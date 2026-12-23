@@ -31,7 +31,7 @@ function network(provider: Answer, report: Answer = noted) {
   const toApi: { url: string; init: RequestInit }[] = [];
   const fetch: typeof globalThis.fetch = async (input, init = {}) => {
     const url = String(input);
-    if (url.startsWith(GOTRUE)) return await provider();
+    if (url === `${GOTRUE}/token?grant_type=password`) return await provider();
     toApi.push({ url, init });
     return url === REPORT ? await report() : await answer(401)();
   };
