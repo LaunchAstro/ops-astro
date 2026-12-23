@@ -551,7 +551,7 @@ when it holds an agent credential. The business has one worker, and asking again
 answers it. The first two insert, then judge in one later statement, answer null for
 one they do not cover, leave no row, and run only at read committed. All belong to
 `ops_astro_actor_path` (no login, no bypass, no member). A new business's first
-people are the owner's to write (`scripts/first-grants.ts`).
+people are the owner's to write (`scripts/ops/first-grants.ts`).
 `tests/db/actor-path.test.ts` proves it.
 
 The map read models' four writers (`map_summary_refresh` and its three

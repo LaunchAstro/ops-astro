@@ -22,8 +22,9 @@
 -- One that is not covered answers null and leaves no row, so its caller refuses
 -- as it always has. The worker is the business's one: asked again, it answers
 -- the one already there. Its caller holds the worker's own lock.
+-- A call naming nothing answers null, of each.
 --
--- A business's first people are the owner's to insert (`scripts/first-grants.ts`).
+-- A business's first people are the owner's to insert (`scripts/ops/first-grants.ts`).
 --
 -- Going back is a forward migration granting insert, update and delete again and
 -- dropping the trigger.
@@ -66,6 +67,9 @@ declare
   judged_at timestamptz;
   covered boolean;
 begin
+  if minted is null or person is null or let_in_by is null then
+    return null;
+  end if;
   if business is null then
     raise exception 'actors: an identity is made in the caller''s own business'
       using errcode = 'insufficient_privilege';
@@ -130,6 +134,9 @@ as $$
 declare
   business constant uuid := public.app_business_id();
 begin
+  if minted is null or made_for is null then
+    return null;
+  end if;
   if business is null then
     raise exception 'actors: an identity is made in the caller''s own business'
       using errcode = 'insufficient_privilege';
@@ -169,6 +176,9 @@ declare
   business constant uuid := public.app_business_id();
   standing uuid;
 begin
+  if minted is null then
+    return null;
+  end if;
   if business is null then
     raise exception 'actors: an identity is made in the caller''s own business'
       using errcode = 'insufficient_privilege';
