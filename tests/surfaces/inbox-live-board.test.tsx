@@ -92,7 +92,7 @@ describe('INB-1f the board moves live on the page', () => {
     await settle();
     // One stream for the tab.
     expect(api.joins).toHaveLength(1);
-    expect(api.joins[0]).toMatch(/\/api\/b\/alpha\/live\?topic=board$/u);
+    expect(api.joins[0]).toMatch(/\/api\/b\/alpha\/live\?topic=board&topic=clients&topic=people$/u);
 
     const before = { ...api.asked };
     api.send('invalidate', 'board');

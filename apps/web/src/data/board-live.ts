@@ -7,24 +7,38 @@ import type { ReadState } from './authorised-read.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import { hubOf, type LiveChange } from './live.ts';
 import { useRead, type UseReadOptions } from './use-read.ts';
-import { tabRollupFloor } from './rollup-floor.ts';
+import { tabRollupFloor, type RollupFloor } from './rollup-floor.ts';
 
 export const BOARD = 'board';
+const BOARD_TOPICS: readonly string[] = [BOARD];
+const TASK_DEPENDENCIES: readonly string[] = [BOARD, 'clients', 'people'];
+const NO_TOPICS: readonly string[] = [];
 
 function useBoardChanges(
   client: OperationsClient,
   grantKey: string,
   onChange: (change: LiveChange) => void,
   admitted: boolean,
+  floor = true,
+  topics: readonly string[] = BOARD_TOPICS,
 ): void {
   const current = useRef(onChange);
   current.current = onChange;
   useEffect(() => {
     if (!admitted) return;
-    return hubOf(client).follow(BOARD, (change) => {
-      current.current(change);
-    });
-  }, [client, grantKey, admitted]);
+    const off = topics.map((topic) =>
+      hubOf(client).follow(
+        topic,
+        (change) => {
+          current.current(change);
+        },
+        { floor },
+      ),
+    );
+    return () => {
+      for (const stop of off) stop();
+    };
+  }, [client, grantKey, admitted, floor, topics]);
 }
 
 export type DependencyAdmission = 'admitted' | 'recovering' | 'withdrawn';
@@ -67,6 +81,8 @@ export function useTaskDependencies(
       if (change !== 'inbox') refresh();
     },
     admitted,
+    false,
+    TASK_DEPENDENCIES,
   );
 }
 
@@ -86,7 +102,7 @@ export function useBoardDependency(
   );
 }
 
-function boardProjectionSource() {
+function boardProjectionSource(floor: RollupFloor) {
   let pending: { readonly run: () => void; readonly board: boolean } | null = null;
   const schedule = (run: () => void, board: boolean): void => {
     if (pending !== null) {
@@ -103,7 +119,7 @@ function boardProjectionSource() {
   return {
     floor: {
       follow: (run: () => void) =>
-        tabRollupFloor().follow(() => {
+        floor.follow(() => {
           schedule(run, false);
         }),
     },
@@ -111,7 +127,8 @@ function boardProjectionSource() {
       schedule(run, true);
     },
     withdraw: () => {
-      if (pending?.board === true) pending = null;
+      if (pending?.board !== true) return;
+      pending = null;
     },
     stop: () => {
       pending = null;
@@ -124,8 +141,14 @@ export function useBoardProjectionRead<T>(
   client: OperationsClient,
   options: UseReadOptions<T>,
   subscription: 'board' | 'floor-only' = 'board',
+  dependencies: readonly string[] = NO_TOPICS,
 ) {
-  const source = useMemo(boardProjectionSource, [client, options.grantKey]);
+  const topics = useMemo(
+    () => (subscription === 'board' ? [BOARD, ...dependencies] : dependencies),
+    [subscription, dependencies],
+  );
+  const floor = options.rollup ?? tabRollupFloor();
+  const source = useMemo(() => boardProjectionSource(floor), [client, options.grantKey, floor]);
   // Retire queued callbacks during the render that changes the owner, before passive cleanup.
   const current = useRef(source);
   if (current.current !== source) {
@@ -143,7 +166,9 @@ export function useBoardProjectionRead<T>(
     (change) => {
       if (change !== 'inbox') source.board(read.reload);
     },
-    subscription === 'board',
+    topics.length > 0,
+    false,
+    topics,
   );
   useEffect(
     () => () => {
