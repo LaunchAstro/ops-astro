@@ -76,7 +76,7 @@ const withGh = (
 { printf 'CALL'; printf ' [%s]' "$@"; printf ' token=%s\\n' "\${GH_TOKEN:-}"; } >>"${calls}"
 for a in "$@"; do [ -f "$a" ] && { echo BODY; cat "$a"; } >>"${calls}"; done
 case "$1 $2" in
-"auth token") printf '%s\\n' '${MARKER}' ;;
+"auth token") [ "\${GH_FAIL:-}" = token ] && [ -e "${calls}.once" ] && exit 1; : >"${calls}.once"; printf '%s\\n' '${MARKER}' ;;
 "issue list") printf '%s' "$OPEN_ISSUES" ;;
 "issue create") [ "\${GH_FAIL:-}" = create ] && { echo 'HTTP 403: Forbidden' >&2; exit 1; }
   echo https://github.com/LaunchAstro/ops-astro/issues/9001 ;;
@@ -164,6 +164,19 @@ describe('a report that cannot land as planned', () => {
         expect(out).toContain('label not applied');
       },
       { ...BOT, GH_FAIL: 'label' },
+    );
+  });
+
+  // gh with an empty token would post as whoever is signed in on the machine.
+  it('posts as nobody else when the bot token is gone after the first look', () => {
+    withGh(
+      '[]',
+      (calls, out, status) => {
+        expect(status).not.toBe(0);
+        expect(calls).not.toContain('CALL [issue]');
+        expect(out).toContain('NIGHTLY-REPORT FAIL');
+      },
+      { ...BOT, GH_FAIL: 'token' },
     );
   });
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The fake M5 tests/ci/nightly-parts-wait.test.ts and nightly-parts-never-freezes.test.ts
+// The fake M5 tests/ci/nightly-parts-*.test.ts
 // run scripts/ops/nightly-parts.sh on (#3665, #3750): fakes on PATH for git, pnpm, docker, gh, sysctl (load), node (`-e`
 // passes through), sleep (moves a clock) and date (`+%s` reads it).
 import { spawnSync } from 'node:child_process';
@@ -14,6 +14,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+
+import { HANG, SCAN, STUCK } from './nightly-parts-faults.fixture.ts';
 
 const repo = resolve(import.meta.dirname, '../..');
 const script = join(repo, 'scripts/ops/nightly-parts.sh');
@@ -48,6 +50,15 @@ export type Night = {
   scanSeconds?: number;
   /** A clean-up step that never returns and ignores TERM. */
   hangCleanup?: 'remove' | 'prune';
+  /**
+   * An outside command, by a part of its line, that never returns and leaves a
+   * process outside its group holding its output, as one that outlives KILL does.
+   */
+  hangCall?: string;
+  /** An outside command during which the night is told to stop, and that then never returns. */
+  stopDuring?: string;
+  /** During the first scan step the lock and the slot are taken away and a round takes both. */
+  roundTakesOver?: boolean;
   /** No clone yet: git clone works, fails or never returns. */
   noClone?: 'ok' | 'fail' | 'hang';
   /** The clone's folder under HOME, when it is not the script's default. */
@@ -63,6 +74,8 @@ type Result = {
   home: string;
   /** What the run took on the fake clock. */
   seconds: number;
+  /** And on the real one. */
+  realMs: number;
   /** Every outside command the run started: its folder, name and arguments. */
   argv: string[];
 };
@@ -75,22 +88,6 @@ const nightLog = (logs: string, done: { stdout: string; stderr: string }) => {
   );
   return day ? read(join(logs, day)) : done.stdout + done.stderr;
 };
-
-// A process that shrugs off TERM and does not return while a limit is watched. It
-// ends by itself after 20 real seconds, so a script with no limit leaves none behind.
-const STUCK = `trap '' TERM; for _ in $(seq 20); do /bin/sleep 1; done`;
-
-// The checkout's scripts/gate/full-history.sh: records the step and the lock it ran under.
-const SCAN = (calls: string, clock: string) => `step=\${3:-both}
-echo "SCAN $step" >>"${calls}"
-[ -n "\${HANG_SCAN:-}" ] && case "$step" in both | "$HANG_SCAN") ${STUCK} ;; esac
-if [ "$step" = content ]; then
-  echo $(( $(cat "${clock}") + SCAN_SECONDS )) >"${clock}"
-  [ -n "\${LOCK_DURING_SCAN:-}" ] && { mkdir -p "$LOCK_DURING_SCAN"; echo "OA-Merge round run" >"$LOCK_DURING_SCAN/holder"; }
-fi
-[ "$step" = "\${FAIL_SCAN:-}" ] && { echo 'a private finding'; exit 1; }
-exit 0
-`;
 
 type Paths = { calls: string; clock: string; load: string; argv: string };
 
@@ -158,9 +155,13 @@ exit 0`,
 const fakes = (bin: string, scratch: string): Paths => {
   const argv = join(scratch, 'argv');
   const put = (name: string, body: string) =>
-    writeFileSync(join(bin, name), `#!/bin/bash\necho "$PWD ${name} $*" >>"${argv}"\n${body}\n`, {
-      mode: 0o755,
-    });
+    writeFileSync(
+      join(bin, name),
+      `#!/bin/bash\necho "$PWD ${name} $*" >>"${argv}"\n${name === 'date' || name === 'sleep' ? '' : HANG(name)}${body}\n`,
+      {
+        mode: 0o755,
+      },
+    );
   const paths = {
     calls: join(scratch, 'calls'),
     clock: join(scratch, 'clock'),
@@ -218,6 +219,9 @@ const nightEnv = (opts: Night, at: Places): Record<string, string> => {
     HANG_SCAN: opts.hangScan ?? '',
     SCAN_SECONDS: String(opts.scanSeconds ?? 0),
     LOCK_DURING_SCAN: opts.lockDuringScan ? planted : '',
+    HANG_CALL: opts.hangCall ?? '',
+    STOP_DURING: opts.stopDuring ?? '',
+    ROUND_TAKES_OVER: opts.roundTakesOver ? 'yes' : '',
     HANG_CLEANUP: opts.hangCleanup ?? '',
     // Empty means the script's own default, whatever this machine's environment says.
     NIGHTLY_CLONE: opts.cloneIn ? clone : '',
@@ -254,7 +258,9 @@ const night = (opts: Night = {}, again = false): Result => {
   const logs = join(home, 'logs');
   const env = nightEnv(opts, { home, bin, plan, scan, clone, planted, logs });
   const go = () => spawnSync('bash', [script], { encoding: 'utf8', env, timeout: 60_000 });
+  const began = Date.now();
   let done = go();
+  const realMs = Date.now() - began;
   if (again) {
     writeFileSync(clock, `${String(START + 600)}\n`);
     done = go();
@@ -266,6 +272,7 @@ const night = (opts: Night = {}, again = false): Result => {
     calls: read(calls),
     home,
     seconds,
+    realMs,
     argv: read(argv).split('\n'),
   };
 };

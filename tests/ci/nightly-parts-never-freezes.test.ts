@@ -6,16 +6,10 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
+import { free, lines } from './nightly-parts-faults.fixture.ts';
 import { ran, withNight } from './nightly-parts-night.fixture.ts';
 
 vi.setConfig({ testTimeout: 30_000 });
-
-const free = (home: string) => {
-  expect(existsSync(join(home, '.local/state/m5-heavy/lock'))).toBe(false);
-  expect(existsSync(join(home, '.oa-gate-slots/slot-1'))).toBe(false);
-};
-const lines = (calls: string, word: string) =>
-  calls.split('\n').filter((line) => line.startsWith(`${word} `));
 
 describe('a history scan step that never returns', () => {
   it.each(['content', 'secrets'] as const)(

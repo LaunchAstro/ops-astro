@@ -70,8 +70,9 @@ two steps, `content` and `secrets`, each under `NIGHTLY_SCAN_LIMIT` (5400 s).
 One past its limit is ended and reported as failed with the reason, never as a
 pass. Clean-up lets go of the lock and the slot first; each later clean-up step
 has `NIGHTLY_CLEANUP_LIMIT` (300 s) and logs `NIGHTLY-CLEANUP FAIL` when it
-fails. Each `gh` call has 120 s and every other
-outside command `NIGHTLY_STEP_LIMIT` (900 s). Only
+fails. Each `gh` call has 120 s, Postgres 5 s a look
+and 120 s to answer, and every other outside command `NIGHTLY_STEP_LIMIT`
+(900 s). The lock and the slot are removed only while they name this run. Only
 processes the script started, by their recorded number, are ever ended.
 
 It works from a clone of its own,
