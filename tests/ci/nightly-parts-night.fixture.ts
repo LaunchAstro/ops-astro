@@ -15,7 +15,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { HANG, SCAN, STUCK } from './nightly-parts-faults.fixture.ts';
+import { HANG, HOLDER, RACE, SCAN, STUCK, WAITS } from './nightly-parts-faults.fixture.ts';
 
 const repo = resolve(import.meta.dirname, '../..');
 const script = join(repo, 'scripts/ops/nightly-parts.sh');
@@ -57,8 +57,12 @@ export type Night = {
   hangCall?: string;
   /** An outside command during which the night is told to stop, and that then never returns. */
   stopDuring?: string;
-  /** During the first scan step the lock and the slot are taken away and a round takes both. */
-  roundTakesOver?: boolean;
+  /**
+   * During the first scan step the night's lock is taken away. A round takes it and
+   * the slot and stays; or takes it and ends at releaseAfter; or nobody takes it; or
+   * a round takes it just as the night wants it back, and ends at releaseAfter.
+   */
+  lockLost?: 'stays' | 'ends' | 'gone' | 'race';
   /** No clone yet: git clone works, fails or never returns. */
   noClone?: 'ok' | 'fail' | 'hang';
   /** The clone's folder under HOME, when it is not the script's default. */
@@ -96,10 +100,12 @@ const machine = ({ calls, clock, load }: Paths, put: (name: string, body: string
   put('date', `[ "$*" = "+%s" ] && { cat "${clock}"; exit 0; }\nexec /bin/date "$@"`);
   put(
     'sleep',
-    `t=$(( $(cat "${clock}") + \${1%%.*} )); echo $t >"${clock}"
-[ -n "\${RELEASE_AT:-}" ] && [ "$t" -ge "$RELEASE_AT" ] && rm -rf "$RELEASE_DIR"
+    `${WAITS(calls)}
+t=$(( $(cat "${clock}") + \${1%%.*} )); echo $t >"${clock}"
+[ -n "\${RELEASE_AT:-}" ] && [ "$t" -ge "$RELEASE_AT" ] && [ ! -e "$HOME/released" ] && { rm -rf "$RELEASE_DIR"; : >"$HOME/released"; }
 exit 0`,
   );
+  put('mkdir', RACE);
   put('sysctl', `echo "{ $(cat "${load}") 1.00 1.00 }"`);
   put('pnpm', 'exit 0');
   put('docker', `case "$1" in run) echo cid-fake ;; port) echo 127.0.0.1:55432 ;; esac\nexit 0`);
@@ -136,6 +142,7 @@ shard=$(echo "$@" | sed -E 's/.*--shard ([^ ]+).*/\\1/')
 case " $* " in *" --list "*) echo "$suite#$shard"; exit 3 ;; esac
 held=free; [ -d "$HOME/.local/state/m5-heavy/lock" ] && held=held
 echo "RUN $suite#$shard shared-lock=$held" >>"${calls}"
+${HOLDER(calls)}
 [ -n "\${LOAD_AFTER:-}" ] && echo "$LOAD_AFTER" >"${load}"
 # A round taking its lock while the part runs, once.
 if [ -n "\${LOCK_AFTER:-}" ] && [ ! -e "$LOCK_AFTER.once" ]; then
@@ -221,7 +228,7 @@ const nightEnv = (opts: Night, at: Places): Record<string, string> => {
     LOCK_DURING_SCAN: opts.lockDuringScan ? planted : '',
     HANG_CALL: opts.hangCall ?? '',
     STOP_DURING: opts.stopDuring ?? '',
-    ROUND_TAKES_OVER: opts.roundTakesOver ? 'yes' : '',
+    LOCK_LOST: opts.lockLost ?? '',
     HANG_CLEANUP: opts.hangCleanup ?? '',
     // Empty means the script's own default, whatever this machine's environment says.
     NIGHTLY_CLONE: opts.cloneIn ? clone : '',
@@ -236,7 +243,7 @@ const nightEnv = (opts: Night, at: Places): Record<string, string> => {
     FAIL_PART: opts.failPart ?? '',
     HANG_PART: opts.hangPart ?? '',
     RELEASE_AT: opts.releaseAfter === undefined ? '' : String(START + opts.releaseAfter),
-    RELEASE_DIR: planted,
+    RELEASE_DIR: opts.lockLost ? join(home, '.local/state/m5-heavy/lock') : planted,
     ...opts.env,
   };
 };

@@ -153,7 +153,7 @@ file_issue() {
     echo '~~~~text'
     tail -60 "$log"
     echo '~~~~'
-  } >"$body"
+  } | sed "s|$HOME|~|g" >"$body"
   hear "$GH_LIMIT" as_bot issue list -R "$REPO" --state open --search "\"$title\" in:title" --limit 50 --json number,title \
     || { rm -f "$body"; report_failed "$suite" "gh issue list failed"; return 1; }
   number=$(printf '%s' "$HEARD" | node -e '
@@ -223,10 +223,12 @@ own_slot() {
   [ -n "$SLOT" ] && { read -r line <"$SLOT/pid"; } 2>/dev/null
   [ "$line" = "$$" ]
 }
-let_go() {
+drop_lock() {
   if own_lock; then rm -rf "$SHARED_LOCK"
   elif [ -n "$LOCKED" ]; then echo "nightly-parts: the shared heavy lock is no longer this run's; left alone"; fi
   LOCKED=""
+}
+drop_slot() {
   if own_slot; then rm -rf "$SLOT"
   elif [ -n "$SLOT" ]; then echo "nightly-parts: ${SLOT##*/} is no longer this run's; left alone"; fi
   SLOT=""
@@ -236,7 +238,8 @@ cleanup() {
   local running=$RUNNING
   # A stop may land while a command's output goes to a file; this goes to the log.
   exec >>"$LOG" 2>&1
-  let_go
+  drop_lock
+  drop_slot
   [ -n "$running" ] && { end_group "$running" || echo "NIGHTLY-CLEANUP FAIL process group $running outlived KILL"; }
   drop_db
   [ -n "$CLONE_PART" ] && tidy "partial clone" rm -rf "$CLONE_PART"
@@ -244,12 +247,29 @@ cleanup() {
   [ -n "$SCRATCH" ] && tidy "scratch $SCRATCH" rm -rf "$SCRATCH"
   echo "== nightly-parts end $(date '+%F %T %Z')"
 }
-trap cleanup EXIT; trap 'exit 130' INT TERM HUP
+trap cleanup EXIT
+# Between these two a stop waits, so a lock or slot just made names its holder first.
+hold_stops() { trap 'STOPPED=yes' INT TERM HUP; }
+allow_stops() { trap 'exit 130' INT TERM HUP; [ -z "$STOPPED" ] || exit 130; }
+allow_stops
+# take_lock: the shared lock under this run's pid; 1 when someone else has it.
+take_lock() {
+  local rc=0
+  hold_stops
+  if mkdir "$SHARED_LOCK" 2>/dev/null; then
+    LOCKED=yes
+    echo "nightly-parts $(date -u +%FT%TZ) pid=$$" >"$SHARED_LOCK/holder" \
+      || { rm -rf "$SHARED_LOCK"; LOCKED=""; echo "nightly-parts: the shared heavy lock could not be written"; exit 2; }
+  else rc=1; fi
+  allow_stops
+  return $rc
+}
 
 # A run that cannot start is reported too, as the suite "setup".
 setup_failed() {
   echo "nightly-parts: setup failed: $1"
-  tail -80 "$LOG" >"$SCRATCH/setup.log"
+  # The report is public: no line that names a lock's place.
+  tail -80 "$LOG" | grep -v 'heavy lock' >"$SCRATCH/setup.log"
   file_issue setup "$SCRATCH/setup.log" "${SHA:-unknown}" || exit 3
   exit 2
 }
@@ -297,16 +317,28 @@ busy() {
   awk -v l="$l" -v cap="$ADMIT_LOAD" 'BEGIN { exit !(l + 0 >= cap + 0) }' \
     && echo "1-minute load $l (a part starts only under $ADMIT_LOAD)"
 }
-# gate <what> [before-deadline]: wait, never skip, until the M5 is free; at the
-# deadline, defer the rest of the night, report the red parts of the suite it
-# was in, and exit with what is known so far. With the second word the step
-# starts only before the deadline, on a free M5 too.
+# gate <what> [before-deadline]: wait, never skip, until the M5 is free and this
+# run holds the shared lock; it returns no other way, so nothing after it runs
+# without the lock. While it waits, for whatever reason, it lets go of the lock:
+# two sides never wait for each other. At the deadline, defer the rest of the
+# night, report the red parts of the suite it was in, and exit with what is
+# known so far. With the second word the step starts only before the deadline,
+# on a free M5 too; and once the night has begun, a lock it no longer has is
+# taken again only before the deadline.
 gate() {
   local why said=""
   while :; do
     why=$(busy)
-    [ -z "$why" ] && [ -n "${2:-}" ] && [ "$(date +%s)" -ge "$DEADLINE_AT" ] && why="the deadline has passed"
-    [ -n "$why" ] || return 0
+    if [ -z "$why" ] && [ "$(date +%s)" -ge "$DEADLINE_AT" ]; then
+      if [ -n "${2:-}" ] || { [ -n "$SLOT" ] && ! own_lock; }; then why="the deadline has passed"; fi
+    fi
+    if [ -z "$why" ]; then
+      own_lock && return 0
+      # Taken: look once more, since another lock may have gone up meanwhile.
+      take_lock && continue
+      why="heavy lock $SHARED_LOCK was taken first"
+    fi
+    drop_lock
     if [ "$(date +%s)" -ge "$DEADLINE_AT" ]; then
       echo "NIGHTLY-PARTS DEFERRED before $1 at the $DEADLINE deadline: $why${SHA:+ sha=$SHA}"
       [ -z "${RED_PARTS:-}" ] || file_issue "$suite" "$out" "$SHA" || UNREPORTED=1
@@ -323,25 +355,19 @@ guarded "$CLONE" && setup_failed "the clone is in a folder macOS guards; a priva
 mkdir -p "$SLOTS" "$HEAVY"
 while :; do
   gate "the night"
-  # A stop that lands here waits until the lock and the slot name their holder.
-  trap 'STOPPED=yes' INT TERM HUP
-  if mkdir "$SHARED_LOCK" 2>/dev/null; then
-    LOCKED=yes
-    echo "nightly-parts $(date -u +%FT%TZ) pid=$$" >"$SHARED_LOCK/holder" \
-      || { rm -rf "$SHARED_LOCK"; LOCKED=""; echo "nightly-parts: the shared heavy lock could not be written"; exit 2; }
-    for i in $(seq 1 $MAX_SLOTS); do
-      s=$SLOTS/slot-$i
-      # A slot whose holder is gone is free again: removed only under its reclaim lock, holder re-read there (S2324-1).
-      if [ -d "$s" ] && ! kill -0 "$(cat "$s/pid" 2>/dev/null || echo 0)" 2>/dev/null && mkdir "$s.reclaim" 2>/dev/null; then kill -0 "$(cat "$s/pid" 2>/dev/null || echo 0)" 2>/dev/null || rm -rf "$s"; rmdir "$s.reclaim"; fi
-      if mkdir "$s" 2>/dev/null; then echo $$ >"$s/pid"; SLOT=$s; break 2; fi
-    done
-    let_go
-    echo "nightly-parts: every gate slot is taken; waiting"
-  fi
-  trap 'exit 130' INT TERM HUP; [ -z "$STOPPED" ] || exit 130
+  hold_stops
+  for i in $(seq 1 $MAX_SLOTS); do
+    s=$SLOTS/slot-$i
+    # A slot whose holder is gone is free again: removed only under its reclaim lock, holder re-read there (S2324-1).
+    if [ -d "$s" ] && ! kill -0 "$(cat "$s/pid" 2>/dev/null || echo 0)" 2>/dev/null && mkdir "$s.reclaim" 2>/dev/null; then kill -0 "$(cat "$s/pid" 2>/dev/null || echo 0)" 2>/dev/null || rm -rf "$s"; rmdir "$s.reclaim"; fi
+    if mkdir "$s" 2>/dev/null; then echo $$ >"$s/pid"; SLOT=$s; break 2; fi
+  done
+  allow_stops
+  drop_lock
+  echo "nightly-parts: every gate slot is taken; waiting"
   sleep 60
 done
-trap 'exit 130' INT TERM HUP; [ -z "$STOPPED" ] || exit 130
+allow_stops
 echo "nightly-parts: slot ${SLOT##*/}, load $(load), shared heavy lock $SHARED_LOCK"
 
 # Made only when it is missing: main alone, its whole history, no files checked

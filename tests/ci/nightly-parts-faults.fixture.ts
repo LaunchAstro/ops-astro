@@ -9,6 +9,18 @@ import { expect } from 'vitest';
 // ends by itself after 20 real seconds, so a script with no limit leaves none behind.
 export const STUCK = `trap '' TERM; for _ in $(seq 20); do /bin/sleep 1; done`;
 
+const LOCK = '$HOME/.local/state/m5-heavy/lock';
+const ROUND = `echo "OA-Merge round run pid=1" >"${LOCK}/holder"`;
+/** Records who holds the shared lock while a step runs. */
+export const HOLDER = (calls: string): string =>
+  `echo "HOLDER $(cat "${LOCK}/holder" 2>/dev/null || echo nobody)" >>"${calls}"`;
+/** Records whether the shared lock is there while the night waits its minute. */
+export const WAITS = (calls: string): string =>
+  `[ "$1" = 60 ] && { [ -d "${LOCK}" ] && echo "WAIT held" || echo "WAIT free"; } >>"${calls}"`;
+/** After a "race", a round makes the lock just before the night's own mkdir, once. */
+export const RACE: string = `[ "$*" = "${LOCK}" ] && [ -e "$HOME/race" ] && { rm "$HOME/race"; /bin/mkdir "$1"; ${ROUND}; }
+exec /bin/mkdir "$@"`;
+
 // The hangCall and stopDuring commands. The stop goes to the pid the night's own lock names.
 export const HANG = (name: string): string => `case "${name} $*" in
 *"\${HANG_CALL:-none such}"*) set -m; /bin/sleep 25 & set +m; ${STUCK} ;;
@@ -19,13 +31,16 @@ esac
 // The checkout's scripts/gate/full-history.sh: records the step and the lock it ran under.
 export const SCAN = (calls: string, clock: string): string => `step=\${3:-both}
 echo "SCAN $step" >>"${calls}"
+${HOLDER(calls)}
 [ -n "\${HANG_SCAN:-}" ] && case "$step" in both | "$HANG_SCAN") ${STUCK} ;; esac
 if [ "$step" = content ]; then
-  if [ -n "\${ROUND_TAKES_OVER:-}" ]; then
-    lock=$HOME/.local/state/m5-heavy/lock slot=$HOME/.oa-gate-slots/slot-1
-    rm -rf "$lock" "$slot"; mkdir "$lock" "$slot"
-    echo "OA-Merge round run pid=1" >"$lock/holder"; echo 1 >"$slot/pid"
-  fi
+  lock=$HOME/.local/state/m5-heavy/lock slot=$HOME/.oa-gate-slots/slot-1
+  case "\${LOCK_LOST:-}" in
+  stays) rm -rf "$lock" "$slot"; mkdir "$lock" "$slot"; echo 1 >"$slot/pid"; ${ROUND} ;;
+  ends) rm -rf "$lock"; mkdir "$lock"; ${ROUND} ;;
+  gone) rm -rf "$lock" ;;
+  race) rm -rf "$lock"; : >"$HOME/race" ;;
+  esac
   echo $(( $(cat "${clock}") + SCAN_SECONDS )) >"${clock}"
   [ -n "\${LOCK_DURING_SCAN:-}" ] && { mkdir -p "$LOCK_DURING_SCAN"; echo "OA-Merge round run" >"$LOCK_DURING_SCAN/holder"; }
 fi

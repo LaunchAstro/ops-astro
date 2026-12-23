@@ -12,7 +12,7 @@ vi.setConfig({ testTimeout: 30_000 });
 
 describe('a lock and a slot a round holds by the end of the night', () => {
   it('are left alone, and the night gives way to the round', () => {
-    withNight({ roundTakesOver: true }, ({ status, log, calls, home }) => {
+    withNight({ lockLost: 'stays' }, ({ status, log, calls, home }) => {
       expect(status, log).toBe(0);
       const lock = join(home, '.local/state/m5-heavy/lock/holder');
       expect(existsSync(lock) && readFileSync(lock, 'utf8')).toBe('OA-Merge round run pid=1\n');

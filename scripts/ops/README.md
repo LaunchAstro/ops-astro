@@ -55,14 +55,15 @@ its own time limit (`NIGHTLY_PART_LIMIT`, 2700 s).
 It runs only while the M5 is free (#3665). Before the night, each history scan
 step and each part it waits until no heavy lock is held and the 1-minute load is under 12
 (`NIGHTLY_ADMIT_LOAD`). The heavy locks are `~/.local/state/m5-heavy/lock`,
-the M5's one shared lock, which the job holds while it runs, and every
+the M5's one shared lock, which the job holds while a step runs, and every
 directory listed in `~/.local/state/m5-heavy/locks.conf` (one a line, `#`
 comments). A round lists its own lock folder there. A lock exists while its
 directory does; a `holder` file inside names who holds it. If the job is still
 waiting at 06:00 local (`NIGHTLY_DEADLINE`), it logs `NIGHTLY-PARTS DEFERRED`
 with the reason and exits 0. A history scan step starts only before that time,
 on a free M5 too; for a run by hand later in the day, set `NIGHTLY_DEADLINE`.
-It starts once a night: a second start the same
+While it waits it lets go of the shared lock, and no scan step or part runs
+until it holds that lock again. It starts once a night: a second start the same
 night does nothing. It also takes a gate slot in `~/.oa-gate-slots`.
 
 No step can hold the night, or the lock, for good (#3750). The history scan has
