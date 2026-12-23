@@ -192,7 +192,9 @@ below is your step
 2. Stop GoTrue: `docker stop ops-astro-local-auth`. It connects to the same
    database as `postgres` (`scripts/local/auth-up.sh`), so the runner counts it.
    The web server does not connect to the database and can stay up.
-3. `corepack pnpm db:migrate`.
+3. `corepack pnpm db:migrate`. On an install from before migration
+   20261223081500, run `corepack pnpm db:seed` too: it sets the test mark,
+   without which a made-up install refuses client data (#319).
 4. Start them again: `corepack pnpm auth:up`, then `corepack pnpm api:up`.
 
 A refusal exits 2 and prints each session it found, one per line:

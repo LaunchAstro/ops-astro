@@ -38,6 +38,7 @@ import { connectAsAdmin } from '../../packages/core-records/src/index.ts';
 import { madeUpSeedSigns, productionSigns, type OwnerQuery } from './made-up-only.ts';
 import { storedArtefact } from './promotion.ts';
 import { productionAddressRefusal } from './staging-reset.ts';
+import { installationSigns } from './test-mark.ts';
 
 export { productionAddressRefusal } from './staging-reset.ts';
 
@@ -190,10 +191,17 @@ export function stagingSigns(): Promise<string[]> {
   return preflightOn(productionSigns);
 }
 
-/** Production's preflight: its own database, and no sign that the made-up seed ever ran there. */
+/**
+ * Production's preflight: its own database, no sign that the made-up seed ever
+ * ran there, and an installation switched to real data (#319).
+ */
 export function productionPreflight(): Promise<string[]> {
   const refusal = productionAddressRefusal(process.env);
-  return refusal === undefined ? preflightOn(madeUpSeedSigns) : Promise.resolve([refusal]);
+  if (refusal !== undefined) return Promise.resolve([refusal]);
+  return preflightOn(async (admin) => [
+    ...(await madeUpSeedSigns(admin)),
+    ...(await installationSigns(admin)),
+  ]);
 }
 
 /** Each environment's own preflight. */

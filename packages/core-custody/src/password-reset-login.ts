@@ -5,6 +5,7 @@ import {
   standingOf,
   type TenantQuery,
 } from '../../core-records/src/index.ts';
+import { GATE_LETS_CLIENT_MAIL } from './invitation-rows.ts';
 
 export interface ResetLogin {
   readonly id: string;
@@ -58,10 +59,7 @@ export async function resetLoginAdmitted(tx: TenantQuery, login: ResetLogin): Pr
   );
   if ('refused' in standing || standing.loginId !== login.id) return false;
   if (await isStaff(tx, standing.personId)) return true;
-  const [gate] = await tx.query<{ allowed: boolean }>(
-    `select mode = 'made-up' or (mode = 'real' and cardinality(open_items) = 0) as allowed
-       from public.first_client_readiness()`,
-  );
+  const [gate] = await tx.query<{ allowed: boolean }>(`select ${GATE_LETS_CLIENT_MAIL} as allowed`);
   return gate?.allowed === true;
 }
 

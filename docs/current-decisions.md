@@ -799,7 +799,9 @@ part): a real-data installation refuses every `client-data` and `invitation`
 command `GATE_SHUT` 409 while any of the eight gate items, two closing
 lines (migration 0060; the privacy opt-in dropped by 20261208190000, #2713)
 or item 3's procedure line (0071) is open, on the person and agent routes,
-after authority and before the handler. The mode
+after authority and before the handler. A made-up installation refuses them
+until it is moved to real, unless it carries the test mark only the database's
+owner can set (#319). The mode
 and the items live in `ops` (migration 0058); the mode moves one way, from
 made-up to real, only while every item is done. Recording an item and changing
 the mode are commands under `operations:manage` in the business that operates

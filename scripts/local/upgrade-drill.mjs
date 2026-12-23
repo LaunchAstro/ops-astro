@@ -221,14 +221,12 @@ async function drill({ url, from, directory, base }) {
   process.env.GATE_SIGNING_SECRET ??= randomBytes(32).toString('hex');
   const db = await throwawayDatabase(url);
   try {
-    // Row security would hide rows from the snapshot and the drill would pass
-    // over what it could not see, so the owner must be above it.
+    // Row security would hide rows the drill then passes over: the owner must be above it.
     const [owner] = await db.admin.execute(
       `select rolsuper or rolbypassrls as above from pg_roles where rolname = current_user`,
     );
     if (owner?.above !== true) throw new Refused('the owner role is subject to row security');
     await applyMigrations(db.admin, all.slice(0, at + 1));
-    // Made-up data only, or the seed's commands are refused (#319).
     await markTestOnly(db.admin);
     await seed(db.app, commit);
     // The application stopped: the seed's pool is closed and holds no session.

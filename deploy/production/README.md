@@ -91,7 +91,8 @@ already exists, so it runs once. In one transaction it writes:
 
 A failure keeps nothing. Every value is the operator's, so it writes no
 made-up row. The installation mode stays `made-up` until every first-client
-gate item is done (migration 0058).
+gate item is done (migration 0058), and until then the installation refuses
+client data and client invitations (#319).
 
 ## Agent sign-ins
 
@@ -180,9 +181,13 @@ In its place, before Vercel or the database is asked:
 Production's own preflight then reads the database for signs that the made-up
 seed ever ran there. It looks for the seed's mark on the database, the
 `ops_astro_made_up` guard schema and the guard's watch. Any of these refuses
-the deploy. It reads no business, person or sign-in row. It does not read the
-installation mode, which stays `made-up` until every first-client gate item is
-done (migration 0058).
+the deploy. It reads no business, person or sign-in row.
+
+It also reads the installation's own row (#319). The deploy is refused unless
+the mode is `real` and the test mark is off, or when the row cannot be read: on
+a made-up installation this build refuses client data, which would stop the
+team's work. The mode moves to `real` once every first-client gate item is done
+(migration 0058). A rollback does not run this preflight.
 
 A deploy that Vercel reads back as ready on production writes `deploy recorded`
 to the operator's record folder (`OPS_ASTRO_DEPLOYMENTS`), as staging's does,

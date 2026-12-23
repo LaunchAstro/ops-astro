@@ -4,17 +4,20 @@
 //
 // One fail-closed readiness check, read inside the refused command's own
 // transaction by every command the catalogue classes `client-data` or
-// `invitation` (from its effect metadata, never its name). A made-up-data
-// installation runs them; a real-data installation refuses them while any of
-// the eight items, the two closing lines or item 3's procedure line is
-// open. The mode and the items live in `ops`, which the
-// application's role reads through `public.first_client_readiness()` and
+// `invitation` (from its effect metadata, never its name). A real-data
+// installation refuses them while any of the eight items, the two closing
+// lines or item 3's procedure line is open. A made-up installation refuses
+// them too, unless it carries the test mark only the database's owner can set
+// (`TEST_ONLY`, #319): every installation is provisioned made-up, so the mode
+// alone never says that a database is not production.
+//
+// The mode and the items live in `ops`, which the application's role reads through `public.first_client_readiness()` and
 // writes only through the gate's own commands (`gate-write.ts`, migration
 // 0059); the readiness value itself is derived, never written. The stop and
 // removal controls (`STOP_CONTROLS`) are the one exception to the class: a shut
 // gate never keeps a person from stopping work or erasing data.
 
-import type { TenantQuery } from '../../../core-records/src/index.ts';
+import { TEST_ONLY, type TenantQuery } from '../../../core-records/src/index.ts';
 import { COMMAND_EFFECTS, classOf, type CommandName } from '../../../core-wire/src/index.ts';
 import type { DataEffects } from '../../../core-wire/src/index.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
@@ -42,10 +45,11 @@ export const GATE_ITEMS = [
 
 export type GateItem = (typeof GATE_ITEMS)[number];
 
-/** The installation as `public.first_client_readiness()` reads it. */
+/** The installation as `public.first_client_readiness()` reads it, and its test mark. */
 export interface Readiness {
   readonly mode: string;
   readonly open_items: readonly string[];
+  readonly test_only: boolean;
 }
 
 /**
@@ -74,17 +78,24 @@ const GATE_FIXES: readonly string[] = [
   'Ask the owner to record the open items named here, each with its evidence link, then try again.',
 ];
 
+const NOT_REAL_FIXES: readonly string[] = [
+  'This installation is not switched to real data yet, so client records and client invitations wait.',
+  'Ask the owner to record every open item on the first-client gate, each with its evidence link, then switch the installation to real.',
+];
+
 /**
  * What shuts a command with these effects: the open items, or none. A
- * made-up-safe command is never shut. Anything but a known mode shuts every
- * gated command, named `installation`: the check fails closed.
+ * made-up-safe command is never shut. A made-up installation is shut without
+ * the test mark, named `installation` once no item is open and only the switch
+ * to real is left. Anything but a known mode shuts every gated command, named
+ * `installation` too: the check fails closed.
  */
 export function gateDecision(effects: DataEffects, readiness: Readiness | null): string[] {
   if (classOf(effects) === 'made-up-safe') return [];
-  if (readiness === null || (readiness.mode !== 'made-up' && readiness.mode !== 'real')) {
-    return ['installation'];
-  }
-  return readiness.mode === 'real' ? [...readiness.open_items] : [];
+  if (readiness?.mode === 'real') return [...readiness.open_items];
+  if (readiness?.mode !== 'made-up') return ['installation'];
+  if (readiness.test_only) return [];
+  return readiness.open_items.length > 0 ? [...readiness.open_items] : ['installation'];
 }
 
 /** The refusal for this command on this installation, read inside its transaction, or none. */
@@ -113,8 +124,10 @@ export async function effectsGate(
   );
   if (schema?.before_gate === true) return undefined;
   const [readiness] = await tx.query<Readiness>(
-    'select mode, open_items from public.first_client_readiness()',
+    `select mode, open_items, ${TEST_ONLY} as test_only from public.first_client_readiness()`,
   );
   const open = gateDecision(effects, readiness ?? null);
-  return open.length === 0 ? undefined : refuseCommand('GATE_SHUT', open, GATE_FIXES);
+  if (open.length === 0) return undefined;
+  const fixes = readiness?.mode === 'made-up' ? NOT_REAL_FIXES : GATE_FIXES;
+  return refuseCommand('GATE_SHUT', open, fixes);
 }

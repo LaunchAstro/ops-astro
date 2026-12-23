@@ -236,6 +236,8 @@ export async function directWrites(w: GateWorld): Promise<(readonly [string, str
     `update ops.installation set singleton = true`,
     `update ops.installation set changed_at = now()`,
     `update ops.installation set operator_business_id = null`,
+    `update ops.installation set test_only = true`,
+    `update ops.installation set mode = 'real', test_only = true`,
     `update ops.gate_items set evidence = 'https://evidence.example/other'`,
     `delete from ops.gate_items`,
     `delete from ops.installation`,

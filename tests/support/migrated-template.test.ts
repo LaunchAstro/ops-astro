@@ -185,6 +185,16 @@ function theTemplate() {
   });
 }
 
+/** The test mark is a row, which no catalogue shows: each database carries it (#319). */
+async function bothMarked(databases: readonly FreshDatabase[]): Promise<void> {
+  const marks = await Promise.all(
+    databases.map(
+      async (db) => await db.admin.execute('select mode, test_only from ops.installation'),
+    ),
+  );
+  expect(marks).toMatchObject(databases.map(() => [{ mode: 'made-up', test_only: true }]));
+}
+
 function aClone() {
   it('equals a database migrated from empty: catalogue, privileges, settings, roles and migration result', async () => {
     const [clone, fromEmpty] = await Promise.all([
@@ -198,16 +208,7 @@ function aClone() {
     const cloned = await catalogueOf(clone.admin);
     expect(cloned.length).toBeGreaterThan(onDisk.length);
     expect(cloned).toStrictEqual(await catalogueOf(fromEmpty.admin));
-    // The test mark is a row, which no catalogue shows: each carries it (#319).
-    const marks = await Promise.all(
-      [clone, fromEmpty].map(
-        async (db) => await db.admin.execute('select mode, test_only from ops.installation'),
-      ),
-    );
-    expect(marks).toMatchObject([
-      [{ mode: 'made-up', test_only: true }],
-      [{ mode: 'made-up', test_only: true }],
-    ]);
+    await bothMarked([clone, fromEmpty]);
     const facts = await onServer((server) => databaseFactsOf(server, clone.name));
     expect(facts).toStrictEqual(
       await onServer((server) => databaseFactsOf(server, fromEmpty.name)),

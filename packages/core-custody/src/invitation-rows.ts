@@ -4,7 +4,12 @@
 // each attempt's observation, the lifetime judged after each lock wait, and
 // the read just before custody is asked.
 
-import type { BusinessId, Database, TenantQuery } from '../../core-records/src/index.ts';
+import {
+  TEST_ONLY,
+  type BusinessId,
+  type Database,
+  type TenantQuery,
+} from '../../core-records/src/index.ts';
 import { lapsed, type Reading } from './email-class.ts';
 
 /**
@@ -42,13 +47,20 @@ export async function liveNow(tx: TenantQuery, invitationId: string): Promise<bo
 }
 
 /**
- * True of an invitation row aliased `i` whose send the first-client gate lets go: a team
- * invitation always, a client's only while the installation is made-up or its gate is closed (no
- * open item). It fails closed: an installation the readiness function cannot read sends none.
+ * SQL, true while the first-client gate lets custody mail a client: on real data with no item
+ * open, or made-up with the owner's test mark, as `gateDecision` judges a command. It fails
+ * closed: an installation the readiness function cannot read mails none.
  */
-export const GATE_LETS_SEND = `(i.client_id is null or coalesce(
-     (select r.mode = 'made-up' or (r.mode = 'real' and cardinality(r.open_items) = 0)
-        from public.first_client_readiness() r), false))`;
+export const GATE_LETS_CLIENT_MAIL: string = `coalesce(
+     (select case r.mode when 'real' then cardinality(r.open_items) = 0
+                         when 'made-up' then ${TEST_ONLY} end
+        from public.first_client_readiness() r), false)`;
+
+/**
+ * True of an invitation row aliased `i` whose send the first-client gate lets go: a team
+ * invitation always, a client's only while `GATE_LETS_CLIENT_MAIL`.
+ */
+export const GATE_LETS_SEND: string = `(i.client_id is null or ${GATE_LETS_CLIENT_MAIL})`;
 
 /**
  * Why a reserved email may not go now, or undefined, judged just before custody is asked. The

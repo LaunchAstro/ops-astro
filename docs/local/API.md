@@ -4901,8 +4901,14 @@ Every command the catalogue classes `client-data` or `invitation` reads
 `public.first_client_readiness()` inside its own transaction, after
 authority and before the handler, on the person and agent routes. On a
 real-data installation with any gate item open it is refused `GATE_SHUT` 409,
-naming the open items, and writes nothing. A made-up-data installation, the
-test harness and staging included, runs them. An installation with no mode
+naming the open items, and writes nothing. A made-up installation refuses them
+the same way, naming `installation` once no item is open and only the move to
+real is left. It runs them only while it carries the test mark
+(`ops.installation.test_only`, migration 20261223081500, #319), which is off
+by default and which the database's owner alone can set. The local seed, the
+staging reset, the upgrade drill and the test harness set it; production never
+does. A client's invitation link and password reset ask the same rule in
+custody. An installation with no mode
 row refuses them too, naming `installation`, and one whose readiness function
 is gone fails them. Only a database from before 0058, with neither the
 function nor `ops.installation`, runs them, as 0058 provisions it made-up.
