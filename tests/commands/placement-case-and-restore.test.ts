@@ -32,6 +32,7 @@ import {
   databaseUrlFromEnvironment,
   type FreshDatabase,
 } from '../support/fresh-database.ts';
+import { deadlocksBroken, deadlocksPast } from '../support/lock-waits.ts';
 import { connect, type Database } from '../../packages/core-records/src/tenancy/database.ts';
 import { enrol, grantTo, installSpine, type Member } from './fixture.ts';
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
@@ -318,26 +319,6 @@ describe.skipIf(serverUrl === undefined)('placement', () => {
   });
 
   describe('nested trashes can deadlock, and the retry answers', () => {
-    const deadlocks = async (): Promise<number> =>
-      Number(
-        (
-          await db.admin.execute<{ readonly n: string }>(
-            `select deadlocks::text as n from pg_stat_database where datname = current_database()`,
-          )
-        )[0]?.n ?? 0,
-      );
-
-    /** The server's deadlock count, once it is past `floor`, by the deadline. */
-    const deadlocksPast = async (floor: number, deadline: number): Promise<number> => {
-      await db.admin.execute('select pg_stat_clear_snapshot()');
-      const now = await deadlocks();
-      if (now > floor || Date.now() > deadline) return now;
-      await new Promise((resolve) => {
-        setTimeout(resolve, 50);
-      });
-      return await deadlocksPast(floor, deadline);
-    };
-
     /**
      * An app connection whose waits look for a deadlock only after 30 seconds.
      * The setting is the owner's to give, so it goes on the login for as long as
@@ -427,7 +408,7 @@ describe.skipIf(serverUrl === undefined)('placement', () => {
         applied: true,
       });
       const children: readonly string[] = [low];
-      const before = await deadlocks();
+      const before = await deadlocksBroken(db.admin);
       const operationId = randomUUID();
       const { answerR, batchD, waited } = await closeTheCycle({ r, sibling, d }, operationId);
       // trash(D) was not the side cancelled.
@@ -435,7 +416,7 @@ describe.skipIf(serverUrl === undefined)('placement', () => {
       expect(seen(answerR)).toStrictEqual({ applied: true });
       expect(waited).toBe(true);
       // The two walks did not queue: the server broke a deadlock between them.
-      expect(await deadlocksPast(before, Date.now() + 5_000)).toBeGreaterThan(before);
+      expect(await deadlocksPast(db.admin, before)).toBeGreaterThan(before);
 
       const [root, under, beside] = [await read(r), await read(d), await read(sibling)];
       expect(under.trash_batch_id).toBe(batchD);
