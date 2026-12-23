@@ -73,7 +73,7 @@ function restore(): void {
   renameSync(join(root, 'skills', 'brief-away'), join(root, 'skills', 'brief'));
 }
 
-describe('the instruction root under a directory swap (#460)', () => {
+describe('the instruction root under a directory swap', () => {
   it('reads the file inside the root when nothing is swapped', async () => {
     race.around = async (opening) => await opening();
     expect(text(await directorySource(root).read('skills/brief/SKILL.md'))).toBe('# Brief\n');
@@ -105,7 +105,7 @@ function hardLinked(): void {
 }
 
 describe.runIf(process.platform === 'linux')(
-  'where the kernel names the opened file (#460)',
+  'where the kernel names the opened file by its descriptor',
   () => {
     it('reads a hard-linked file inside the root when nothing is swapped', async () => {
       hardLinked();
