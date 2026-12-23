@@ -253,7 +253,7 @@ test('without the cache the blocked part says it was not read', (t) => {
   const root = repo(t);
   const r = spawnSync(
     process.execPath,
-    [cli, 'status', ...['--snapshot', join(root, 'in/snapshot.json')], ...['--root', root]],
+    [cli, 'status', '--snapshot', join(root, 'in/snapshot.json'), '--root', root],
     { encoding: 'utf8' },
   );
   assert.equal(r.status, 0, r.stderr);
