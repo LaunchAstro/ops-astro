@@ -27,8 +27,7 @@ import {
   connect,
   connectAsAdmin,
   isBusinessId,
-  parseCredentialKeys,
-  withCredentialKeys,
+  runnerUnderKeys,
   type AdminConnection,
   type BusinessId,
 } from '../../packages/core-records/src/index.ts';
@@ -107,11 +106,11 @@ export async function sweepEntry(
   }
   const settings = sweepSettings(environment);
   if (!settings.ok) return { code: 2, line: `automation sweep: ${settings.problem}` };
-  const auditKeys = parseCredentialKeys(
+  const underAuditKeys = runnerUnderKeys(
     environment['DELEGATION_CREDENTIAL_KEY_ID'],
     environment['DELEGATION_CREDENTIAL_KEYS'],
   );
-  if (!auditKeys.ok) {
+  if (underAuditKeys === undefined) {
     return { code: 2, line: 'automation sweep: DELEGATION_CREDENTIAL key settings required' };
   }
   const counts: Record<SweepOutcome, number> = { swept: 0, noWorker: 0, failed: 0 };
@@ -121,8 +120,7 @@ export async function sweepEntry(
     const businesses = await resolveKeys(lookup, settings.keys, () => {
       counts.failed += 1;
     });
-    await withCredentialKeys(
-      auditKeys,
+    await underAuditKeys(
       occurrenceRound(database, {
         businesses: async () => await Promise.resolve(businesses),
         ...(options.now === undefined ? {} : { now: options.now }),
