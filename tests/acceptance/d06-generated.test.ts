@@ -12,8 +12,8 @@
 // (EX-01, `handlers.ts`): `task.pickup` claims a fresh approved reservation,
 // and `task.heartbeat` and `task.handback` name a lease the person's own
 // pickup of fresh approved work just took (`role-case-bodies.ts` `ownLease`).
-// A third, `client.set_ai_permission`, is sent by the client's own login, as the
-// role-case matrix proves the administrator is refused it (`SCOPE_NOT_GRANTED`).
+// Two more have a sender of their own, as the role-case matrix proves ada is refused them:
+// `client.set_ai_permission` the client's login, `time.team` an admin (#3660, Q77).
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -23,6 +23,7 @@ import { COMMAND_EFFECTS, classOf } from '../../packages/core-wire/src/index.ts'
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import { grantTo } from '../commands/fixture.ts';
 import { clientAiCaller } from './client-ai-caller.ts';
+import { teamTimersCaller } from './team-timers-caller.ts';
 import {
   FIELDS_PAYLOAD_OPERATIONS,
   PAYLOAD_CELLS,
@@ -87,6 +88,7 @@ async function positive(name: CommandName, fixture: Harness): Promise<Positive> 
     const { caller, clientId } = await clientAiCaller(fixture.world);
     return { body: { operationId, clientId, enabled: false }, as: caller };
   }
+  if (name === 'time.team') return { body: {}, as: await teamTimersCaller(fixture.world) };
   if (name === 'grant.revoke') {
     const { world } = fixture;
     const grantId = await world.db.app.withBusiness(world.alpha, async (tx) => {

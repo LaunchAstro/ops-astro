@@ -37,6 +37,11 @@ async function checkCompactColumn(page: Page): Promise<void> {
   const header = page.locator('th[data-key="assignee"]');
   expect(await header.getByRole('button', { name: 'Assignee' }).count()).toBe(1);
   expect(await header.locator('.cbd__thl').isVisible()).toBe(false);
+  // Until the board has measured its card it lays the columns out on a 1200px
+  // stand-in (`board-hooks.ts`), so the row can show before the widths settle.
+  await expect
+    .poll(async () => (await header.boundingBox())?.width, { timeout: 5000 })
+    .toBeCloseTo(52, 0);
   const column = await header.boundingBox();
   const icon = await header.locator('.icon').boundingBox();
   const avatar = await page.locator('td[data-key="assignee"] .av').boundingBox();
@@ -126,10 +131,11 @@ it.each(['light', 'dark'] as const)(
       page.setDefaultTimeout(5000);
       await page.locator('tr[data-row]').waitFor();
       await checkCompactColumn(page);
-      await checkMenu(page, 'stage');
+      // The Stage column, the other menu here, left the board in #3408.
+      expect(await page.locator('th[data-key="stage"]').count()).toBe(0);
       await checkMenu(page, 'assignee');
       const menu = page.locator('.cbd__ed [role="listbox"]');
-      await page.locator('td[data-key="stage"] .cbd__edb').click();
+      await page.locator('td[data-key="assignee"] .cbd__edb').click();
       await menu.waitFor();
       await page.setViewportSize({ width: 390, height: 700 });
       await menu.waitFor({ state: 'detached' });

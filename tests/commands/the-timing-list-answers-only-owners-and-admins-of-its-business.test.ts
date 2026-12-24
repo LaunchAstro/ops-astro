@@ -3,14 +3,21 @@
 // Ticket #3660 (owner decision Q77): `time.team` lists who is timing what now
 // for an owner or admin of the business, over the tasks they may read: the
 // person, the task and the start. A staff member, an external client and an
-// owner of another business get none of this business's timers.
+// owner of another business get none of this business's timers, and nor does an
+// owner or admin whose grants reach no task. An agent key is refused before
+// the read, whoever issued it, with task read ticked among its keys.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
+import { executeCredentialCommand } from '../../packages/core-commands/src/commands/credential-envelope.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
-import type { BusinessId } from '../../packages/core-records/src/index.ts';
+import {
+  configuredCredentialKeys,
+  issueAgentCredential,
+  type BusinessId,
+} from '../../packages/core-records/src/index.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { addClient, grantTo, shareWithClient, type Member } from './fixture.ts';
+import { addClient, enrol, grantTo, shareWithClient, type Member } from './fixture.ts';
 import { CANARY, WHOLE, outcomeOf, timeWorld, type TimeWorld } from './time-world.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
@@ -46,7 +53,7 @@ async function clientTask(client: string, title: string): Promise<string> {
   return made.recordId;
 }
 
-async function makeRole(business: BusinessId, member: Member, role: 'owner' | 'admin') {
+async function makeRole(business: BusinessId, member: Member, role: 'owner' | 'admin' | 'member') {
   await w.db.admin.execute(
     'update public.memberships set role_key = $3 where business_id = $1 and person_id = $2',
     [business, member.personId, role],
@@ -130,3 +137,65 @@ it('an external client is refused the list', async () => {
   expect(isCommandRefusal(answer)).toBe(true);
   expect(JSON.stringify(answer)).not.toContain(w.noah.personId);
 });
+
+/** Refused for want of a grant, naming nobody and no start. */
+function refusedNamingNobody(answer: unknown): void {
+  expect(answer).toMatchObject({ code: 'SCOPE_NOT_GRANTED' });
+  const text = JSON.stringify(answer);
+  for (const member of [w.ada, w.noah]) expect(text).not.toContain(member.personId);
+  expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}T/u);
+}
+
+it.each(['owner', 'admin'] as const)(
+  'an %s whose grants reach no task is refused the list, and sees it once they do',
+  async (role) => {
+    const member = await enrol(w.db.app, w.alpha, `no-task-${role}`);
+    await makeRole(w.alpha, member, role);
+    await w.db.app.withBusiness(w.alpha, async (tx) => {
+      await grantTo(tx, member, 'write', WHOLE, false, 'time');
+    });
+    refusedNamingNobody(await team(w.alpha, member));
+    await w.db.app.withBusiness(w.alpha, async (tx) => {
+      await grantTo(tx, member, 'read');
+    });
+    const seen = rows(await team(w.alpha, member)).map((row) => row.task.id);
+    expect(seen.toSorted()).toEqual([taskA, taskB].toSorted());
+  },
+);
+
+/** A live agent key of `member`'s, with task read ticked. */
+async function keyOf(member: Member): Promise<string> {
+  const keys = configuredCredentialKeys();
+  if (!keys.ok) throw new Error('no credential keyring');
+  const made = await w.db.app.withBusiness(
+    w.alpha,
+    async (tx) =>
+      await issueAgentCredential(tx, keys.keys, {
+        personId: member.personId,
+        actorId: member.actorId,
+        purpose: `timing_${randomUUID().slice(0, 8)}`,
+        scope: [{ collection: 'task', action: 'read' }],
+        expiresAt: new Date(Date.now() + 3_600_000),
+      }),
+  );
+  return made.credential;
+}
+
+it.each(['owner', 'admin', 'member'] as const)(
+  "an agent key issued by the business's %s is refused the list, task read ticked",
+  async (role) => {
+    const issuer = await enrol(w.db.app, w.alpha, `issuer-${role}`);
+    await makeRole(w.alpha, issuer, role);
+    await w.db.app.withBusiness(w.alpha, async (tx) => {
+      await grantTo(tx, issuer, 'read');
+    });
+    const own = await w.fresh(w.alpha, w.ada, 'Internal work');
+    const call = { credential: await keyOf(issuer), now: new Date() };
+    const ask = async (request: object) =>
+      await executeCredentialCommand(w.db.app, w.alpha, call, request as never);
+    expect(isCommandRefusal(await ask({ command: 'task.read', recordId: own }))).toBe(false);
+    const answer = await ask({ command: 'time.team' });
+    expect(answer).toMatchObject({ code: 'DELEGATION_EXCLUDES_OPERATION' });
+    expect(JSON.stringify(answer)).not.toContain(w.noah.personId);
+  },
+);

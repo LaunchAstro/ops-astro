@@ -7,7 +7,9 @@
 // or signed-out page's) hear nothing of it. That the API mints `account` only
 // as the reader's own person is `task-live-topics-stay-with-their-reader`'s.
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seesTeamTimers } from '../../packages/core-commands/src/reads/team-timers-role.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { createRealtimeDatabase, type RealtimeDatabase } from '../support/realtime-database.ts';
 import { asIssued } from '../support/realtime-hub.ts';
@@ -60,6 +62,26 @@ async function stop(world: LiveWorld, entry: string): Promise<void> {
       [world.id, entry],
     );
   });
+}
+
+const quoted = (text: string | undefined): string[] =>
+  [...(text ?? '').matchAll(/'([a-z][a-z0-9_]*)'/gu)].map((found) => String(found[1])).toSorted();
+
+/** The roles the installed trigger function tells. */
+async function rolesTold(): Promise<string[]> {
+  const [made] = await hosted.admin.execute<{ readonly body: string }>(
+    `select prosrc as body from pg_proc where oid = 'public.live_timing_changed()'::regprocedure`,
+  );
+  return quoted(/role_key in \(([^)]*)\)/u.exec(made?.body ?? '')?.[1]);
+}
+
+/** The roles the read's rule names. */
+function rolesServed(): string[] {
+  const rule = new URL(
+    '../../packages/core-commands/src/reads/team-timers-role.ts',
+    import.meta.url,
+  );
+  return quoted(/new Set\(\[([^\]]*)\]\)/u.exec(readFileSync(rule, 'utf8'))?.[1]);
 }
 
 /** The admin's topic once; not the staff member's, the former admin's, nor another business's. */
@@ -122,6 +144,30 @@ describe.skipIf(serverUrl === undefined)('timing list signals', { timeout: 60_00
     expect(lines.some((line) => line.endsWith(alpha.ben.person))).toBe(false);
     expect(lines.some((line) => line.endsWith(former))).toBe(false);
     expect(lines.some((line) => line.includes(beta.ada.person))).toBe(false);
+  });
+
+  it.each(['owner', 'admin', 'member', 'staff', 'client'])(
+    'a member holding the role %s is told only when the list is theirs to read',
+    async (role) => {
+      await setRole(alpha, alpha.ben.person, role);
+      try {
+        await stop(alpha, await start(alpha));
+        const lines = said(await signals(hosted.admin));
+        expect(lines).toContain(`changed ${account(alpha, alpha.ada.person)}`);
+        expect(lines.includes(`changed ${account(alpha, alpha.ben.person)}`)).toBe(
+          seesTeamTimers(role),
+        );
+        expect(lines.some((line) => line.includes(beta.id))).toBe(false);
+      } finally {
+        await setRole(alpha, alpha.ben.person, 'member');
+      }
+    },
+  );
+
+  it('the roles told of a timer are the roles the list answers', async () => {
+    const told = await rolesTold();
+    expect(told).toEqual(['admin', 'owner']);
+    expect(told).toEqual(rolesServed());
   });
 
   it('a rolled-back start tells no one', async () => {

@@ -23,6 +23,7 @@ import {
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
 import { type Prepared } from '../acceptance/role-case-bodies.ts';
 import { clientAiCaller } from '../acceptance/client-ai-caller.ts';
+import { teamTimersCaller } from '../acceptance/team-timers-caller.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { grantTo, type Member } from '../commands/fixture.ts';
 import { AGENT_ONLY } from './s0-5-agent-only.ts';
@@ -139,8 +140,10 @@ async function runFaults(declaration: CommandDeclaration): Promise<string[]> {
   // A client's AI choice is the client's own: only its accepted login may make it.
   const own = name === 'client.set_ai_permission' ? await clientAiCaller(harness.world) : null;
   const body = own === null ? prepared.body : { clientId: own.clientId, enabled: false };
+  // Who is timing what is an owner or admin's to read (#3660), and the cast's ada is a member.
+  const caller = name === 'time.team' ? await teamTimersCaller(harness.world) : own?.caller;
   const before = await fingerprint(harness.world.db.admin);
-  const answer = await scannedCall(name, () => harness.asPerson(name, body, 'alpha', own?.caller));
+  const answer = await scannedCall(name, () => harness.asPerson(name, body, 'alpha', caller));
   if (answer.code !== 'ok') return [`${name}: its fixture was refused ${answer.code}`];
   const written = changed(before, await fingerprint(harness.world.db.admin));
   return [
