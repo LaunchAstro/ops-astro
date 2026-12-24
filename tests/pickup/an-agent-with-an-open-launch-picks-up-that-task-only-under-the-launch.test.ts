@@ -5,11 +5,14 @@
 // pickup sent with no delegation credential is refused and writes nothing; one
 // under the launch's credential, or on a task with no launch, is answered as
 // before. The check is made under the pickup's own locks, so a launch that
-// commits while the pickup waits is seen.
+// commits while the pickup waits is seen. A launch the owner revoked still
+// stands in the way once it has ended, until a person launches the agent on
+// the task or approves its work again.
 
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { launchRun } from '../../packages/core-records/src/authority/launches.ts';
+import { SYNTHETIC_STEP } from '../../apps/worker/worker.ts';
 import type { Answer } from '../api/fixture.ts';
 import { applied, ownerLaunchWorld, type OwnerLaunchWorld } from '../api/owner-launch-world.ts';
 import { grantTo } from '../commands/fixture.ts';
@@ -20,13 +23,11 @@ const serverUrl = databaseUrlFromEnvironment();
 
 // One agent holds one live delegation per purpose, refused by the same code, so the reason is read too.
 const REFUSED = [409, 'DELEGATION_ALREADY_LIVE', 'an open launch on this task'];
+const STOPPED = [403, 'DELEGATION_REVOKED', 'launch on this task was revoked'];
+const REASON = /an open launch on this task|launch on this task was revoked/u;
 const said = ({ status, body }: Answer): unknown[] =>
   body['refused'] === true
-    ? [
-        status,
-        body['code'],
-        /an open launch on this task/u.exec(JSON.stringify(body['fixes']))?.[0],
-      ]
+    ? [status, body['code'], REASON.exec(JSON.stringify(body['fixes']))?.[0]]
     : [status];
 
 let w: OwnerLaunchWorld;
@@ -74,6 +75,48 @@ async function withNoCredential(taskId: string, reservationId: unknown) {
     String(applied(answer)['credential']),
   );
   return { pickup: said(answer), updateAfterTheRevoke: said(updated) };
+}
+
+/** The owner's launch of his plan, revoked, then ended by the agent's own take of it. */
+async function revokedAndEnded(taskId: string): Promise<void> {
+  await w.takenLaunch(taskId);
+  const launch = await launchOn(taskId);
+  await revoke(launch.delegation);
+  const taken = applied(
+    await w.asAgent('task.take_launch', { operationId: randomUUID(), launchId: launch.id }),
+  );
+  expect(taken).toMatchObject({ launchId: launch.id, state: 'ended', cause: 'revoked' });
+}
+
+/** The owner's next version of his plan on `taskId`, approved: the reservation it holds. */
+async function approvedAgain(taskId: string): Promise<unknown> {
+  const [lineage] = await w.fixture.db.admin.execute<{ id: string }>(
+    `select id::text as id from public.proposal_lineages where business_id = $1 and task_id = $2`,
+    [w.fixture.business, taskId],
+  );
+  const proposed = applied(
+    await w.as('task.propose', {
+      operationId: randomUUID(),
+      recordId: taskId,
+      expectedRevision: await w.revisionOf(taskId),
+      lineageId: lineage?.id,
+      purpose: SYNTHETIC_STEP.kind,
+      maximumMinor: 2_500,
+      currency: 'AUD',
+      payload: {},
+      step: SYNTHETIC_STEP,
+    }),
+  );
+  applied(
+    await w.as('task.decide', {
+      operationId: randomUUID(),
+      gateId: proposed['gateId'],
+      versionId: proposed['versionId'],
+      decision: 'approve',
+      note: 'go ahead again',
+    }),
+  );
+  return await w.reservationOn(taskId);
 }
 
 const served = describe.skipIf(serverUrl === undefined);
@@ -144,6 +187,37 @@ served('a pickup with no credential, by the launch’s state', () => {
     await w.takenLaunch(launched);
     const taskId = await w.ownersPlan(`Never launched ${randomUUID()}`);
     expect(said(await pickup(await w.reservationOn(taskId)))).toStrictEqual([200]);
+  });
+});
+
+served('a pickup with no credential after the owner revoked the launch', () => {
+  it('is refused once the agent has ended the revoked launch, and writes nothing', async () => {
+    const taskId = await w.ownersPlan(`Stopped ${randomUUID()}`);
+    const reservationId = await w.reservationOn(taskId);
+    expect(reservationId).toBeTypeOf('string');
+    await revokedAndEnded(taskId);
+    const before = await w.footprint();
+    expect(said(await pickup(reservationId))).toStrictEqual(STOPPED);
+    expect(await w.footprint()).toStrictEqual(before);
+  });
+
+  it('is answered again for work a person approved after the revoke', async () => {
+    const taskId = await w.ownersPlan(`Approved again ${randomUUID()}`);
+    const first = await w.reservationOn(taskId);
+    await revokedAndEnded(taskId);
+    const second = await approvedAgain(taskId);
+    expect(second).toBeTypeOf('string');
+    expect(second).not.toBe(first);
+    expect(said(await pickup(second))).toStrictEqual([200]);
+  });
+
+  it('is answered under a launch a person opened after the revoke, and only under it', async () => {
+    const taskId = await w.ownersPlan(`Launched again ${randomUUID()}`);
+    const reservationId = await w.reservationOn(taskId);
+    await revokedAndEnded(taskId);
+    const credential = await w.takenLaunch(taskId);
+    expect(said(await pickup(reservationId))).toStrictEqual(REFUSED);
+    expect(said(await pickup(reservationId, credential))).toStrictEqual([200]);
   });
 });
 
