@@ -58,7 +58,10 @@ async function setAway(accepted = true) {
   await page.type('.tmc__me input[name="reason"]', reason);
   expect(field).toHaveProperty('value', draft);
   await page.click('.tmc__me button[type="submit"]');
-  expect(save).toHaveBeenCalledExactlyOnceWith({ state: 'away', reason });
+  expect(save).toHaveBeenCalledExactlyOnceWith(
+    { state: 'away', reason },
+    expect.stringMatching(/^[0-9a-f-]{36}\.[1-9][0-9]*$/u),
+  );
   if (accepted) expect(next).toHaveBeenCalledExactlyOnceWith('team.list', {});
   else expect(next).not.toHaveBeenCalled();
   expect(api.sent).toHaveLength(0);
