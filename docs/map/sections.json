@@ -766,7 +766,14 @@
         "scripts/ci/test-summary/**",
         "scripts/vitest-progress.mjs",
         "scripts/repo-map/**",
-        "tests/ci/repo-map-*cases.mjs"
+        "tests/ci/repo-map-*cases.mjs",
+        "scripts/local/upgrade-drill.mjs",
+        "scripts/local/upgrade-drill-errors.ts",
+        "scripts/local/upgrade-drill-changes.mjs",
+        "scripts/local/upgrade-drill-seed.mjs",
+        "scripts/ops/nightly-parts.sh",
+        "scripts/db-conformance.mjs",
+        "tests/db/shard-plan.json"
       ]
     },
     {
@@ -829,14 +836,10 @@
         "apps/local-agent/**",
         "scripts/ops/forwarder.mjs",
         "deploy/m5/**",
-        "scripts/local/upgrade-drill.mjs",
         "tests/**/*backup*",
         "tests/**/*restore*",
         "tests/**/*production-unit*",
-        "scripts/m5/**",
-        "scripts/local/upgrade-drill-errors.ts",
-        "scripts/local/upgrade-drill-changes.mjs",
-        "scripts/local/upgrade-drill-seed.mjs"
+        "scripts/m5/**"
       ]
     },
     {
