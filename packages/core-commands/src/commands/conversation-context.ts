@@ -54,6 +54,7 @@ import type { Session, TenantQuery } from '../../../core-records/src/index.ts';
 import { writeAuditEvent } from './audit.ts';
 import { SITE_PAGE_LIMIT, type SitePageView } from '../../../core-wire/src/index.ts';
 import { earlierOf, earlierRows } from './conversation-earlier.ts';
+import { pageTaskOf } from './conversation-page-task.ts';
 import { createdOf, NO_CREATED, type Created } from './conversation-targets.ts';
 
 /** A record the answer read, with the product's own address for it. */
@@ -223,6 +224,31 @@ export async function waitsFirst(
   if (pageRefused !== null || taskId === null) return pageRefused;
   // The read asked again after the chain: one a chain holder ended is seen (SEC3-F3).
   return (await reads(tx, session, taskId)) ? null : 'SCOPE_NOT_GRANTED';
+}
+
+/**
+ * `waitsFirst` for a start that cites a task and adds a page: both tasks are
+ * judged, the page's as the exchange will judge it (`pageTaskOf`), named once
+ * the cited task is held, since whether that is a client's decides it. Both
+ * row locks come before the chain's, and both reads are asked again after it.
+ */
+export async function bothWaitFirst(
+  tx: TenantQuery,
+  session: Session,
+  cited: string,
+  pageAddress: string | null,
+): Promise<{ readonly cited: PageRefusal | null; readonly page: PageRefusal | null }> {
+  const citedRefused = await keptRefused(tx, session, cited);
+  const pageTask = await pageTaskOf(tx, cited, pageAddress);
+  const apart = pageTask !== null && pageTask !== cited;
+  const pageRefused = apart ? await keptRefused(tx, session, pageTask) : null;
+  await advisoryLock(tx, tx.businessId.toLowerCase());
+  const still = async (taskId: string, refused: PageRefusal | null) =>
+    refused !== null || (await reads(tx, session, taskId)) ? refused : 'SCOPE_NOT_GRANTED';
+  return {
+    cited: await still(cited, citedRefused),
+    page: apart ? await still(pageTask, pageRefused) : null,
+  };
 }
 
 /** The page and earlier messages for the asked message, in the caller's transaction. */
