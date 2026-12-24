@@ -891,6 +891,7 @@
         "tests/web/a-reopen-into-an-unstarted-state-sharing-its-position-lands-in-the-chosen-one.test.tsx",
         "tests/web/a-running-timer-replaces-log-time-with-a-clock.test.tsx",
         "tests/web/a-time-note-typed-during-its-save-survives-the-page-reread.test.tsx",
+        "tests/web/a-timer-ended-in-another-tab-is-cleared-or-replaced-by-stop.test.ts",
         "tests/web/an-assignment-without-site-data-still-needs-its-revision.test.tsx",
         "tests/web/an-earlier-note-saved-again-does-not-replay-its-stored-receipt.test.tsx",
         "tests/web/an-earlier-note-saved-again-is-a-new-intent.test.tsx",
