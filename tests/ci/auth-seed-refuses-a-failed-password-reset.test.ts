@@ -9,7 +9,16 @@
 // answers each password reset with the status the case gives.
 
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -20,6 +29,7 @@ const COPIED = [
   'scripts/local/auth-seed.mjs',
   'scripts/local/signing-key.mjs',
   'scripts/local/synthetic-logins.mjs',
+  'scripts/ops/owner-only-file.ts',
   'packages/core-records/src/env-file.ts',
 ];
 
@@ -39,7 +49,7 @@ globalThis.fetch = async (url, init = {}) => {
 `;
 
 /** One reseed in a fresh scratch checkout, its password resets answered with `status`. */
-function reseed(status: number, failedId = false) {
+function reseed(status: number, failedId = false, before?: (users: string) => void) {
   const scratch = mkdtempSync(join(tmpdir(), 'auth-seed-reset-'));
   onTestFinished(() => rmSync(scratch, { recursive: true, force: true }));
   for (const path of COPIED) {
@@ -52,6 +62,7 @@ function reseed(status: number, failedId = false) {
   });
   writeFileSync(join(scratch, '.local/auth-signing-key.json'), key.stdout);
   writeFileSync(join(scratch, 'identity.mjs'), IDENTITY);
+  before?.(join(scratch, '.local/synthetic-users.json'));
   const done = spawnSync(
     'node',
     [
@@ -70,8 +81,10 @@ function reseed(status: number, failedId = false) {
       },
     },
   );
-  const written = existsSync(join(scratch, '.local/synthetic-users.json'));
-  return { status: done.status, out: done.stdout + done.stderr, written };
+  const users = join(scratch, '.local/synthetic-users.json');
+  const written = existsSync(users);
+  const mode = written ? statSync(users).mode & 0o777 : undefined;
+  return { status: done.status, out: done.stdout + done.stderr, written, mode };
 }
 
 it('a reseed whose password resets succeed records the seven logins', () => {
@@ -102,4 +115,12 @@ it('a failed create carrying an id cannot bypass a refused password reset', () =
   expect({ status, written }).toEqual({ status: 1, written: false });
   expect(out).toContain('503');
   expect(out).not.toContain('slice-local-');
+});
+
+it('a users file left readable by others is owner-only once the passwords are in it (#449)', () => {
+  const { status, mode } = reseed(200, false, (users) => {
+    writeFileSync(users, '[]\n');
+    chmodSync(users, 0o644);
+  });
+  expect({ status, mode }).toEqual({ status: 0, mode: 0o600 });
 });
