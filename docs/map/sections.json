@@ -601,7 +601,15 @@
         "tests/api/the-hosted-reset-carries-the-provider-time.test.ts",
         "tests/operations/scan-login-manager.ts",
         "tests/web/mp-3-1-isolation-world.tsx",
-        "tests/web/verified-json-write-boundary.test.ts"
+        "tests/web/verified-json-write-boundary.test.ts",
+        "packages/core-custody/src/broker-login-password.ts",
+        "packages/core-custody/src/broker-password-link.ts",
+        "packages/core-custody/src/password-link-owed.ts",
+        "packages/core-custody/src/password-link-renewal.ts",
+        "packages/core-custody/src/password-link-rows.ts",
+        "packages/core-custody/src/password-reset-login.ts",
+        "packages/core-custody/src/password-reset-request.ts",
+        "packages/core-custody/src/reset-mail-authority.ts"
       ]
     },
     {
