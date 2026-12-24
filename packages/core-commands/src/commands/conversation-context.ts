@@ -45,7 +45,6 @@ import { payloadDigest } from '../../../core-digest/src/index.ts';
 import {
   advisoryLock,
   coveredOwnSitePages,
-  heldScopes,
   slotOf,
   subjectsOf,
   TASK_SPINE,
@@ -54,6 +53,7 @@ import type { Session, TenantQuery } from '../../../core-records/src/index.ts';
 import { writeAuditEvent } from './audit.ts';
 import { SITE_PAGE_LIMIT, type SitePageView } from '../../../core-wire/src/index.ts';
 import { earlierOf, earlierRows } from './conversation-earlier.ts';
+import { mayReadTask } from './conversation-task-reads.ts';
 import { createdOf, NO_CREATED, type Created } from './conversation-targets.ts';
 
 /** A record the answer read, with the product's own address for it. */
@@ -92,14 +92,6 @@ interface PageRow {
   readonly client: string | null;
 }
 
-/** Whether the caller holds `task:read` on the task, business-wide or on the record. */
-async function reads(tx: TenantQuery, session: Session, taskId: string): Promise<boolean> {
-  const scopes = await heldScopes(tx, subjectsOf(session), { collection: 'task', action: 'read' });
-  return scopes.some(
-    (scope) => scope.kind === 'business' || (scope.kind === 'record' && scope.id === taskId),
-  );
-}
-
 /** Why a page is refused, as its mark records it. */
 export type PageRefusal = 'CLIENT_MODEL_USE_OFF' | 'SCOPE_NOT_GRANTED' | 'NOT_FOUND';
 const PAGE_REFUSALS: readonly PageRefusal[] = [
@@ -116,7 +108,7 @@ export async function pageOf(
   lock: 'share' | 'share nowait' = 'share',
 ): Promise<PageRow | PageRefusal> {
   // Before the task is touched: a caller who may not read it neither waits on its writer nor reads it.
-  if (!(await reads(tx, session, taskId))) return 'SCOPE_NOT_GRANTED';
+  if (!(await mayReadTask(tx, session, taskId))) return 'SCOPE_NOT_GRANTED';
   // A separate select: Postgres refuses FOR SHARE on the nullable side of an outer join.
   const [task] = await tx.query<PageRow>(
     `select id, revision::text as revision, ${KEY} as key, ${TITLE} as title, ${CLIENT} as client
@@ -128,7 +120,7 @@ export async function pageOf(
   if (task === undefined) return 'NOT_FOUND';
   if (task.client !== null) return 'CLIENT_MODEL_USE_OFF';
   // Asked again once the task is held, so a grant revoked while this waited is seen.
-  return (await reads(tx, session, taskId)) ? task : 'SCOPE_NOT_GRANTED';
+  return (await mayReadTask(tx, session, taskId)) ? task : 'SCOPE_NOT_GRANTED';
 }
 
 /** The audit action a message refused for its page is marked with, as the broker's refusals are. */
@@ -222,7 +214,7 @@ export async function waitsFirst(
   await advisoryLock(tx, tx.businessId.toLowerCase());
   if (pageRefused !== null || taskId === null) return pageRefused;
   // The read asked again after the chain: one a chain holder ended is seen (SEC3-F3).
-  return (await reads(tx, session, taskId)) ? null : 'SCOPE_NOT_GRANTED';
+  return (await mayReadTask(tx, session, taskId)) ? null : 'SCOPE_NOT_GRANTED';
 }
 
 /** The page and earlier messages for the asked message, in the caller's transaction. */
