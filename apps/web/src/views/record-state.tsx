@@ -16,9 +16,8 @@
 // have the rows: both have none. Converging them is the legacy behaviour the
 // acceptance checklist singles out — "list/detail renders denied, never
 // empty-success" (N2) — and the only way a person can tell them apart is if
-// the product decided to tell them. So the denied rendering states the server's
-// own code, and the empty rendering says the collection is empty and does not
-// apologise for it.
+// the product decided to tell them. A quota refusal keeps its code but offers
+// the same retry as an outage. It says nothing about the reader's access.
 //
 // **Nothing here has a fallback to sample data** (B7). There is no `?? []` in
 // this file and there must not be one: an empty array in place of a failed
@@ -90,7 +89,23 @@ export function RecordState<T>(props: RecordStateProps<T>): ReactElement {
     );
   }
 
-  if (state.outcome === 'denied') {
+  if (state.outcome === 'denied' || state.outcome === 'unavailable') {
+    return readFailure(state, props);
+  }
+
+  return (
+    <div className="readstate" data-outcome={state.outcome}>
+      {state.outcome === 'empty' ? emptyVoice(props) : props.children(state.value)}
+    </div>
+  );
+}
+
+function readFailure(
+  state: Extract<ReadState<unknown>, { outcome: 'denied' | 'unavailable' }>,
+  props: Pick<RecordStateProps<unknown>, 'subject' | 'onRetry'>,
+): ReactElement {
+  const busy = state.refusal?.code === 'QUOTA_EXCEEDED';
+  if (state.outcome === 'denied' && !busy) {
     // One plain sentence: what the person cannot see and who can give it
     // (#2579). The server's code stays on the element for support, never in
     // the words.
@@ -108,40 +123,23 @@ export function RecordState<T>(props: RecordStateProps<T>): ReactElement {
     );
   }
 
-  if (state.outcome === 'unavailable') {
-    // A read that could not be read is an error, said as one: DS-PRIM-30's
-    // section error, the bad banner. Only a read that answered with no rows
-    // is the empty state.
-    return (
-      <div className="readstate" data-outcome="unavailable">
-        <Banner
-          tone="bad"
-          lead={`The ${props.subject} could not be read.`}
-          action={
-            props.onRetry === undefined ? undefined : (
-              <button className="btn" type="button" onClick={props.onRetry}>
-                Try again
-              </button>
-            )
-          }
-        >
-          {state.because} Nothing has been decided about your access. Try again.
-        </Banner>
-      </div>
-    );
-  }
-
-  if (state.outcome === 'empty') {
-    return (
-      <div className="readstate" data-outcome="empty">
-        {emptyVoice(props)}
-      </div>
-    );
-  }
-
   return (
-    <div className="readstate" data-outcome="ready">
-      {props.children(state.value)}
+    <div className="readstate" data-outcome="unavailable" data-refusal={state.refusal?.code}>
+      <Banner
+        tone="bad"
+        lead={busy ? 'The app is busy.' : `The ${props.subject} could not be read.`}
+        action={
+          props.onRetry === undefined ? undefined : (
+            <button className="btn" type="button" onClick={props.onRetry}>
+              Try again
+            </button>
+          )
+        }
+      >
+        {busy
+          ? `Wait a moment, then try loading the ${props.subject} again.`
+          : `${state.because} Nothing has been decided about your access. Try again.`}
+      </Banner>
     </div>
   );
 }

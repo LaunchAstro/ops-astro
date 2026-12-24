@@ -418,6 +418,14 @@
 .main:has(.chat-page) .topbar__meta:empty {
   display: none;
 }
+.topbar__record-title .chead__name {
+  max-width: 100%;
+}
+.topbar__record-title .chead__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .chead__name {
   display: inline-flex;
   align-items: center;

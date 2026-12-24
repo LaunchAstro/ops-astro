@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PAGES, SECTIONS } from '../../apps/web/src/manifest.ts';
-import { filled, open } from './mp-2-1-support.tsx';
+import { OFF_THE_RAIL, filled, open, railSections } from './mp-2-1-support.tsx';
 import { ITEM_HEIGHT, follow, layout, lit } from './frame-support.tsx';
 
 const shellCss = readFileSync(resolve('packages/ui/src/styles/3-shell.css'), 'utf8');
@@ -34,11 +34,15 @@ afterEach(() => {
 });
 
 describe('MP-2-2 CS-2.1 one-level map of the Hub from the route registry', () => {
-  it('lists the Hub sections from the manifest, in order, one level deep', async () => {
+  it('lists the Hub sections on the rail from the manifest, in order, one level deep', async () => {
     const { view } = await open('/settings');
     const drawn = view.all('.rail .rail__item').map((a) => a.getAttribute('href'));
+    expect(drawn).toEqual(railSections().map((each) => each.path));
+    // #3408 left these off the rail for now; every other navigable section is drawn.
     const hub = SECTIONS.filter((each) => each.namespace === 'agency' && each.navigable);
-    expect(drawn).toEqual(hub.map((each) => each.path));
+    expect(hub.filter((each) => !drawn.includes(each.path)).map((each) => each.id)).toEqual([
+      ...OFF_THE_RAIL,
+    ]);
     expect(view.all('.rail .rail__item .rail__item')).toHaveLength(0);
     expect(view.all('.rail ul ul, .rail nav nav')).toHaveLength(0);
     await view.unmount();
@@ -59,7 +63,10 @@ describe('MP-2-2 current section lit on every address', () => {
       const section = SECTIONS.find(
         (each) => each.namespace === page.namespace && each.pages.includes(page),
       );
-      if (section?.navigable === true) expect(lit(view), page.path).toEqual([section.label]);
+      const offRail = section?.namespace === 'agency' && OFF_THE_RAIL.has(section.id);
+      // A page of a section off the rail still opens; nothing on the rail is lit for it.
+      if (offRail) expect(lit(view), page.path).toEqual([]);
+      else if (section?.navigable === true) expect(lit(view), page.path).toEqual([section.label]);
       else expect(lit(view).length, page.path).toBeLessThanOrEqual(1);
       await view.unmount();
     }

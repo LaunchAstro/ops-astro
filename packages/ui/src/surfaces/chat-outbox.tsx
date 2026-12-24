@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useState, type ReactElement } from 'react';
-import type { Unsent } from '../state/team.ts';
+import type { ChatBinding, Unsent } from '../state/team.ts';
 
 /** A conversation's unsent words and what the reader may do with them. */
 export interface Waiting {
   readonly unsent: readonly Unsent[];
   readonly onResend: (id: string) => void;
   readonly onDiscard: (id: string) => void;
+  /** A plain composer hands replies and picked mentions back to Chat. */
+  readonly chatHref?: (one: Unsent) => string | null;
 }
 
 const SAID: Readonly<Record<Unsent['state'], string>> = {
@@ -15,10 +17,42 @@ const SAID: Readonly<Record<Unsent['state'], string>> = {
   unanswered: 'Not sent: no answer yet.',
 };
 
+function needsChat(waiting: Waiting, one: Unsent): boolean {
+  return (
+    waiting.chatHref !== undefined &&
+    (one.parentId !== undefined || (one.mentions?.length ?? 0) > 0)
+  );
+}
+
+type Edit = { readonly open: boolean; readonly take: (one: Unsent) => void };
+
+function correction(waiting: Waiting, edit: Edit | null, one: Unsent): ReactElement | null {
+  if (one.state !== 'refused' || edit === null) return null;
+  if (needsChat(waiting, one)) {
+    const href = waiting.chatHref?.(one);
+    return href && edit.open ? (
+      <a className="btn btn--sm" data-unsent-chat href={href}>
+        Edit in Chat
+      </a>
+    ) : null;
+  }
+  return (
+    <button
+      type="button"
+      className="btn btn--sm"
+      data-unsent-edit
+      disabled={!edit.open}
+      onClick={() => edit.take(one)}
+    >
+      Edit
+    </button>
+  );
+}
+
 /** `edit` is null where nothing can be written: a group the reader has left. */
 export function UnsentList(props: {
   readonly waiting: Waiting;
-  readonly edit: { readonly open: boolean; readonly take: (one: Unsent) => void } | null;
+  readonly edit: Edit | null;
 }): ReactElement | null {
   const { unsent, onResend, onDiscard } = props.waiting;
   const { edit } = props;
@@ -39,17 +73,7 @@ export function UnsentList(props: {
               Resend
             </button>
           ) : null}
-          {one.state === 'refused' && edit !== null ? (
-            <button
-              type="button"
-              className="btn btn--sm"
-              data-unsent-edit
-              disabled={!edit.open}
-              onClick={() => edit.take(one)}
-            >
-              Edit
-            </button>
-          ) : null}
+          {correction(props.waiting, edit, one)}
           {one.state === 'sending' ? null : (
             <button
               type="button"
@@ -78,18 +102,18 @@ interface Sent {
  */
 export function useBox(
   waiting: Waiting,
-  onSend: (body: string, mentions?: readonly string[]) => void,
+  onSend: (body: string, bindings: readonly ChatBinding[]) => void,
+  draft?: { readonly body: string; readonly held: Unsent | null },
 ) {
-  const [text, setText] = useState('');
-  const [mentions, setMentions] = useState<readonly string[]>([]);
-  const [held, setHeld] = useState<Unsent | null>(null);
+  const [text, setText] = useState(draft?.body ?? '');
+  const [held, setHeld] = useState<Unsent | null>(draft?.held ?? null);
   const [sent, setSent] = useState<Sent | null>(null);
   const { unsent, onResend, onDiscard } = waiting;
   // The held entry as the outbox has it now: its state moves on after a Resend.
   const now = held === null ? undefined : unsent.find((one) => one.id === held.id);
   const take = (one: Unsent): void => {
+    if (needsChat(waiting, one)) return;
     setText(one.body);
-    setMentions(one.mentions ?? []);
     setHeld(one);
   };
   useEffect(() => {
@@ -110,7 +134,7 @@ export function useBox(
       if (text === held.body) setText('');
     }
   }, [unsent, sent, held, now, text]);
-  const send = (said: string, selected: readonly string[] = mentions): void => {
+  const send = (said: string, selected: readonly ChatBinding[] = []): void => {
     if ((now?.state === 'unanswered' || now?.state === 'sending') && said === now.body) {
       onResend(now.id);
       return;
@@ -119,9 +143,8 @@ export function useBox(
     setHeld(null);
     setSent({ said, before: new Set(unsent.map((one) => one.id)) });
     onSend(said, selected);
-    setMentions([]);
     setText('');
   };
   const shown = unsent.filter((one) => one.id !== now?.id || one.state !== 'refused');
-  return { text, setText, mentions, setMentions, take, send, shown };
+  return { text, setText, held, take, send, shown };
 }

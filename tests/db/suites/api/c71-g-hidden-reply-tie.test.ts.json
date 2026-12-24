@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "a group read receipt for a hidden reply in the same millisecond counts the next visible post unread, and marking twice changes nothing"
+}

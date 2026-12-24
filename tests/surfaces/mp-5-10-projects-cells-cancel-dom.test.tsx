@@ -23,7 +23,7 @@ import {
 
 afterEach(unmount);
 
-describe('MP-5-10 Escape and an outside click cancel', () => {
+describe('MP-5-10 Escape cancels the edit', () => {
   it('Escape closes the menu, saves nothing, and goes no further than the cell', async () => {
     const { board, calls } = await open();
     let heard = 0;
@@ -49,28 +49,32 @@ describe('MP-5-10 Escape and an outside click cancel', () => {
     expect(calls.dues).toStrictEqual([]);
     expect(one(board, EDITOR('menu', 'due'))).toBeNull();
   });
+});
 
+describe('MP-5-10 pointer presses inside and outside the editor', () => {
   it('a press outside the editor closes it, saving nothing', async () => {
     const { board, calls } = await open();
-    await board.click(EDIT('menu', 'stage'));
+    await board.click(EDIT('menu', 'assignee'));
+    expect(one(board, EDITOR('menu', 'assignee'))).not.toBeNull();
     await fire(document.body, new MouseEvent('mousedown', { bubbles: true }));
-    expect(one(board, EDITOR('menu', 'stage'))).toBeNull();
-    expect(calls.stages).toStrictEqual([]);
+    expect(one(board, EDITOR('menu', 'assignee'))).toBeNull();
+    expect(calls.assigns).toStrictEqual([]);
   });
 
   it('a press inside the editor keeps it open; opening another cell closes the first', async () => {
-    const { board } = await open();
-    await board.click(EDIT('menu', 'stage'));
-    await fire(
-      one(board, `${EDITOR('menu', 'stage')} .sel__menu`),
-      new MouseEvent('mousedown', { bubbles: true }),
-    );
-    expect(one(board, EDITOR('menu', 'stage'))).not.toBeNull();
-    const other = one(board, EDIT('flyer', 'stage'));
+    const { board, calls } = await open();
+    await board.click(EDIT('menu', 'assignee'));
+    const menu = one(board, `${EDITOR('menu', 'assignee')} [role="listbox"]`);
+    expect(menu).not.toBeNull();
+    await fire(menu, new MouseEvent('mousedown', { bubbles: true }));
+    expect(one(board, EDITOR('menu', 'assignee'))).not.toBeNull();
+    const other = one(board, EDIT('flyer', 'assignee'));
     await fire(other, new MouseEvent('mousedown', { bubbles: true }));
-    await board.click(EDIT('flyer', 'stage'));
+    await board.click(EDIT('flyer', 'assignee'));
+    expect(calls.assigns).toStrictEqual([]);
+    expect(one(board, EDITOR('menu', 'assignee'))).toBeNull();
     expect(board.all('.cbd__ed')).toHaveLength(1);
-    expect(one(board, EDITOR('flyer', 'stage'))).not.toBeNull();
+    expect(one(board, EDITOR('flyer', 'assignee'))).not.toBeNull();
   });
 });
 
@@ -95,7 +99,7 @@ describe('MP-5-10 the row holds its height while a cell editor is open, and the 
   });
 });
 
-describe('MP-5-10 CS-5.16 edit assignee, due, stage and time estimate in place at fixed row height', () => {
+describe('MP-5-10 CS-5.16 edit assignee, due and time estimate in place at fixed row height', () => {
   it('a board handed no commands draws every cell as it is, with no editor', async () => {
     const { board } = await open(null);
     expect(board.all('button.cbd__edb')).toHaveLength(0);

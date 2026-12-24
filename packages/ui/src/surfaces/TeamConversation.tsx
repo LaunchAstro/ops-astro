@@ -11,6 +11,7 @@
 
 import { useEffect, useRef, type ReactElement } from 'react';
 import { Avatar } from '../kit/marks.tsx';
+import { ReactionCounts } from './ChatReactions.tsx';
 export type { Waiting } from './chat-outbox.tsx';
 import { UnsentList, useBox, type Waiting } from './chat-outbox.tsx';
 import type { TeamConversation, TeamMessage, Unsent } from '../state/team.ts';
@@ -35,6 +36,9 @@ function Message(props: { readonly message: TeamMessage; readonly me: string }):
           </time>
         </div>
         <p className="msg__text">{message.body}</p>
+        {(message.reactions?.length ?? 0) > 0 ? (
+          <ReactionCounts message={message} readOnly />
+        ) : null}
       </div>
     </div>
   );

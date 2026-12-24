@@ -9,7 +9,7 @@
 // administrators hold no way round it: a conversation is private to its members (CAPABILITY-SLICES,
 // team chat's audience, 27 September 2026).
 
-import { THREAD_ROOT_READABLE } from './thread-visibility.ts';
+import { MEMBER_READS, MESSAGE_AUTHORS, MOVE_READ_MARKER, POSITION } from './read-marker-sql.ts';
 import { MESSAGE_REACTIONS, type ReactionCount } from './reactions.ts';
 import { randomUUID } from 'node:crypto';
 import { checkAuthority, type Subject } from '../authority/grants.ts';
@@ -18,7 +18,6 @@ import { isUuid } from '../tenancy/ids.ts';
 import { chatsNow } from '../inbox/access.ts';
 import type { SpineField } from '../tasks/spine.ts';
 import { shownAt, type ReadPosition } from './read-position.ts';
-import { conversationClock, messageTypeOf } from './conversation-clock.ts';
 
 /** The conversation type's key, beside `task_comment`. */
 export const CONVERSATION_TYPE_KEY = 'team_conversation';
@@ -64,9 +63,6 @@ export async function readConversationTypes(
 
 /** The server's now, to the millisecond a comment's `posted_at` carries. */
 const NOW_MS = `date_trunc('milliseconds', now())`;
-
-/** The conversation's clock, read after its lock is held. */
-const CLOCK_MS = conversationClock('$1', '$2::uuid', messageTypeOf('$1'));
 
 /**
  * Serialise one conversation's message writes and read-marker moves until the
@@ -118,20 +114,8 @@ export async function directConversation(
 }
 
 /**
- * A message's position, which a read marker is compared with: its millisecond (`ts_1`) plus, in
- * microseconds, its rank among that millisecond's live messages in write order (`created_at`,
- * `tasks/comments.ts`); no command trashes one, and none writes a thousand in one millisecond.
- */
-const POSITION = `c.ts_1 + interval '1 microsecond' * (select count(*) from public.records s
-   where s.business_id = c.business_id and s.record_type_id = c.record_type_id
-     and s.uuid_4 = c.uuid_4 and s.ts_1 = c.ts_1 and s.deleted_at is null
-     and (s.created_at, s.id) <= (c.created_at, c.id))`;
-
-/**
- * Move a member's own read marker to `upTo`, never back and never past the conversation's now; false when the
- * person is not a current member. A marker is a position: the millisecond plus how many of
- * its messages were seen; `now` has seen all, counted before the clock is read, and a read
- * position the ones its reading showed (never more than exist; only the first if past now).
+ * Advance only a current member's own marker. A sender marks through now.
+ * An explicit receipt counts the messages in the reader's snapshot at that millisecond.
  */
 export async function moveReadMarker(
   tx: TenantQuery,
@@ -141,23 +125,13 @@ export async function moveReadMarker(
 ): Promise<boolean> {
   await lockConversation(tx, conversationId);
   const [at, seen] = upTo === 'now' ? [null, 0] : [upTo.at.toISOString(), upTo.seen];
-  const moved = await tx.query(
-    `with mine as (
-       select c.ts_1 from public.records c where c.business_id = $1 and c.uuid_4 = $2::uuid and c.deleted_at is null
-          and c.record_type_id = (select id from public.record_types where business_id = $1 and key = 'task_comment')
-     ), upto as (
-       select coalesce(least(date_trunc('milliseconds', $4::timestamptz), ${CLOCK_MS}), (select max(ts_1) from mine)) as ms
-     )
-     update public.team_conversation_members
-        set last_read_at = greatest(coalesce(last_read_at, '-infinity'), (
-              select ms + interval '1 microsecond' * (select least(count(*), case when $4::timestamptz
-                       is null then count(*) when upto.ms = date_trunc('milliseconds', $4::timestamptz)
-                       then $5::int else 1 end) from mine where ts_1 = upto.ms)
-                from upto), case when $4::timestamptz is null then ${CLOCK_MS} end)
-      where business_id = $1 and conversation_id = $2 and person_id = $3 and left_at is null
-      returning 1`,
-    [tx.businessId, conversationId, personId, at, seen],
-  );
+  const moved = await tx.query(MOVE_READ_MARKER, [
+    tx.businessId,
+    conversationId,
+    personId,
+    at,
+    seen,
+  ]);
   return moved.length > 0;
 }
 
@@ -165,11 +139,6 @@ const iso = (time: string): string =>
   `to_char(${time} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
 const LAST_READ = `${iso('m.last_read_at')} as "lastRead"`;
-
-const MEMBER_READS = `
-  c.business_id = m.business_id and c.record_type_id = $2 and c.uuid_4 = m.conversation_id
-  and c.deleted_at is null and c.ts_1 >= m.joined_at
-  and (m.left_at is null or c.ts_1 <= m.left_at) and ${THREAD_ROOT_READABLE}`;
 
 export interface ConversationSummary {
   readonly about: string | null;
@@ -269,10 +238,7 @@ export async function readConversation(
        from public.team_conversation_members m
        join public.records r on r.business_id = m.business_id and r.id = m.conversation_id
         and r.record_type_id = $5 and r.deleted_at is null
-       left join (public.records c
-         join public.actors a on a.business_id = c.business_id and a.id = c.uuid_2
-         join public.people p on p.business_id = a.business_id and p.id = a.person_id)
-         on ${MEMBER_READS}
+       left join (public.records c ${MESSAGE_AUTHORS}) on ${MEMBER_READS}
       where m.business_id = $1 and m.conversation_id = $3 and m.person_id = $4
         and ${chatsNow('m.person_id')}
       order by c.ts_1, c.created_at, c.id`,

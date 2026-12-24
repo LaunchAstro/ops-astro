@@ -11,8 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SECTIONS } from '../../apps/web/src/manifest.ts';
-import { open, type Opened } from './mp-2-1-support.tsx';
+import { open, railSections, type Opened } from './mp-2-1-support.tsx';
 import { follow, layout, lit, press } from './frame-support.tsx';
 
 const shellCss = readFileSync(resolve('packages/ui/src/styles/3-shell.css'), 'utf8');
@@ -150,11 +149,10 @@ describe('MP-2-8 keyboard: toggle close, focus in, trap and return (TR-S-B1R-12)
 });
 
 describe('MP-2-8 deep link at 390', () => {
-  it('reaches every Hub section from the drawer on a task opened from a deep link', async () => {
+  it('reaches every Hub section on the rail from the drawer on a task opened from a deep link', async () => {
     const app = await openDrawer('/task/ABC-1');
-    const hub = SECTIONS.filter((each) => each.namespace === 'agency' && each.navigable);
     expect(app.view.all('.rail .rail__item').map((a) => a.getAttribute('href'))).toEqual(
-      hub.map((each) => each.path),
+      railSections().map((each) => each.path),
     );
     expect(lit(app.view)).toEqual(['Tasks']);
     await follow(app.view, '.rail__item[href="/settings"]');

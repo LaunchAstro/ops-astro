@@ -15,7 +15,7 @@ import { useRef, type ReactElement } from 'react';
 import { Button, Table } from '@launchastro/ui';
 import type { TaskBinResult, TaskBinRow } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-import { useRead } from '../../data/use-read.ts';
+import { useBoardProjectionRead } from '../../data/board-live.ts';
 import { useCommand } from '../../records/use-command.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { holding, type Held } from '../task/held-operations.ts';
@@ -40,7 +40,7 @@ export function DeletedTasks(props: DeletedTasksProps): ReactElement {
 
 function DeletedTasksFor(props: DeletedTasksProps): ReactElement {
   const { client, grantKey } = props;
-  const read = useRead<TaskBinResult>({
+  const read = useBoardProjectionRead<TaskBinResult>(client, {
     grantKey,
     run: () => client.read<TaskBinResult>('task.bin', {}),
     isEmpty: (value) => value.bin.length === 0,

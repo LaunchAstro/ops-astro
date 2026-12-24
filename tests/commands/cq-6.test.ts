@@ -7,6 +7,7 @@
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { type ESTree, parseSync, Visitor } from 'vite';
 import { describe, expect, it } from 'vitest';
 import { COMMAND_SURFACE, declarationOf } from '../../packages/core-wire/src/index.ts';
 import { isReadName } from '../../packages/core-commands/src/index.ts';
@@ -106,18 +107,134 @@ describe('CQ-6 operands refused after the target', () => {
   });
 });
 
+function auditFields(event: ESTree.ObjectExpression, text: string) {
+  function value(node: ESTree.Expression): string {
+    if (node.type === 'Literal' && typeof node.value === 'string') {
+      return JSON.stringify(node.value);
+    }
+    if (node.type === 'ConditionalExpression') {
+      return `${value(node.consequent)} or ${value(node.alternate)}`;
+    }
+    if (
+      node.type === 'ParenthesizedExpression' ||
+      node.type === 'TSAsExpression' ||
+      node.type === 'TSSatisfiesExpression' ||
+      node.type === 'TSNonNullExpression' ||
+      node.type === 'TSTypeAssertion'
+    ) {
+      return value(node.expression);
+    }
+    return text.slice(node.start, node.end);
+  }
+
+  let command = 'unknown';
+  let outcome = 'unknown';
+  for (const property of event.properties) {
+    if (property.type === 'SpreadElement') {
+      command = `...${value(property.argument)}`;
+      outcome = 'inherited';
+      continue;
+    }
+    const { key, computed } = property;
+    const name =
+      key.type === 'Literal' ? key.value : !computed && key.type === 'Identifier' && key.name;
+    if (name === 'command') command = value(property.value);
+    if (name === 'outcome') outcome = value(property.value);
+  }
+  return { command, outcome };
+}
+
+// Count calls, including repeated uses of one row. Only a known non-refusal
+// can drop out of the check. An unfamiliar argument needs review.
+function refusalSites(file: string, text: string): string[] {
+  const parsed = parseSync(file, text, { lang: 'ts' });
+  if (parsed.errors.length > 0) throw new Error(`${file} does not parse`);
+  const sites: string[] = [];
+  const functions: string[] = [];
+
+  new Visitor({
+    FunctionDeclaration(node) {
+      functions.push(node.id?.name ?? 'anonymous');
+    },
+    'FunctionDeclaration:exit'() {
+      functions.pop();
+    },
+    CallExpression({ callee, arguments: args }) {
+      if (callee.type !== 'Identifier') return;
+      const writer = callee.name;
+      if (writer !== 'writeAuditEvent' && writer !== 'writeRefusedAuditEvent') return;
+      const caller = functions.at(-1) ?? 'module';
+      const event = args[1];
+      const site = `${file} ${caller} -> ${writer}`;
+      if (event?.type !== 'ObjectExpression') {
+        sites.push(`${site} (indirect event)`);
+        return;
+      }
+      const { command, outcome } = auditFields(event, text);
+      if (writer === 'writeRefusedAuditEvent') {
+        sites.push(`${site} ${command}`);
+        return;
+      }
+      if (outcome === '"applied"' || outcome === '"failed"' || outcome === '"replayed"') return;
+      if (
+        file === 'audit.ts' &&
+        caller === 'writeAppliedEvents' &&
+        command === '...applied' &&
+        outcome === 'inherited'
+      ) {
+        return;
+      }
+      sites.push(`${site} ${command} ${outcome}`);
+    },
+  }).visit(parsed.program);
+  return sites;
+}
+
+describe('CQ-6 refusal scanner', () => {
+  it('counts calls even when they share a row, and ignores unused refusal objects', () => {
+    const row = "const row = { outcome: 'refused' };";
+    const write = 'writeAuditEvent(tx, row);';
+    expect(refusalSites('other.ts', row)).toEqual([]);
+    expect(refusalSites('other.ts', row + write + write)).toHaveLength(2);
+    const conditional =
+      "writeAuditEvent(tx, { outcome: 'refused' in asked ? 'refused' : 'applied' });";
+    const quoted = 'writeAuditEvent(tx, { "outcome": ("refused" as const) });';
+    const literal = "writeAuditEvent(tx, { outcome: 'refused' });";
+    expect(refusalSites('other.ts', conditional + literal)).toHaveLength(2);
+    expect(refusalSites('other.ts', literal + quoted)).toEqual([
+      'other.ts module -> writeAuditEvent unknown "refused"',
+      'other.ts module -> writeAuditEvent unknown "refused"',
+    ]);
+    expect(() => refusalSites('broken.ts', 'const broken = ;')).toThrow('does not parse');
+  });
+});
+
 describe('CQ-6 one envelope', () => {
-  it('the identity check, register lookup, replay and refusal settling each live in one file', () => {
+  it('settles each command refusal through one helper and writes its event once', () => {
+    const sites = commandFiles()
+      .flatMap((file) => refusalSites(file, readFileSync(join(COMMANDS, file), 'utf8')))
+      .toSorted();
+    // Account operations, login provisioning and model calls can also refuse
+    // outside the command register. Identify each by its caller and operation.
+    expect(sites).toStrictEqual([
+      'account-factor-judged.ts judged -> writeAuditEvent act "applied" or "refused"',
+      'account-factor-orphan.ts reportOrphan -> writeRefusedAuditEvent ORPHANED',
+      'availability.ts setOwnAvailability -> writeAuditEvent AVAILABILITY_COMMAND "applied" or "refused"',
+      'conversation-context.ts markRefusedForPage -> writeAuditEvent REFUSED_CALL "refused"',
+      'envelope.ts settle -> writeRefusedAuditEvent request.command',
+      'envelope.ts writeRefusedAuditEvent -> writeAuditEvent ...event "refused"',
+      'login-provision-settle.ts refuseHeld -> writeRefusedAuditEvent LOGIN_CREATE_OPERATION',
+      'model-call.ts auditAs -> writeAuditEvent note.action note.outcome',
+      'profiles.ts listStaffProfiles -> writeAuditEvent "profile.list" "refused" or "applied"',
+      'profiles.ts saveOwnProfile -> writeAuditEvent "profile.set" "refused" or "applied"',
+    ]);
+  });
+
+  it('the identity check, register lookup and replay each live in one file', () => {
     expect(filesUsing('OPERATION_ID.test(')).toStrictEqual(['requests.ts']);
     expect(filesUsing('await lookupAttempt(')).toStrictEqual(['envelope.ts']);
     expect(filesUsing("'OPERATION_ID_REUSED'")).toStrictEqual(['envelope.ts']);
     expect(filesUsing("'OPERATION_ID_REQUIRED'")).toStrictEqual(['envelope.ts']);
-    // The one other: a conversation message refused for its page is marked in the audit
-    // chain as a model call refused (`REFUSED_CALL`), not a command's refusal settled.
-    expect(filesUsing("outcome: 'refused'")).toStrictEqual([
-      'conversation-context.ts',
-      'envelope.ts',
-    ]);
     expect(filesUsing("outcome: 'replayed'")).toStrictEqual(['envelope.ts']);
   });
 

@@ -24,6 +24,7 @@ import {
   leadingVerb,
 } from '../../packages/core-records/src/tenancy/statements.ts';
 import { isWord, tokens, type Token } from './sql-tokens.ts';
+import { privilegeArguments } from './sql-privilege-checks.ts';
 import { READ_BY_HAND, type ByHand } from './migration-column-grants-reviewed.ts';
 
 const COLUMN_PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'REFERENCES'] as const;
@@ -223,6 +224,12 @@ function refuseStringSettings(list: readonly Token[]): void {
   }
 }
 
+function readQuoted(list: readonly Token[], byHand: ByHand): void {
+  const checks = privilegeArguments(list);
+  for (const token of list)
+    if (token.kind === 'quoted' && !checks.has(token)) refuseQuoted(token.text, byHand);
+}
+
 /**
  * Refuse a grant made from quoted SQL (an `execute` of a string, or a function
  * body that runs one) unless the string alone shows it names no column: it
@@ -239,7 +246,7 @@ function refuseQuoted(sql: string, byHand: ByHand): void {
     refuseStringSettings(list);
     refuseLanguage(list);
     refuseDynamic(list, byHand.anyFormat === true);
-    for (const token of list) if (token.kind === 'quoted') refuseQuoted(token.text, byHand);
+    readQuoted(list, byHand);
     const grant = list.findIndex((t) => isWord(t, 'grant'));
     if (grant < 0) continue;
     const rest = list.slice(grant + 1);
@@ -267,7 +274,7 @@ export function columnGrants(statements: readonly string[], byHand: ByHand = {})
       const list = tokens(statement, byHand.literalBackslash === true);
       refuseStringSettings(list);
       refuseLanguage(list);
-      for (const token of list) if (token.kind === 'quoted') refuseQuoted(token.text, byHand);
+      readQuoted(list, byHand);
       return leadingVerb(statement) === 'GRANT' ? grantLines(list) : [];
     } catch (error) {
       const head = statement.replaceAll(/\s+/gu, ' ').slice(0, 80);

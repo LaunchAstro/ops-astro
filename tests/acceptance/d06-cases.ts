@@ -139,6 +139,9 @@ const AGENT_ONLY: ReadonlySet<CommandName> = new Set([
   'run.delegate_child',
   'run.child_handback',
   'task.take_launch',
+  // An independent review run's verdict (320b72fd): the person prefix refuses it
+  // (`refusePersonRunReview`) whoever asks; only the run's own credential records it.
+  'review.record_run_review',
 ]);
 
 /** Every operation a person surface serves, by every classified key, by every surface. */
@@ -186,6 +189,14 @@ function said(answer: unknown, status: number): Said {
   };
 }
 
+/** One request through one door; `as` is a caller the recipe made, such as a client's own login. */
+export type Send = (
+  surface: Surface,
+  name: CommandName,
+  body: Readonly<Record<string, unknown>>,
+  as?: { readonly token: string },
+) => Promise<Said>;
+
 /**
  * The three front doors, built around the one real application.
  *
@@ -194,9 +205,7 @@ function said(answer: unknown, status: number): Said {
  * the mounted app's own `OperationsClient`, reads through `read` and commands
  * through `mutate`, which is the path every screen's submission takes.
  */
-export function surfacesOf(
-  harness: Harness,
-): (surface: Surface, name: CommandName, body: Readonly<Record<string, unknown>>) => Promise<Said> {
+export function surfacesOf(harness: Harness): Send {
   const { world } = harness;
   const doors = (token: string) => ({
     cli: createCli({
@@ -222,8 +231,8 @@ export function surfacesOf(
   // `signInAgain` replaces it (#2478), and doors made before would send the lapsed one.
   let admin = { token: world.ada.token, ...doors(world.ada.token) };
   // Invitation acts, a client login's too, come from the current inviter (`freshInviter`).
-  return async (surface, name, body) => {
-    const caller = asInviter(name) ? harness.inviter() : world.ada;
+  return async (surface, name, body, as) => {
+    const caller = as ?? (asInviter(name) ? harness.inviter() : world.ada);
     if (surface === 'api') {
       const answer = await harness.asPerson(name, body, 'alpha', caller);
       return said(answer.body, answer.status);

@@ -6,7 +6,8 @@
 // and typing it shows the one shared "not here yet" state, as does any page
 // whose own ticket has not landed. `/dashboard/` is Portfolio Command's
 // address and `/` goes there. Looks at 1480, 900 and 390, light and dark, are
-// measured in a browser by `tests/surfaces/mp-2-8-harness.test.tsx`.
+// measured in a browser by `tests/surfaces/mp-2-8-harness.test.tsx`. Reviews
+// left the Tasks tabs for a utility page in #3408; its address still lands.
 
 // oxlint-disable no-await-in-loop
 
@@ -76,7 +77,7 @@ describe('MP-2-10 each undesigned address stays out of the navigation, and a typ
   it('keeps the page and its ticket on the state for the record, not in its words', async () => {
     const { view } = await open('/projects/reviews/');
     const state = view.find('[data-outcome="placeholder"]') as HTMLElement | null;
-    expect(state?.dataset['page']).toBe('agency:projects/reviews');
+    expect(state?.dataset['page']).toBe('agency:utility/reviews');
     expect(state?.dataset['ticket']).toBe('MP-8-1');
     expect(state?.textContent).not.toContain('MP-8-1');
     await view.unmount();

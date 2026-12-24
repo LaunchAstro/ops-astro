@@ -77,7 +77,16 @@ beforeAll(() => {
   expect(build.status, build.stderr).toBe(0);
   mkdirSync(join(dist, 'api'));
   writeFileSync(join(dist, 'api/health'), 'static collision');
-  const release = run(['scripts/ops/release.ts', '--dist', dist, '--out', out], settings);
+  // The release checks the web build names this checkout's commit; on a
+  // working tree with edits the checkout reads `-dirty`, so it is handed the
+  // commit of the stamp just built.
+  const { build: stamp } = JSON.parse(readFileSync(join(dist, 'build.json'), 'utf8')) as {
+    build: string;
+  };
+  const release = run(
+    ['scripts/ops/release.ts', '--dist', dist, '--out', out, '--checkout', stamp.slice(0, 12)],
+    settings,
+  );
   logs += `${release.stdout}${release.stderr}`;
   expect(release.status, release.stderr).toBe(0);
 }, 120_000);

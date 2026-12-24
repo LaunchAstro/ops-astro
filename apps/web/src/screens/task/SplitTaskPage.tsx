@@ -22,7 +22,7 @@ import { PanelBoardDoor, owningBoardAddress } from './board-door.tsx';
 import { useTaskActions } from './TaskActions.tsx';
 import { PageWrites } from '../../records/page-writes.ts';
 import type { DeletedTaskReceipt } from './BinReceipt.tsx';
-import { realClientFacts, type ClientFactsSource } from './client-seam.ts';
+import { realClientFacts, type ClientFactsSource, type DuplicateSource } from './client-seam.ts';
 import { pathTo } from '../../routes.ts';
 import type { DockModel } from '../../dock/use-dock.ts';
 
@@ -33,6 +33,7 @@ export interface SplitPageOptions {
   readonly onNewTask?: ((page: PageContext) => void) | undefined;
 }
 export interface SplitPageState {
+  readonly duplicate: DuplicateSource;
   readonly bin: DeletedTaskReceipt | null;
   readonly onBin: (next: DeletedTaskReceipt | null) => void;
 }

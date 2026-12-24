@@ -2226,6 +2226,14 @@ entries are never sent (RS-VAULT-9: a person sees their own time, never a
 leaderboard); the total is what the burn bar reads. An agent is sent
 `time: null`, and the shared view carries none.
 
+The owner's decisions Q76 and Q77 (22 December 2026) make one exception.
+`time.othersWorking` names the other people timing the task now, the reader
+never among them. A staff reader is sent each person's name alone, with no
+start, elapsed time or total. An owner or admin of the business is also sent
+each `startedAt`. Agents, the shared view and anyone outside the business are
+sent none of it. A start or stop invalidates the task's live topic; the message
+carries no time and no person.
+
 The five `time.*` commands take `time:write`, asked of the business, and
 `time.start` and `time.log` then ask `task:read` on the task
 they name. None names a

@@ -100,7 +100,11 @@ describe('MP-7-1 not audited: reads, search and sort send no task write', () => 
     await view.click('[data-todos="clear"]');
     await view.click('[data-todos-sort="priority"]');
     await view.click('[data-todo-row="Proj-Alpha"] [data-todo-comments]');
-    expect(server.joins).toEqual(['/api/b/alpha/live?topic=board']);
+    // The vocabulary's streams first, then the board once the list is admitted.
+    expect(server.joins).toEqual([
+      '/api/b/alpha/live?topic=clients&topic=people',
+      '/api/b/alpha/live?topic=board&topic=clients&topic=people',
+    ]);
     // The list's one read, the scope switch's teammates and clients (MP-7-2),
     // and the person's own sort, read once and saved once.
     expect(server.sent.map((one) => one.to).toSorted()).toStrictEqual([

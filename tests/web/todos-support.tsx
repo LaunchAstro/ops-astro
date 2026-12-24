@@ -77,7 +77,7 @@ export function serving(
   const moved = new Set<unknown>();
   const fetch = (async (url: string | URL, init?: RequestInit) => {
     const at = String(url);
-    if (at.endsWith('/live?topic=board')) {
+    if (at.includes('/live?')) {
       joins.push(at);
       return new Response(new ReadableStream(), {
         headers: { 'content-type': 'text/event-stream' },

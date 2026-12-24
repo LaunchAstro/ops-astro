@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ReactElement } from 'react';
+import { useLayoutEffect, useRef, type ReactElement } from 'react';
 import { Button } from '../kit/controls.tsx';
 import { UnsentList } from './chat-outbox.tsx';
 import {
@@ -13,6 +13,11 @@ import {
 export type { ChatComposerProps, ChatBinding, ChatHit } from './chat-editor.ts';
 
 function Suggestions({ picker }: { readonly picker: Picker }): ReactElement | null {
+  const selected = useRef<HTMLButtonElement>(null);
+  const activeKey = picker.choices[picker.active]?.key;
+  useLayoutEffect(() => {
+    selected.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [picker.active, activeKey]);
   if (!picker.open) return null;
   return (
     <div className="mention-menu ac">
@@ -31,6 +36,7 @@ function Suggestions({ picker }: { readonly picker: Picker }): ReactElement | nu
               className="menu__opt ac__o"
               type="button"
               role="option"
+              ref={index === picker.active ? selected : null}
               aria-selected={index === picker.active}
               id={`${picker.id}-${index}`}
               onMouseDown={(event) => event.preventDefault()}
@@ -98,11 +104,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
           value={words.box.text}
           aria-autocomplete="list"
           aria-controls={picker.open ? picker.id : undefined}
-          aria-activedescendant={
-            picker.open && picker.choices.length > 0
-              ? `${picker.id}-${Math.min(picker.active, picker.choices.length - 1)}`
-              : undefined
-          }
+          aria-activedescendant={picker.active >= 0 ? `${picker.id}-${picker.active}` : undefined}
           onSelect={(event) => picker.setCaret(event.currentTarget.selectionStart)}
           onChange={(event) => picker.change(event.target.value, event.target.selectionStart)}
           onKeyDown={(event) => onChatKey(event, words, picker)}

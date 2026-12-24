@@ -9,14 +9,14 @@ export const CLIENT_BOARD: LookScreen = {
     {
       id: 'client-board.field',
       mockup: { path: '/clients/', selector: '.cbd__field' },
-      app: { page: 'agency:clients', selector: '.clientboard .cbdm__search' },
+      app: { page: 'agency:clients', selector: '.topbar__bar .cbdm__search' },
       props: ['box.height', 'padding-left', 'border-top-color', 'background-color'],
       widths: [1480, 390],
     },
     {
       id: 'client-board.input',
       mockup: { path: '/clients/', selector: '#cbdq' },
-      app: { page: 'agency:clients', selector: '.clientboard [data-board-search]' },
+      app: { page: 'agency:clients', selector: '.topbar__bar [data-board-search]' },
       props: ['font-family', 'font-size', 'color'],
       widths: [1480, 390],
     },

@@ -10,7 +10,8 @@ import { act } from 'react';
 import { editDescription, saveDescription } from './rich-description-support.tsx';
 import { afterEach, describe, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
-import { json, typeInto, unmountAll } from './perspective-support.tsx';
+import { json, press, typeInto, unmountAll } from './perspective-support.tsx';
+import { deferredResponse } from './internal-task-mentions-support.tsx';
 import { tick, task as taskStub } from './task-page-stub.tsx';
 import { NEW_ID, NEW_KEY, create, draft, store, valueOf, type Sent } from './draft-support.tsx';
 import { doorContext, taskContext } from '../../apps/web/src/screens/task/task-prefill.ts';
@@ -25,7 +26,11 @@ const CLIENT = '11111111-1111-4111-8111-111111111111';
 const BOARD = '22222222-2222-4222-8222-222222222222';
 
 /** Answers every part with the task's next revision, the project list, and refuses `refuse`. */
-function api(refuse: readonly string[] = []) {
+function api(
+  refuse: readonly string[] = [],
+  listClients = () =>
+    Promise.resolve(json({ ok: true, clients: [{ clientId: CLIENT, name: 'Client A' }] })),
+) {
   const sent: Sent[] = [];
   let revision = 1;
   const fetch = ((url: string | URL, init?: RequestInit) => {
@@ -34,8 +39,7 @@ function api(refuse: readonly string[] = []) {
     sent.push({ to, body });
     // Who is creating the draft: this server names nobody, so it stays unassigned.
     if (to === '/team/list') return Promise.resolve(json({ ok: true, you: 'nobody', people: [] }));
-    if (to === '/client/list')
-      return Promise.resolve(json({ ok: true, clients: [{ clientId: CLIENT, name: 'Client A' }] }));
+    if (to === '/client/list') return listClients();
     if (to === '/task/board')
       return Promise.resolve(
         json({ ok: true, tasks: [{ id: BOARD, title: 'Website rebuild' }], viewer: 'p', owed: 0 }),
@@ -84,6 +88,56 @@ async function chooseAll(view: Awaited<ReturnType<typeof draft>>['view']): Promi
 }
 
 const HERE = (): string => `${window.location.pathname}${window.location.hash}`;
+
+it('Enter keeps the saved client through Create when another client loads above it', async () => {
+  const saved = { clientId: '33333333-3333-4333-8333-333333333333', name: 'Client B' };
+  const clients = [{ clientId: CLIENT, name: 'Client A' }, saved];
+  const reply = deferredResponse();
+  let reads = 0;
+  const server = api([], () =>
+    ++reads === 1 ? Promise.resolve(json({ ok: true, clients })) : reply.promise,
+  );
+  const storage = store();
+  const trigger = '#panel-draft-client-control';
+  const menu = `${trigger}-menu`;
+  const first = await draft({ client: server.client, storage });
+  await typeInto(first.view, '#panel-draft-name', 'Synthetic task');
+  await first.view.click(trigger);
+  await first.view.click(`${menu} [role=option]:last-child`);
+  expect(first.view.host.querySelector(trigger)?.textContent).toBe(saved.name);
+  await first.view.click('[data-page-link="set"]');
+  await first.view.unmount();
+
+  const { view, outcome } = await draft({ client: server.client, storage });
+  const button = view.host.querySelector<HTMLButtonElement>(trigger);
+  await act(() => {
+    button?.focus();
+  });
+  await press(view, trigger, 'Enter');
+  expect(reads).toBe(2);
+  expect(view.find(`${menu} .is-active`)?.textContent).toBe('The client it was filed from');
+  await act(async () => {
+    reply.resolve(json({ ok: true, clients }));
+    await reply.promise;
+  });
+  expect(view.find(`${menu} [aria-selected=true]`)?.textContent).toBe(saved.name);
+  const highlighted = view.find(`${menu} .is-active`);
+  expect(button?.getAttribute('aria-activedescendant')).toBe(highlighted?.id);
+  await press(view, trigger, 'Enter');
+  const committed = button?.textContent;
+  expect(server.writes()).toHaveLength(0);
+  await create(view);
+  expect(outcome.created).toBe(NEW_KEY);
+  expect(server.writes()).toMatchObject([
+    { to: '/task/create' },
+    { to: '/task/set_party', body: { fields: { client: saved.clientId } } },
+    {
+      to: '/task/update',
+      body: { expectedRevision: 2, fields: { page_link: expect.any(String) } },
+    },
+  ]);
+  expect([highlighted?.textContent, committed]).toEqual([saved.name, saved.name]);
+});
 
 describe('Core 04 1: the one draft carries every chosen field to Create', () => {
   it('client, stage, description and page link survive a reopen and go out client first, with no project', async () => {

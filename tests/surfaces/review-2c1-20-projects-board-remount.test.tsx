@@ -147,30 +147,37 @@ const open = async (answers: Server): Promise<Mounted> => {
 };
 
 describe('REVIEW-2C1-20 the Projects board stays mounted while it re-reads: Clear all', () => {
-  it('REVIEW-2C1-20: an edit after Clear all re-reads the board, and the remounted board drops the cleared view, hiding the row just edited', async () => {
+  it('REVIEW-2C1-20: Clear all keeps the edited row visible during and after a board re-read', async () => {
     const answers = server();
     mounted = await open(answers);
     // Opens on All tasks (#2347); the viewer's chip narrows to Ada's row only.
     await mounted.click('.cbd__preset--viewer');
     await settleAll();
     expect(mounted.find(`${ROW(THEIRS)}`)).toBeNull();
-    await mounted.click('button.cbd__clear');
+    await mounted.click('[data-funnel]');
+    await mounted.click('#cbd-menu:not([hidden]) button.cbd__clear');
+    await mounted.click('[data-funnel]');
     await settleAll();
     expect(mounted.find(`${ROW(THEIRS)}`)).not.toBeNull();
     expect(window.location.search).not.toMatch(/(^|[?&])f=[^&]/u);
 
-    // Change the stage on Ben's row; the outcome re-reads the board.
-    await mounted.click(`${CELL(THEIRS, 'stage')} button.cbd__edb`);
+    // Unassign Ben's task so the viewer filter would still hide it.
+    const before = mounted.find('[data-board]');
+    expect(before).not.toBeNull();
+    await mounted.click(`${CELL(THEIRS, 'assignee')} button.cbd__edb`);
     const option = mounted
-      .all(`${CELL(THEIRS, 'stage')} .sel__menu [role="option"]`)
-      .find((each) => each.textContent === 'Drafting');
+      .all(`${CELL(THEIRS, 'assignee')} .sel__menu [role="option"]`)
+      .find((each) => each.textContent === 'Unassigned');
     expect(option).toBeDefined();
     await fire(option ?? null, new MouseEvent('click', { bubbles: true, cancelable: true }));
     await settleAll();
     expect(answers.boardReads()).toBe(2);
+    expect(mounted.find('[data-board]')).toBe(before);
+    expect(mounted.find(`${ROW(THEIRS)}`)).not.toBeNull();
     answers.release();
     await settleAll();
 
+    expect(mounted.find('[data-board]')).toBe(before);
     expect(
       mounted.find(`${ROW(THEIRS)}`),
       'the row just edited is still drawn: Clear all survives the re-read',

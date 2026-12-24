@@ -96,6 +96,7 @@ import { useAssignments } from './task/assignment-context.tsx';
 import { PageAssignment } from './task/PageAssignment.tsx';
 import { useRereadOn } from './task/reread-on.ts';
 import { useUnansweredReread } from './task/unanswered-reread.ts';
+import { usePageDuplicate } from './task/client-seam.ts';
 import { useHeld } from './task/held-state.ts';
 import { timerScreen, useTimerRead, useTimerRefresh } from './task/task-timer-context.tsx';
 import { useRef, useState, type FormEvent, type ReactElement, type RefObject } from 'react';
@@ -106,6 +107,7 @@ import type {
   QueueResult,
   TaskReadResult,
 } from '../../../../packages/core-wire/src/index.ts';
+import { useLiveRefresh } from '../data/live-refresh.ts';
 import { useRead, type UseReadResult } from '../data/use-read.ts';
 import type { ReadState } from '../data/authorised-read.ts';
 import { hubOf } from '../data/live.ts';
@@ -172,12 +174,9 @@ export interface TaskDetailProps extends SplitPageOptions {
 }
 
 /**
- * The page, mounted afresh for each task under each grant. Every answer below
- * belongs to the task and grant it was read for, so a route to another task
- * (another client, person or business) starts with nothing drawn: React would
- * otherwise render the new route once over the old read before the read
- * resets, and commit the preceding task's run map, receipts and inspector
- * under it. The key is the route's identity, never anything from an answer.
+ * timerScreen keys the page by task and grant, before any read. A route to
+ * another task, person or business starts empty so React cannot commit the
+ * previous task's run map, receipts or inspector under the new authority.
  */
 export function TaskDetailScreen(props: TaskDetailProps): ReactElement {
   return timerScreen(props, <TaskPage {...props} />);
@@ -198,15 +197,22 @@ function TaskPage(props: TaskDetailProps): ReactElement {
     deps: [props.taskKey, props.changes ?? 0],
     live: {
       hub,
+      floor: false,
       topic: (read) => ('task' in read ? `task:${read.task.id}` : undefined),
     },
   });
+  useLiveRefresh(
+    client,
+    props.grantKey,
+    'account',
+    refresh,
+    taskDependencyAdmission(state, own) === 'admitted',
+  );
   const timerRefresh = useTimerRefresh(timerRead.changed, state.outcome, reload);
   useTaskDependencies(client, props.grantKey, refresh, taskDependencyAdmission(state, own));
   useRereadOn(assignments.state.changed, refresh);
   useUnansweredReread(state, refresh);
   useFreshOnPage(state, hub);
-
   // Drafts outlive ordinary rereads; live and timer rereads also preserve mounted
   // inputs. A different task, grant or denied read still drops the prior authority.
   const identity = `${props.grantKey}\u0000${props.taskKey}`;
@@ -244,6 +250,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const editing = useKeepTaskRead();
   const view: TaskReadViewProps = {
     split,
+    duplicate: usePageDuplicate(client, denied),
     bin,
     onBin: setBin,
     layoutStore: props.layoutStore,

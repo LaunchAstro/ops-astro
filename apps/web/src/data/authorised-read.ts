@@ -265,6 +265,18 @@ export class AuthorisedRead<T> {
     return true;
   }
 
+  /**
+   * Offer the answer of a read a newer one overtook (#986): above the floor, to a screen with no
+   * answer to lose, never a refusal or outage. The newer read is not retired and lands over it.
+   */
+  acceptOverdue(generation: number, result: CallResult<T>, grantKey: string): boolean {
+    if (this.#disposed || generation <= this.#floor || generation >= this.#generation) return false;
+    if (grantKey !== this.#options.grantKey || isRefusal(result) || isUnavailable(result))
+      return false;
+    if (this.#state.outcome !== 'loading' && this.#state.outcome !== 'unavailable') return false;
+    return this.accept(this.#generation, result, grantKey);
+  }
+
   /** Whether a result for this generation and grant may enter at all. */
   #admits(generation: number, grantKey: string): boolean {
     // Retired: its holder has moved on to another grant or another record, and

@@ -278,15 +278,15 @@ export interface TagView {
 }
 
 /**
- * A task's time as one person reads it (MP-4-6, RS-VAULT-9: a person sees
- * their own time, never a leaderboard). `entries` are the reader's own, newest
- * first; `totalMinutes` is every person's finished minutes on the task, one
- * number with no names, which the burn bar reads against the estimate.
+ * A task's time as one person reads it (MP-4-6, RS-VAULT-9): `entries` are the reader's own,
+ * newest first; `totalMinutes` is everyone's finished minutes, one number, for the burn bar;
+ * `othersWorking` is the Q76/Q77 exception (`time-working.ts`).
  */
 export interface TaskTimeView {
   readonly entries: readonly TimeEntryView[];
   readonly running: { readonly entryId: string; readonly startedAt: string } | null;
   readonly totalMinutes: number;
+  readonly othersWorking?: readonly import('./time-working.ts').OtherWorking[];
 }
 
 /** One of the reader's own time entries. `minutes` is null while it runs. */

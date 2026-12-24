@@ -8,16 +8,19 @@
 import { talkOf, type ChatModel } from './chat.ts';
 import type { Talk } from './outbox.ts';
 
-/** The reader's conversations once settled, opened on the one the address asks for. */
+/** A saved room can open before unrelated histories settle. */
 export function talkFor(chat: ChatModel, me: string, address?: string): Talk | null {
-  const talk = chat.settled ? talkOf(chat, me) : null;
   const asked = new URLSearchParams(address?.split('?')[1]?.split('#')[0] ?? '').get(
     'conversation',
   );
   const { list } = chat;
-  if (talk === null || asked === null || list === null || list === 'none') return talk;
+  if (list === null || list === 'none') return null;
   const wanted = list.find((view) => view.conversationId === asked);
-  if (wanted === undefined) return talk;
+  const history = wanted === undefined ? undefined : chat.held[wanted.conversationId];
+  if (!chat.settled && (history === undefined || history === null || history === 'unavailable'))
+    return null;
+  const talk = talkOf(chat, me);
+  if (talk === null || wanted === undefined) return talk;
   if (wanted.kind !== 'direct')
     return { ...talk, asked: { kind: 'group', id: wanted.conversationId } };
   const other = wanted.members.find((person) => person !== me);

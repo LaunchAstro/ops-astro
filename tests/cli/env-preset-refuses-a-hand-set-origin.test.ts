@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { run, SANDBOX, standIn, type Seen } from './preset-stand-in.ts';
+import { PRODUCTION, run, standIn, type Seen } from './preset-stand-in.ts';
 
 let folder: string;
 let seen: Seen[];
@@ -20,7 +20,7 @@ beforeEach(() => {
   seen = stand.seen;
   vi.stubGlobal('fetch', stand.fetch);
   env = { OPS_ASTRO_TOKEN_FILE: join(folder, 'token'), OPS_ASTRO_BUSINESS: 'alpha' };
-  writeFileSync(join(folder, 'token.sandbox'), 'sandbox-bearer\n', { mode: 0o600 });
+  writeFileSync(join(folder, 'token.production'), 'production-bearer\n', { mode: 0o600 });
 });
 
 afterEach(() => {
@@ -29,8 +29,8 @@ afterEach(() => {
 });
 
 const SELECTORS = [
-  { name: '--env', argv: ['--env', 'sandbox'], env: {} },
-  { name: 'OPS_ASTRO_ENV', argv: [], env: { OPS_ASTRO_ENV: 'sandbox' } },
+  { name: '--env', argv: ['--env', 'production'], env: {} },
+  { name: 'OPS_ASTRO_ENV', argv: [], env: { OPS_ASTRO_ENV: 'production' } },
 ] as const;
 
 const HAND_SET = [
@@ -49,10 +49,10 @@ const HAND_SET = [
 
 describe('a preset beside a hand-set origin is refused', () => {
   SELECTORS.forEach((selector) => {
-    it(`${selector.name} alone sends the operation to the sandbox`, async () => {
+    it(`${selector.name} alone sends the operation to production`, async () => {
       const answered = await run(['person.list', ...selector.argv], { ...env, ...selector.env });
       expect(answered.code, answered.err).toBe(0);
-      expect(seen.map((one) => new URL(one.url).origin)).toStrictEqual([SANDBOX]);
+      expect(seen.map((one) => new URL(one.url).origin)).toStrictEqual([PRODUCTION]);
     });
 
     HAND_SET.forEach((setting) => {
@@ -81,11 +81,11 @@ describe('a preset beside a hand-set origin is refused', () => {
   });
 
   ['staging', 'constructor', 'toString'].forEach((name) => {
-    it(`an unknown preset (${name}) is refused and the two presets are named`, async () => {
+    it(`an unknown preset (${name}) is refused and production is named`, async () => {
       const refused = await run(['person.list', '--env', name], env);
       expect(refused.code).toBe(2);
-      expect(refused.err).toContain('sandbox');
-      expect(refused.err).toContain('production');
+      expect(refused.err).toContain('use production');
+      expect(refused.err).not.toContain('sandbox');
       expect(seen).toStrictEqual([]);
     });
   });

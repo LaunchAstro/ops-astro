@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The permission keys a grant may carry (C32): each `collection:action` of the
-// permission key catalogue (ops-astro-roadmap `CAPABILITY-SLICES.md`, FU-1-KEYS,
-// 27 September 2026), and each pair the command surface already checks that the
+// permission key catalogue (`docs/design-system/CAPABILITY-SLICES.md`,
+// FU-1-KEYS, 27 September 2026), and each pair the command surface already checks that the
 // catalogue does not list (the reads' `task:read`, `person:read`,
 // `settings:read`, `session:read`, and `preset:manage`), and `agent:assign`:
 // directing every agent of the business, not only one's own (Assign to AI).
@@ -21,7 +21,7 @@
 // own, is the owner's and administrators' only (owner decision, 1 October
 // 2026) and never comes through a grant. A production install gives it to the
 // owner alone; an administrator holds it only where the local seed makes one,
-// until role presets are built (ops-astro-roadmap #956).
+// until role presets are built (#3471).
 
 const CATALOGUE: Readonly<Record<string, readonly string[]>> = {
   access: ['manage', 'share'],

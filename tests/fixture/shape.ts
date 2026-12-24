@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The fixture's shape, SPEC 10.1 (ops-astro-roadmap, research/task-demo-spec),
+// The fixture's shape, SPEC 10.1 (the task demo spec, private planning archive),
 // as data. Test tooling, never shipped. The generator takes any shape, so a
 // suite can seed this one at a small scale and the snapshot build the full.
 //

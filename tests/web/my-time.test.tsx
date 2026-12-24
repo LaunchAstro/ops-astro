@@ -219,3 +219,46 @@ it('has its own tab and address on the Projects page', () => {
   expect(tabInAddress('/projects/#mytime')).toBe('mytime');
   expect(tabInAddress('/projects/#deleted')).toBe('deleted');
 });
+
+const santiagoNoon = () => new Date('2026-09-06T12:00:00-03:00');
+
+it('requests adjacent weeks and counts early Monday once after Santiago skips midnight', async () => {
+  process.env['TZ'] = 'America/Santiago';
+  const current = { since: '2026-08-31T04:00:00.000Z', until: '2026-09-07T03:00:00.000Z' };
+  const early = {
+    ...ENTRIES[0],
+    startedAt: '2026-08-31T04:30:00.000Z',
+    endedAt: '2026-08-31T06:00:00.000Z',
+  };
+  const sunday = {
+    ...ENTRIES[1],
+    startedAt: '2026-09-07T02:30:00.000Z',
+    endedAt: current.until,
+  };
+  const reply = MINE([early, sunday]);
+  const { client, sent } = server({
+    'time.mine': [reply, MINE([]), reply, MINE([])],
+  });
+  const view = await mount(
+    <MyTime client={client} grantKey="alpha:ada" now={santiagoNoon} navigate={() => {}} />,
+  );
+  await settled();
+  expect(view.all('[data-my-time-entry="e-monday-morning"]')).toHaveLength(1);
+  const total = (day: string) =>
+    view.find(`[data-my-time-day="${day}"] [data-day-total]`)?.textContent;
+  expect(total('2026-08-31')).toBe('1h 30m');
+  expect(total('2026-09-06')).toBe('30m');
+  expect(view.find('[data-week-total]')?.textContent).toBe('2h');
+  await view.click('[data-act="previous-week"]');
+  await settled();
+  await view.click('[data-act="next-week"]');
+  await settled();
+  await view.click('[data-act="next-week"]');
+  await settled();
+  expect(windowsAsked(sent)).toStrictEqual([
+    current,
+    { since: '2026-08-24T04:00:00.000Z', until: current.since },
+    current,
+    { since: current.until, until: '2026-09-14T03:00:00.000Z' },
+  ]);
+});

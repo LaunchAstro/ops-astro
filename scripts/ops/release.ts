@@ -5,16 +5,25 @@
 // built once and deployed as it is to staging and then production
 // (`vercel deploy --prebuilt`).
 //
-//   node scripts/ops/release.ts [--dist apps/web/dist] [--out .vercel/output]
+//   node scripts/ops/release.ts [--dist apps/web/dist] [--out .vercel/output] [--checkout <id>]
+//
+// The API is bundled from this checkout, so the web build's stamp must name its
+// commit: a checkout with uncommitted changes, or at another commit than the
+// web build, is refused (#1353). Files git does not track, such as CI's
+// downloaded tools and test output, do not count, and a web build marked
+// `-dirty` at the checkout's commit is still taken, as before. `--checkout`
+// names the identifier the API is bundled from when it is not this checkout's
+// (`buildIdentifier`), as the release's own tests do; it is never needed on a
+// checkout that built its own web.
 //
 // - `static/`: the web build as `pnpm build` wrote it, stamped (`build.json`).
 // - `functions/api.func/`: `apps/api/function.ts` bundled into one module, a
 //   Node.js function pinned to Sydney (`syd1`), nothing on the edge runtime.
 // - `config.json`: every `/api` answer sent `private, no-store`; `/api` goes to
 //   the function before any static file is looked for, so none can shadow it,
-//   and every other path to a static file, so no page response is made from
-//   records, sent with the headers that refuse another site a frame
-//   (`framing-headers.ts`). No middleware, nothing prerendered.
+//   assets to static files, and documents to the page function. It serves only
+//   the built index bytes, with the runtime connection and framing policy.
+//   No middleware, nothing prerendered, no record reads in the page function.
 // - `build.json` at the root: the web build's stamp and the output's digest,
 //   so a deploy and a promotion can check they hold the same bytes. The
 //   digest covers every file, `build.json` included without its own digest.
@@ -31,8 +40,7 @@ import { appendFileSync, cpSync, mkdirSync, rmSync, writeFileSync } from 'node:f
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { build } from 'vite';
-import { readStamp } from '../../apps/web/build-stamp.ts';
-import { FRAMING_HEADERS } from '../../apps/web/framing-headers.ts';
+import { buildIdentifier, readStamp } from '../../apps/web/build-stamp.ts';
 import { buildOutputProblems, outputDigest, stampOutput } from './build-output.ts';
 import { RECORD_FILE } from './deployment-record.ts';
 
@@ -52,9 +60,9 @@ const CONFIG = {
   routes: [
     { src: '^/api(?:/.*)?$', headers: NO_STORE, continue: true },
     { src: '^/api(?:/.*)?$', dest: '/api' },
-    { src: '^/.*$', headers: FRAMING_HEADERS, continue: true },
+    { src: '^/(?:index\\.html)?$', dest: '/page' },
     { handle: 'filesystem' },
-    { src: '^/.*$', dest: '/index.html' },
+    { src: '^/.*$', dest: '/page' },
   ],
 };
 
@@ -64,28 +72,64 @@ export interface Release {
   readonly digest: string;
 }
 
-/** Writes the build output at `out` from the stamped web build at `dist`. */
-export async function release({ dist, out }: { dist: string; out: string }): Promise<Release> {
+/**
+ * The web build's stamp, refused unless it names the commit the API is bundled
+ * from and that checkout has no uncommitted changes.
+ */
+function checkedStamp(dist: string, checkout: string): string {
   const stamp = readStamp(dist);
   if (stamp === undefined) throw new Error('the web build is not stamped');
-  rmSync(out, { recursive: true, force: true });
-  cpSync(dist, join(out, 'static'), { recursive: true });
-  const func = join(out, 'functions', 'api.func');
+  if (checkout.endsWith('-dirty'))
+    throw new Error(
+      `the checkout has uncommitted changes (${checkout}), so its API names no commit`,
+    );
+  if (stamp.slice(0, 12) !== checkout)
+    throw new Error(
+      `the web build is ${stamp} but the API is ${checkout}: build the web here first`,
+    );
+  return stamp;
+}
+
+/** Bundles `entry` into one Node.js function module in `outDir`. */
+async function bundle(entry: string, outDir: string): Promise<void> {
   await build({
     configFile: false,
     root: ROOT,
     logLevel: 'warn',
     ssr: { noExternal: true, target: 'node' },
     build: {
-      ssr: join(ROOT, 'apps/api/function.ts'),
-      outDir: func,
+      ssr: join(ROOT, entry),
+      outDir,
       emptyOutDir: false,
       minify: false,
       target: 'node24',
       rollupOptions: { output: { format: 'es', entryFileNames: 'index.mjs' } },
     },
   });
-  writeFileSync(join(func, '.vc-config.json'), JSON.stringify(FUNCTION, null, 2));
+  writeFileSync(join(outDir, '.vc-config.json'), JSON.stringify(FUNCTION, null, 2));
+}
+
+/**
+ * Writes the build output at `out` from the stamped web build at `dist`, with
+ * the API of the checkout named `checkout` (this one's, unless given).
+ */
+export async function release({
+  dist,
+  out,
+  checkout = buildIdentifier(ROOT, { untracked: false }),
+}: {
+  dist: string;
+  out: string;
+  checkout?: string;
+}): Promise<Release> {
+  const stamp = checkedStamp(dist, checkout);
+  rmSync(out, { recursive: true, force: true });
+  cpSync(dist, join(out, 'static'), { recursive: true });
+  await bundle('apps/api/function.ts', join(out, 'functions', 'api.func'));
+  const page = join(out, 'functions', 'page.func');
+  await bundle('apps/web/page-function.ts', page);
+  cpSync(join(dist, 'index.html'), join(page, 'index.html'));
+  rmSync(join(out, 'static', 'index.html'));
   writeFileSync(join(out, 'config.json'), JSON.stringify(CONFIG, null, 2));
   const problems = buildOutputProblems(out);
   if (problems.length > 0) throw new Error(problems.join('\n'));
@@ -93,12 +137,18 @@ export async function release({ dist, out }: { dist: string; out: string }): Pro
 }
 
 if (import.meta.main) {
-  const { values } = parseArgs({ options: { dist: { type: 'string' }, out: { type: 'string' } } });
+  const { values } = parseArgs({
+    options: { dist: { type: 'string' }, out: { type: 'string' }, checkout: { type: 'string' } },
+  });
   const dist = resolve(values.dist ?? join(ROOT, 'apps/web/dist'));
   const out = resolve(values.out ?? join(ROOT, '.vercel/output'));
   mkdirSync(out, { recursive: true });
   try {
-    const record = await release({ dist, out });
+    const record = await release({
+      dist,
+      out,
+      ...(values.checkout === undefined ? {} : { checkout: values.checkout }),
+    });
     const records = process.env['OPS_ASTRO_DEPLOYMENTS'] ?? '';
     if (records !== '') {
       const line = { action: 'release recorded', version: record.build, digest: record.digest };
