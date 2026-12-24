@@ -145,7 +145,7 @@ function claimsOn(
         taken = true;
         return Promise.resolve([claim]);
       },
-      beat: () => Promise.resolve(live),
+      beat: () => Promise.resolve(live ? 'held' : 'lost'),
       release: (done: Claim) => {
         released.push(done.correctionId);
         return Promise.resolve();
