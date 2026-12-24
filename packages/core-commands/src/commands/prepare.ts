@@ -871,11 +871,11 @@ export async function prepareCommand(
       const still = await askCovered(tx, session, request, declaration, asked);
       if ('refusal' in still) return still;
     }
-    // A comment on a trashed task is answered as one on a missing task, before
-    // the revision: the trash bumped it, and naming the current revision would
-    // tell the caller the task is there (OWNER-CARD section 6). The handler
-    // keeps its own check for the agent path.
-    if (declaration.name === 'task.comment' && target.deleted_at !== null) {
+    // A comment on a trashed task, or a launch of one (#3794), is answered as one
+    // on a missing task, before the revision: the trash bumped it, and naming the
+    // current revision would tell the caller the task is there (OWNER-CARD section
+    // 6). The comment's handler keeps its own check for the agent path.
+    if (['task.comment', 'task.launch'].includes(declaration.name) && target.deleted_at !== null) {
       return refused(refuseNotFound());
     }
     if (declaration.targetLock === 'command' && expectedRevisionOf(request) !== target.revision) {

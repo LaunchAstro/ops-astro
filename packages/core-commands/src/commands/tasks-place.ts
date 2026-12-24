@@ -364,9 +364,13 @@ export async function moveTask(
     const unreached = await refuseUnreachedRecord(tx, context, board);
     if (unreached !== undefined) return refused(unreached);
 
+    // Looked up under the board's row lock, held to the end: a bin that lands
+    // while this waits is answered as no such board, and none can land after
+    // it (#3808).
     const found = await tx.query<{ readonly id: string }>(
       `select id from records
-        where business_id = $1 and record_type_id = $2 and id = $3 and deleted_at is null`,
+        where business_id = $1 and record_type_id = $2 and id = $3 and deleted_at is null
+          for share`,
       [tx.businessId, context.spine.taskTypeId, board],
     );
     if (found.length === 0) {
@@ -375,8 +379,8 @@ export async function moveTask(
       );
     }
     // A client's board holds only that client's work (U112); the agency's own
-    // board, with no client, takes any task. Read under the board's row lock,
-    // as a reparent reads its parent's client.
+    // board, with no client, takes any task. Read under the lock taken above, as
+    // a reparent reads its parent's client under its own.
     const boardClient = await lockedClientOf(tx, context.spine.taskTypeId, board);
     const taskClient = (target.data['client'] as string | undefined)?.toLowerCase() ?? null;
     if (boardClient !== null && boardClient.toLowerCase() !== taskClient) {
