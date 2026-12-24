@@ -1669,6 +1669,7 @@
         "apps/web/src/screens/clients/**",
         "apps/web/src/screens/brand-voice/**",
         "tests/**/*questionnaire*",
+        "tests/web/the-ai-permission-control-recovers-when-its-transport-changes.test.tsx",
         "tests/**/*brand-voice*",
         "tests/**/*client-record*",
         "tests/**/*client-tag*",
