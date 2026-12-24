@@ -15,6 +15,7 @@ import { refuse, type RuntimeResult } from './refusals.ts';
 /** What the claim found behind the reservation that its authority is judged on. */
 interface Claimed {
   readonly task_id: string;
+  readonly version_id: string;
   readonly purpose: string;
 }
 
@@ -35,8 +36,9 @@ export function authoritySubjects(request: PickupRequest): readonly Subject[] {
  * The claimant's authority at the locked instant, read and never written: a
  * person's live write on the task, or the delegating person's live grants for
  * every action the agent's delegation would carry, and no launch of the agent's
- * own open on the task beside the one it claims under. Asked before a stop at a
- * spent hold commits its ask (`claimHold`), so a caller without it moves nothing.
+ * own on the task that is open, or was revoked, beside the one it claims under.
+ * Asked before a stop at a spent hold commits its ask (`claimHold`), so a
+ * caller without it moves nothing.
  */
 export async function claimantMayWork(
   tx: TenantQuery,
@@ -80,39 +82,63 @@ export async function claimantMayWork(
       };
     }
   }
-  return (await outsideOpenLaunch(tx, request, found.task_id)) ?? { ok: true, value: undefined };
+  return (await outsideLaunch(tx, request, found)) ?? { ok: true, value: undefined };
 }
 
 /**
  * An agent with an open launch on this task claims its work only under that
  * launch, so the launch's revoke ends what the pickup mints (#2193). Open until
- * it is ended, its delegation live or not. Read under the task's lock, which a
- * launch opens under and a take ends one under, so neither moves unseen.
+ * it is ended, its delegation live or not. A launch whose delegation was
+ * revoked stands in the way after it has ended too, whatever cause its ending
+ * kept, until a person launches this agent on the task again or approves the
+ * version claimed after the revoke. Read under the task's lock, which a launch
+ * opens under and a take ends one under, so neither moves unseen.
  */
-async function outsideOpenLaunch(
+async function outsideLaunch(
   tx: TenantQuery,
   request: AgentPickupRequest,
-  taskId: string,
+  found: Claimed,
 ): Promise<RuntimeResult<never> | null> {
-  const open = await tx.query(
-    `select 1 from public.task_launches
-      where business_id = $1 and task_id = $2 and agent_actor_id = $3 and state <> 'ended'
-        and delegation_id is distinct from $4::uuid`,
-    [tx.businessId, taskId, request.agentActorId, request.launchDelegationId ?? null],
+  const [others] = await tx.query<{ readonly open: boolean; readonly stopped: boolean }>(
+    `select coalesce(bool_or(l.state <> 'ended'), false) as open,
+            coalesce(bool_or(d.revoked_at is not null
+              and not exists (select 1 from public.task_launches n
+                               where n.business_id = l.business_id and n.task_id = l.task_id
+                                 and n.agent_actor_id = l.agent_actor_id
+                                 and n.launched_at > d.revoked_at)
+              and not exists (select 1 from public.gate_decisions g
+                               where g.business_id = l.business_id and g.version_id = $5
+                                 and g.decision = 'approve' and g.decided_at > d.revoked_at)),
+              false) as stopped
+       from public.task_launches l
+       join public.delegations d on d.business_id = l.business_id and d.id = l.delegation_id
+      where l.business_id = $1 and l.task_id = $2 and l.agent_actor_id = $3
+        and l.delegation_id is distinct from $4::uuid`,
+    [
+      tx.businessId,
+      found.task_id,
+      request.agentActorId,
+      request.launchDelegationId ?? null,
+      found.version_id,
+    ],
   );
-  if (open.length === 0) return null;
-  return {
-    ok: false,
-    refusal: refuseCommand(
-      'DELEGATION_ALREADY_LIVE',
-      [],
-      [
-        'this agent has an open launch on this task, and its work is claimed under that launch alone',
-        "Take the launch with task.take_launch, then pick up under the launch's credential.",
-      ],
-    ),
-  };
+  if (others?.open === true) {
+    return launchRefusal('DELEGATION_ALREADY_LIVE', [
+      'this agent has an open launch on this task, and its work is claimed under that launch alone',
+      "Take the launch with task.take_launch, then pick up under the launch's credential.",
+    ]);
+  }
+  if (others?.stopped !== true) return null;
+  return launchRefusal('DELEGATION_REVOKED', [
+    "this agent's launch on this task was revoked, and nobody has launched or approved it since",
+    'Ask a person to launch the task again, or to approve a new version of the work.',
+  ]);
 }
+
+const launchRefusal = (
+  code: 'DELEGATION_ALREADY_LIVE' | 'DELEGATION_REVOKED',
+  fixes: readonly string[],
+): RuntimeResult<never> => ({ ok: false, refusal: refuseCommand(code, [], fixes) });
 
 /**
  * The agent's live delegation for this purpose, refused as `mintDelegation`
