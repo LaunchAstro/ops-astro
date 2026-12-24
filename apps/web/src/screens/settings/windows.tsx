@@ -30,20 +30,29 @@ function daysIn(text: string): number | null {
   return text.trim() !== '' && Number.isInteger(value) && value >= 0 ? value : null;
 }
 
-export function WindowRow(props: {
-  readonly which: keyof typeof WINDOWS;
-  readonly model: SettingsModel;
-  readonly conflict: ReactElement | null;
-}): ReactElement {
-  const { which, model } = props;
+/** The typed days, saved against the revision held from the first keystroke (`typed-base.ts`). */
+function useWindowDraft(model: SettingsModel, which: keyof typeof WINDOWS) {
   const [days, setDays] = useState('');
-  // The revision the row had at the first keystroke (`typed-base.ts`).
   const typing = useTypedBase(model, which);
   const save = (): void => {
     const value = daysIn(days);
     if (value === null) model.complain('Type a whole number of days.');
     else model.save(which, value, typing.base);
   };
+  const type = (text: string): void => {
+    typing.typed();
+    setDays(text);
+  };
+  return { days, type, save };
+}
+
+export function WindowRow(props: {
+  readonly which: keyof typeof WINDOWS;
+  readonly model: SettingsModel;
+  readonly conflict: ReactElement | null;
+}): ReactElement {
+  const { which, model } = props;
+  const { days, type, save } = useWindowDraft(model, which);
   return (
     <div className="setrow" data-set={which}>
       <div className="setrow__t">
@@ -63,8 +72,7 @@ export function WindowRow(props: {
           disabled={model.disabledFor(which)}
           value={days}
           onChange={(event) => {
-            typing.typed();
-            setDays(event.target.value);
+            type(event.target.value);
           }}
         />
         <button
