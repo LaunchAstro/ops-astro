@@ -1344,6 +1344,8 @@
         "tests/web/a-lost-first-question-resent-after-another-start-is-asked-once.test.tsx",
         "tests/web/a-page-goes-with-the-one-question-it-was-added-for.test.tsx",
         "tests/web/a-question-in-flight-across-a-fold-settles-in-the-tab-it-folded-into.test.tsx",
+        "tests/web/a-fresh-start-folding-a-twin-keeps-the-twins-newer-page-on-the-server.test.tsx",
+        "tests/web/a-replay-folding-a-reopened-twin-keeps-the-twins-later-changes.test.tsx",
         "tests/web/a-question-queued-behind-a-lost-start-never-carries-its-page.test.tsx",
         "tests/web/a-reopened-tabs-lost-question-keeps-its-identity-through-a-fold.test.tsx",
         "tests/web/a-replayed-edit-proposal-keeps-the-revision-its-question-read.test.tsx",
