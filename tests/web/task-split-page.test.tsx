@@ -97,6 +97,8 @@ it('duplicates through the shared form with an edited shell and no description o
     recordId: task().id,
     client: 'client-b',
     title: 'An edited title',
+    confirmCarried: false,
+    operationId: expect.any(String),
     stepNames: [],
   });
   expect(JSON.stringify(body)).not.toMatch(/Private contents|client message/u);

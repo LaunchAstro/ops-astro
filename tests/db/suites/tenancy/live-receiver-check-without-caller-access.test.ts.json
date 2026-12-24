@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "A caller without Realtime access can check the receiver's exact schema and messages privileges. Grants on a different schema or table cannot substitute."
+}

@@ -59,10 +59,12 @@ export function useFollow<T>(
   const hub = live?.hub;
   const floor = live?.floor ?? true;
 
-  // Unanswered from an unavailable answer until a retry answers: a retry that stalls is still
-  // loading, and the floor and the listeners stay armed under it.
+  // Unanswered from an unavailable answer, or from a first read that has not settled (#1468),
+  // until a retry answers: a retry that stalls is still loading, and the floor and the
+  // listeners stay armed under it.
   const waitingRef = useRef(false);
-  if (state.outcome === 'unavailable') waitingRef.current = true;
+  if (state.outcome === 'unavailable' || (state.outcome === 'loading' && !ownRef.current))
+    waitingRef.current = true;
   else if (state.outcome !== 'loading') waitingRef.current = false;
   const unanswered = hub !== undefined && (topic === null || !ownRef.current) && waitingRef.current;
   useEffect(() => {

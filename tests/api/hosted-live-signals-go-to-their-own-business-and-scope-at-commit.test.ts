@@ -8,6 +8,8 @@
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { setReaction } from '../../packages/core-records/src/team/reactions.ts';
+import { isUuid } from '../../packages/core-records/src/tenancy/ids.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { createRealtimeDatabase, type RealtimeDatabase } from '../support/realtime-database.ts';
 import {
@@ -154,6 +156,45 @@ describe.skipIf(serverUrl === undefined)(
             .map((member) => `joined ${topicOf(alpha.id, 'person', member.person)}`)
             .toSorted(),
         );
+      });
+
+      it('reactions on a reply tell its conversation once unless the root is hidden', async () => {
+        const { id, conversation, commentType, ada, ben } = beta;
+        const thread = await hosted.app.withBusiness(id, async (tx) => {
+          const message = { conversation, author: ada.actor, body: 'Example', posted_at: 'now' };
+          const root = await insertRecord(tx, commentType, message);
+          const reply = await insertRecord(tx, commentType, { ...message, parent: root });
+          return { root, reply };
+        });
+        await clearSignals(hosted.admin);
+        await hosted.app.withBusiness(id, async (tx) => {
+          await setReaction(tx, thread.reply, ben.person, '👍', true);
+          await setReaction(tx, thread.reply, ben.person, '🎉', true);
+          expect(await signals(hosted.admin)).toStrictEqual([]);
+        });
+        const sent = await signals(hosted.admin);
+        expect(said(sent)).toStrictEqual([`changed ${topicOf(id, 'conversation', conversation)}`]);
+        expect(Object.keys(sent[0]?.payload ?? {}).toSorted()).toStrictEqual(['id', 'r']);
+        expect(isUuid(sent[0]?.payload['id'])).toBe(true);
+        expect(isUuid(sent[0]?.payload['r'])).toBe(true);
+        expect(JSON.stringify(sent)).not.toContain(ben.person);
+        expect(JSON.stringify(sent)).not.toContain(thread.reply);
+
+        await write(
+          beta,
+          `update public.records set deleted_at = now(), deleted_by_actor_id = $3, trash_batch_id = $4
+            where business_id = $1 and id = $2`,
+          [id, thread.root, ada.actor, randomUUID()],
+        );
+        await clearSignals(hosted.admin);
+        await hosted.app.withBusiness(id, async (tx) => {
+          const removed = await tx.query(
+            'delete from public.chat_reactions where business_id = $1 and message_id = $2 returning 1',
+            [id, thread.reply],
+          );
+          expect(removed).toHaveLength(2);
+        });
+        expect(await signals(hosted.admin)).toStrictEqual([]);
       });
 
       it('a member leaving or reading tells no one they joined', async () => {

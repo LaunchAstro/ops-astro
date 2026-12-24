@@ -18,7 +18,7 @@ it('a to-do drawn again at a new revision after its tick landed can be ticked ag
   let revision = 3;
   const reply = (url: string | URL, init?: RequestInit): Response => {
     const at = String(url);
-    if (at.endsWith('/live?topic=board'))
+    if (at.includes('/live?'))
       return new Response(new ReadableStream(), {
         headers: { 'content-type': 'text/event-stream' },
       });

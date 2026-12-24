@@ -121,7 +121,7 @@ it.each([
     'a scan header longer than its components',
     withBody(0xffda, Buffer.from([1, 1, 0, 0, 63, 0, 9])),
   ],
-])('Sol proof, criterion 2: refuses %s', (_case, photo) => {
+])('refuses a profile JPEG with %s', (_case, photo) => {
   expect(profileOf({ ...fields, photo })).toMatchObject({
     refused: true,
     code: 'FIELD_VALUE_INVALID',
@@ -150,7 +150,7 @@ it.each([
     withBody(0xffda, Buffer.from([1, 1, 0x33, 0, 63, 0])),
   ],
   ['a progressive scan spectrum', withBody(0xffda, Buffer.from([1, 1, 0, 0, 5, 0]))],
-])('Sol proof, criterion 2: refuses %s', (_case, photo) => {
+])('refuses a profile JPEG with %s', (_case, photo) => {
   expect(profileOf({ ...fields, photo })).toMatchObject({
     refused: true,
     code: 'FIELD_VALUE_INVALID',
@@ -175,7 +175,7 @@ it.each([
   ['a DC Huffman symbol above 15', withBody(0xffc4, dcSixteen)],
   ['three components sampled past one scan’s limit', canvasWithFrame(oversampled)],
   ['sampling one component cannot divide', canvasWithFrame(fractional)],
-])('Sol proof, criterion 2: refuses %s', (_case, photo) => {
+])('refuses a profile JPEG with %s', (_case, photo) => {
   expect(profileOf({ ...fields, photo })).toMatchObject({
     refused: true,
     code: 'FIELD_VALUE_INVALID',

@@ -27,7 +27,7 @@
 //
 // Run: node tests/browser/n6-revocation.mjs
 
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readEnvFile } from '../../packages/core-records/src/env-file.ts';
 import { chromium } from 'playwright';
@@ -197,9 +197,8 @@ function fromEnvFile(name) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const SHOTS =
-    process.env.SHOT_DIR ??
-    `${root}../ops-astro-roadmap/.local/ops-astro-build-run-2026-09-23/parent-observations/local-slice`;
+  const SHOTS = process.env.SHOT_DIR ?? `${root}.local/n6-revocation`;
+  mkdirSync(SHOTS, { recursive: true });
   const users = JSON.parse(readFileSync(`${root}.local/synthetic-users.json`, 'utf8'));
   const login = users.find((user) => user.email === 'mia@alpha.local');
 

@@ -30,6 +30,7 @@
 import { useRef, useState, type ReactElement } from 'react';
 import type { MapViewResult } from '../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../operations/client.ts';
+import { tabRollupFloor } from '../data/rollup-floor.ts';
 import { useRead } from '../data/use-read.ts';
 import { hubOf } from '../data/live.ts';
 import { dependencyAdmission, useTaskDependencies } from '../data/board-live.ts';
@@ -205,15 +206,21 @@ function patchGone(state: ReadState<MapViewResult>, drafts: Drafts): boolean {
   return !shown.map.fog.some((patch) => patch.id === form.patch);
 }
 
-export function MapScreen(props: MapScreenProps): ReactElement {
+function useMapRead(props: MapScreenProps) {
   const client = props.client;
-  const { state, reload, refresh, live, own } = useRead<MapViewResult>({
+  return useRead<MapViewResult>({
     grantKey: props.grantKey,
     run: () => client.read<MapViewResult>('map.view', { recordId: props.mapKey }),
     deps: [props.mapKey],
     // The map's topic on the tab's one live stream (C4), as the task page follows its task.
-    live: { hub: hubOf(client), topic: (read) => `task:${read.map.id}` },
+    rollup: tabRollupFloor(),
+    live: { hub: hubOf(client), floor: false, topic: (read) => `task:${read.map.id}` },
   });
+}
+
+export function MapScreen(props: MapScreenProps): ReactElement {
+  const client = props.client;
+  const { state, reload, refresh, live, own } = useMapRead(props);
   // A ticket's state or blocking is another task's change: the board's topic says so.
   useTaskDependencies(client, props.grantKey, refresh, dependencyAdmission(state, own));
   const rereading = state.outcome === 'loading';

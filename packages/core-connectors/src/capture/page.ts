@@ -47,8 +47,8 @@ class BoundedTokenizer extends Tokenizer {
   }
 }
 
-function moves(length: number) {
-  let [left, nodes] = [WORK * length, length + IMPLIED];
+function moves(length: number, work = WORK) {
+  let [left, nodes] = [work * length, length + IMPLIED];
   const made = <Made>(node: Made, attributes = 0): Made => {
     if ((nodes -= 1 + attributes) < 0) throw PAST_BOUND;
     return node;
@@ -107,15 +107,23 @@ const UNREAD = new Map<string, string[]>()
 /** What the page shows and loads: its text, linked and inline sheets, and its base ('' if none). */
 type Reading = Readonly<{ text: string; links: string[]; styles: string[]; base: string }>;
 /** The page's tree, or undefined where it passes a bound. */
-function parsed(html: string): Tree.Document | undefined {
+function parsed(html: string, work = WORK): Tree.Document | undefined {
   // Read from parse5's own counts after each push; a count it no longer keeps reads as past.
   const onItemPush = () => {
     const depth = parser.openElements.stackTop + 1;
-    if (!(Math.max(depth, parser.activeFormattingElements.entries.length) <= MAX_DEPTH))
-      throw PAST_BOUND;
+    // parse5 8.1 keeps the formatting entries, markers included, as a list from the newest;
+    // counting stops one past the bound, so each push costs at most MAX_DEPTH + 1 steps.
+    let formatting = 0;
+    for (
+      let entry = parser.activeFormattingElements.newest;
+      entry !== null && formatting <= MAX_DEPTH;
+      entry = entry.older
+    )
+      formatting += 1;
+    if (!(Math.max(depth, formatting) <= MAX_DEPTH)) throw PAST_BOUND;
   };
   const parser = new Parser<Tree.DefaultTreeAdapterMap>({
-    treeAdapter: { ...defaultTreeAdapter, ...moves(html.length), onItemPush },
+    treeAdapter: { ...defaultTreeAdapter, ...moves(html.length, work), onItemPush },
   });
   parser.tokenizer = new BoundedTokenizer(parser.options, parser);
   try {
@@ -135,8 +143,10 @@ const held = [
 ].every((member) => typeof member === 'function');
 const moved = `<b><p>${'<br>'.repeat(16 * WORK)}</b>`;
 const rebuilt = `<div${names.split(' ', 65).join('><b ')}></div>${'<div>X</div>'.repeat(64)}`;
-const probes = [`<p${names} z>`, `<html${names}><html z>`, '<b>'.repeat(MAX_DEPTH), moved, rebuilt];
-if (!held || probes.some((probe) => parsed(probe) !== undefined))
+const probes = [`<p${names} z>`, `<html${names}><html z>`, '<b>'.repeat(MAX_DEPTH), rebuilt];
+// parse5 8.1 moves these siblings from the end, inside the WORK budget: with no budget at all the
+// moves must still be charged, or parse5 has stopped routing them through `at`.
+if (!held || parsed(moved, 0) !== undefined || probes.some((probe) => parsed(probe) !== undefined))
   throw new Error('parse5 no longer holds the capture bounds');
 
 /** Reads the tree in document order with a stack of its own, so no depth can overflow the call stack. */

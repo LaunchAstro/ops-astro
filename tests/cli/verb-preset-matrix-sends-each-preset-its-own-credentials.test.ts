@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Every verb, under each preset and each way of naming it, sends that
-// preset's own bearer, and in agent mode its own delegation, to that preset's
-// origin only. Custom credential files hold six distinct canaries; the four
-// that do not belong to the call appear in no URL, header or body.
+// Every verb, under the preset and each way of naming it, sends that preset's
+// own bearer, and in agent mode its own delegation, to that preset's origin
+// only. Custom credential files hold six distinct canaries, among them a
+// leftover pair of the retired sandbox; the four that do not belong to the
+// call appear in no URL, header or body.
 
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DELEGATION_HEADER } from '../../packages/core-wire/src/index.ts';
-import { PRODUCTION, run, SANDBOX, standIn, type Seen } from './preset-stand-in.ts';
+import { PRODUCTION, run, standIn, type Seen } from './preset-stand-in.ts';
 import { holds, SMALLEST_LINE } from './verb-lines.ts';
 
-const ORIGIN: Readonly<Record<string, string>> = { sandbox: SANDBOX, production: PRODUCTION };
-const OTHER: Readonly<Record<string, string>> = { sandbox: 'production', production: 'sandbox' };
+const ORIGIN: Readonly<Record<string, string>> = { production: PRODUCTION };
+/** An `OPS_ASTRO_ENV` left naming the retired sandbox, which `--env` overrides. */
+const OTHER: Readonly<Record<string, string>> = { production: 'sandbox' };
 
 /** The bearer and delegation canary each file holds, by its suffix ('' for the plain file). */
 const BEARER: Readonly<Record<string, string>> = {
@@ -76,7 +78,7 @@ const MODES = [
 
 describe.each(Object.entries(SMALLEST_LINE))('%s', (_verb, line) => {
   it('sends each preset its own bearer and delegation, and nothing of the others', async () => {
-    for (const preset of ['sandbox', 'production']) {
+    for (const preset of ['production']) {
       for (const selector of selectors(preset)) {
         for (const mode of MODES) {
           const label = `${selector.name}, ${mode.name}`;

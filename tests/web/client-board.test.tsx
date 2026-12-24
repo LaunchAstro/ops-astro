@@ -20,7 +20,7 @@ const clients: readonly ClientBoardRow[] = [
     lifecycle: 'Active',
     type: 'Business',
     mainContact: 'Example Person',
-    tags: ['Priority'],
+    tags: ['Priority', 'Regional'],
     services: ['SEO'],
     monthlyValue: 2700,
     open: 3,
@@ -106,14 +106,19 @@ describe('the Clients board', () => {
     expect(page.all('thead th').map((cell) => cell.textContent?.trim())).toEqual([
       'Client',
       'Contact',
+      'Engagement',
       'Tags',
-      'Services',
       'Monthly $',
       'Open work',
     ]);
     expect(names(page)).toEqual(['Example Dental', 'Example Charity']);
     expect(page.text()).toContain('Example Person');
     expect(page.text()).toContain('$2,700');
+    const values = (selector: string) => page.all(selector).map((cell) => cell.textContent);
+    expect(values('td[data-key="engagement"]')).toEqual(['Business', 'Nonprofit']);
+    expect(values('tbody tr:first-child .chip')).toEqual(['Priority', 'Regional']);
+    expect(values('tbody tr:last-child .chip')).toEqual(['Local']);
+    expect(page.find('tbody')?.textContent).not.toMatch(/SEO|Design/u);
     expect(calls).toEqual(['/api/b/alpha/client/board']);
   });
 
@@ -124,7 +129,7 @@ describe('the Clients board', () => {
 });
 
 function searchSuggestions(): void {
-  it('search suggests clients, tags, services, types and industries, then explains and clears a reading', async () => {
+  it('search suggests clients, tags, services, engagements and industries, then explains and clears a reading', async () => {
     const { page } = await board();
     const field = page.host.querySelector<HTMLInputElement>('[data-board-search]')!;
     field.focus();
@@ -166,7 +171,7 @@ function tableActions(): void {
     for (const [kind, value] of [
       ['Tag', 'Priority'],
       ['Service', 'SEO'],
-      ['Type', 'Business'],
+      ['Engagement', 'Business'],
       ['Industry', 'Dental'],
     ] as const) {
       await page.click('[data-funnel]');

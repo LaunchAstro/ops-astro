@@ -180,6 +180,11 @@ const config: ViteUserConfig = defineConfig({
             'tests/review/revocation-after-part-gate-fetches-no-bytes-proof.test.ts',
             'tests/review/staging-reset-keeps-session-ended-during-reset-proof.test.ts',
             'tests/review/staging-reset-proof-copies-before-competing-ending-proof.test.ts',
+            // The media custody proofs also open their worlds with no skip;
+            // tests/db/suites/review names each, so conformance runs them.
+            'tests/review/a-media-store-readback-is-an-audited-business-setting.test.ts',
+            'tests/review/a-media-upload-through-custody-refuses-unverified-bytes-and-releases-its-lock.test.ts',
+            'tests/review/an-unverified-media-completion-removes-the-object-and-keeps-no-revision.test.ts',
             'tests/operations/scan-login-cleanup-subject-race.proof.test.ts',
             'tests/api/function-outbox-before-response.test.ts',
             'tests/api/function-outbox-waits-for-own-events.test.ts',
@@ -238,6 +243,12 @@ const config: ViteUserConfig = defineConfig({
             'tests/identity/ending-spares-live-agent-login-elsewhere-proof.test.ts',
             'tests/identity/a-factor-belongs-to-its-login-not-every-login-of-the-person.test.ts',
             'tests/web/a-shared-login-completes-its-code-in-another-business.test.tsx',
+            // These four also open their worlds with no skip, and tests/db/suites
+            // names each, so database conformance runs them.
+            'tests/authority/an-issue-replay-releases-no-secret-when-a-ticked-key-expires-during-its-audit-wait.test.ts',
+            'tests/commands/an-agent-comment-keeps-nothing-when-its-person-loses-comment-authority-during-the-task-wait.test.ts',
+            'tests/commands/mention-candidates.test.ts',
+            'tests/operations/actor-login-cleanup-migration.test.ts',
           ]),
       // CI's `local checks` runs the suites that start containers in a step of their own, after
       // the browser captures: a new network interface aborts a page load in flight.

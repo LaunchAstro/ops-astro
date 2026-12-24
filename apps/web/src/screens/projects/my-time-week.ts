@@ -12,10 +12,9 @@ import type { MyTimeEntry } from '../../../../../packages/core-wire/src/index.ts
 
 /** Monday midnight, local, of the week `at` falls in. */
 export function weekStarting(at: Date): Date {
-  const start = new Date(at.getFullYear(), at.getMonth(), at.getDate());
-  // getDay: Sunday is 0, so Sunday goes back six days and Monday none.
-  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-  return start;
+  // Construct Monday directly so a skipped midnight on another day cannot carry over.
+  const daysSinceMonday = (at.getDay() + 6) % 7;
+  return new Date(at.getFullYear(), at.getMonth(), at.getDate() - daysSinceMonday);
 }
 
 /** The Monday `weeks` weeks from `start`, local midnight. */

@@ -3,13 +3,13 @@
 // On a verb, a preset beside a hand-set address is refused before anything is
 // read or sent, naming both: each address flag spaced and inline, and each
 // address variable, against each way of naming the preset. Each selector
-// alone reaches the sandbox, so the refusals are not a preset that never works.
+// alone reaches production, so the refusals are not a preset that never works.
 
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { run, SANDBOX, standIn, type Seen } from './preset-stand-in.ts';
+import { PRODUCTION, run, standIn, type Seen } from './preset-stand-in.ts';
 
 let folder: string;
 let seen: Seen[];
@@ -21,7 +21,7 @@ beforeEach(() => {
   seen = stand.seen;
   vi.stubGlobal('fetch', stand.fetch);
   env = { OPS_ASTRO_TOKEN_FILE: join(folder, 'token'), OPS_ASTRO_BUSINESS: 'alpha' };
-  writeFileSync(join(folder, 'token.sandbox'), 'sandbox-bearer\n', { mode: 0o600 });
+  writeFileSync(join(folder, 'token.production'), 'production-bearer\n', { mode: 0o600 });
 });
 
 afterEach(() => {
@@ -33,9 +33,9 @@ const LINE = ['task', 'create', '--title', 'Synthetic task'];
 const ELSEWHERE = 'https://elsewhere.example.test';
 
 const SELECTORS = [
-  { name: '--env', shown: '--env sandbox', argv: ['--env', 'sandbox'], env: {} },
-  { name: '--env', shown: '--env=sandbox', argv: ['--env=sandbox'], env: {} },
-  { name: 'OPS_ASTRO_ENV', shown: 'OPS_ASTRO_ENV', argv: [], env: { OPS_ASTRO_ENV: 'sandbox' } },
+  { name: '--env', shown: '--env production', argv: ['--env', 'production'], env: {} },
+  { name: '--env', shown: '--env=production', argv: ['--env=production'], env: {} },
+  { name: 'OPS_ASTRO_ENV', shown: 'OPS_ASTRO_ENV', argv: [], env: { OPS_ASTRO_ENV: 'production' } },
 ] as const;
 
 const HAND_SET = [
@@ -59,10 +59,10 @@ const HAND_SET = [
 
 describe('a verb under a preset refuses a hand-set address', () => {
   SELECTORS.forEach((selector) => {
-    it(`${selector.shown} alone sends the write to the sandbox`, async () => {
+    it(`${selector.shown} alone sends the write to production`, async () => {
       const answered = await run([...LINE, ...selector.argv], { ...env, ...selector.env });
       expect(answered.code, answered.err).toBe(0);
-      expect(seen.map((one) => new URL(one.url).origin)).toStrictEqual([SANDBOX]);
+      expect(seen.map((one) => new URL(one.url).origin)).toStrictEqual([PRODUCTION]);
     });
 
     HAND_SET.forEach((setting) => {

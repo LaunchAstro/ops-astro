@@ -32,7 +32,6 @@ vi.mock('node:fs', async (original) => {
 const ROOT = join(import.meta.dirname, '..', '..');
 
 it.each([
-  { preset: 'sandbox', tail: '.sandbox' },
   { preset: 'production', tail: '.production' },
   { preset: undefined, tail: '' },
 ])('the default files under $preset end in "$tail", with no file read', ({ preset, tail }) => {
@@ -46,4 +45,14 @@ it.each([
   expect(trip.touched).toStrictEqual([]);
   expect(connection.tokenFile).toBe(join(ROOT, '.local', `cli-token${tail}`));
   expect(connection.delegationFile).toBe(join(ROOT, '.local', `cli-delegation${tail}`));
+});
+
+it('the retired sandbox names no files and reads none', () => {
+  trip.armed = true;
+  try {
+    expect(() => connectionOf({ env: 'sandbox' }, {})).toThrow('sandbox was retired');
+  } finally {
+    trip.armed = false;
+  }
+  expect(trip.touched).toStrictEqual([]);
 });

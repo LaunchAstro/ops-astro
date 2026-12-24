@@ -25,6 +25,7 @@ import type {
   PersonListResult,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { askDrawer, taskAsk } from '../../assistant/asks.ts';
+import { readOpeningPeople } from '../../data/opening-reads.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { AgentSection } from '../../views/agent-pane.tsx';
@@ -76,7 +77,7 @@ export function PanelAgent(props: AgentSideProps): ReactElement {
   const { client, task } = props;
   const people = useRead<PersonListResult>({
     grantKey: props.grantKey,
-    run: () => client.read<PersonListResult>('person.list', {}),
+    run: () => readOpeningPeople(client, props.grantKey),
     deps: [],
   });
   return (

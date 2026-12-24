@@ -36,6 +36,7 @@
 
 import { createContext, useContext, useRef, useState } from 'react';
 import type { ReadState } from './authorised-read.ts';
+import { isRefusal, isUnavailable, type CallResult } from '../operations/client.ts';
 
 /** An answer the read settled on: what a store keeps. */
 export type Settled<T> = Extract<ReadState<T>, { readonly outcome: 'ready' | 'empty' }>;
@@ -141,7 +142,7 @@ export function useKeptReads(grantKey: string, sessionId?: string): KeptReads {
  * own grant, or nothing. `keeper` binds the store the effect run or read
  * belongs to (a later store is another grant's): `keep` offers every published
  * state before the render that draws it, with the `epoch` its read began at,
- * and every refusal or outage no projection drew; `onRefusal` hears a refusal
+ * and every refusal or outage no projection drew (`keepBreak`); `onRefusal` hears a refusal
  * of any kept read under the grant.
  */
 export function useKept<T>(grantKey: string, key: string | undefined) {
@@ -163,6 +164,20 @@ export function useKept<T>(grantKey: string, key: string | undefined) {
           if (key !== undefined) held?.keep(key, state, since);
         },
         epoch: () => held?.epoch ?? 0,
+        /** A refusal empties the grant's kept answers; an outage drops the answer it followed. */
+        keepBreak: (result: CallResult<T>, readKey: string) => {
+          if (key === undefined) return;
+          const grant = { value: null, grantKey: readKey };
+          if (isRefusal(result))
+            held?.keep(key, { ...grant, outcome: 'denied', refusal: result, because: null });
+          else if (isUnavailable(result))
+            held?.keep(key, {
+              ...grant,
+              outcome: 'unavailable',
+              refusal: null,
+              because: result.because,
+            });
+        },
         onRefusal: (withdraw: () => void) => held?.onRefusal(withdraw) ?? (() => {}),
       };
     },

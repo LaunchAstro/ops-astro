@@ -2,7 +2,7 @@
 //
 // Row security policies outside `public`, on a hosted-shaped database
 // (`hosted-shaped-database.ts`), that
-// `20261214065303_api_roles_outside_public_policies_live_domains_check.sql` refuses. The
+// `20261221045330_api_roles_outside_public_policies_live_receiver_check.sql` refuses. The
 // API roles hold the platform's own privileges on some tables outside
 // `public` (Realtime's messages, Storage's objects), guarded only by row
 // security, and a migration may write `public`'s rows there and add a policy
@@ -19,7 +19,7 @@ import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 const CHECK = new URL(
-  '../../migrations/20261214065303_api_roles_outside_public_policies_live_domains_check.sql',
+  '../../migrations/20261221045330_api_roles_outside_public_policies_live_receiver_check.sql',
   import.meta.url,
 );
 
@@ -80,9 +80,9 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
     [
       'a pinned policy whose condition was changed',
       `drop policy ops_live_receive on realtime.messages;
-       create policy ops_live_receive on realtime.messages for select to authenticated
+       create policy ops_live_receive on realtime.messages for select to ops_astro_live_receiver
          using (extension = 'broadcast')`,
-      'ops_live_receive on realtime.messages, for SELECT, to authenticated',
+      'ops_live_receive on realtime.messages, for SELECT, to ops_astro_live_receiver',
     ],
     [
       'a pinned policy given to another role',
@@ -103,7 +103,7 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
       'a pinned policy whose routine was replaced to let everyone through',
       `create or replace function public.ops_live_may_receive(topic text) returns boolean
          language sql stable security definer set search_path = pg_catalog as 'select true'`,
-      'ops_live_receive on realtime.messages, for SELECT, to authenticated',
+      'ops_live_receive on realtime.messages, for SELECT, to ops_astro_live_receiver',
     ],
     [
       'a pinned policy remade over an overload that prints the same',
@@ -119,7 +119,7 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
     [
       'a pinned policy whose routine runs with public on its path',
       `alter function public.ops_live_may_receive(text) set search_path = public, pg_catalog`,
-      'ops_live_receive on realtime.messages, for SELECT, to authenticated',
+      'ops_live_receive on realtime.messages, for SELECT, to ops_astro_live_receiver',
     ],
     [
       'a pinned carry policy whose routine searches public before pg_catalog',
@@ -208,6 +208,19 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
     ],
   ])('passes the check with %s', async (_, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(/^the migration ran$/u);
+  });
+
+  it.each([
+    ['the live policy returned to the API role', 'ops_live_receive', 'authenticated'],
+    [
+      'a carry policy moved to the receive-only role',
+      'ops_carry_receive',
+      'ops_astro_live_receiver',
+    ],
+  ])('refuses %s', async (_, policy, role) => {
+    await expect(
+      runCheck(db, `alter policy ${policy} on realtime.messages to ${role}`),
+    ).rejects.toThrow(`${ROUTE}: ${policy} on realtime.messages, for SELECT, to ${role}`);
   });
 
   it('passes the check as a migrating role that is not a superuser, as hosted postgres is', async () => {

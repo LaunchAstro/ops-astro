@@ -1,5 +1,7 @@
 # Agent instructions
 
+Read [MAP.md](MAP.md) first.
+
 ## Direction
 
 This portable organisational system holds records, knowledge, tasks and
@@ -47,7 +49,7 @@ Code Factory builds run the
 
 ## References
 
-For API schema comments, see [the checked comment baseline](docs/local/DATA.md#api-exposed-comments).
+API schema comments: [checked comment baseline](docs/local/DATA.md#api-exposed-comments).
 
 For naming or public copy, read [Product identity](docs/product-identity.md).
 

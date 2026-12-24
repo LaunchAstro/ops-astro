@@ -47,9 +47,11 @@ it('retrying a duplicate after its committed response is lost creates only one t
   const read = await detailOf(owner, oldId);
   if (isCommandRefusal(read) || !('task' in read)) throw new Error('The source task did not read');
   expect(read.task.comments).toHaveLength(0);
+  const requests: Record<string, unknown>[] = [];
   const identities: unknown[] = [];
   const transport: typeof fetch = async (_url, init) => {
     const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    requests.push(body);
     identities.push(body['operationId']);
     // Run the production envelope and handler against the fresh database.
     // Lose the first response only after its transaction has committed.
@@ -89,6 +91,8 @@ it('retrying a duplicate after its committed response is lost creates only one t
   await view.click('[data-duplicate="create"]');
   await until(() => openedKey !== null);
   expect(identities).toHaveLength(2);
+  expect(identities[0]).toBeTypeOf('string');
+  expect(requests[1]).toStrictEqual(requests[0]);
   const links = await db.admin.execute<{ count: string }>(
     `select count(*)::text as count from public.record_links
       where business_id = $1 and link_type = 'duplicated_from' and to_record_id = $2`,

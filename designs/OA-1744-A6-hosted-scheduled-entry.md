@@ -8,6 +8,10 @@ page is for Sol's design check, and nothing below is built until it passes.
 What was read, without changing anything, and what could not be read.
 Unknown stays unknown.
 
+> Retired, 22 December 2026: app.opsastro.com (Vercel `ops-astro-staging`) was
+> a staging site, never production, and is retired. The one live site is
+> ops.agencyastro.com. The staging row below is kept as it was read in October.
+
 | Where                                                       | What was read                                                                                                                                         | What it shows                                                                                                                                                                                                                                                                                                                                              |
 | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Source, `apps/api/function.ts` (the Vercel function entry)  | The whole entry at `0ef48dd03`                                                                                                                        | No occurrence sweep. Per request it runs the reconciliation pass (`passDeployment`) over `RECOVERY_BUSINESS_KEYS`, and nothing on a timer.                                                                                                                                                                                                                 |
