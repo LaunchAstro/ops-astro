@@ -29,7 +29,8 @@ import { citesOf } from './cites.ts';
 import type { Outcome } from './models.ts';
 import type { Baseline } from './proposals.ts';
 import type { Asked, Kept, Resends } from './resend.ts';
-import { currentWrite, lost, replayed, started, type Replay, type Write } from './started.ts';
+import { currentWrite, keptScope, lost, replayed, started } from './started.ts';
+import type { Replay, Write } from './started.ts';
 import type { Store } from './store.ts';
 import type { Subject } from './subject.ts';
 import { withPieces } from './writing.ts';
@@ -252,6 +253,7 @@ export async function startWith(
   }
   const reply = settled.kind === 'ok' ? settled.value.reply : undefined;
   bound(reply, sent, replays);
+  if (page !== null) store.update((current) => keptScope(current, chat.key, chat.addition));
   replied(on, chat.key, reply);
   keptInto(sending, chat.key, id);
   store.update((current) => started(current, chat.key, id));
