@@ -88,8 +88,24 @@ async function revokedAndEnded(taskId: string): Promise<void> {
   expect(taken).toMatchObject({ launchId: launch.id, state: 'ended', cause: 'revoked' });
 }
 
-/** The owner's next version of his plan on `taskId`, approved: the reservation it holds. */
+const handTo = async (taskId: string, agent: string | null): Promise<void> => {
+  applied(
+    await w.as('task.assign', {
+      operationId: randomUUID(),
+      recordId: taskId,
+      expectedRevision: await w.revisionOf(taskId),
+      fields: { agent },
+    }),
+  );
+};
+
+/**
+ * The owner's next version of his plan on `taskId`, approved: the reservation
+ * it holds. Taken back from his agent first and handed to it after, as his
+ * first plan was: he may not decide the gate of a task his agent holds.
+ */
 async function approvedAgain(taskId: string): Promise<unknown> {
+  await handTo(taskId, null);
   const [lineage] = await w.fixture.db.admin.execute<{ id: string }>(
     `select id::text as id from public.proposal_lineages where business_id = $1 and task_id = $2`,
     [w.fixture.business, taskId],
@@ -116,6 +132,7 @@ async function approvedAgain(taskId: string): Promise<unknown> {
       note: 'go ahead again',
     }),
   );
+  await handTo(taskId, w.fixture.agentActorId);
   return await w.reservationOn(taskId);
 }
 
