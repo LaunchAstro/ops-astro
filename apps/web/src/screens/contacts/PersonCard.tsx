@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// One contact, with in-place editing. Done sends changed lines at the read
-// revision; a refused or unanswered write leaves the draft open for retry.
+// One contact, with in-place editing. Done sends changed lines at the revision
+// the boxes opened on; a refused or unanswered write leaves the draft open for
+// retry. A contact changed elsewhere meanwhile is shown under the boxes, which
+// keep what was typed (#3815): the server refuses the first Done, and one
+// pressed after that is a choice to save over the contact as shown.
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { ContactBoxes, changedLines, type ContactCard, type Draft } from './contact-boxes.tsx';
 import type { ContactWrite } from './contact-write.ts';
@@ -94,14 +97,27 @@ function CardControls(props: {
   );
 }
 
+/** The contact as somebody else has saved it, under the boxes still being typed in. */
+const ChangedElsewhere = ({ card }: { readonly card: ContactCard }): ReactElement => (
+  <div role="status" data-contact-changed>
+    <p className="card__sub">
+      This contact was changed elsewhere while you were editing. What you typed is still here. It
+      now reads:
+    </p>
+    <CardView card={card} />
+  </div>
+);
+
 function CardEdit(props: {
   readonly card: ContactCard;
   readonly write: ContactWrite;
-  readonly onDone: (changed: Readonly<Record<string, string | null>>) => void;
+  readonly onDone: (changed: Readonly<Record<string, string | null>>, revision: number) => void;
   readonly onCancel: () => void;
 }): ReactElement {
   const { card } = props;
-  const [draft, setDraft] = useState<Draft>(() => draftOf(card));
+  const [opened] = useState(card);
+  const [against, setAgainst] = useState(card.revision);
+  const [draft, setDraft] = useState<Draft>(() => draftOf(opened));
   return (
     <div className="contact-card__edit">
       <ContactBoxes
@@ -120,7 +136,8 @@ function CardEdit(props: {
           data-contact-done
           disabled={props.write.busy}
           onClick={() => {
-            props.onDone(changedLines(draftOf(card), draft));
+            props.onDone(changedLines(draftOf(opened), draft), against);
+            setAgainst(card.revision);
           }}
         >
           ✓ Done
@@ -134,6 +151,7 @@ function CardEdit(props: {
           Cancel
         </button>
       </div>
+      {card.revision === opened.revision ? null : <ChangedElsewhere card={card} />}
     </div>
   );
 }
@@ -156,13 +174,13 @@ function CardBody(props: {
       onCancel={() => {
         props.onEditing(false);
       }}
-      onDone={(changed) => {
+      onDone={(changed, revision) => {
         if (Object.keys(changed).length === 0) {
           props.onEditing(false);
           return;
         }
         const body = { clientRecordId: props.clientId, recordId: card.personId, fields: changed };
-        write.send('record.update', body, props.onSaved, card.revision);
+        write.send('record.update', body, props.onSaved, revision);
       }}
     />
   );
