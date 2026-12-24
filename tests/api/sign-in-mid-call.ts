@@ -15,6 +15,7 @@ import {
 import { personPath } from '../acceptance/world.ts';
 import { addClient } from '../commands/fixture.ts';
 import { insertActor, insertLogin, insertMapping, insertPerson } from '../identity/fixture.ts';
+import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { api, build, endingsBackdated, OWN_PAGES, post, tokenFor, world } from './sign-in-world.ts';
 
 /** A promise's resolver until the promise is made. */
@@ -111,7 +112,8 @@ export function postWatched(
 
 /** An owner connection of the world's database, to hold the chain from. */
 export function chainBlocker(source: string): AdminConnection {
-  const url = new URL(process.env['DATABASE_ADMIN_URL'] ?? '');
+  // As every harness finds its server: the isolation run gives DATABASE_URL alone (#3761).
+  const url = new URL(databaseUrlFromEnvironment() ?? '');
   url.pathname = `/${world.db.name}`;
   return connectAsAdmin(url.toString(), { source });
 }
