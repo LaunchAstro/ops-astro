@@ -1043,6 +1043,7 @@
         "tests/web/writing-support.tsx",
         "tests/web/p05-assignment-own-agent-held.test.tsx",
         "tests/api/timing-list-signals-reach-only-its-business-owners-and-admins.test.ts",
+        "tests/api/time-entry-live-signals-reach-only-their-readers.test.ts",
         "tests/web/the-timing-list-counts-up-for-owners-and-shows-staff-nothing.test.tsx",
         "tests/web/due-tone-and-comment-door.test.tsx",
         "tests/web/my-time-week.test.ts"
