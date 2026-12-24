@@ -1,35 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
-// "Duplicate without contents" (MP-4-8, CS-4.12, DP-19; the owner's design of
-// 28 September 2026): a new task for another client from the old task's bare
-// shell, which the person sees and edits first.
-//
-// **Only the shell is carried.** The title and the names of the subtasks are
-// prefilled from the old task and each is marked "Carried from the old task";
-// the request holds the chosen client and that shell as edited, and nothing
-// else, so nothing else can carry over.
-//
-// **The warning is the server's.** When carried text names the old client (or
-// an alias on its record), the sender answers `CARRIED_TEXT_NAMES_CLIENT`
-// naming the fields (`title`, `stepNames.<index>`). Each named field is
-// warned, and Create waits for the person to confirm the carried text; the
-// resend says `confirmCarried`. A confirm covers only the shell and client the
-// server warned on: any edit to a carried field or the client withdraws it, so
-// the next send is unconfirmed and the server checks every field again
-// (REVIEW-2D-1). A warning that comes back after such an edit, made while
-// Create was in flight, asks for no confirm: it was on a shell or client no
-// longer on screen. Editing a warned field also clears its warning. Any other
-// refusal is quoted in the server's words; a landed duplicate hands the new
-// task's key to the host.
+// Duplicate without contents (MP-4-8). Only the title and step names carry over.
+// Confirmation applies to the exact shell and client the server warned about.
+// An edit during a send invalidates its warning too (REVIEW-2D-1).
 
 import { StyledSelect } from '@launchastro/ui';
-import { useRef, useState, type ReactElement } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import type { WireRefusal } from '../../operations/client.ts';
 import type { InternalTaskDetail as Task } from '../../../../../packages/core-wire/src/index.ts';
 import { useCommand } from '../../records/use-command.ts';
 import {
   CARRIED_TEXT_NAMES_CLIENT,
   type ClientChoice,
+  type DuplicateDelivery,
   type DuplicateRequest,
   type DuplicateSender,
 } from './client-seam.ts';
@@ -39,6 +21,7 @@ export interface DuplicateFormProps {
   /** The clients it may be started for: every choice but the task's own. */
   readonly choices: readonly ClientChoice[];
   readonly send: DuplicateSender;
+  readonly delivery?: DuplicateDelivery;
   readonly onDuplicated: (key: string) => void;
   readonly onCancel: () => void;
 }
@@ -102,7 +85,8 @@ type Confirm = 'unasked' | 'asked' | 'given';
  * one knows the shell it warned on is no longer the one on screen.
  */
 function useDuplicate(props: DuplicateFormProps) {
-  const { task } = props;
+  const { task, delivery } = props;
+  const complete = useCompletion(props);
   const [shell, setShell] = useState<Shell>(() => shellOf(task));
   const [client, setChosen] = useState('');
   const [warned, setWarned] = useState<ReadonlySet<string>>(new Set());
@@ -137,7 +121,7 @@ function useDuplicate(props: DuplicateFormProps) {
       (settlement) => {
         if (settlement.kind === 'ok') {
           const key = settlement.value.detail?.['key'];
-          if (typeof key === 'string') props.onDuplicated(key);
+          if (typeof key === 'string') complete(key);
         } else if (settlement.kind !== 'unknown' && carriedWarning(settlement.refusal)) {
           if (edits.current !== sentAt) return;
           setWarned(new Set(settlement.refusal.names));
@@ -146,8 +130,23 @@ function useDuplicate(props: DuplicateFormProps) {
       },
     );
   };
-  const ready = client !== '' && shell.title.trim() !== '' && confirm !== 'asked';
+  const blocked = delivery?.pending || delivery?.receipt || confirm === 'asked';
+  const ready = !blocked && client !== '' && shell.title.trim() !== '';
   return { shell, client, setClient, warned, confirm, setConfirm, command, edit, create, ready };
+}
+
+function useCompletion(props: DuplicateFormProps) {
+  const active = useRef(true);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  return (key: string): void => {
+    if (active.current) props.onDuplicated(key);
+    else props.delivery?.remember(key);
+  };
 }
 
 type Duplicate = ReturnType<typeof useDuplicate>;
@@ -244,7 +243,7 @@ export function DuplicateForm(props: DuplicateFormProps): ReactElement {
       aria-label="Duplicate without contents"
       onSubmit={(event) => {
         event.preventDefault();
-        form.create();
+        if (form.ready) form.create();
       }}
     >
       <h3 className="t-title">Duplicate without contents</h3>
@@ -254,6 +253,19 @@ export function DuplicateForm(props: DuplicateFormProps): ReactElement {
       <ClientPick choices={props.choices} form={form} />
       <CarriedShell form={form} />
       <Answer form={form} />
+      {props.delivery?.receipt ? (
+        <div role="status">
+          Duplicated as {props.delivery.receipt}.{' '}
+          <button
+            type="button"
+            className="btn"
+            data-duplicate="another"
+            onClick={() => props.delivery?.remember(null)}
+          >
+            Create another copy
+          </button>
+        </div>
+      ) : null}
       <div className="dtp__head">
         <button
           className="btn btn--primary"

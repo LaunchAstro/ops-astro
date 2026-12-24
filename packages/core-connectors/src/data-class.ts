@@ -2,9 +2,8 @@
 //
 // Owner line 72: personal information stays out of cloud AI until a local
 // model exists, and a local model never makes it eligible for the cloud.
-// The decision is ops-astro-roadmap `docs/decisions/execution.md`, the
-// owner's line 72 entry (28 September 2026) and its direction of 13 October
-// 2026: work with no personal information in it (task text, briefs, code) may
+// The decision is the owner's line 72 entry (28 September 2026) and its
+// direction of 13 October 2026, kept in the private planning archive: work with no personal information in it (task text, briefs, code) may
 // use the owner's own seats, judged by where it came from.
 //
 // Every field of an outbound prompt carries a data class, declared in its

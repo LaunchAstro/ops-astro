@@ -15,8 +15,7 @@
 // `local_gpt`. Another installation's tenant stays refused under it, and so
 // does an attended call for someone else's work. Everywhere else, unchanged.
 //
-// Owner line 72 (ops-astro-roadmap `docs/decisions/execution.md`, 28 September
-// and 13 October 2026): work on a task with a client never reaches a
+// Owner line 72 (owner decision of 28 September and 13 October 2026): work on a task with a client never reaches a
 // subscription, in its own person's session or under the carve-out.
 //
 // The owner's ChatGPT plan's route (#1620 P4), answered from the M5, carries

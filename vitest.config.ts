@@ -243,6 +243,12 @@ const config: ViteUserConfig = defineConfig({
             'tests/identity/ending-spares-live-agent-login-elsewhere-proof.test.ts',
             'tests/identity/a-factor-belongs-to-its-login-not-every-login-of-the-person.test.ts',
             'tests/web/a-shared-login-completes-its-code-in-another-business.test.tsx',
+            // These four also open their worlds with no skip, and tests/db/suites
+            // names each, so database conformance runs them.
+            'tests/authority/an-issue-replay-releases-no-secret-when-a-ticked-key-expires-during-its-audit-wait.test.ts',
+            'tests/commands/an-agent-comment-keeps-nothing-when-its-person-loses-comment-authority-during-the-task-wait.test.ts',
+            'tests/commands/mention-candidates.test.ts',
+            'tests/operations/actor-login-cleanup-migration.test.ts',
           ]),
       // CI's `local checks` runs the suites that start containers in a step of their own, after
       // the browser captures: a new network interface aborts a page load in flight.

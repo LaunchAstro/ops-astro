@@ -20,7 +20,7 @@ beforeAll(async () => {
   mkdirSync(dist);
   writeFileSync(join(dist, 'index.html'), html);
   writeFileSync(join(dist, 'build.json'), JSON.stringify({ build: 'abcdef012345' }));
-  await release({ dist, out });
+  await release({ dist, out, checkout: 'abcdef012345' });
 }, 120_000);
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 

@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Hosted presets (`--env sandbox|production`) keep each one's credentials in
-// its own files, so a bearer signed in for one origin is never sent to the
-// other's. The app origins and their sign-in services are a stand-in fetch.
+// The hosted preset (`--env production`) keeps its credentials in its own
+// files, apart from the plain files a hand-set origin uses, so a bearer signed
+// in for one origin is never sent to the other. The origins and their sign-in
+// services are a stand-in fetch.
 
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PRODUCTION, run, SANDBOX, standIn, type Seen } from './preset-stand-in.ts';
+import { HAND_SET, ISSUER, KEY, PRODUCTION, run, standIn, type Seen } from './preset-stand-in.ts';
 
 let folder: string;
 let seen: Seen[];
@@ -34,19 +35,26 @@ afterEach(() => {
 
 const bearerOf = (one: Seen): string | undefined => one.headers['authorization'];
 
-// eslint-disable-next-line max-lines-per-function -- one journey across both presets, read top to bottom
-describe('each hosted preset keeps its own credentials', () => {
-  it('a sandbox login is sent only to the sandbox, and production uses its own', async () => {
-    const sandbox = await run(['login', '--env', 'sandbox', '--email', 'ada@example.test'], env);
-    expect(sandbox.code, sandbox.err).toBe(0);
-    const sandboxToken = readFileSync(join(folder, 'token.sandbox'), 'utf8').trim();
-    expect(existsSync(join(folder, 'token'))).toBe(false);
+/** A login by hand: the hand-set origin's issuer and key, saved to the plain file. */
+const handLogin = async (email: string) =>
+  await run(['login', '--gotrue', ISSUER[HAND_SET] ?? '', '--email', email], {
+    ...env,
+    SUPABASE_PUBLISHABLE_KEY: KEY[HAND_SET] ?? '',
+  });
+
+// eslint-disable-next-line max-lines-per-function -- one journey across both origins, read top to bottom
+describe('the hosted preset keeps its own credentials', () => {
+  it('a hand-set login is sent only to its origin, and production uses its own', async () => {
+    const hand = await handLogin('ada@example.test');
+    expect(hand.code, hand.err).toBe(0);
+    const handToken = readFileSync(join(folder, 'token'), 'utf8').trim();
+    expect(existsSync(join(folder, 'token.production'))).toBe(false);
 
     seen.length = 0;
-    const listed = await run(['task.board', '--env', 'sandbox', '--json', '{"board":null}'], env);
+    const listed = await run(['task.board', '--api', HAND_SET, '--json', '{"board":null}'], env);
     expect(listed.code, listed.err).toBe(0);
-    expect(seen.map((one) => new URL(one.url).origin)).toStrictEqual([SANDBOX]);
-    expect(bearerOf(seen[0] as Seen)).toBe(`Bearer ${sandboxToken}`);
+    expect(seen.map((one) => new URL(one.url).origin)).toStrictEqual([HAND_SET]);
+    expect(bearerOf(seen[0] as Seen)).toBe(`Bearer ${handToken}`);
 
     seen.length = 0;
     const unsigned = await run(
@@ -62,8 +70,8 @@ describe('each hosted preset keeps its own credentials', () => {
     );
     expect(production.code, production.err).toBe(0);
     const productionToken = readFileSync(join(folder, 'token.production'), 'utf8').trim();
-    expect(productionToken).not.toBe(sandboxToken);
-    expect(readFileSync(join(folder, 'token.sandbox'), 'utf8').trim()).toBe(sandboxToken);
+    expect(productionToken).not.toBe(handToken);
+    expect(readFileSync(join(folder, 'token'), 'utf8').trim()).toBe(handToken);
 
     seen.length = 0;
     const operation = await run(['person.list', '--env', 'production'], env);
@@ -72,24 +80,24 @@ describe('each hosted preset keeps its own credentials', () => {
     expect(bearerOf(seen[0] as Seen)).toBe(`Bearer ${productionToken}`);
   });
 
-  it('logout under one preset leaves the other signed in', async () => {
-    const sandbox = await run(['login', '--env', 'sandbox', '--email', 'ada@example.test'], env);
+  it('logout under the preset leaves the hand-set login signed in', async () => {
+    const hand = await handLogin('ada@example.test');
     const production = await run(
       ['login', '--env', 'production', '--email', 'a@example.test'],
       env,
     );
-    expect([sandbox.code, production.code]).toStrictEqual([0, 0]);
-    expect((await run(['logout', '--env', 'sandbox'], env)).code).toBe(0);
-    expect(existsSync(join(folder, 'token.sandbox'))).toBe(false);
-    expect(existsSync(join(folder, 'token.production'))).toBe(true);
+    expect([hand.code, production.code]).toStrictEqual([0, 0]);
+    expect((await run(['logout', '--env', 'production'], env)).code).toBe(0);
+    expect(existsSync(join(folder, 'token.production'))).toBe(false);
+    expect(existsSync(join(folder, 'token'))).toBe(true);
   });
 
   it('OPS_ASTRO_ENV picks the preset as --env does', async () => {
-    const preset = { ...env, OPS_ASTRO_ENV: 'sandbox' };
+    const preset = { ...env, OPS_ASTRO_ENV: 'production' };
     expect((await run(['login', '--email', 'ada@example.test'], preset)).code).toBe(0);
     seen.length = 0;
     expect((await run(['task.board', '--json', '{"board":null}'], preset)).code).toBe(0);
-    expect(seen.map((one) => new URL(one.url).origin)).toStrictEqual([SANDBOX]);
+    expect(seen.map((one) => new URL(one.url).origin)).toStrictEqual([PRODUCTION]);
   });
 
   it('a visual operation under a preset links to that preset’s app', async () => {

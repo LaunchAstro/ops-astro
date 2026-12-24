@@ -69,7 +69,7 @@ async function expectHostedPagesRefused(): Promise<void> {
   writeFileSync(join(dist, 'index.html'), '<!doctype html>');
   writeFileSync(join(dist, 'build.json'), JSON.stringify({ build: 'abcdef012345' }));
   const out = join(scratch, 'out');
-  await release({ dist, out });
+  await release({ dist, out, checkout: 'abcdef012345' });
   const { routes } = JSON.parse(readFileSync(join(out, 'config.json'), 'utf8')) as {
     routes: Route[];
   };

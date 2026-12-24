@@ -293,7 +293,7 @@ export function verbHelp(): string {
     'pass that revision to the next write.',
     'Refusals print one line; exit 0 ok, 1 refused, 2 usage, 3 no answer, 4 fault.',
     'No answer or a fault prints the operationId; send the same line with --operation <id> to replay.',
-    "Connection as an operation's: --business <key>, --agent, --env sandbox|production (or OPS_ASTRO_ENV).",
+    "Connection as an operation's: --business <key>, --agent, --env production (or OPS_ASTRO_ENV).",
     ...VERB_TABLE.map((row) => `  ${row.verb} ${row.usage}`),
   ].join('\n');
 }
