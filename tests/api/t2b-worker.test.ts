@@ -42,6 +42,7 @@ import {
 } from './fixture.ts';
 import { detailOf, proposal, runWorker, type Ran } from './t2b-support.ts';
 import { SIGN_IN_SETTINGS, standInGoTrue, type StandIn } from '../support/stand-in-gotrue.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -140,7 +141,8 @@ describe.skipIf(serverUrl === undefined)(
       credential.noWrite = await mint(task.noWrite.id, ['read', 'comment'], 'no_write');
       const otherAgent = randomUUID();
       await fixture.db.app.withBusiness(fixture.business, async (tx) => {
-        await tx.query(
+        await asOwner(
+          tx,
           `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
           [fixture.business, otherAgent],
         );

@@ -14,7 +14,8 @@ import postgres from 'postgres';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { codeOf, detailOf } from '../commands/agent-fixture.ts';
 import { enrol, grantTo } from '../commands/fixture.ts';
-import { issueGrant, revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import {
   awaitParked,
   holdRows,
@@ -130,7 +131,7 @@ async function soonEndingGateGrant(personId: string, actorId: string): Promise<s
     const [soon] = await tx.query<{ readonly at: Date }>(
       "select clock_timestamp() + interval '3 seconds' as at",
     );
-    const issued = await issueGrant(tx, [], {
+    const issued = await seedGrant(tx, {
       subject: { kind: 'person', id: personId },
       scope: WHOLE,
       collection: 'gate',

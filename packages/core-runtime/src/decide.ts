@@ -657,10 +657,10 @@ async function recheckWork(
  * is what makes the allocation safe, and this is what makes it correct.
  *
  * The payload and the link cover `decided_at`, so the time is fixed before
- * either and written as the value they saw, in the one spelling a read renders
- * it back in: the database's clock, as text, because a `timestamptz`
- * parameter goes through a JavaScript `Date` and loses the microseconds the
- * signature and hash saw.
+ * either, in the one spelling a read renders it back in: the transaction's
+ * now(), as text, because a JavaScript `Date` loses the microseconds the
+ * signature and hash saw. The database writes that same now() and refuses a
+ * payload that says another.
  *
  * v3 (`signing.ts`, `decisionPayload`): everything the row shows or links is
  * inside what is signed, including its place in the chain, and `link: 3` is
@@ -714,34 +714,17 @@ async function writeDecision(
     }),
   );
 
-  await tx.query(
-    `insert into public.gate_decisions
-       (business_id, id, gate_id, version_id, lineage_id, seq, decision, round,
-        decided_by_person_id, decided_by_actor_id, payload, payload_digest,
-        evidence_digest, signing_key_id, signature, prev_hash, hash, decided_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::text::jsonb, $12, $13, $14, $15, $16, $17,
-             $18::text::timestamptz)`,
-    [
-      tx.businessId,
-      decisionId,
-      gate.id,
-      gate.version_id,
-      gate.lineage_id,
-      seq,
-      request.decision,
-      gate.round,
-      request.decidedByPersonId,
-      request.decidedByActorId,
-      JSON.stringify(payload),
-      payloadDigest,
-      evidence,
-      request.signingKey.id,
-      signature,
-      prevHash,
-      hash,
-      decidedAt,
-    ],
+  // The one way a decision is written (20261223062700, #681): the database reads
+  // the row's columns from the payload and judges the gate, the decider and the
+  // chain again after the insert's waits. What it refuses raises, so a decision
+  // that lapsed since the checks above aborts and a retry meets its refusal.
+  const recorded = await tx.query<{ readonly id: string | null }>(
+    `select public.record_gate_decision($1::text::jsonb, $2, $3, $4) as id`,
+    [JSON.stringify(payload), payloadDigest, signature, hash],
   );
+  if (only(recorded, 'decide: the recorded decision').id !== decisionId) {
+    throw new Error('decide: the decision path recorded no such decision');
+  }
   const gateState = {
     approve: 'approved',
     reject: 'rejected',

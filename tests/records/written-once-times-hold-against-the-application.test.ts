@@ -69,10 +69,10 @@ it('refuses a change to when a privacy incident was found, and still moves its s
 it('stamps an agent credential revocation with the database clock, not the time sent', async () => {
   const id = randomUUID();
   const agent = randomUUID();
-  await asApp(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-    business,
-    agent,
-  ]);
+  await db.admin.execute(
+    `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+    [business, agent],
+  );
   await asApp(
     `insert into public.agent_credentials
        (business_id, id, agent_actor_id, issued_by_person_id, issued_by_actor_id, purpose,

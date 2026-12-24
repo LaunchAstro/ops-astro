@@ -25,6 +25,7 @@ import {
   type Schedules,
   type Work,
 } from './schedules-harness.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 export const noDatabase: boolean = databaseUrlFromEnvironment() === undefined;
 
@@ -53,7 +54,8 @@ export const DIGEST: string = createHash('sha256').update('definition bytes').di
 export async function insertWorker(on: Schedules, active = true): Promise<string> {
   const id = randomUUID();
   await on.db.app.withBusiness(on.business, async (tx) => {
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.actors (business_id, id, kind, active, deactivated_at)
        values ($1, $2, 'worker', $3, case when $3 then null else now() end)`,
       [on.business, id, active],

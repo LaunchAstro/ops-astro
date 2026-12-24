@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "a lease claim is refused, and leaves no lease, when its reservation, attempt, gate, lineage, task or holder stops qualifying before the claim or while it waits"
+}

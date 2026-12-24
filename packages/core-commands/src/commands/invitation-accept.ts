@@ -189,7 +189,7 @@ async function inviterHolds(tx: TenantQuery, held: Held): Promise<boolean> {
   return held.roleKey !== 'admin' || (await holds('manage'));
 }
 
-/** Step 3: spend, accept, seat, owe the login, audit; `false` when the spend found nothing. */
+/** Step 3: spend, accept, seat, owe the login, audit; `false` when the spend or the seat did not hold. */
 async function seat(tx: TenantQuery, found: Found, held: Held): Promise<boolean> {
   const { businessId } = tx;
   const spent = await tx.query<{ id: string }>(
@@ -205,11 +205,13 @@ async function seat(tx: TenantQuery, found: Found, held: Held): Promise<boolean>
     [businessId, found.invitation],
   );
   const [actorId, loginId] = [randomUUID(), randomUUID()];
-  await tx.query(
-    `insert into actors (business_id, id, kind, person_id, active)
-     values ($1, $2, 'person', $3, true)`,
-    [businessId, actorId, held.personId],
+  // The one way a person's identity is made (20261223103000, #3699); null when the inviter's key
+  // lapsed while this waited, so the accept is refused whole.
+  const [made] = await tx.query<{ id: string | null }>(
+    `select public.create_person_actor($1, $2, $3, $4) as id`,
+    [actorId, held.personId, held.inviter, held.clientId],
   );
+  if (made?.id !== actorId) return false;
   await tx.query(
     `insert into person_identifiers
        (business_id, id, person_id, kind, value, observed_value, source_system, source_id,
@@ -228,7 +230,7 @@ async function seat(tx: TenantQuery, found: Found, held: Held): Promise<boolean>
      values ($1, gen_random_uuid(), $2, $3, true, $4)`,
     [businessId, loginId, held.personId, held.inviter],
   );
-  await seatAs(tx, held);
+  if (!(await seatAs(tx, held))) return false;
   await oweAndAudit(tx, found, held, loginId);
   return true;
 }

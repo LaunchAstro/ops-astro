@@ -19,6 +19,7 @@ import {
   type Answer,
   type ApiFixture,
 } from '../api/fixture.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 type Operation = Parameters<typeof pathOf>[0];
 type Body = Readonly<Record<string, unknown>>;
@@ -164,7 +165,8 @@ export async function replayWorld(part: string): Promise<ReplayWorld> {
       const subject = `agent-${randomUUID()}`;
       await fixture.db.app.withBusiness(fixture.business, async (tx) => {
         const actorId = randomUUID();
-        await tx.query(
+        await asOwner(
+          tx,
           `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
           [fixture.business, actorId],
         );

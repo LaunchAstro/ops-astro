@@ -24,7 +24,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { raiseInboxItem, type TenantQuery } from '../../packages/core-records/src/index.ts';
 import * as shippedRecords from '../../packages/core-records/src/index.ts';
 import type * as ReadsModule from '../../packages/core-commands/src/reads/inbox.ts';
@@ -115,7 +115,7 @@ describe.skipIf(serverUrl === undefined)('INB-1g queue-and-delivery conformance 
     const readable = await task('proof readable');
     const hidden = await task('proof hidden');
     await inAlpha(async (tx) => {
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: reader.personId },
         scope: { kind: 'record', id: readable },
         collection: 'task',

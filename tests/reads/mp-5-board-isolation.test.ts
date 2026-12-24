@@ -28,7 +28,8 @@ import {
   DELEGATION_HEADER,
 } from '../../packages/core-wire/src/surface.ts';
 import { shareRecord } from '../../packages/core-records/src/authority/shares.ts';
-import { issueGrant, revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { mintDelegation } from '../../packages/core-records/src/index.ts';
 import {
   funnelMenu,
@@ -127,7 +128,7 @@ describe.skipIf(serverUrl === undefined)('MP-5 board reads across the three cros
 
     // Noah is a member with no business grant: one record-scoped read.
     await world.db.app.withBusiness(world.alpha, async (tx) => {
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: world.noah.personId as string },
         scope: { kind: 'record', id: ids.noahs },
         collection: 'task',

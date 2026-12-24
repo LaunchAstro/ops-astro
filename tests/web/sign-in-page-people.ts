@@ -21,6 +21,7 @@ import { addClient } from '../commands/fixture.ts';
 import { insertActor, insertLogin, insertMapping, insertPerson } from '../identity/fixture.ts';
 import { settle } from '../surfaces/mount.tsx';
 import type { Page, Person } from './sign-in-page-world.tsx';
+import { asOwner } from '../support/as-owner.ts';
 
 /** How the one share reads: a live read share unless a case says otherwise. */
 export interface Share {
@@ -45,7 +46,8 @@ export async function clientIn(
     const made = await insertPerson(tx, 'client-contact');
     await insertActor(tx, made);
     await insertMapping(tx, await insertLogin(tx, subject), made, owner.actorId as string);
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.grants (business_id, id, subject_kind, subject_id, scope_kind, scope_id,
                                   collection, action, granted_by_actor_id, granted_at, expires_at)
        values ($1, $2, 'person', $3, 'party', $4, 'client', $5, $6,

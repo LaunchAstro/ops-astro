@@ -10,13 +10,13 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { revokeGrant, type TenantQuery } from '../../packages/core-records/src/index.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import { conversationWorld, detail, type ConversationWorld } from './aw-03-fixture.ts';
 import { localModel, type LocalModel } from './aw-03-exchange-fixture.ts';
 import { createControls } from './controls-fixture.ts';
 import { grantTo } from '../commands/fixture.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -228,7 +228,7 @@ describe.skipIf(serverUrl === undefined)(
       if (ends === undefined) throw new Error('the database returned no clock');
       await w.fixture.db.app.withBusiness(w.fixture.business, async (tx) => {
         await revokeConversationWrite(tx);
-        const issued = await issueGrant(tx, [], {
+        const issued = await seedGrant(tx, {
           subject: { kind: 'person', id: w.owner.personId },
           scope: { kind: 'business', id: null },
           collection: 'conversation',
@@ -238,7 +238,7 @@ describe.skipIf(serverUrl === undefined)(
           grantedByActorId: w.owner.actorId,
           expiresAt: ends,
         });
-        if (!issued.ok) throw new Error(`issueGrant refused ${issued.refusal.code}`);
+        if (!issued.ok) throw new Error(`seedGrant refused ${issued.refusal.code}`);
       });
       return ends;
     }

@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { hasRoom, type TenantQuery } from '../../packages/core-records/src/index.ts';
 import { openSchedules, racer } from './schedules-harness.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 it.skipIf(process.env['DATABASE_URL'] === undefined)(
   'two spellings of one business cannot exceed its durable limit under a repeatable-read default',
@@ -36,10 +37,11 @@ it.skipIf(process.env['DATABASE_URL'] === undefined)(
       return Number(row?.n ?? 0);
     };
     const add = async (tx: TenantQuery): Promise<void> => {
-      await tx.query("insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')", [
-        tx.businessId,
-        randomUUID(),
-      ]);
+      await asOwner(
+        tx,
+        "insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')",
+        [tx.businessId, randomUUID()],
+      );
     };
     const before = await firstDb.withBusiness(world.business, count);
     const limit = { name: `sol-case-${randomUUID()}`, limit: before + 1, count };

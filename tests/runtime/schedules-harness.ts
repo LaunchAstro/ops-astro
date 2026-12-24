@@ -36,6 +36,7 @@ import type { CommandResult } from '../../packages/core-commands/src/commands/re
 import type { VerifiedSubject } from '../../packages/core-records/src/identity/login-resolution.ts';
 import { insertBusiness, insertLogin } from '../identity/fixture.ts';
 import { enrol, grantTo, installSpine, type Member } from '../commands/fixture.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 export type Body = Readonly<Record<string, unknown>>;
 export type Detail = Readonly<Record<string, unknown>>;
@@ -82,10 +83,11 @@ export async function seedSchedules(
        values ($1, $2, 'local', $3, 'AUD')`,
       [business, capId, capLimitMinor],
     );
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      business,
-      agentActorId,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [business, agentActorId],
+    );
     const loginId = await insertLogin(tx, subject);
     await tx.query(
       `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)

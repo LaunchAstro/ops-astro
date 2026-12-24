@@ -44,6 +44,7 @@ import {
 import { authorised, post, tokenFor, type Answer } from '../api/fixture.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { attemptOfLease, outcomesOfAttempt, type OutcomeRow } from './run-outcomes-read.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 /** The handles one pickup's answer gives the holder. */
 interface Held {
@@ -114,10 +115,11 @@ describe.skipIf(noDatabase)('a late report from a superseded worker', () => {
     const strangerSubject = `agent-${randomUUID()}`;
     await db.app.withBusiness(business, async (tx) => {
       const actorId = randomUUID();
-      await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-        business,
-        actorId,
-      ]);
+      await asOwner(
+        tx,
+        `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+        [business, actorId],
+      );
       const loginId = await insertLogin(tx, strangerSubject);
       await tx.query(
         `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)

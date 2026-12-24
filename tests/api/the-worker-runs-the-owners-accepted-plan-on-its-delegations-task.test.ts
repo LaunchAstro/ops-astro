@@ -63,6 +63,7 @@ import {
   type ApiFixture,
 } from './fixture.ts';
 import { COMPUTES_NOTHING } from '../support/computes-nothing-runner.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -654,7 +655,8 @@ describe.skipIf(serverUrl === undefined)("the worker runs the owner's accepted p
       async (tx) => {
         await grantTo(tx, fixture.member, 'write', { kind: 'business', id: null }, false, 'run');
         const parentActor = randomUUID();
-        await tx.query(
+        await asOwner(
+          tx,
           `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
           [fixture.business, parentActor],
         );

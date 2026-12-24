@@ -11,7 +11,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
 import { credentialKeyring } from '../../packages/core-records/src/authority/credential-keys.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { asOwner, seedGrant } from '../support/as-owner.ts';
 import {
   checkDelegatedAuthority,
   mintChildDelegation,
@@ -48,11 +48,12 @@ it('a narrowed child is still found narrowed after its parent expires later in t
   };
   const helper = randomUUID();
   const minted = await world.db.app.withBusiness(world.alpha, async (tx) => {
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      tx.businessId,
-      helper,
-    ]);
-    const runGrant = await issueGrant(tx, [], {
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [tx.businessId, helper],
+    );
+    const runGrant = await seedGrant(tx, {
       subject: { kind: 'person', id: String(world.ada.personId) },
       collection: 'run',
       action: 'write',

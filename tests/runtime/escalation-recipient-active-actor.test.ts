@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { insertActor } from '../identity/fixture.ts';
 import { enrol, type Member } from '../commands/fixture.ts';
 import {
@@ -73,7 +73,7 @@ async function decideOnlyOnARetiredActor(): Promise<Member> {
   await s.db.app.withBusiness(s.business, async (tx) => {
     for (const action of ['read', 'decide'] as const) {
       // eslint-disable-next-line no-await-in-loop
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'actor', id: member.actorId },
         scope: { kind: 'business', id: null },
         collection: 'task',

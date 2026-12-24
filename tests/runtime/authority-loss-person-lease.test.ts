@@ -24,7 +24,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { replayRecordedTransitions } from '../../packages/core-runtime/src/recovery.ts';
 import { enrol, grantTo, TASK_COLLECTION, type Member } from '../commands/fixture.ts';
 import { createControls, detailOf, type Controls } from '../api/controls-fixture.ts';
@@ -190,7 +190,7 @@ describe.skipIf(serverUrl === undefined)('authority loss on a person’s own lea
     let writeId = '';
     await c.fixture.db.app.withBusiness(c.fixture.business, async (tx) => {
       await grantTo(tx, member, 'read');
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'actor', id: member.actorId },
         scope: { kind: 'business', id: null },
         collection: TASK_COLLECTION,

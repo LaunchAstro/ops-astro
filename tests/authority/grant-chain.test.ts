@@ -3,8 +3,8 @@
 // A grant chain across two manager levels, and what revoking its root does to
 // the grant at the bottom (SPEC:314, `revocation_bites_next_call`).
 //
-// The chain is built by the grant writer itself: a root grant issued
-// administratively, a derived grant the first manager cuts from it, and a
+// The chain is built by the grant writer itself, under a root grant the owner
+// planted: a derived grant the first manager cuts from it, and a
 // grandchild the second manager cuts from that. The writer's two refusals are
 // reached on the way, each on its own ground. The revocation is the real
 // `grant.revoke` route, and nothing below writes `revoked_at` by SQL: the
@@ -21,6 +21,7 @@ import {
   type Subject,
 } from '../../packages/core-records/src/authority/index.ts';
 import { enrol, TASK_COLLECTION, WHOLE_BUSINESS, type Member } from '../commands/fixture.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { createControls, detailOf, type Controls } from '../api/controls-fixture.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
@@ -56,13 +57,10 @@ describe.skipIf(serverUrl === undefined)('a two-level manager chain under grant.
 
   /** Issue through the writer, as `granter`, and hand back its decision. */
   const issue = async (granter: Member | null, proposed: Omit<ProposedGrant, 'scope'>) =>
-    await c.fixture.db.app.withBusiness(
-      c.fixture.business,
-      async (tx) =>
-        await issueGrant(tx, granter === null ? [] : granterOf(granter), {
-          scope: WHOLE_BUSINESS,
-          ...proposed,
-        }),
+    await c.fixture.db.app.withBusiness(c.fixture.business, async (tx) =>
+      granter === null
+        ? await seedGrant(tx, { scope: WHOLE_BUSINESS, ...proposed })
+        : await issueGrant(tx, granterOf(granter), { scope: WHOLE_BUSINESS, ...proposed }),
     );
 
   async function buildChain(name: string): Promise<Chain> {

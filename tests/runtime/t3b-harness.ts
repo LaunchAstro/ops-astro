@@ -25,6 +25,7 @@ import { enrol, grantTo, installSpine } from '../commands/fixture.ts';
 import { appliedDetail, asAgent, rows, type Schedules } from './schedules-harness.ts';
 import { t2dHarness, type Work } from './t2d-harness.ts';
 import { COMPUTES_NOTHING } from '../support/computes-nothing-runner.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 /** Another business on the same database, set up as `openSchedules` sets up the first. */
 export async function openSecond(s: Schedules, key: string): Promise<Schedules> {
@@ -45,10 +46,11 @@ export async function openSecond(s: Schedules, key: string): Promise<Schedules> 
        values ($1, $2, 'local', 1000000, 'AUD')`,
       [business, capId],
     );
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      business,
-      agentActorId,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [business, agentActorId],
+    );
     const loginId = await insertLogin(tx, subject);
     await tx.query(
       `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)

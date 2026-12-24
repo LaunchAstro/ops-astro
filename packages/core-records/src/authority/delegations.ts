@@ -66,11 +66,7 @@ import {
   type DelegableAction,
   type DelegationDecision,
 } from './delegation-keys.ts';
-import {
-  configuredCredentialKeys,
-  DERIVED_SCHEME,
-  type CredentialKeysDecision,
-} from './credential-keys.ts';
+import { configuredCredentialKeys, type CredentialKeysDecision } from './credential-keys.ts';
 import {
   effectiveGrants,
   type Action,
@@ -298,46 +294,51 @@ export async function mintDelegation(
     delegationId: id,
   });
   if (credential === undefined) throw new Error(`delegations: active key ${keyId} is not held`);
-  const rows = await tx.query<DelegationRow>(
-    `insert into public.delegations
-       (business_id, id, agent_actor_id, delegate_person_id, minted_by_actor_id, purpose,
-        collections, actions, purpose_scope_kind, purpose_scope_id, credential_hash, expires_at,
-        credential_scheme, credential_key_id, parent_delegation_id)
-     values ($1, $12, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $13, $14, $15)
-     on conflict (business_id, agent_actor_id, purpose)
-       where revoked_at is null and settled_at is null do nothing
-     returning ${delegationColumns()}`,
+  // The one way a delegation is written (20261223100500, #3697): the database
+  // inserts the row, then judges the person's authority again after the
+  // insert's waits, and keeps nothing it does not cover.
+  const [answer] = await tx.query<{ readonly outcome: string }>(
+    `select public.mint_delegation($1, $2, $3, $4, $5, $6::text[], $7::text[], $8, $9, $10,
+                                   $11::timestamptz, $12) as outcome`,
     [
-      tx.businessId,
+      id,
       request.agentActorId,
       request.delegatePersonId,
       request.mintedByActorId,
       request.purpose,
       request.collections,
       request.actions,
-      request.purposeScope.kind,
       request.purposeScope.id,
       digestOf(credential),
-      request.expiresAt,
-      id,
-      DERIVED_SCHEME,
       keyId,
+      request.expiresAt,
       parentDelegationId,
     ],
   );
-  const written = rows[0];
-  if (written === undefined) {
+  if (answer?.outcome === 'already_live') {
     // The read above holds a lock on a row that exists; it cannot lock one
     // that does not, so two transactions minting a first delegation for one
-    // purpose can still both arrive here. `on conflict do nothing` lets the
-    // loser learn that from an empty result instead of from a 23505, and the
-    // answer is the same refusal the sequential duplicate gets.
+    // purpose can still both arrive here. The path's `on conflict do nothing`
+    // lets the loser learn that from its answer instead of from a 23505, and
+    // the refusal is the one the sequential duplicate gets.
     return refuse(
       'DELEGATION_ALREADY_LIVE',
       `this agent already holds a live delegation for the purpose ${request.purpose}`,
       'Use the credential already issued for it, or hand the work back so the delegation settles.',
     );
   }
+  if (answer?.outcome !== 'minted') {
+    return refuse(
+      'DELEGATION_WIDENS',
+      'the delegating person no longer holds what this purpose asks for',
+      'narrow the purpose, or grant the person that authority first',
+    );
+  }
+  const [written] = await tx.query<DelegationRow>(
+    `select ${delegationColumns()} from public.delegations where business_id = $1 and id = $2`,
+    [tx.businessId, id],
+  );
+  if (written === undefined) throw new Error('mintDelegation: the minted row is not there');
   return { ok: true, value: { delegation: delegationOf(written), credential } };
 }
 

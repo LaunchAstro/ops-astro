@@ -16,7 +16,7 @@ import {
   insertMapping,
   insertPerson,
 } from '../identity/fixture.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import {
   createFreshDatabase,
   databaseUrlFromEnvironment,
@@ -172,7 +172,7 @@ export const clientStander = async (client: string): Promise<void> => {
     const personId = await insertPerson(tx, subject);
     await insertActor(tx, personId);
     await insertMapping(tx, await insertLogin(tx, subject), personId, owner.actorId);
-    const issued = await issueGrant(tx, [], {
+    const issued = await seedGrant(tx, {
       subject: { kind: 'person', id: personId },
       scope: { kind: 'party', id: client },
       collection: 'task',

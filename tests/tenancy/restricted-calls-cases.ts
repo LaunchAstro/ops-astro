@@ -61,7 +61,7 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   // 20261005190651 (C39-T): a Send Email hook message claimed by its send, by
   // id digest, for every business; the application inserts and reads it only.
   ['si', 'ops.auth_hook_messages'],
-  ['si', 'audit_events authentication_attempts evidence_packs first_password_links gate_decisions'],
+  ['si', 'audit_events authentication_attempts evidence_packs first_password_links'],
   ['si', 'alerts first_password_link_attempts handback_reports operations run_events'],
   // A map's versions are history; its components are retired by version, never deleted.
   ['si', 'map_versions'],
@@ -108,7 +108,7 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   // C39-T (20261005154858, 20261013053949): attempt, token and owed login, written once.
   ['si', 'enrolment_tokens invitation_delivery_attempts login_provisions'],
   ['siu', 'invitations'],
-  ['siu', 'actor_logins attempts budget_caps business_settings delegations gates grants'],
+  ['siu', 'actor_logins attempts budget_caps business_settings gates'],
   ['siu', 'planned_steps proposal_lineages proposal_versions task_launches'],
   // AW-02 and SL11-30: a historical run and a lease's holder are never rewritten; the
   // application moves their states by COLUMN_UPDATES, and takes a lease by take_lease.
@@ -173,7 +173,7 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   // written once and never changed; an activation names its standing adoption
   // by the column grant in COLUMN_UPDATES.
   ['si', 'occurrence_dispatches standing_approval_revocations standing_approvals'],
-  ['siud', 'actors businesses field_defs logins memberships people person_identifiers'],
+  ['siud', 'businesses field_defs logins memberships people person_identifiers'],
   // 0028 revokes delete on these two: identity history is kept (0002).
   ['siu', 'person_logins person_merges'],
   ['siud', 'record_types record_unique_values records'],

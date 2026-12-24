@@ -6,7 +6,8 @@
 // declares, through the real `issueGrant`, with what was added printed.
 
 import { COMMAND_SURFACE } from '../../packages/core-wire/src/surface.ts';
-import { issueGrant, type Action } from '../../packages/core-records/src/authority/grants.ts';
+import { type Action } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import type { Caller, World } from './world.ts';
 import { pairFor } from './role-case-harness-shape.ts';
 
@@ -36,7 +37,7 @@ export async function heldByWithAdminTopUp(
       if (adaHolds.has(pair)) continue;
       const [collection, action] = pair.split(':');
       // eslint-disable-next-line no-await-in-loop
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: world.ada.personId as string },
         scope: { kind: 'business', id: null },
         collection: collection as string,

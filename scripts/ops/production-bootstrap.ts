@@ -16,13 +16,14 @@
 
 import { randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
-import { issueGrant, type Action } from '../../packages/core-records/src/authority/grants.ts';
+import type { Action } from '../../packages/core-records/src/authority/grants.ts';
 import { installBusinessSettings } from '../../packages/core-records/src/records/business-settings.ts';
 import { installTaskSpine } from '../../packages/core-records/src/tasks/install.ts';
 import type {
   AdminConnection,
   TenantQuery,
 } from '../../packages/core-records/src/tenancy/database.ts';
+import { insertFirstGrant } from './first-grants.ts';
 import { databaseProject, projectRefs, Refusal } from './staging-reset.ts';
 
 export interface Owner {
@@ -169,15 +170,7 @@ async function makeOwner(tx: TenantQuery, owner: Owner): Promise<void> {
   for (const [collection, action] of OWNER_GRANTS) {
     // One transaction, one connection: the grants go in one at a time.
     // oxlint-disable-next-line no-await-in-loop
-    const issued = await issueGrant(tx, [], {
-      subject: { kind: 'person', id: personId },
-      scope: { kind: 'business', id: null },
-      collection,
-      action,
-      parentGrantId: null,
-      grantedByActorId: actorId,
-    });
-    if (!issued.ok) throw new Refusal(`the grant ${collection}:${action} was refused`);
+    await insertFirstGrant(tx, { personId, actorId, collection, action });
   }
 }
 

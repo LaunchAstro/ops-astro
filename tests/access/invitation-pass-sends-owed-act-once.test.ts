@@ -25,6 +25,7 @@ import {
   useInvitationWorld,
   w,
 } from './c39-t-world.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 useInvitationWorld();
 
@@ -37,7 +38,8 @@ const timing = (): EmailTiming => ({
 async function workerOf(business: string): Promise<string> {
   const id = randomUUID();
   await w.db.app.withBusiness(business, async (tx) => {
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.actors (business_id, id, kind, person_id, active, deactivated_at)
        values ($1, $2, 'worker', null, true, null)`,
       [tx.businessId, id],

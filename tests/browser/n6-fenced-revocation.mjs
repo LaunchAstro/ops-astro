@@ -6,7 +6,7 @@
 // revoked grant back through the authority path afterwards. `cases-n6-n7.mjs`
 // hands `casesN6` on to the entry point beside N7.
 
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { WEB, record, servedBuild, shot, users } from './harness.mjs';
 import { n6Cases } from './n6-revocation.mjs';
 
@@ -47,7 +47,7 @@ export async function restoreTaskRead(database, businessId, personId) {
     const actor = (
       await tx.query(`select id from public.actors where person_id = $1 limit 1`, [personId])
     )[0]?.id;
-    await issueGrant(tx, [], {
+    await seedGrant(tx, {
       subject: { kind: 'person', id: personId },
       scope: { kind: 'business', id: null },
       collection: 'task',

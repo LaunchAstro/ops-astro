@@ -10,7 +10,8 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
-import { issueGrant, type Action } from '../../packages/core-records/src/authority/grants.ts';
+import { type Action } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import type { TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
 import type { AccessReadResult } from '../../packages/core-wire/src/index.ts';
 import {
@@ -50,7 +51,7 @@ async function onClient(
   client: string,
   by: string,
 ): Promise<void> {
-  const issued = await issueGrant(tx, [], {
+  const issued = await seedGrant(tx, {
     subject: { kind: 'person', id: personId },
     scope: { kind: 'party', id: client },
     collection: 'task',

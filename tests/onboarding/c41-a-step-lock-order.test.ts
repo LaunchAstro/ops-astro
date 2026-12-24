@@ -25,6 +25,7 @@ import { runtimeKeys } from '../../packages/core-runtime/src/runtime-config.ts';
 import { connect, type Database } from '../../packages/core-records/src/tenancy/database.ts';
 import { useMoveWorld } from './c41-a-move-world.ts';
 import { byPerson, latch, lockHold, watched, type Sent } from './c41-a-lock-hold.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -109,10 +110,11 @@ describe.skipIf(serverUrl === undefined)('C41-A step result lock order', () => {
     const helperActorId = randomUUID();
     const helperSubject = `helper-${randomUUID()}`;
     await db.app.withBusiness(business, async (tx) => {
-      await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-        business,
-        helperActorId,
-      ]);
+      await asOwner(
+        tx,
+        `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+        [business, helperActorId],
+      );
       await tx.query(
         `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)
          values ($1, $2, $3, $4, $5)`,
