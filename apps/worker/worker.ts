@@ -20,6 +20,7 @@ import { randomUUID } from 'node:crypto';
 import { effectOperationId } from '../../packages/core-wire/src/index.ts';
 import type { Transport } from '../cli/client.ts';
 import { agentCall, type Unanswered } from './agent-call.ts';
+import type { Asked, Held, Link } from './held.ts';
 import { halfway, keptAlive } from './keep-alive.ts';
 import type { Bearer } from './sign-in.ts';
 import { delegatedTask, proposeStep, selfOf, type Proposed, type Proposer } from './proposal.ts';
@@ -66,32 +67,6 @@ export type WorkerOutcome =
 export const EFFECT_BODY =
   'Synthetic change applied: a team-only comment. This demonstration changes nothing outside the app.';
 
-/** Work this worker picked up and has not yet seen observed: what a later pass resumes. */
-interface Held {
-  readonly lease: { readonly leaseId: unknown; readonly fence: unknown };
-  readonly attemptId: string;
-  readonly credential: string;
-  /** When its lease is next kept alive (`keep-alive.ts`). */
-  readonly beatAt: number;
-  /** Set once the provider dropped this attempt: only its hand-back is sent again, and replays. */
-  readonly drop?: {
-    readonly cause: 'provider_unavailable' | 'connection_lost';
-    readonly operationId: string;
-  };
-  /** Set once the plan's lease went back for review: the hand-back is asked again under it. */
-  readonly review?: { readonly operationId: string };
-  /** Set once the provider answered (`commentId`, the comment): only what is left is sent again. */
-  readonly effected?: { readonly link: Link; readonly commentId?: string };
-}
-
-type Link = { readonly receiptLink?: string };
-
-/** A pickup asked for and not yet answered: asked again under its identity, it replays. */
-interface Asked {
-  readonly reservationId: unknown;
-  readonly operationId: string;
-}
-
 /**
  * Apply the approved proposal on `taskId` once: pick it up, dispatch, the
  * comment, observe. A pickup leaves the queue whether or not its answer
@@ -130,7 +105,10 @@ async function applyOnce(
   // A fault may be a lost answer, and a resume refused until sign-off clears
   // keeps its provider answer for a later pass: anything else ends it here.
   const signOff = 'refused' in outcome && outcome.refused.code === 'CLIENT_SIGNOFF_REQUIRED';
-  if (!('fault' in outcome) && !(signOff && work.effected !== undefined)) kept.delete(taskId);
+  // What the pass kept, not what it began with: a first pass keeps its provider answer too (#1312).
+  const now = kept.get(taskId);
+  const answered = now !== undefined && 'credential' in now && now.effected !== undefined;
+  if (!('fault' in outcome) && !(signOff && answered)) kept.delete(taskId);
   return outcome;
 }
 
@@ -270,8 +248,13 @@ async function effectOnce(
     if (!(fault instanceof ProviderFault)) throw fault;
     return await handBackDrop(drop);
   }
-  keep({ ...held, effected: { link } });
-  return await commentAndObserve({ link });
+  const effected = { link };
+  keep({ ...held, effected });
+  // Dispatch answers its checks again before the comment, as a resume does: a client
+  // sign-off required during the provider call refuses it, and the answer stays kept (#1312).
+  const again = await call('task.dispatch', lease);
+  if (!('body' in again)) return again;
+  return await commentAndObserve(effected);
 }
 
 export function createWorker(options: WorkerOptions): {
