@@ -14,7 +14,7 @@
 // DDL is refused by the server rather than by good manners.
 
 import { randomBytes, randomUUID } from 'node:crypto';
-import { OWNER_URLS } from './owner-urls.ts';
+import { databaseUrlFromEnvironment, OWNER_URLS } from './owner-urls.ts';
 import {
   connect,
   connectAsAdmin,
@@ -33,7 +33,7 @@ import {
   templateEnabled,
 } from './migrated-template.ts';
 
-export { APPLICATION_ROLE };
+export { APPLICATION_ROLE, databaseUrlFromEnvironment };
 
 export interface EmptyDatabase {
   readonly name: string;
@@ -98,19 +98,6 @@ function urlFor(serverUrl: string, database: string, user?: string, password?: s
   if (user !== undefined) url.username = encodeURIComponent(user);
   if (password !== undefined) url.password = encodeURIComponent(password);
   return url.toString();
-}
-
-/**
- * The server this harness creates its throwaway databases on.
- *
- * `DATABASE_ADMIN_URL` first, because creating a database and a login role is
- * the owner's work and the local contract gives `DATABASE_URL` to the runtime
- * role `app`, which owns nothing and may not create. `DATABASE_URL` is the
- * fallback for an arrangement where one URL is both.
- */
-export function databaseUrlFromEnvironment(): string | undefined {
-  const url = process.env['DATABASE_ADMIN_URL'] ?? process.env['DATABASE_URL'];
-  return url === undefined || url === '' ? undefined : url;
 }
 
 /**

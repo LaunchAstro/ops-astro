@@ -14,8 +14,8 @@ import {
   type TenantQuery,
 } from '../../packages/core-records/src/tenancy/database.ts';
 import type { Decision, ProposedGrant } from '../../packages/core-records/src/authority/grants.ts';
-import { APPLICATION_ROLE, databaseUrlFromEnvironment } from './fresh-database.ts';
-import { OWNER_URLS } from './owner-urls.ts';
+import { APPLICATION_ROLE } from './migrated-template.ts';
+import { databaseUrlFromEnvironment, OWNER_URLS } from './owner-urls.ts';
 
 const INSTALL = [
   'create schema if not exists test_fixture',
