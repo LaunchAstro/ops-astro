@@ -15,6 +15,7 @@ import {
   isRecordsRefusal,
   RANK_GAP,
   lockSiblings,
+  losesArchiveUnder,
   mergeFieldValues,
   planTaskPlacement,
   rankAfterSiblings,
@@ -210,7 +211,8 @@ async function writeData(
  * reparented subtask inherits its new parent's board, loses its board section
  * and ranks after its new siblings — the three answers a subtask's placement
  * has, computed once and used twice rather than written down twice. Its
- * subtree follows it onto that board.
+ * subtree follows it onto that board. One archived by its old parent's
+ * completion is live again unless the new parent is completed too (#3803).
  *
  * Changing the parent can change the board, which is the access change
  * `task.move` guards, so the same two questions are asked here: `write` on the
@@ -295,6 +297,10 @@ export async function reparentTask(
     board,
     board_section: null,
     board_rank: placement.boardRank,
+    // The parent's row is held (`lockedClientOf`).
+    ...((await losesArchiveUnder(tx, target.data, parentId))
+      ? { archived_at: null, archived_why: null }
+      : {}),
   });
   return await writeData(
     tx,
