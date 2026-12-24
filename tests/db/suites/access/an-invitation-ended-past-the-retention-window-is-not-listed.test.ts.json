@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#1012: invitation.list leaves out an invitation ended past the business's own retention window, name and address with it, and deletes nothing; a pending one and one whose password link can be renewed are always listed; another business's window changes nothing."
+}
