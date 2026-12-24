@@ -2806,7 +2806,9 @@ binding's columns, so the test simulates a changed binding by rewriting that
 read's result. It proves the thrown type and the one retry, two attempts with
 nothing written, and not a race that can happen. A second loss reaches the
 caller as a fault. The person entry then writes one `failed` audit event in a
-transaction of its own, which is not a command attempt. The agent entry writes
+transaction of its own, which is not a command attempt. It names the actor the
+attempt was admitted as, also when that person signed out or lost their access
+in between (#1616). The agent entry writes
 none. The retry adds no agent cancellation authority and no startup command
 retry.
 
