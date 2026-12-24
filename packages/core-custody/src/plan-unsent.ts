@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// A plan refusal as the hosted call ends in it (#2134): `present()` names the last prepare's
+// refusal, and the broker releases it unsent and ends the attempt `cancelled` in that code
+// (`broker-stop.ts`). A token file open to other users is a store failure to the task.
+
+import type { PlanRefusal } from './plan-token.ts';
+
+export type UnsentPlan = Exclude<PlanRefusal, 'SUBSCRIPTION_TOKEN_FILE_OPEN'>;
+
+export const unsentOf = (code: PlanRefusal): UnsentPlan =>
+  code === 'SUBSCRIPTION_TOKEN_FILE_OPEN' ? 'SUBSCRIPTION_STORE_FAILED' : code;
