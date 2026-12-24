@@ -36,6 +36,7 @@ import {
   insertActor,
   insertAgentActor,
   insertBusiness,
+  insertMembership,
   insertPerson,
 } from '../identity/fixture.ts';
 import { createTask } from '../tasks/fixture.ts';
@@ -139,6 +140,8 @@ describe.skipIf(serverUrl === undefined)('INB-1 three records', () => {
       ada = await insertPerson(tx, 'Ada');
       bea = await insertPerson(tx, 'Bea');
       adaActor = await insertActor(tx, ada);
+      // On the staff: a party grant reaches a client's tasks for them alone (#3032).
+      await insertMembership(tx, ada);
       taskA = await createTask(tx, spine, { title: 'client A work', parentId: null });
       taskB = await createTask(tx, spine, { title: 'client B work', parentId: null });
       const set = `update public.records set data = data || jsonb_build_object('client', $2::text)
