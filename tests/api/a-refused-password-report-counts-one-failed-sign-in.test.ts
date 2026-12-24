@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // #1452: `POST /api/session/refused`, the page's word that the provider
-// refused a password. Each well-formed report is one failed sign-in under its
-// email and gets the same empty 204, whatever the address and whether or not
+// refused a password. Each well-formed report is one refused password under its
+// address's slot, a signal of its own, and gets the same empty 204, whatever the address and whether or not
 // it was counted. The route looks nothing up: this API's database, verifier
-// and business lookup throw when touched. What the limit does not cover is
-// stated here as it behaves, not as covered.
+// and business lookup throw when touched. Reports are limited: a flood raises
+// one alert in 15 minutes, holds a fixed number of slots, and takes nothing from
+// another address or from the failures the API saw itself.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { plainAlert } from '../../apps/api/alerts/catalogue.ts';
 import { createDetector, type SecuritySignal } from '../../apps/api/alerts/detect.ts';
 import { createApi } from '../../apps/api/app.ts';
+import { REPORT_SLOTS, reportRoom, slotOf } from '../../apps/api/refused-password-room.ts';
 import type { Database } from '../../packages/core-records/src/index.ts';
 
 const OWN_PAGES = {
@@ -48,10 +50,12 @@ function build() {
     };
   };
   const say = async (email: string) => await report(JSON.stringify({ email }));
-  return { report, say, signals, raised, touched };
+  return { report, say, signals, raised, touched, observe: detector.observe };
 }
 
-const failed = (person: string) => ({ kind: 'sign-in-failed', business: '', person });
+const refusedOf = (email: string) => ({ kind: 'password-refused', slot: slotOf(email) });
+const ALERT = 'refused-passwords';
+const QUARTER = 15 * 60_000;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T00:00:00Z') });
@@ -61,12 +65,12 @@ afterEach(() => {
 });
 
 describe('a refused password reported by the page', () => {
-  it('counts one failed sign-in under the email, trimmed and in lower case, and answers an empty 204', async () => {
+  it('counts one refused password under the email, trimmed and in lower case, and answers an empty 204', async () => {
     const { say, signals, touched } = build();
     const answer = await say('  Mia@Example.test ');
     expect(answer).toMatchObject({ status: 204, text: '' });
     expect(answer.headers).toContainEqual(['cache-control', 'private, no-store']);
-    expect(signals).toEqual([failed('mia@example.test')]);
+    expect(signals).toEqual([refusedOf('mia@example.test')]);
     expect(touched).not.toHaveBeenCalled();
   });
 
@@ -77,7 +81,7 @@ describe('a refused password reported by the page', () => {
     for (const _ of [1, 2, 3, 4]) await say('mia@example.test'); // eslint-disable-line no-await-in-loop -- in turn
     expect(raised).toEqual([]);
     await say('MIA@example.test');
-    expect(raised).toEqual(['sign-in-failures']);
+    expect(raised).toEqual([ALERT]);
   });
 });
 
@@ -118,37 +122,88 @@ describe('what a report may hold and where it comes from', () => {
   });
 });
 
-describe('the limit of 60 reports a minute', () => {
-  it('drops the 61st behind the same answer, and counts again once a minute has passed', async () => {
-    const { say, signals } = build();
-    const first = await say('person-0@example.test');
-    for (let n = 1; n < 60; n += 1) await say(`person-${n}@example.test`); // eslint-disable-line no-await-in-loop -- in turn
-    expect(signals).toHaveLength(60);
-    expect(await say('late@example.test')).toEqual(first);
-    vi.advanceTimersByTime(59_999);
-    expect(await say('late@example.test')).toEqual(first);
-    expect(signals).toHaveLength(60);
+/** `count` reports naming addresses of their own, each once unless `times` says more. */
+async function flood(say: (email: string) => Promise<unknown>, count: number, times = 1) {
+  for (let time = 0; time < times; time += 1)
+    for (let n = 0; n < count; n += 1) await say(`flood-${n}@example.test`); // eslint-disable-line no-await-in-loop -- in turn
+}
+
+/** An address whose slot no flood address has. */
+const alone = (count: number): string => {
+  const taken = new Set(Array.from({ length: count }, (_, n) => slotOf(`flood-${n}@example.test`)));
+  const free = Array.from({ length: 5_000 }, (_, n) => `mia-${n}@example.test`);
+  const found = free.find((email) => !taken.has(slotOf(email)));
+  if (found === undefined) throw new Error('no slot is free');
+  return found;
+};
+
+describe('the limits on reports', () => {
+  it('a flood, one address or many, raises one alert in 15 minutes and one in the next', async () => {
+    const { say, raised } = build();
+    await flood(say, 1, 200);
+    await flood(say, 2_000, 2);
+    expect(raised).toEqual([ALERT]);
+    vi.advanceTimersByTime(QUARTER - 1);
+    await flood(say, 2_000);
+    expect(raised).toEqual([ALERT]);
     vi.advanceTimersByTime(1);
-    await say('late@example.test');
-    expect(signals).toHaveLength(61);
+    await flood(say, 2_000, 5);
+    expect(raised).toEqual([ALERT, ALERT]);
   });
 
-  it('a flood repeating one address raises the alert itself', async () => {
-    const { say, signals, raised } = build();
-    for (let n = 0; n < 200; n += 1) await say('mia@example.test'); // eslint-disable-line no-await-in-loop -- in turn
-    expect(signals).toHaveLength(60);
-    expect(new Set(raised)).toEqual(new Set(['sign-in-failures']));
+  it('a full slot answers as any other report does', async () => {
+    const { say, signals } = build();
+    const first = await say('mia@example.test');
+    await flood(say, 1, 20);
+    for (let n = 0; n < 9; n += 1) expect(await say('mia@example.test')).toEqual(first); // eslint-disable-line no-await-in-loop -- in turn
+    expect(
+      signals.filter((one) => 'slot' in one && one.slot === slotOf('mia@example.test')),
+    ).toHaveLength(5);
   });
+});
 
-  it('NOT COVERED: a flood naming many addresses raises no alert, and a real address’s reports past the limit are dropped with none', async () => {
-    const { say, signals, raised } = build();
-    for (let n = 0; n < 60; n += 1) await say(`person-${n}@example.test`); // eslint-disable-line no-await-in-loop -- in turn
-    for (const _ of [1, 2, 3, 4, 5]) await say('mia@example.test'); // eslint-disable-line no-await-in-loop -- in turn
-    expect(signals).not.toContainEqual(failed('mia@example.test'));
+describe('what the limits leave as it was', () => {
+  it('five refusals for one address raise the alert beside a flood naming others', async () => {
+    const { say, raised } = build();
+    const mia = alone(100);
+    await flood(say, 100);
     expect(raised).toEqual([]);
+    for (let n = 0; n < 5; n += 1) await say(mia); // eslint-disable-line no-await-in-loop -- in turn
+    expect(raised).toEqual([ALERT]);
+  });
+
+  it('a guess still going when the quiet time ends raises the next alert', async () => {
+    const { say, raised } = build();
+    const mia = alone(1);
+    await flood(say, 1, 5);
+    expect(raised).toEqual([ALERT]);
+    vi.advanceTimersByTime(QUARTER - 60_000);
+    for (let n = 0; n < 4; n += 1) await say(mia); // eslint-disable-line no-await-in-loop -- in turn
+    expect(raised).toEqual([ALERT]);
+    vi.advanceTimersByTime(60_000);
+    await say(mia);
+    expect(raised).toEqual([ALERT, ALERT]);
+  });
+
+  it('failures the API saw itself raise their own alert during a flood, as often as before', async () => {
+    const { say, raised, observe } = build();
+    await flood(say, 2_000, 5);
+    raised.length = 0;
+    for (let n = 0; n < 10; n += 1)
+      observe({ kind: 'sign-in-failed', business: '', person: 'mia@example.test' });
+    expect(raised).toEqual(['sign-in-failures', 'sign-in-failures']);
+  });
+
+  it('holds a fixed number of slots, and passes no more in the window than each may', () => {
+    const room = reportRoom();
+    let passed = 0;
+    for (let n = 0; n < 50_000; n += 1)
+      if (room.take(`flood-${n}@example.test`) !== null) passed += 1;
+    expect(room.held()).toBe(REPORT_SLOTS);
+    expect(passed).toBe(REPORT_SLOTS * 5);
   });
 });
 
 it('the alert says it is our sign-in page it speaks for', () => {
-  expect(plainAlert('sign-in-failures', 'production').text).toContain('on our sign-in page');
+  expect(plainAlert(ALERT, 'production').text).toContain('on our sign-in page');
 });

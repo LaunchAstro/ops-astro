@@ -50,7 +50,12 @@ const WORDS = {
   ],
   'sign-in-failures': [
     'Repeated failed sign-ins on {place}',
-    'Someone may be guessing a password on our sign-in page or using a sign-in that no longer works',
+    'Someone may be guessing a password or using a sign-in that no longer works',
+    'Nothing is locked automatically; the owner checks the sign-in record and resets the password if needed',
+  ],
+  'refused-passwords': [
+    'Repeated refused passwords on our sign-in page on {place}',
+    "Someone may be guessing a password; this is the page's own report, and repeats are limited",
     'Nothing is locked automatically; the owner checks the sign-in record and resets the password if needed',
   ],
   'authority-changed': [

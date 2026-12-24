@@ -131,7 +131,7 @@ describe.skipIf(issuer === undefined)('refused passwords at the real provider', 
       await attempt(await open(), email, 'wrong');
       // eslint-disable-next-line no-await-in-loop -- as above
       await vi.waitFor(() => expect(answers).toHaveLength(5));
-      expect(raised).toEqual(['sign-in-failures']);
+      expect(raised).toEqual(['refused-passwords']);
       expect(granted).toEqual([400, 400, 400, 400, 400]);
       seen.push(answers);
     }

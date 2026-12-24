@@ -278,7 +278,8 @@ describe.skipIf(serverUrl === undefined)('C55 security alerts', () => {
     // Every grant on the table, by grantee: nothing to PUBLIC (grantee 0), the
     // application its two columns' select, the forwarder the kind's insert and,
     // for the ninety-day retention (20261114112100_security_alert_log_retention),
-    // the time's select and delete; the backup identity what 0045's default
+    // the time's select and delete, and the kind's select, by which a limited alert
+    // is known to be raised already (20261223070000); the backup identity what 0045's default
     // privileges give every table.
     const held = await grantsOnAlertLog(harness.world.db.admin);
     expect(held).toEqual([
@@ -288,17 +289,17 @@ describe.skipIf(serverUrl === undefined)('C55 security alerts', () => {
       'ops_astro_forwarder DELETE *',
       'ops_astro_forwarder INSERT kind',
       'ops_astro_forwarder SELECT at',
+      'ops_astro_forwarder SELECT kind',
     ]);
   });
 });
 
 describe.skipIf(serverUrl === undefined)('C55 security alerts, the forwarder', () => {
-  it('C55 security alerts grant: the forwarder reads the time and deletes for retention, and reads no kind', async () => {
+  it('C55 security alerts grant: the forwarder reads the kind and the time and deletes for retention, and nothing else', async () => {
     const as = (text: string) => asForwarder(harness.world.db.admin, text);
-    expect(await as('select at from ops.security_alert_log')).toBe('ok');
+    expect(await as('select kind, at from ops.security_alert_log')).toBe('ok');
     expect(await as('delete from ops.security_alert_log where false')).toBe('ok');
     for (const text of [
-      'select kind from ops.security_alert_log',
       'select seq from ops.security_alert_log',
       'select * from ops.security_alert_log',
       'update ops.security_alert_log set at = at',

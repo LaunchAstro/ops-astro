@@ -69,6 +69,8 @@ function signalOf({ kind, scope, weight }: Row): SecuritySignal | undefined {
     case 'sign-in-failed':
     case 'cross-scope-refusal':
       return { kind, business: scope, person: '' };
+    case 'password-refused':
+      return { kind, slot: scope };
     case 'webhook-signature-failed':
       return { kind, business: scope, source: '' };
     case 'export':
@@ -93,12 +95,32 @@ type Execute = AdminConnection['execute'];
 type Raised = { readonly kind: AlertKind; readonly id: string };
 
 /**
+ * When the page's reports last raised their alert, if within its quiet time. The
+ * log is asked only while such a row waits, so a forwarder ahead of the migration
+ * that lets it read the kind (20261223070000) still makes its passes.
+ */
+async function lastRaised(execute: Execute): Promise<ReadonlyMap<SecuritySignal['kind'], number>> {
+  const kind = 'password-refused';
+  const { alert, quietMs = 0 } = RULES[kind];
+  const [waiting] = await execute('select 1 from ops.api_events where kind = $1 limit 1', [kind]);
+  if (waiting === undefined) return new Map();
+  const [row] = await execute<{ at: Date | null }>(
+    `select max(at) as at from ops.security_alert_log
+      where kind = $1 and at > now() - make_interval(secs => $2)`,
+    [alert, quietMs / 1000],
+  );
+  const at = row?.at ?? null;
+  return at === null ? new Map() : new Map([[kind, at.getTime()]]);
+}
+
+/**
  * Every row left, in order: each error sent, each signal counted. Returns the
  * ids to clear, exactly: the errors sent, the rows each raised alert counted,
  * and the signals read that are past their rule's window at `now`, the
  * database's own clock.
  */
 async function replay(execute: Execute, options: ForwarderOptions, now: number, raised: Raised[]) {
+  const before = await lastRaised(execute);
   const spent: string[] = [];
   const held = new Map<string, Row[]>();
   let clock = 0;
@@ -113,7 +135,8 @@ async function replay(execute: Execute, options: ForwarderOptions, now: number, 
     },
     // Every row is held already (`held`): the live detector's scope cap would
     // only drop counts the table still has.
-    { now: () => clock, scopes: Number.POSITIVE_INFINITY },
+    // An alert is noted at the pass's time, as the log keeps it: a backlog raises one.
+    { now: () => clock, scopes: Number.POSITIVE_INFINITY, raised: before, raisedAt: () => now },
   );
   let handled = 0;
   for (let after = { at: '-infinity', id: '0' }; ;) {

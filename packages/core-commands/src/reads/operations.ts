@@ -35,8 +35,9 @@ import { refuseCommand, refuseNotFound, type CommandRefusal } from '../commands/
  */
 const ALERT_CONCERNS: ReadonlyMap<string, string> = new Map(
   Object.entries({
-    'sign-in-failures':
-      'Repeated failed sign-ins: someone may be guessing a password on our sign-in page.',
+    'sign-in-failures': 'Repeated failed sign-ins: someone may be guessing a password.',
+    'refused-passwords':
+      'Repeated refused passwords on our sign-in page: someone may be guessing a password.',
     'cross-scope-burst':
       'Someone was refused access outside their permissions many times; nothing was shown to them.',
     'webhook-signature-failures':

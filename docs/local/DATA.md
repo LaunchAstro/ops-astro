@@ -938,7 +938,9 @@ an alert kept already is not written twice; the send that deletes the
 `ops.api_alerts` row leaves the log alone. The log keeps ninety days (owner,
 #1435): each forwarder pass deletes older rows, judging age by
 `clock_timestamp()` after it holds the forwarder lock (20261114112100). The
-forwarder may insert the kind column, select `at` and delete, nothing else.
+forwarder may insert the kind column, select `kind` and `at` and delete,
+nothing else: it reads the kind to limit the sign-in page's own alert
+(20261223070000).
 A row policy limits its deletes to rows older than ninety days by
 `clock_timestamp()`, even with no age filter in the request
 (20261210114810). The table owner retains migration and administration access.

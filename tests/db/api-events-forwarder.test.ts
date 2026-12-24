@@ -141,7 +141,6 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     });
 
     instanceCases();
-    refusedPasswordCases();
     isolationCases();
     errorCases();
     lockCases();
@@ -189,60 +188,6 @@ function instanceCases() {
     expect(to.alerts()).toEqual(['cross-scope-burst']);
     // Mia's ten went with her alert; Noah's nine wait inside their window.
     expect(await count()).toBe(9);
-  });
-}
-
-/** The page's report that the provider refused a password (#1452), as it posts it. */
-function refusedPassword(email: string): Request {
-  return new Request(`https://${HOST}/api/session/refused`, {
-    method: 'POST',
-    headers: {
-      host: HOST,
-      'content-type': 'application/json',
-      'x-ops-astro-csrf': '1',
-      'sec-fetch-site': 'same-origin',
-    },
-    body: JSON.stringify({ email }),
-  });
-}
-
-function refusedPasswordCases() {
-  it('reported refused passwords: five for one address over two instances raise one alert, four or five addresses none', async () => {
-    await clear();
-    const [a, b] = [instance(), instance()] as const;
-    const mia = `${CANARY}@example.test`;
-    const report = async (to: typeof a, email: string): Promise<void> =>
-      expect((await to(refusedPassword(email))).status).toBe(204);
-    for (let n = 0; n < 5; n += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- each report in turn
-      await report(a, `person-${n}@example.test`);
-      // oxlint-disable-next-line no-await-in-loop -- as above
-      if (n < 4) await report(n % 2 === 0 ? a : b, mia);
-    }
-    await rowsReach(9);
-    const to = sink();
-    const forward = forwarder(to);
-    await forward.once();
-    expect(to.alerts()).toEqual([]);
-    const stored = await fixture.db.admin.execute('select * from ops.api_events');
-    expect(JSON.stringify(stored).includes(CANARY), 'the address in the table').toBe(false);
-    await report(b, mia.toUpperCase());
-    await rowsReach(10);
-    await forward.once();
-    await forward.once();
-    expect(to.alerts()).toEqual(['sign-in-failures']);
-    expect(await count()).toBe(5);
-  });
-
-  it('reported refused passwords: the 61st in a minute adds no row', async () => {
-    await clear();
-    const one = instance();
-    for (let n = 0; n < 61; n += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- each report in turn
-      expect((await one(refusedPassword(`person-${n}@example.test`))).status).toBe(204);
-    }
-    // An instance answers once its rows are in.
-    expect(await count()).toBe(60);
   });
 }
 
