@@ -5,20 +5,31 @@
 // credentials file it names, for the issuer alone; off (unset) it is not
 // mounted, and any other value, or on without its file, stops the server
 // naming the setting and never a value. The hosted function never holds that
-// key, so it refuses the switch at start.
+// key, so it refuses the switch at start. Off is asked of a running API over its
+// own database too: it serves a signed-in person and does not offer the route.
 
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFunctionHandler } from '../../apps/api/function.ts';
 import {
   PASSWORD_SET_CREDENTIALS_SETTING,
   PASSWORD_SET_SETTING,
   passwordSetSettings,
 } from '../../apps/api/password-set-settings.ts';
-import { ISSUER } from './fixture.ts';
+import { mountPasswordSet, PASSWORD_SET_PATH } from '../../apps/api/password-set.ts';
+import { PREFIX } from '../../packages/core-wire/src/index.ts';
+import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import {
+  authorised,
+  BUSINESS_KEY,
+  createApiFixture,
+  ISSUER,
+  tokenFor,
+  type ApiFixture,
+} from './fixture.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'password-set-switch-'));
 const credentials = join(folder, 'credentials.json');
@@ -112,3 +123,38 @@ describe('the password-set route switch, refused', () => {
     ).toThrow(/PASSWORD_SET/u);
   });
 });
+
+describe.skipIf(databaseUrlFromEnvironment() === undefined)(
+  'the switch off, on a running API',
+  () => {
+    let fixture: ApiFixture;
+    beforeAll(async () => {
+      fixture = await createApiFixture('password_switch');
+    }, 180_000);
+    afterAll(async () => {
+      await fixture?.drop();
+    });
+
+    it('serves a signed-in person and does not offer the password-set route', async () => {
+      const post = async (api: ReturnType<ApiFixture['compose']>, path: string, body: unknown) =>
+        await api.fetch(
+          new Request(`http://api.test${path}`, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              ...authorised(await tokenFor(fixture.member.presented.subject)),
+            },
+            body: JSON.stringify(body),
+          }),
+        );
+      const off = fixture.compose();
+      const board = `${PREFIX.person}${BUSINESS_KEY}/task/board`;
+      expect((await post(off, board, { board: null })).status).toBe(200);
+      expect((await post(off, PASSWORD_SET_PATH, {})).status).toBe(404);
+      // The same request where the route is mounted is read and refused for its body.
+      const on = fixture.compose();
+      mountPasswordSet(on, fixture.db.app, { businesses: () => Promise.resolve([]) } as never);
+      expect((await post(on, PASSWORD_SET_PATH, {})).status).toBe(400);
+    });
+  },
+);
