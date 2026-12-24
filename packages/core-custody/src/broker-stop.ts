@@ -22,12 +22,16 @@ export interface StoppedAs {
   readonly endCode: EndCode;
 }
 
-/** The attempt's stop, as decided under the locks: its own code, or unknown beside an open call. */
+/** The attempt's stop, as decided under the locks: its own code, or unknown beside an open call.
+ * A writer's own unknown code stands, unless `openWins`: the worker's claim (`run.end`) is never
+ * what the server saw, so an open call decides even its `ANSWER_LOST`, the claim kept as cause. */
 function decided(
   code: EndCode,
   open: readonly { readonly state: string }[],
+  openWins: boolean,
 ): { readonly endCode: EndCode; readonly stopCause: EndCode | null } {
-  if (outcomeOf(code) === 'unknown_provider_outcome') return { endCode: code, stopCause: null };
+  if (outcomeOf(code) === 'unknown_provider_outcome' && !openWins)
+    return { endCode: code, stopCause: null };
   if (open.some((call) => call.state === 'dispatched'))
     return { endCode: 'OPEN_CALL_AT_STOP', stopCause: code };
   if (open.some((call) => call.state === 'liability_unknown'))
@@ -41,6 +45,7 @@ export async function recordStop(
   tx: TenantQuery,
   leaseId: string,
   code: EndCode,
+  openWins = false,
 ): Promise<StoppedAs | undefined> {
   const [attempt] = await tx.query<{ id: string; run_id: string; holder: string }>(
     `select a.id, a.run_id, l.holder_actor_id as holder
@@ -57,7 +62,7 @@ export async function recordStop(
       order by id for update`,
     [tx.businessId, leaseId],
   );
-  const { endCode, stopCause } = decided(code, open);
+  const { endCode, stopCause } = decided(code, open, openWins);
   await tx.query(
     `insert into public.run_outcomes
        (business_id, attempt_id, planned_run_id, outcome, end_code, stop_cause, recorded_by)
@@ -106,8 +111,9 @@ export async function retireAttempt(
   tx: TenantQuery,
   work: { readonly leaseId: string; readonly delegationId: string | null },
   code: EndCode,
+  openWins = false,
 ): Promise<StoppedAs | undefined> {
-  const stopped = await recordStop(tx, work.leaseId, code);
+  const stopped = await recordStop(tx, work.leaseId, code, openWins);
   await tx.query(
     `update public.leases set state = 'released', released_at = now()
       where business_id = $1 and id = $2 and state = 'live'`,

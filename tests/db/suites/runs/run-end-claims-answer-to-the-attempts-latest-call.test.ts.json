@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "run.end ANSWER_LOST or CALL_LIMIT_REACHED is judged by the attempt's records: a call still dispatched records unknown_provider_outcome / OPEN_CALL_AT_STOP with the claim kept as cause and the work retired; with nothing open the claim needs the attempt's latest call settled, otherwise it is refused and writes nothing."
+}
