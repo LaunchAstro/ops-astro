@@ -21,7 +21,11 @@ import {
   type AdminConnection,
 } from '../../packages/core-records/src/index.ts';
 import { serveTestKeySet, type ServedKeySet } from '../support/sign-in.ts';
-import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import {
+  applyMigrations,
+  readMigrations,
+} from '../../packages/core-records/src/tenancy/migrate.ts';
+import { createEmptyDatabase, databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { createApiFixture, ISSUER, type ApiFixture } from '../api/fixture.ts';
 import { Client, loginIn } from './backup-identity.fixture.ts';
 
@@ -234,29 +238,63 @@ function orderCases() {
   });
 }
 
+/** The standing roles; a login some suite makes on this server for itself is none of them. */
+const STANDING = `not r.rolsuper and r.rolname !~ '(_login|_lk|_fw)'
+  and r.rolname ~ '^(ops_astro_|anon$|authenticated$|service_role$)'`;
+
+/** Every right a standing role has in effect on a table or column of `ops` and `public`. */
+const RIGHTS = `
+  with relation as (select c.oid from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                     where n.nspname in ('ops', 'public') and c.relkind in ('r', 'p', 'v'))
+  select r.rolname || ' ' || p.name || ' ' || c.oid::regclass || '.' || a.attname as held
+    from relation c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped,
+         pg_roles r, (values ('select'), ('insert'), ('update'), ('references')) p (name)
+   where ${STANDING} and has_column_privilege(r.oid, c.oid, a.attnum, p.name)
+  union all
+  select r.rolname || ' ' || p.name || ' ' || c.oid::regclass
+    from relation c, pg_roles r, (values ('delete'), ('truncate'), ('trigger')) p (name)
+   where ${STANDING} and has_table_privilege(r.oid, c.oid, p.name)`;
+
 function rightCases() {
-  it('only the application, with the mail role that is its member, and the forwarder may read the alert log’s kind, and the forwarder no other column but its time', async () => {
+  it('the alert log’s kind is read by the forwarder, the application with the mail role in it, and the backup, and by no other role', async () => {
     const held = await admin<{ held: string }>(
       `select r.rolname || ' ' || a.attname as held from pg_roles r, pg_attribute a
-        where a.attrelid = 'ops.security_alert_log'::regclass and a.attnum > 0
-          and not r.rolsuper and r.rolname ~ '^(ops_astro_|anon$|authenticated$|service_role$)'
-          and r.rolname !~ '(_login|_lk|_fw)' and r.rolname <> 'ops_astro_backup'
-          and has_column_privilege(r.oid, a.attrelid, a.attnum, 'select')
-        order by 1`,
+        where a.attrelid = 'ops.security_alert_log'::regclass and a.attnum > 0 and ${STANDING}
+          and has_column_privilege(r.oid, a.attrelid, a.attnum, 'select') order by 1`,
     );
     expect(held.map((row) => row.held)).toEqual([
       'ops_astro_app at',
       'ops_astro_app kind',
+      // The backup reads every table whole (0045).
+      'ops_astro_backup at',
+      'ops_astro_backup kind',
+      'ops_astro_backup seq',
       'ops_astro_forwarder at',
       'ops_astro_forwarder kind',
-      // Through its membership of the application role (20261214064900), as before this signal.
+      // A member of the application role (20261214064900), so it reads what that reads.
       'ops_astro_mail at',
       'ops_astro_mail kind',
     ]);
-    const [mail] = await admin<{ app: boolean; forwarder: boolean }>(
-      `select pg_has_role('ops_astro_mail', 'ops_astro_app', 'member') as app,
-              pg_has_role('ops_astro_mail', 'ops_astro_forwarder', 'member') as forwarder`,
-    );
-    expect(mail).toEqual({ app: true, forwarder: false });
   });
+
+  it('the migration adds one right to one role, the forwarder’s reading of that kind, and takes none away', async () => {
+    const MIGRATION = '20261223070000_api_events_password_refused';
+    const all = readMigrations('migrations').filter((one) => one.version <= MIGRATION);
+    expect(all.at(-1)?.version).toBe(MIGRATION);
+    const db = await createEmptyDatabase({ part: 'refusedright' });
+    try {
+      const rights = async () =>
+        (await db.admin.execute<{ held: string }>(RIGHTS)).map((row) => row.held);
+      await applyMigrations(db.admin, all.slice(0, -1));
+      const before = new Set(await rights());
+      await applyMigrations(db.admin, all);
+      const after = new Set(await rights());
+      expect([...after].filter((one) => !before.has(one))).toEqual([
+        'ops_astro_forwarder select ops.security_alert_log.kind',
+      ]);
+      expect([...before].filter((one) => !after.has(one))).toEqual([]);
+    } finally {
+      await db.drop();
+    }
+  }, 180_000);
 }
