@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { TaskReadResult, TaskTimeView } from '../../../../../packages/core-wire/src/index.ts';
+import type { TaskReadResult } from '../../../../../packages/core-wire/src/index.ts';
 import type { CallResult, CommandOutcome, OperationsClient } from '../../operations/client.ts';
 import { settle, type Settlement } from '../../records/use-command.ts';
 import {
@@ -14,7 +14,9 @@ import {
 import {
   refusedAsRunning,
   refusedAttempt,
-  runningElsewhere,
+  runningNow,
+  settledBinding,
+  stopFoundNothing,
   unheld,
 } from './task-timer-recover.ts';
 export type { TimerState, TimerTask } from './task-timer-types.ts';
@@ -93,7 +95,7 @@ export class TaskTimer {
   readonly recover = async (): Promise<void> => {
     const [transport, version] = [this.client, this.version];
     if (!this.ownerOn() || !unheld(this.state)) return;
-    const binding = await runningElsewhere(transport);
+    const binding = (await runningNow(transport)) ?? null;
     if (binding === null || transport !== this.client || version !== this.version) return;
     if (!unheld(this.state)) return;
     this.put({ ...this.state, binding, attempt: null });
@@ -163,9 +165,10 @@ export class TaskTimer {
           (attempt.command === 'time.stop' && outcome.kind === 'closed'),
         attempt: refusedAttempt(attempt, current, outcome),
       });
+      if (stopFoundNothing(attempt, outcome)) void this.endedElsewhere(attempt);
       // A refused retry of a lost attempt reads the held task, wherever the
       // person is, so Stop waiting is judged against its timer as it is.
-      if (attempt.uncertain && outcome.kind !== 'unknown')
+      else if (attempt.uncertain && outcome.kind !== 'unknown')
         void this.read(current.task.id, () => transport === this.client);
       else if (refusedAsRunning(attempt, outcome)) void this.recover();
       return;
@@ -181,23 +184,21 @@ export class TaskTimer {
       attempt: null,
       changed: this.state.changed + 1,
       stopDenied: false,
-      binding: this.settledBinding(current, running),
+      binding: settledBinding(this.state.binding, current, running),
     });
   }
-  private settledBinding(attempt: Attempt, running: TaskTimeView['running']): TimerBinding | null {
-    const binding = this.state.binding;
-    if (attempt.command === 'time.stop') {
-      return binding?.task.id === attempt.task.id &&
-        (binding.running?.entryId ?? null) === attempt.entryId
-        ? null
-        : binding;
-    }
-    if (binding !== null && binding.running?.entryId !== running?.entryId) return binding;
-    // Same-entry replay must not replace a checked label with ID-only recovery.
-    return {
-      task: binding?.task.id === attempt.task.id ? binding.task : attempt.task,
-      running,
-    };
+  /** The entry this Stop names does not run: show what does, or keep the Stop while that is unknown. */
+  private async endedElsewhere(stop: Attempt): Promise<void> {
+    const [transport, version] = [this.client, this.version];
+    const now = await runningNow(transport);
+    if (transport !== this.client || version !== this.version) return;
+    const readAgain = (id: string) => void this.read(id, () => transport === this.client);
+    if (now === undefined || now?.running?.entryId === stop.entryId) return readAgain(stop.task.id);
+    const seen = this.state.binding;
+    const binding = seen?.running?.entryId === stop.entryId ? now : seen;
+    this.version += 1;
+    this.put({ ...this.state, binding, attempt: null, changed: this.state.changed + 1 });
+    if (binding !== null) readAgain(binding.task.id);
   }
   /** Captured before transport: a pre-Start idle answer cannot erase a newer binding. */
   read(key: string, current: () => boolean): Promise<CallResult<TaskReadResult>> {

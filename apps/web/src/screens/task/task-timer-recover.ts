@@ -7,25 +7,37 @@
 // answers the timer by its entry's fields alone, so it binds by the task's id;
 // the label comes from a task read afterwards, and a refusal leaves the id,
 // which Stop still files with the exact entry.
+//
+// A Stop refused because its entry no longer runs (#1443: it was ended in another
+// tab) asks the same question, so Start is offered only once nothing is known to run.
 import type { TimeRunningResult } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import type { Failure, Settlement } from '../../records/use-command.ts';
 import type { Attempt, TimerBinding, TimerState } from './task-timer-types.ts';
 
-/** The timer `time.running` finds, bound by its ids alone; null when none runs or none is known. */
-export async function runningElsewhere(client: OperationsClient): Promise<TimerBinding | null> {
+/** The timer `time.running` finds, bound by its ids alone; null when none runs, undefined with no answer. */
+export async function runningNow(
+  client: OperationsClient,
+): Promise<TimerBinding | null | undefined> {
   try {
     const answer = await client.read<TimeRunningResult>('time.running', {});
-    const found = 'ok' in answer ? answer.value.running : null;
-    if (found === null || found === undefined) return null;
+    if (!('ok' in answer)) return undefined;
+    const found = answer.value.running;
+    if (found === undefined || found === null) return found;
     return {
       task: { id: found.taskId },
       running: { entryId: found.entryId, startedAt: found.startedAt },
     };
   } catch {
-    return null;
+    return undefined;
   }
 }
+
+/** A Stop the server refused because the entry it names is not running: it ended elsewhere. */
+export const stopFoundNothing = (attempt: Attempt, outcome: Settlement<unknown>): boolean =>
+  attempt.command === 'time.stop' &&
+  outcome.kind === 'failed' &&
+  outcome.refusal.code === 'NOT_FOUND';
 
 /** Nothing bound and nothing in flight: a refused attempt is the only one that may stand. */
 export const unheld = (state: TimerState): boolean =>
@@ -37,13 +49,38 @@ export const refusedAsRunning = (attempt: Attempt, outcome: Settlement<unknown>)
   outcome.kind === 'failed' &&
   outcome.refusal.code === 'TRANSITION_NOT_PERMITTED';
 
-/** A refusal of an uncertain write cannot establish that the first attempt did nothing. */
+/**
+ * A refusal of an uncertain write cannot establish that the first attempt did nothing. A Stop that
+ * found nothing is held the same way, under its own id, until the running timer is known.
+ */
 export function refusedAttempt(attempt: Attempt, current: Attempt, outcome: Failure): Attempt {
+  const uncertain =
+    attempt.uncertain || outcome.kind === 'unknown' || stopFoundNothing(attempt, outcome);
   return {
     ...current,
-    status: outcome.kind === 'unknown' || attempt.uncertain ? 'unknown' : 'refused',
-    uncertain: attempt.uncertain || outcome.kind === 'unknown',
+    status: uncertain ? 'unknown' : 'refused',
+    uncertain,
     refusal: outcome.kind !== 'unknown',
     because: outcome.because,
+  };
+}
+
+/** What is bound once `attempt` applied: its own entry and no other's. */
+export function settledBinding(
+  binding: TimerBinding | null,
+  attempt: Attempt,
+  running: TimerBinding['running'],
+): TimerBinding | null {
+  if (attempt.command === 'time.stop') {
+    return binding?.task.id === attempt.task.id &&
+      (binding.running?.entryId ?? null) === attempt.entryId
+      ? null
+      : binding;
+  }
+  if (binding !== null && binding.running?.entryId !== running?.entryId) return binding;
+  // Same-entry replay must not replace a checked label with ID-only recovery.
+  return {
+    task: binding?.task.id === attempt.task.id ? binding.task : attempt.task,
+    running,
   };
 }
