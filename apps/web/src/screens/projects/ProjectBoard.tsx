@@ -35,6 +35,7 @@ import { todayOn } from '../task/due-dates.ts';
 import { NO_CLIENTS, clientNamesOf, doorClients } from './client-names.ts';
 import { useBoardWidths, type BoardWidths } from './board-widths.ts';
 import { useCollapsedGroups } from './collapsed-groups.ts';
+import { useAskedAssignees } from './asked-assignees.ts';
 import { useBoardVocabulary } from './board-vocabulary.ts';
 import { useProjectClient } from './project-client.ts';
 import { ProjectsToolbar } from './ProjectsToolbar.tsx';
@@ -154,7 +155,12 @@ function ProjectBoardRead(
     answer === null || !admitted
       ? []
       : scopedBoardRows(answer.tasks, props.scope, chips ?? [], todayOn(new Date()));
-  const boardQuery = revealedBoardQuery(query, rows, props.scope.target);
+  const boardQuery = revealedBoardQuery(props.place.view, rows, props.scope.target);
+  const asked = useAskedAssignees(
+    props.place.view,
+    { tasks: answer?.tasks ?? [], viewer: answer?.viewer ?? null, denied },
+    people.state,
+  );
   const wrap = useBoardTarget(rows, props.scope.target, props.place.generation, props.hidden);
   const reading = admitted && chips !== null ? boardReading(props.scope, chips, rows) : null;
   const waiting = rows.reduce((sum, task) => sum + (task.todo?.waitingComments ?? 0), 0);
@@ -184,7 +190,10 @@ function ProjectBoardRead(
   const noTasks = <NoTasks {...door} />;
   const empty = scopedView ? <></> : noTasks;
   const drawn =
-    admitted && (scopedView || board.outcome !== 'empty') && (!named || clients !== null);
+    admitted &&
+    asked !== null &&
+    (scopedView || board.outcome !== 'empty') &&
+    (!named || clients !== null);
 
   return (
     <div className="stack" ref={wrap}>
@@ -279,6 +288,7 @@ function ProjectBoardRead(
               address={boardQuery}
               {...(props.scope.target === undefined ? {} : { target: props.scope.target })}
               clients={clients ?? NO_CLIENTS}
+              asked={asked ?? []}
               nothing={noTasks}
               onAddress={(next) => props.place.write(retainBoardScope(query, next))}
             />
