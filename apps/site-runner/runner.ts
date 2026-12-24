@@ -52,12 +52,15 @@ export interface Claim {
   readonly fence: number;
 }
 
+/** What a renewal says of the lease: held, gone, or no answer that tells. */
+export type Beat = 'held' | 'lost' | 'unknown';
+
 /** The queue and the lease: `task.queue` and `task.pickup`, `task.heartbeat`, `task.handback`. */
 export interface Claims {
   /** Leases newly taken on queued site work. */
   readonly take: () => Promise<readonly Claim[]>;
-  /** The lease renewed; false once it is lost. */
-  readonly beat: (claim: Claim) => Promise<boolean>;
+  /** The lease renewed: `lost` only when the lease itself was refused. */
+  readonly beat: (claim: Claim) => Promise<Beat>;
   /** The lease handed back with the claim's last outcome: `live`, a refusal's code or `LEASE_LOST`. */
   readonly release: (claim: Claim, outcome: string) => Promise<void>;
 }
@@ -230,9 +233,13 @@ async function start(runner: Runner, claim: Claim): Promise<Passed> {
   return await publish(runner, { claim, binding });
 }
 
-/** A followed publish run again, its lease renewed first. */
+/**
+ * A followed publish run again, its lease renewed first. A renewal with no
+ * answer that tells ends nothing: the run reads the lease under its own locks,
+ * and refuses one that has lapsed.
+ */
 async function again(runner: Runner, followed: Followed): Promise<Passed> {
-  if (!(await runner.deps.claims.beat(followed.claim)))
+  if ((await runner.deps.claims.beat(followed.claim)) === 'lost')
     return await settle(runner, followed.claim, 'LEASE_NOT_OWNED');
   return await publish(runner, followed);
 }
