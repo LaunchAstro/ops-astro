@@ -8,7 +8,7 @@ import { lockPurposeDelegation, refuseCommand } from '../../core-records/src/ind
 import type { Subject, TenantQuery } from '../../core-records/src/index.ts';
 import { lockedInstant } from './clock.ts';
 import { personWriteLive } from './lease-ownership.ts';
-import type { PickupRequest } from './pickup.ts';
+import type { AgentPickupRequest, PickupRequest } from './pickup.ts';
 import { checkAuthorityAt } from './recovery.ts';
 import { refuse, type RuntimeResult } from './refusals.ts';
 
@@ -34,7 +34,8 @@ export function authoritySubjects(request: PickupRequest): readonly Subject[] {
 /**
  * The claimant's authority at the locked instant, read and never written: a
  * person's live write on the task, or the delegating person's live grants for
- * every action the agent's delegation would carry. Asked before a stop at a
+ * every action the agent's delegation would carry, and no launch of the agent's
+ * own open on the task beside the one it claims under. Asked before a stop at a
  * spent hold commits its ask (`claimHold`), so a caller without it moves nothing.
  */
 export async function claimantMayWork(
@@ -79,7 +80,38 @@ export async function claimantMayWork(
       };
     }
   }
-  return { ok: true, value: undefined };
+  return (await outsideOpenLaunch(tx, request, found.task_id)) ?? { ok: true, value: undefined };
+}
+
+/**
+ * An agent with an open launch on this task claims its work only under that
+ * launch, so the launch's revoke ends what the pickup mints (#2193). Open until
+ * it is ended, its delegation live or not. Read under the task's lock, which a
+ * launch opens under and a take ends one under, so neither moves unseen.
+ */
+async function outsideOpenLaunch(
+  tx: TenantQuery,
+  request: AgentPickupRequest,
+  taskId: string,
+): Promise<RuntimeResult<never> | null> {
+  const open = await tx.query(
+    `select 1 from public.task_launches
+      where business_id = $1 and task_id = $2 and agent_actor_id = $3 and state <> 'ended'
+        and delegation_id is distinct from $4::uuid`,
+    [tx.businessId, taskId, request.agentActorId, request.launchDelegationId ?? null],
+  );
+  if (open.length === 0) return null;
+  return {
+    ok: false,
+    refusal: refuseCommand(
+      'DELEGATION_ALREADY_LIVE',
+      [],
+      [
+        'this agent has an open launch on this task, and its work is claimed under that launch alone',
+        "Take the launch with task.take_launch, then pick up under the launch's credential.",
+      ],
+    ),
+  };
 }
 
 /**
