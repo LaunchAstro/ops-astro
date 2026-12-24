@@ -175,6 +175,9 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   'packages/core-records/src/authority/access.ts',
   // Reads take the provider binding shared after access and before client rows.
   'packages/core-records/src/authority/agent-model-binding.ts',
+  // #825: one share of a record with a person (`record-share:<business>:<collection>:<record>:<person>`),
+  // taken after the record's row and before the look for a live share, so two callers get the one grant.
+  'packages/core-records/src/authority/shares.ts',
   // C52-A (PRV-oa-984-R2.1): the session-ending keys, exclusive for an ending,
   // in one order: the audit chain, the login's subject, each session sorted.
   'packages/core-records/src/identity/ending-keys.ts',
