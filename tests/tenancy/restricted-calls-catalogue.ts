@@ -151,7 +151,6 @@ const ROLE_COLUMN_GRANTS: readonly { readonly from: string; readonly line: strin
     from: '20261005144947',
     line: `ops_astro_app ${act} ops.subject_resets.${column}`,
   })),
-  // 20261223080000: the settle sends when the provider set the password.
   { from: '20261223080000', line: 'ops_astro_app UPDATE ops.subject_resets.provider_at' },
   // Batch 2b's (C55, C59, 0069, 0072): alert kinds and times (the forwarder prunes by time,
   // 20261114112100) and second-factor code rows are granted column by column.
