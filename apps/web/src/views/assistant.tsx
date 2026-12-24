@@ -65,6 +65,7 @@ import {
   type Sent,
 } from '../assistant/first-question.ts';
 import { resends } from '../assistant/resend.ts';
+import { heldTo, pageTo } from '../assistant/unmatched.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import { settle } from '../records/use-command.ts';
 import { pathTo, ROUTES, type RouteId } from '../routes.ts';
@@ -84,6 +85,8 @@ export interface AssistantViewProps {
   readonly onClose?: () => void;
   /** The session it serves: it takes a page's ask (`asks.ts`) only from this one, none without it. */
   readonly grantKey?: string;
+  /** On an address no route matches (#3100): no page to add and no new question, resends only. */
+  readonly unmatched?: boolean;
 }
 
 /** Replies bind to their retained attempt's baseline, before the card appears. */
@@ -125,6 +128,13 @@ function senderFor(
     );
   return { report, start };
 }
+
+/** Whether `body` is a question tab `key` holds as lost: its resend presents its first request. */
+const holdsOf =
+  (replays: Replays) =>
+  (key: string, body: string): boolean =>
+    replays.resent.holds(key, 'conversation.start', body) ||
+    replays.resent.holds(key, 'conversation.message', body);
 
 /** The start, the join, and every write after them, each refusal shown in the tab. */
 function useSender(
@@ -175,7 +185,7 @@ function useSender(
     if (!known) return void on.line(key, 'failed', UNREAD_MODEL);
     await askAgain(props.client, on, key, { conversationId, body, baseline }, replays);
   };
-  return { report, send, starts: starts.current };
+  return { report, send, holds: holdsOf(replays), starts: starts.current };
 }
 
 /** A rename and a page: held in the tab until it starts, then sent after the start, in turn. */
@@ -270,8 +280,8 @@ export function AssistantView(props: AssistantViewProps & CorrectionHost): React
       }}
       onNew={() => void update(fresh)}
       onModel={writes.chooseModel}
-      onAddPage={writes.addPage}
-      onSend={answering(store, sender.send)}
+      onAddPage={pageTo(props.unmatched === true, store, writes.addPage)}
+      onSend={heldTo(props.unmatched === true, store, sender, answering(store, sender.send))}
       onAccept={(key, id) => void acceptPlanCard(props, store, { key, id })}
       onPropose={(key, id) => void sendProposal(props, store, { key, id })}
       onPick={usePicks(props, store)}

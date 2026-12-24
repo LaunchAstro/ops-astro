@@ -18,6 +18,7 @@ import { FrameStrip } from './strip.tsx';
 import { HeldAddressNotice } from './held-address.tsx';
 import { shellDock, useDockShell } from './dock/dock-props.tsx';
 import { useAskOpensAgent } from './dock/agent-dock.ts';
+import { useLastRoute } from './assistant/last-route.ts';
 import { useDockPanel } from './screens/task/DockPanel.tsx';
 import { TaskPinsProvider } from './screens/task/task-pins-context.tsx';
 import { OperationsClient, type WireRefusal } from './operations/client.ts';
@@ -224,15 +225,19 @@ export function App(props: AppProps): ReactElement {
   // The Agent drawer (MP-7-11): a dock panel with no address, carrying this
   // page's standing scope only. Keyed on grantKey, so a change of business,
   // person or session drops every tab and a late reply has nowhere to land.
+  // On an address no route matches it stays mounted under the same key, held to resends only
+  // (#3100), so a question whose answer was lost keeps its identity; nothing is stored.
+  const agentRoute = useLastRoute(match?.id ?? null, grantKey);
   const agent =
-    dockScreen === null || match === null ? null : (
+    dockScreen === null || agentRoute === null ? null : (
       <AssistantView
         key={grantKey}
         grantKey={grantKey}
         client={client}
-        route={match.id}
+        route={agentRoute}
         here={here}
         entry={null}
+        unmatched={match === null}
       />
     );
   const framed = (
