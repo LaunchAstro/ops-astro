@@ -111,6 +111,11 @@ export class OperationsClient {
     return this.#options.businessKey;
   }
 
+  /** The sign-in this client's calls name, where they name one. */
+  get sessionId(): string | undefined {
+    return this.#options.sessionId;
+  }
+
   /** A fresh attempt identity. Held by the caller so a retry can present it again. */
   newOperationId(): string {
     const mint = this.#options.newOperationId;
