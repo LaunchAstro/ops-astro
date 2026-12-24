@@ -5,32 +5,23 @@
 
 import {
   checkDelegatedAuthority,
-  excludedFromTakenLaunch,
   resolveDelegation,
   isUuid,
   taskOfRevision,
 } from '../../../core-records/src/index.ts';
-import type { Delegation, ScopeRequest, TenantQuery } from '../../../core-records/src/index.ts';
+import type { Delegation, TenantQuery } from '../../../core-records/src/index.ts';
 import { decideAsAgent } from '../../../core-runtime/src/index.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 import type { TypedOperation } from './agent-operations.ts';
 import type { AgentCall, AgentRequest } from './agent-call.ts';
 import type { HandlerOutcome } from './outcome.ts';
 import { taskOfLease } from './prepare.ts';
+import { judgeUnder } from './agent-judge.ts';
 import { reviewTaskOf } from './review-agent.ts';
 
 export const NO_DELEGATION_FIXES: readonly string[] = [
   'Present the credential the pickup handed you.',
   'Before a pickup an agent login may only read task.queue, call task.pickup and take its own launch with task.take_launch.',
-];
-
-const TAKEN_LAUNCH_FIXES: readonly string[] = [
-  'A run taken to answer reads its task and its own delegation and picks up the plan on that task; its pickup sends the run’s own commands and the correction; nothing else.',
-  'What it answers is written by the run itself, not by a separate call.',
-];
-
-const DOCS_DELEGATION_FIXES: readonly string[] = [
-  'Docs are written under a delegation that carries docs:write itself, minted for the task you name.',
 ];
 
 const PRE_PICKUP_DECISION_FIXES: readonly string[] = [
@@ -78,7 +69,7 @@ export async function authorise<O extends object>(
   call: AgentCall,
   operation: TypedOperation<O>,
 ): Promise<Authorisation<O>> {
-  const { session, credential, request, declaration } = call;
+  const { session, credential, request } = call;
   if (operation.authority === 'beforePickup') {
     const { serve } = operation;
     return { run: async (operands) => await serve(tx, call, operands) };
@@ -107,41 +98,20 @@ export async function authorise<O extends object>(
   const resolved = await resolveDelegation(tx, session.actorId, credential);
   if (!resolved.ok) return refusing(resolved.refusal);
   const delegation = resolved.value;
-  // A launch taken to answer reads its task and its own delegation; its
-  // pickup's child sends the run's own commands and the correction, whatever
-  // actions either delegation carries (`launch-take.ts`).
-  if (await excludedFromTakenLaunch(tx, delegation.id, request.command)) {
-    return refusing(
-      refuseCommand('DELEGATION_EXCLUDES_OPERATION', [request.command], TAKEN_LAUNCH_FIXES),
-    );
-  }
-
-  // Under a live delegation the agent may ask what it may do: the answer is
-  // that delegation's purpose and the pairs of it the delegating person still
-  // covers (`capabilitiesOf`). It is an assertion that the agent reaches its
-  // task, so it is answered only while the delegation and the person's current
-  // grants intersect on that task (root ruling 5). The check is the least the
-  // answer claims: `read` on the purpose record. When the person has lost it,
-  // the agent is told `DELEGATION_NARROWED` rather than shown a scope it
-  // cannot use.
-  if (operation.authority === 'purpose') {
-    const question: ScopeRequest = {
-      collection: delegation.collections[0] ?? 'task',
-      action: 'read',
-      scope: delegation.purposeScope,
-    };
-    const reach = await checkDelegatedAuthority(tx, delegation, question);
-    const { serve } = operation;
-    return reach.ok
-      ? {
-          run: async (operands) => await serve(tx, call, operands, delegation),
-          asked: { delegation, request: question },
-        }
-      : refusing(reach.refusal);
-  }
-
-  if (operation.authority === 'decision') {
-    const taskId = (await namedTaskId(tx, request, 'record')) ?? delegation.purposeScope.id;
+  const judged = await judgeUnder(
+    tx,
+    delegation,
+    call,
+    operation,
+    async () =>
+      await namedTaskId(
+        tx,
+        request,
+        operation.authority === 'record' ? operation.subjectTask : 'record',
+      ),
+  );
+  if ('refusal' in judged) return judged;
+  if (judged.decision !== undefined) {
     // The runtime asks the delegation check and returns its answer. It cannot
     // succeed: `DelegableAction`
     // excludes `decide`, the check refuses it first, and a delegation carrying
@@ -150,7 +120,7 @@ export async function authorise<O extends object>(
     // `delegations_never_decide` (0008:186) is the named second barrier.
     const excluded = await decideAsAgent(tx, delegation, {
       collection: 'task',
-      taskId,
+      taskId: judged.decision,
     });
     // Provenance (T2g): the refused decision's audit event names the exact
     // delegation that asked, by id and never by credential, and no decision
@@ -160,55 +130,25 @@ export async function authorise<O extends object>(
       attempted: { delegationId: delegation.id },
     };
   }
-
-  // A call over the whole business (a create) asks the delegation at that
-  // scope, which its one-task purpose never reaches: the check's own
-  // `DELEGATION_OUT_OF_PURPOSE`, in its words, and nothing is served.
-  if (operation.authority === 'business') {
-    const outside = await checkDelegatedAuthority(tx, delegation, {
-      collection: declaration.collection,
-      action: declaration.action,
-      scope: { kind: 'business', id: null },
-    });
-    return { refusal: outside.ok ? unreachable() : outside.refusal };
+  const { question, named } = judged;
+  if (operation.authority === 'purpose') {
+    const { serve } = operation;
+    return {
+      run: async (operands) => await serve(tx, call, operands, delegation),
+      asked: { delegation, request: question },
+    };
   }
-
-  // A Docs write (#2519) is reached only by a delegation that carries its collection: one made
-  // for the task's own work is excluded from it outright, never told it is merely out of purpose.
-  if (
-    operation.subjectTask === 'task' &&
-    !delegation.collections.includes(declaration.collection)
-  ) {
-    return refusing(
-      refuseCommand('DELEGATION_EXCLUDES_OPERATION', [request.command], DOCS_DELEGATION_FIXES),
-    );
-  }
-  const named = await namedTaskId(tx, request, operation.subjectTask);
-  // A client's questionnaire key is held at its party scope (#2715): the purpose is the
-  // client's record, and the person's grant is asked at that client.
-  const atParty = operation.subjectTask === 'party' && named !== undefined;
-  const question: Asked['request'] = {
-    collection: declaration.collection,
-    action: declaration.action,
-    // Always the record, never the business: a business-scoped request under a
-    // delegation is outside its purpose by construction, and the one-task
-    // ceiling is the whole of what `purposeScope` buys.
-    scope: { kind: 'record', id: named ?? delegation.purposeScope.id },
-    ...(atParty ? { grantScope: { kind: 'party', id: named } } : {}),
-  };
-  const decision = await checkDelegatedAuthority(tx, delegation, question);
+  if (operation.authority !== 'record') return { refusal: unreachable() };
   const { serve } = operation;
   // The task checked is the task served: `serve` is handed the id the check
   // was made on, never the body to read again.
-  return decision.ok
-    ? {
-        run: async (operands) => await serve(tx, call, operands, delegation, named),
-        asked: { delegation, request: question },
-      }
-    : refusing(decision.refusal);
+  return {
+    run: async (operands) => await serve(tx, call, operands, delegation, named),
+    asked: { delegation, request: question },
+  };
 }
 
-function unreachable(): never {
+export function unreachable(): never {
   throw new Error('agent-envelope: a delegation permitted a decision or a business-wide call');
 }
 

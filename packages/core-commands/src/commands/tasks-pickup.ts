@@ -3,6 +3,7 @@
 // `task.pickup`: an agent or a person claims an approved reservation.
 
 import type { TenantQuery } from '../../../core-records/src/index.ts';
+import { reachableUnder } from './agent-reach.ts';
 import { pickup } from '../../../core-runtime/src/index.ts';
 import {
   NOT_CLAIMABLE_FIX,
@@ -192,7 +193,11 @@ async function claim(
   if (!result.ok) {
     return result.retains === true ? refusedRetaining(result.refusal) : refused(result.refusal);
   }
-  return applied(result.value.taskId, null, pickupDetail(result.value));
+  const reach =
+    result.value.claimant === 'agent'
+      ? await reachableUnder(tx, result.value.delegation.delegation, result.value.taskId)
+      : undefined;
+  return applied(result.value.taskId, null, pickupDetail(result.value, reach));
 }
 
 /**
@@ -204,14 +209,6 @@ function exclusionsFor(
   claimant: 'agent' | 'person',
 ): readonly { readonly operation: string; readonly reason: string }[] {
   return [
-    {
-      operation: 'effect dispatch',
-      reason: 'this head exports no effect dispatch and no provider adapter',
-    },
-    {
-      operation: 'actual expenditure',
-      reason: 'nothing in this head dispatches, so nothing is spent; a handback reports none',
-    },
     {
       operation: 'task.decide on this work',
       reason:
@@ -226,7 +223,10 @@ function exclusionsFor(
  * the agent's alone: a person's result has no delegation id, no credential and
  * no purpose scope, rather than a placeholder for any of them.
  */
-function pickupDetail(picked: PickedUp | PickedUpByPerson): Record<string, unknown> {
+function pickupDetail(
+  picked: PickedUp | PickedUpByPerson,
+  reach?: readonly string[],
+): Record<string, unknown> {
   const common = {
     claimant: picked.claimant,
     leaseId: picked.leaseId,
@@ -256,9 +256,8 @@ function pickupDetail(picked: PickedUp | PickedUpByPerson): Record<string, unkno
   if (picked.claimant === 'person') return common;
   return {
     ...common,
-    // An agent also makes the run's priced model calls, through the broker,
-    // and ends its own run on what only it sees (#1623 R1).
-    permittedOperations: [...common.permittedOperations, 'model.call', 'run.end'],
+    // What its delegation reaches as the agent door judges it (`agent-reach.ts`): never a grant.
+    permittedOperations: reach ?? [],
     // In the clear only in this answer. The delegation stores its digest and
     // the register keeps this detail with the credential nulled
     // (`agent-envelope.ts`, `storable`). A replay of this pickup, after the
