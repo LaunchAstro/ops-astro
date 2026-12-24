@@ -104,6 +104,7 @@ function senderFor(
   subject: Subject,
   choose: ReturnType<typeof useModelChoice>['choose'],
   replays: Replays,
+  turns: Map<string, Promise<string | null>>,
 ) {
   // A lost answer is 'unknown', never a refusal: the server may have kept the write.
   const report = async (key: string, sent: Sent): Promise<Outcome> => {
@@ -118,6 +119,7 @@ function senderFor(
         store,
         report,
         replays,
+        turns,
         model: (key, id, model) => correctModel(choose, report, key, id, model),
       },
       on,
@@ -139,7 +141,7 @@ function useSender(
     resent: useRef(resends<Context>()).current,
     keep: (reply, at) => keepBaseline(props, reply, at),
   };
-  const { report, start } = senderFor(props, store, subject, choose, replays);
+  const { report, start } = senderFor(props, store, subject, choose, replays, starts.current);
   const scope = (): { readonly kind: 'task'; readonly id: string } | null => {
     const task = store.now().scope.task;
     return subject.kind === 'task' && task !== null ? { kind: 'task', id: task.id } : null;
