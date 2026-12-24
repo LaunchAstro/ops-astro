@@ -235,7 +235,7 @@ function orderCases() {
 }
 
 function rightCases() {
-  it('only the application and the forwarder may read the alert log’s kind, and the forwarder no other column but its time', async () => {
+  it('only the application, with the mail role that is its member, and the forwarder may read the alert log’s kind, and the forwarder no other column but its time', async () => {
     const held = await admin<{ held: string }>(
       `select r.rolname || ' ' || a.attname as held from pg_roles r, pg_attribute a
         where a.attrelid = 'ops.security_alert_log'::regclass and a.attnum > 0
@@ -249,6 +249,14 @@ function rightCases() {
       'ops_astro_app kind',
       'ops_astro_forwarder at',
       'ops_astro_forwarder kind',
+      // Through its membership of the application role (20261214064900), as before this signal.
+      'ops_astro_mail at',
+      'ops_astro_mail kind',
     ]);
+    const [mail] = await admin<{ app: boolean; forwarder: boolean }>(
+      `select pg_has_role('ops_astro_mail', 'ops_astro_app', 'member') as app,
+              pg_has_role('ops_astro_mail', 'ops_astro_forwarder', 'member') as forwarder`,
+    );
+    expect(mail).toEqual({ app: true, forwarder: false });
   });
 }
