@@ -62,25 +62,30 @@ describe('a reply to a message opened from the activity list', () => {
     const { view, sent } = await page(both);
     await open(view, one.from);
     await replyFromActivity(view, one.id);
-    expect(selected(view)).toContain(one.to);
-    expect(view.find('[data-comment="replying"]')).not.toBeNull();
+    const shown = { tab: selected(view), replying: view.find('[data-comment="replying"]') };
     await view.type('#split-comment-body', 'An answer');
     await view.click(SEND);
     await tick();
+    // What was sent first: the rest only says how the box showed it.
     const { audience, commentType } = one;
-    expect(posted(sent)).toMatchObject([{ audience, commentType, parentId: one.id }]);
+    expect(posted(sent)).toMatchObject([
+      { body: 'An answer', audience, commentType, parentId: one.id },
+    ]);
+    expect(shown.tab).toContain(one.to);
+    expect(shown.replying).not.toBeNull();
   });
 
   it('words already typed on Internal stay there until the other tab is opened', async () => {
     const { view, sent } = await page(both);
     await view.type('#split-comment-body', 'Typed on Internal');
     await replyFromActivity(view, 'client-message');
+    await key(view, '#split-comment-body', { key: 'Enter' });
+    await view.click(SEND);
+    await tick();
+    expect(posted(sent)).toStrictEqual([]);
     expect(selected(view)).toContain('Internal');
     expect(view.find('[data-comment="reply-astray"]')?.textContent).toContain('on Client');
     expect(view.host.querySelector<HTMLButtonElement>(SEND)?.disabled).toBe(true);
-    await key(view, '#split-comment-body', { key: 'Enter' });
-    await tick();
-    expect(posted(sent)).toStrictEqual([]);
 
     await open(view, 'Client');
     expect(view.find('[data-comment="reply-astray"]')).toBeNull();
@@ -102,11 +107,11 @@ describe('a reply whose message has gone', () => {
     await typeInto(seen, '#comment-body', 'An answer');
     await seen.click('[data-refresh="task"]');
     await tick();
-    expect(seen.find('[data-comment="reply-astray"]')?.textContent).toContain('no longer here');
-    await seen.click('[data-comment="post"]');
     await key(seen, '#comment-body', { key: 'Enter' });
+    await seen.click('[data-comment="post"]');
     await tick();
     expect(sent).toStrictEqual([]);
+    expect(seen.find('[data-comment="reply-astray"]')?.textContent).toContain('no longer here');
 
     await seen.click('[data-comment="reply-astray"] button');
     await seen.click('[data-comment="post"]');
