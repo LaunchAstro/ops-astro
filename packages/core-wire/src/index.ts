@@ -41,8 +41,8 @@ export * from './rich-text/index.ts';
 export { TASK_STAGES, priorityStageIds, type TaskStage } from './task-stages.ts';
 export { TASK_CATEGORIES, type TaskCategory } from './task-categories.ts';
 export { HISTORY_FIELDS, HISTORY_OPERATIONS } from './history-words.ts';
-// The keys a grant may carry (C32).
 export * from './permission-keys.ts';
+export * from './save-order.ts';
 export {
   dismissedTipCount,
   isTipRef,

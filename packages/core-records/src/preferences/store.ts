@@ -13,6 +13,7 @@
 
 import type { TenantQuery } from '../tenancy/database.ts';
 import { isUuid } from '../tenancy/ids.ts';
+import { marksAfter, newMark, notFollowed, saveMarkParams, type SaveMark } from './save-marks.ts';
 
 /** A bounded personal ordering hint, never task authority or a task lookup. */
 const TASK_PINS_MAX = 128;
@@ -104,19 +105,24 @@ export function admitsPreference(key: string, value: unknown): boolean {
   return isPreferenceKey(key) && PREFERENCE_KEYS[key](value);
 }
 
-/** Write `key` on `personId`'s own row, replacing a value saved before. */
+/**
+ * Write `key` on `personId`'s own row, replacing a value saved before, unless
+ * the page that made this save has already saved a later one here (#716).
+ */
 export async function savePreference(
   tx: TenantQuery,
   personId: string,
   key: PreferenceKey,
   value: unknown,
+  mark?: SaveMark,
 ): Promise<void> {
   await tx.query(
-    `insert into public.person_preferences (business_id, person_id, key, value)
-     values ($1, $2, $3, $4::text::jsonb)
+    `insert into public.person_preferences as p (business_id, person_id, key, value, save_marks)
+     values ($1, $2, $3, $4::text::jsonb, ${newMark(5)})
      on conflict (business_id, person_id, key)
-       do update set value = excluded.value, saved_at = now()`,
-    [tx.businessId, personId, key, JSON.stringify(value)],
+       do update set value = excluded.value, saved_at = now(), save_marks = ${marksAfter('p', 5)}
+       where ${notFollowed('p', 5)}`,
+    [tx.businessId, personId, key, JSON.stringify(value), ...saveMarkParams(mark)],
   );
 }
 

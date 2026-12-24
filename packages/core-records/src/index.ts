@@ -120,6 +120,13 @@ export {
   savePreference,
   type PreferenceKey,
 } from './preferences/store.ts';
+export {
+  marksAfter,
+  newMark,
+  notFollowed,
+  saveMarkParams,
+  type SaveMark,
+} from './preferences/save-marks.ts';
 export * from './inbox/index.ts';
 export {
   isSettingRevisionStale,

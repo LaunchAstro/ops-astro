@@ -3461,6 +3461,18 @@ A preference value containing a NUL or an unpaired surrogate, including in a nes
 key, is refused `FIELD_VALUE_INVALID` naming `value` before it reaches storage.
 Availability reasons refuse the same characters, naming `reason`.
 
+**One browser page's saves keep their order** (#716). `preference.save` and
+`account/availability` read the header `X-Ops-Astro-Save-Order`:
+`<page>.<number>`, a lower-case UUID the page made for itself and the save's
+number on that page, a whole number from 1. A save that arrives after a later
+one of the same page, for the same key, is answered as applied and left out, so
+a save whose answer was lost never replaces the choice that followed it. Saves
+of different pages, and a save with no order, are kept in the order they arrive.
+An order that is not one is refused `FIELD_VALUE_INVALID` naming `order`, and
+nothing is written. The row keeps the marks of the 64 pages that saved it last
+(`save_marks`, 20261224010000). It is a header because a server from before it
+refuses a body field it does not know, and ignores a header.
+
 **The layout is four keys of the one store** (MP-2-3, MP-3-2, MP-3-3):
 `rail.width`, `dock.width` and `dock.sheetHeight` take a whole number of pixels
 from 1 to 10,000, and `rail.collapsed` takes `true` or `false`.

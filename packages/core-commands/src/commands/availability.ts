@@ -9,12 +9,18 @@
 // client of the business is answered as for a thing it cannot see.
 //
 // The row and its audit event commit together, or neither does. A refusal
-// writes nothing.
+// writes nothing. A change its own browser page has already followed is left
+// out of the row and answered as applied, its event kept: it was asked (#716).
 
 import { payloadDigest } from '../../../core-digest/src/index.ts';
+import { saveOrderOf } from '../../../core-wire/src/index.ts';
 import {
   advisoryLock,
   ENDED_FIXES,
+  marksAfter,
+  newMark,
+  notFollowed,
+  saveMarkParams,
   sessionEndedSince,
   withSession,
 } from '../../../core-records/src/index.ts';
@@ -26,6 +32,7 @@ import type {
 } from '../../../core-records/src/index.ts';
 import { isInternalReader } from '../reads/tasks.ts';
 import { writeAuditEvent } from './audit.ts';
+import { ORDER_FIXES } from './preference-save.ts';
 import { asCallerVisible, refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
 import { storableText } from './values.ts';
 
@@ -89,8 +96,14 @@ export async function setOwnAvailability(
   businessId: BusinessId,
   presented: VerifiedSubject,
   body: Readonly<Record<string, unknown>>,
+  /** The save-order header, when the page sent one (`save-order.ts`). */
+  order?: string,
 ): Promise<{ readonly availability: Availability } | CommandRefusal> {
-  const asked = availabilityOf(body);
+  const mark = saveOrderOf(order);
+  const asked =
+    order !== undefined && mark === undefined
+      ? refuseCommand('FIELD_VALUE_INVALID', ['order'], ORDER_FIXES)
+      : availabilityOf(body);
   const outcome = await withSession(database, businessId, presented, async (tx, session) => {
     const wanted = 'refused' in asked ? undefined : asked;
     // The session asked again with its ending keys held to commit, after the
@@ -110,11 +123,14 @@ export async function setOwnAvailability(
     });
     if (refusal !== undefined || wanted === undefined) return refusal ?? refuseNotFound();
     await tx.query(
-      `insert into public.person_availability as a (business_id, person_id, state, reason)
-            values ($1, $2, $3, $4)
+      `insert into public.person_availability as a
+              (business_id, person_id, state, reason, save_marks)
+            values ($1, $2, $3, $4, ${newMark(5)})
        on conflict (business_id, person_id)
-       do update set state = excluded.state, reason = excluded.reason, set_at = now()`,
-      [tx.businessId, session.personId, wanted.state, wanted.reason],
+       do update set state = excluded.state, reason = excluded.reason, set_at = now(),
+                     save_marks = ${marksAfter('a', 5)}
+       where ${notFollowed('a', 5)}`,
+      [tx.businessId, session.personId, wanted.state, wanted.reason, ...saveMarkParams(mark)],
     );
     return { availability: wanted };
   });

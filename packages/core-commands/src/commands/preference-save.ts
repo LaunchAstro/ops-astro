@@ -6,7 +6,7 @@
 // person, so the only row either can write is the caller's. Neither is
 // audited (CS-2.8); the surface rows say so.
 
-import { isTipRef, tipKey, TIPS_HELD_MAX } from '../../../core-wire/src/index.ts';
+import { isTipRef, saveOrderOf, tipKey, TIPS_HELD_MAX } from '../../../core-wire/src/index.ts';
 import {
   admitsPreference,
   dismissTip,
@@ -14,7 +14,7 @@ import {
   savePreference,
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
-import type { CommandContext } from './context.ts';
+import { sentSaveOrder, type CommandContext } from './context.ts';
 import { refuseCommand } from './refusal.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 
@@ -39,6 +39,11 @@ const HELD_FIXES: readonly string[] = [
   `Bring back your dismissed tips in Settings first: the store keeps ${String(TIPS_HELD_MAX)}.`,
 ];
 
+/** The refusal a save meets whose order was sent and is not one: it is never saved as unordered. */
+export const ORDER_FIXES: readonly string[] = [
+  "Send the save's order as its page's lower-case UUID, a dot and its number on that page, a whole number from 1; or send none.",
+];
+
 export async function saveOwnPreference(
   tx: TenantQuery,
   context: CommandContext,
@@ -51,7 +56,13 @@ export async function saveOwnPreference(
   if (!admitsPreference(preference, value)) {
     return refused(refuseCommand('FIELD_VALUE_INVALID', ['value'], VALUE_FIXES));
   }
-  await savePreference(tx, context.session.personId, preference, value);
+  const order = sentSaveOrder();
+  const mark = saveOrderOf(order);
+  if (order !== undefined && mark === undefined) {
+    return refused(refuseCommand('FIELD_VALUE_INVALID', ['order'], ORDER_FIXES));
+  }
+  // A save its own page has already followed is answered applied and left out (#716).
+  await savePreference(tx, context.session.personId, preference, value, mark);
   return applied(null, null, { preference });
 }
 
