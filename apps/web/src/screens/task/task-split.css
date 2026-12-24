@@ -95,7 +95,7 @@
   gap: var(--s-2);
 }
 .dsplit .ttime__timer,
-.dsplit .ttime__logging {
+.dsplit .ttime__logging:not([hidden]) {
   display: flex;
   align-items: center;
   gap: var(--s-2);
