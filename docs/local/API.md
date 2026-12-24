@@ -2943,7 +2943,10 @@ it. It answers `{ ok: true, invitations }`, newest first, each
 `{ invitationId, name, address, role, state, createdAt, sentAt, expiresAt }`:
 `state` is `expired` once a pending invitation's lifetime has passed, before
 the worker ends it, and `sentAt` is the last attempt the provider accepted or
-delivered (`null` when none was). Only this business's invitations are listed,
+delivered (`null` when none was). An invitation that ended longer ago than the
+business's `retention_window_days` is left out of the answer, and nothing is
+deleted; a pending one, and one whose password link can still be renewed, is
+always listed. Only this business's invitations are listed,
 and no enrolment token or hash is part of the answer. Without the key it is
 `SCOPE_NOT_GRANTED` 403; a client-scoped grant does not count. Settings ▸
 Access draws the form and the list for a holder of `access:share`
