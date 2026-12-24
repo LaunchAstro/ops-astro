@@ -1021,6 +1021,7 @@
         "tests/web/u112-draft-ai-owner.test.tsx",
         "tests/web/u112-draft-fields-create.test.tsx",
         "tests/web/u112-one-kept-draft.test.tsx",
+        "tests/web/unsaved-edits-outlive-a-task-refresh.test.tsx",
         "tests/web/work-log-business-or-person-switch-drops-the-old-readers-reads.test.tsx",
         "tests/web/work-log-earlier-day-during-a-refresh-sends-no-second-read.test.tsx",
         "tests/web/work-log-earlier-page-across-owner-changes.test.tsx",

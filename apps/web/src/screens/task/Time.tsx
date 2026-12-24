@@ -21,6 +21,7 @@ import type { TaskTimeView, TimeEntryView } from '../../../../../packages/core-w
 import type { OperationsClient } from '../../operations/client.ts';
 import { useCommand } from '../../records/use-command.ts';
 import { useHeldLogs } from './held-logs.ts';
+import { useHoldTaskRead } from './held-operations.ts';
 import { TimeEntries } from './TimeEntries.tsx';
 
 function LogBox(props: {
@@ -31,13 +32,18 @@ function LogBox(props: {
   readonly log: (duration: string, operationId: string, then: (kind: string) => void) => void;
 }): ReactElement {
   const [typed, setTyped] = useState('');
+  const [sent, setSent] = useState('');
   const held = useHeldLogs();
+  // Words not sent yet outlive the reread a stored log or a dock change asks for (#3438).
+  useHoldTaskRead(typed.trim() !== '' && typed.trim() !== sent);
   const send = (): void => {
     const duration = typed.trim();
     if (duration === '' || props.busy) return;
+    setSent(duration);
     const hold = held.hold(props.taskId, duration, props.entries, props.mint);
     props.log(duration, hold.id, (kind) => {
       hold.settle(kind);
+      if (kind !== 'unknown') setSent('');
       if (kind === 'ok') setTyped((now) => (now === typed ? '' : now));
     });
   };
