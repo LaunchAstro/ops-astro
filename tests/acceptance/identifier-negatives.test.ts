@@ -37,6 +37,7 @@ import { CASE, TARGET_FREE } from './cd-alternatives.ts';
 import { siteBody } from './role-case-access-bodies.ts';
 import { enrolAgent } from './cast.ts';
 import { foreignConversation } from './foreign-conversation.ts';
+import { teamTimersCaller } from './team-timers-caller.ts';
 import { serverUrl, type AgentIdentity, type Caller } from './world.ts';
 import {
   createIdentWorld,
@@ -1167,11 +1168,13 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
       // is TRANSACTION-CONTRACT line 113, accepted by root ruling 3. Each aimed
       // probe is also audited: one refused row in the prober's own business,
       // alpha, and none in bravo (ledger I03, I13).
-      const caller = w.h.world.ada;
       const answered: Record<string, string> = {};
       const audited: string[] = [];
       for (const [op, listed] of TARGET_FREE) {
         /* eslint-disable no-await-in-loop -- one operation at a time */
+        // Who is timing what is an owner or admin's to read (#3660), and ada is a member.
+        const { ada: member } = w.h.world;
+        const caller = op === 'time.team' ? await teamTimersCaller(w.h.world) : member;
         // The breach drill's body names an incident, so its positive request
         // needs one of alpha's, and a published runbook to draft from (C81).
         // The mode moves to real only once every gate item is done (S0-5), and
