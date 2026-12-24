@@ -976,6 +976,8 @@ A field the definitions table would refuse is `PRESET_FIELD_INVALID` 422
 naming its keys: a key outside lowercase letters, digits and underscores, a
 blank label, a searchable field that is not text, or an owning operation not
 named as `collection.action`, or one that names no write in the command catalogue.
+A field whose key is absent or not text is refused the same way, named by its
+place in the list (`fields[0]`).
 
 The two settings commands take an optional `expectedRevision`, which migration
 `0020_business_settings_revision.sql` made possible. `business_settings` now
