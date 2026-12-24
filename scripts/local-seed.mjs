@@ -472,31 +472,54 @@ function readAgents() {
  * table the application role can read.
  */
 function ensureGateKey() {
-  const { GATE_SIGNING_KEY_ID: heldId, GATE_SIGNING_SECRET: heldSecret } = readEnvFile(gateFile);
-  if (heldId && heldSecret) return { id: heldId, secret: heldSecret, fresh: false };
-  const id = 'local/gate-decisions@1';
+  // Its helpers stay inside it: the tests read this one function out of the file.
+  // oxlint-disable-next-line unicorn/consistent-function-scoping
+  const held = (file) => {
+    const { GATE_SIGNING_KEY_ID: id, GATE_SIGNING_SECRET: secret } = readEnvFile(file);
+    return id && secret ? { id, secret } : undefined;
+  };
+  const write = (key) => {
+    const file = `${gateFile}.${randomUUID()}`;
+    writeFileSync(
+      file,
+      `# Written by scripts/local-seed.mjs. Local only, gitignored, not a secret store.\n` +
+        `GATE_SIGNING_KEY_ID=${key.id}\nGATE_SIGNING_SECRET=${key.secret}\n`,
+      { mode: 0o600, flag: 'wx' },
+    );
+    return file;
+  };
+  // Hard-linked into place, which fails if the file exists and never shows it half written.
+  // oxlint-disable-next-line unicorn/consistent-function-scoping
+  const linked = (from, to) => {
+    try {
+      linkSync(from, to);
+    } catch (cause) {
+      if (cause.code === 'EEXIST') return false;
+      throw cause;
+    }
+    return true;
+  };
+  const kept = held(gateFile);
+  if (kept) return { ...kept, fresh: false };
   const secret = randomUUID().replaceAll('-', '') + randomUUID().replaceAll('-', '');
-  // Written aside and hard-linked into place, which fails if the file exists:
-  // of two first seeds at once, the second reads back the first one's key.
-  const staging = `${gateFile}.${randomUUID()}`;
-  writeFileSync(
-    staging,
-    `# Written by scripts/local-seed.mjs. Local only, gitignored, not a secret store.\n` +
-      `GATE_SIGNING_KEY_ID=${id}\nGATE_SIGNING_SECRET=${secret}\n`,
-    { mode: 0o600, flag: 'wx' },
-  );
+  const mine = { id: 'local/gate-decisions@1', secret };
+  const staging = write(mine);
   try {
-    linkSync(staging, gateFile);
-  } catch (cause) {
-    if (cause.code !== 'EEXIST') throw cause;
-    const { GATE_SIGNING_KEY_ID: keptId, GATE_SIGNING_SECRET: kept } = readEnvFile(gateFile);
-    if (keptId && kept) return { id: keptId, secret: kept, fresh: false };
-    // A file there that holds no key is replaced, as it always was.
-    renameSync(staging, gateFile);
+    // Of two first seeds at once, the second reads back the first one's key.
+    if (linked(staging, gateFile)) return { ...mine, fresh: true };
+    // The file there may hold no key, left by an interrupted run. The key claimed first
+    // replaces it: a claim is linked whole and never moved, rewritten or removed, so every
+    // seed recovering this file puts the same key in it, in whatever order they finish.
+    const claim = `${gateFile}.recover`;
+    const claimed = linked(staging, claim) ? mine : held(claim);
+    const written = held(gateFile);
+    if (written) return { ...written, fresh: false };
+    if (!claimed) throw new Error(`${claim} holds no key: remove it and seed again`);
+    renameSync(write(claimed), gateFile);
+    return { ...claimed, fresh: true };
   } finally {
     rmSync(staging, { force: true });
   }
-  return { id, secret, fresh: true };
 }
 
 /** The agent's actor, found through its login's subject or inserted. */
