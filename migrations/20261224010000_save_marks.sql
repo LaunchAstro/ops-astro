@@ -6,7 +6,8 @@
 -- "at": <time> } }`, the highest number that page has saved here. A lower one
 -- arriving later is left out, in the upsert itself, under the row's own lock
 -- (`packages/core-records/src/preferences/save-marks.ts`). A mark names a page
--- load by a random id and nobody.
+-- load by a random id and nobody. Marks are the upsert's own: no read selects
+-- them, and a colleague's view of a row must go on naming its columns.
 --
 -- A constant default, so neither table is rewritten. A server from before this
 -- names neither column: it writes as it did and leaves the marks as they are.

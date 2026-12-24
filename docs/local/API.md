@@ -3468,8 +3468,8 @@ number on that page, a whole number from 1. A save that arrives after a later
 one of the same page, for the same key, is answered as applied and left out, so
 a save whose answer was lost never replaces the choice that followed it. Saves
 of different pages, and a save with no order, are kept in the order they arrive.
-An order that is not one is refused `FIELD_VALUE_INVALID` naming `order`, and
-nothing is written. The row keeps the marks of the 64 pages that saved it last
+A header that is not an order counts as none and is never a reason to refuse.
+The row keeps the marks of the 64 pages that saved it last
 (`save_marks`, 20261224010000). It is a header because a server from before it
 refuses a body field it does not know, and ignores a header.
 

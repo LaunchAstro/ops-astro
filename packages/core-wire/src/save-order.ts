@@ -8,7 +8,8 @@
 //
 // It travels as a header, never in the body: a server from before it ignores a
 // header it does not know and saves as it always did, where it would refuse a
-// body field. A save without it is kept in the order it arrives.
+// body field. A save without it, or with one that is not an order, is kept in
+// the order it arrives: the header is never a reason to refuse a save.
 
 export const SAVE_ORDER_HEADER = 'x-ops-astro-save-order';
 
@@ -23,7 +24,7 @@ const ORDER = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.([1-9][0-9]{0,15}
 
 export const saveOrderText = ({ page, count }: SaveOrder): string => `${page}.${String(count)}`;
 
-/** The order `text` spells, or undefined when it is not one. */
+/** The order `text` spells, or undefined when it is not one: that save has no order. */
 export function saveOrderOf(text: unknown): SaveOrder | undefined {
   const [, page, digits] = (typeof text === 'string' && ORDER.exec(text)) || [];
   const count = Number(digits);
