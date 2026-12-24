@@ -15,7 +15,7 @@ import {
 } from '../../packages/core-records/src/index.ts';
 import { ACCEPTANCE_ISSUER } from '../acceptance/cast.ts';
 import { bearer, call, personPath, type Answer } from '../acceptance/world.ts';
-import { grantTo, WHOLE_BUSINESS, type Member } from '../commands/fixture.ts';
+import { enrol, grantTo, WHOLE_BUSINESS, type Member } from '../commands/fixture.ts';
 import {
   insertActor,
   insertAgentActor,
@@ -111,6 +111,16 @@ export async function withFactor(
     await recordFactorVerified(tx, { personId: member.personId, factorId: factor.id, subject });
   });
   return providerFactorId;
+}
+
+/** The sign-in of a person who may reset factors and never enrolled one. */
+export async function factorlessKeeper(): Promise<string> {
+  const { db, alpha } = harness.world;
+  const keeper = await enrol(db.app, alpha, 'factorless', { secondFactor: false });
+  await db.app.withBusiness(alpha, async (tx) => {
+    await grantTo(tx, keeper, 'manage', WHOLE_BUSINESS, false, 'settings');
+  });
+  return await sessionToken(keeper.presented.subject, { factorAt: null });
 }
 
 export interface Enrolled {

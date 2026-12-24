@@ -23,7 +23,7 @@ import {
   BUSINESS_KEY,
   createApiFixture,
   post,
-  tokenFor,
+  signInOf,
   type Answer,
   type ApiFixture,
 } from './fixture.ts';
@@ -71,12 +71,7 @@ const bodyOf = (name: string, body: Record<string, unknown>): Record<string, unk
 const asOn =
   (api: Hono): ConversationWorld['as'] =>
   async (member, name, body) =>
-    await post(
-      api,
-      personPath(name),
-      bodyOf(name, body),
-      authorised(await tokenFor(member.presented.subject)),
-    );
+    await post(api, personPath(name), bodyOf(name, body), authorised(await signInOf(member)));
 
 /** The shipped command line over the in-process app. */
 const cliOn =
@@ -84,7 +79,7 @@ const cliOn =
   async (member, name, body) =>
     await createCli({
       businessKey: BUSINESS_KEY,
-      credential: await tokenFor(member.presented.subject),
+      credential: await signInOf(member),
       transport: async (path, sent, credential) =>
         await api.fetch(
           new Request(`http://api.test${path}`, {

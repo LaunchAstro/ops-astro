@@ -86,6 +86,7 @@ async function managerAndTarget(name: string) {
   const caller = await enrol(db.app, alpha, `${name}-caller`);
   const target = await enrol(db.app, alpha, `${name}-target`);
   await withFactor(target);
+  await withFactor(caller);
   await db.app.withBusiness(
     alpha,
     async (tx) => await grantTo(tx, caller, 'manage', WHOLE_BUSINESS, false, 'settings'),

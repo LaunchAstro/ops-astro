@@ -25,7 +25,13 @@ import {
   type Action,
   type Scope,
 } from '../../packages/core-records/src/authority/grants.ts';
+import { isMoneyKey } from '../../packages/core-records/src/authority/step-up.ts';
 import type { VerifiedSubject } from '../../packages/core-records/src/identity/login-resolution.ts';
+import {
+  liveFactor,
+  recordFactorEnrolled,
+  recordFactorVerified,
+} from '../../packages/core-records/src/identity/second-factor.ts';
 import { shareRecord } from '../../packages/core-records/src/authority/shares.ts';
 
 export const TASK_COLLECTION = 'task';
@@ -41,9 +47,17 @@ export interface Member {
  * A person who can sign in. No grants: those are the caller's to issue. They
  * signed in with the second factor as they were enrolled, so a money act of
  * theirs is inside C59's step-up window; a case about the step-up itself
- * presents the assurance it means instead.
+ * presents the assurance it means instead. Their factor goes on record with
+ * the first right the step-up guards (`grantTo`), or by `recordFactor`; from
+ * then on a sign-in of theirs with the password alone is refused, as a real
+ * one is. With `secondFactor` false they never enrolled one.
  */
-export async function enrol(database: Database, businessId: string, name: string): Promise<Member> {
+export async function enrol(
+  database: Database,
+  businessId: string,
+  name: string,
+  options: { readonly secondFactor?: boolean } = {},
+): Promise<Member> {
   return await database.withBusiness(businessId, async (tx) => {
     const personId = await insertPerson(tx, name);
     const actorId = await insertActor(tx, personId);
@@ -51,8 +65,29 @@ export async function enrol(database: Database, businessId: string, name: string
     const subject = `${name}-${randomUUID()}`;
     const loginId = await insertLogin(tx, subject);
     await insertMapping(tx, loginId, personId, actorId);
-    return { personId, actorId, presented: freshSubject(subject) };
+    const presented =
+      options.secondFactor === false ? passwordSubject(subject) : freshSubject(subject);
+    return { personId, actorId, presented };
   });
+}
+
+/**
+ * The verified factor behind a member's second-step sign-in, on record as
+ * their enrolment writes it. A step-up counts the factor only while it is
+ * there (#1435). Nothing for a member who already has one here.
+ */
+export async function recordFactor(tx: TenantQuery, member: Member): Promise<void> {
+  const { personId, presented } = member;
+  const { provider, subject } = presented;
+  if ((await liveFactor(tx, personId, subject)) !== undefined) return;
+  const providerFactorId = `factor-${randomUUID()}`;
+  const enrolled = await recordFactorEnrolled(tx, {
+    personId,
+    subject,
+    provider,
+    providerFactorId,
+  });
+  await recordFactorVerified(tx, { personId, factorId: enrolled.id, subject });
 }
 
 /** A fresh agent of the business, owned by one person and named (Assign to AI). */
@@ -83,7 +118,21 @@ export function freshSubject(subject: string): VerifiedSubject {
   };
 }
 
-/** A root grant, which only an administrative path issues. */
+/** `subject` signed in just now with the password alone. */
+export function passwordSubject(subject: string): VerifiedSubject {
+  const signedInAt = Math.floor(Date.now() / 1000);
+  return {
+    provider: 'supabase',
+    subject,
+    assurance: { level: 'aal1', signedInAt, factorAt: null },
+  };
+}
+
+/**
+ * A root grant, which only an administrative path issues. A money right given
+ * to a member signed in at the second step puts their factor on record too:
+ * the step-up asks for it on every act that right allows.
+ */
 export async function grantTo(
   tx: TenantQuery,
   member: Member,
@@ -99,6 +148,9 @@ export async function grantTo(
    */
   collection: string = TASK_COLLECTION,
 ): Promise<string> {
+  if (isMoneyKey(collection, action) && member.presented.assurance?.level === 'aal2') {
+    await recordFactor(tx, member);
+  }
   const issued = await issueGrant(tx, [], {
     subject: { kind: 'person', id: member.personId },
     scope,

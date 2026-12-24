@@ -40,6 +40,7 @@ async function revokedBeforeLockRefused(): Promise<void> {
   const caller = await enrol(db.app, alpha, 'sol-reset-caller');
   const target = await enrol(db.app, alpha, 'sol-reset-target');
   await withFactor(target);
+  await withFactor(caller);
   const grantId = await db.app.withBusiness(
     alpha,
     async (tx) => await grantTo(tx, caller, 'manage', WHOLE_BUSINESS, false, 'settings'),
@@ -231,6 +232,7 @@ async function expiredBeforeLockRefused(): Promise<void> {
   const caller = await enrol(db.app, alpha, 'reset-lapsing-caller');
   const target = await enrol(db.app, alpha, 'reset-lapsing-target');
   await withFactor(target);
+  await withFactor(caller);
   const grantId = await db.app.withBusiness(
     alpha,
     async (tx) => await grantTo(tx, caller, 'manage', WHOLE_BUSINESS, false, 'settings'),
@@ -252,6 +254,7 @@ async function rankLapsedBeforeLockRefused(): Promise<void> {
   const caller = await enrol(db.app, alpha, 'reset-ranking-caller');
   const target = await enrol(db.app, alpha, 'reset-ranking-target');
   await withFactor(target);
+  await withFactor(caller);
   const callerRead = await db.app.withBusiness(alpha, async (tx) => {
     await grantTo(tx, caller, 'manage', WHOLE_BUSINESS, false, 'settings');
     await grantTo(tx, target, 'read', WHOLE_BUSINESS);

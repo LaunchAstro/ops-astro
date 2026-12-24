@@ -25,6 +25,7 @@ import {
   clientA,
   clientB,
   sessionKept,
+  stepped,
   tokenFor,
   sessions,
   served,
@@ -174,8 +175,8 @@ describe.skipIf(serverUrl === undefined)('C58 a person’s own sessions, through
       const [here, other] = [randomUUID(), randomUUID()];
       // oxlint-disable-next-line no-await-in-loop
       const [token, otherToken] = await Promise.all([
-        tokenFor(world.ada.subject, here),
-        tokenFor(world.ada.subject, other),
+        tokenFor(world.ada.subject, here, stepped()),
+        tokenFor(world.ada.subject, other, stepped()),
       ]);
       // oxlint-disable-next-line no-await-in-loop
       expect(await served(otherToken)).toEqual(OK);
@@ -226,7 +227,7 @@ describe.skipIf(serverUrl === undefined)('C58 a person’s own sessions, through
   it('C58 isolation: another business and another client never see or end a person’s session', async () => {
     const [adaHere, bSession, aSession] = [randomUUID(), randomUUID(), randomUUID()];
     const [adaToken, clientBToken, clientAToken] = await Promise.all([
-      tokenFor(world.ada.subject, adaHere),
+      tokenFor(world.ada.subject, adaHere, stepped()),
       tokenFor(clientB.presented.subject, bSession),
       tokenFor(clientA.presented.subject, aSession),
     ]);
@@ -261,7 +262,7 @@ describe.skipIf(serverUrl === undefined)('C58 a person’s own sessions, through
 });
 describe.skipIf(serverUrl === undefined)('C58 a person’s own sessions, through the API', () => {
   it('C58 isolation: the agent acting for Ada under a live delegation finds no session route', async () => {
-    const adaToken = await tokenFor(world.ada.subject, randomUUID());
+    const adaToken = await tokenFor(world.ada.subject, randomUUID(), stepped());
     expect(await served(adaToken)).toEqual(OK);
     for (const name of ['list', 'end-others', 'sign-out']) {
       // oxlint-disable-next-line no-await-in-loop

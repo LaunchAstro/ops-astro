@@ -20,7 +20,7 @@ import {
   insertMembership,
   insertPerson,
 } from '../identity/fixture.ts';
-import { grantTo, WHOLE_BUSINESS } from '../commands/fixture.ts';
+import { grantTo, recordFactor, WHOLE_BUSINESS } from '../commands/fixture.ts';
 import type { BusinessId, TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
 import type { Action } from '../../packages/core-records/src/authority/grants.ts';
 import type { VerifiedSubject } from '../../packages/core-records/src/identity/login-resolution.ts';
@@ -231,7 +231,7 @@ export async function enrolCaller(
     readonly collections: readonly string[];
     /** Single pairs beyond `collections` × `actions`. */
     readonly extraPairs?: readonly (readonly [string, Action])[];
-    /** Signed in with the second factor just now (C59's money step-up). */
+    /** Signed in with the second factor just now (C59's money step-up), the factor on record. */
     readonly secondFactor?: boolean;
   },
 ): Promise<Caller> {
@@ -244,12 +244,15 @@ export async function enrolCaller(
     if (options.membership) await insertMembership(tx, personId);
     const loginId = await insertLogin(tx, subject);
     await insertMapping(tx, loginId, personId, actorId);
-    return { personId, actorId };
+    // In process, the same sign-in as the token's: the assurance its claims carry.
+    const stepped = options.secondFactor === true ? { assurance: steppedUpNow() } : {};
+    const presented: VerifiedSubject = { provider: 'supabase', subject, ...stepped };
+    if (options.secondFactor === true) await recordFactor(tx, { personId, actorId, presented });
+    return { personId, actorId, presented };
   });
-  const member = { ...identity, presented: { provider: 'supabase', subject } as VerifiedSubject };
   // The extra pairs too: a caller holding only them (a seeded role's bundle) has no actions.
   if (options.actions.length > 0 || (options.extraPairs?.length ?? 0) > 0) {
-    await grantPairs(db, businessId, member, options);
+    await grantPairs(db, businessId, identity, options);
   }
   return {
     name,
@@ -257,11 +260,7 @@ export async function enrolCaller(
     personId: identity.personId,
     actorId: identity.actorId,
     subject,
-    // In process, the same sign-in: the assurance the token's claims carry.
-    presented:
-      options.secondFactor === true
-        ? { ...member.presented, assurance: steppedUpNow() }
-        : member.presented,
+    presented: identity.presented,
     token: await tokenFor(subject, { secondFactor: options.secondFactor === true }),
   };
 }

@@ -12,10 +12,6 @@ import {
   STEP_UP_WINDOW_SECONDS,
 } from '../../packages/core-records/src/authority/step-up.ts';
 import { type Assurance } from '../../packages/core-records/src/identity/verified-subject.ts';
-import {
-  recordFactorEnrolled,
-  recordFactorVerified,
-} from '../../packages/core-records/src/identity/second-factor.ts';
 import { withSession } from '../../packages/core-records/src/identity/login-resolution.ts';
 import {
   installBusinessSettings,
@@ -36,7 +32,7 @@ import {
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { declarationOf, type CommandDeclaration } from '../../packages/core-wire/src/surface.ts';
 import { insertBusiness } from './fixture.ts';
-import { enrol, grantTo, installSpine, type Member } from '../commands/fixture.ts';
+import { enrol, grantTo, installSpine, recordFactor, type Member } from '../commands/fixture.ts';
 
 /** A fixture member's verified subject, carrying the assurance a sign-in gave it. */
 const signedIn = (person: Member, assurance: Assurance) => ({ ...person.presented, assurance });
@@ -57,8 +53,14 @@ let ava: Member;
 /** Holds billing:decide and settings:read in alpha, not settings:manage. */
 let milo: Member;
 
+/** Holds what ava holds in alpha, and never enrolled a second factor. */
+let noa: Member;
+
 /** Bravo's administrator. */
 let bea: Member;
+
+/** Of bravo, holding nothing on billing, with no second factor. */
+let bo: Member;
 
 /**
  * A seeded money command as the envelope sees one: the settings command's own
@@ -120,19 +122,25 @@ beforeAll(async () => {
     await db.app.withBusiness(business, async (tx) => await installBusinessSettings(tx));
   }
   ava = await enrol(db.app, alpha, 'ava');
-  milo = await enrol(db.app, alpha, 'milo');
+  milo = await enrol(db.app, alpha, 'milo', { secondFactor: false });
+  noa = await enrol(db.app, alpha, 'noa', { secondFactor: false });
   bea = await enrol(db.app, bravo, 'bea');
+  bo = await enrol(db.app, bravo, 'bo', { secondFactor: false });
   const WHOLE = { kind: 'business', id: null } as const;
   await db.app.withBusiness(alpha, async (tx) => {
     await grantTo(tx, ava, 'read');
     await grantTo(tx, ava, 'decide', WHOLE, false, 'billing');
     await grantTo(tx, ava, 'read', WHOLE, false, 'settings');
     await grantTo(tx, ava, 'manage', WHOLE, false, 'settings');
+    await grantTo(tx, noa, 'decide', WHOLE, false, 'billing');
+    await grantTo(tx, noa, 'read', WHOLE, false, 'settings');
     await grantTo(tx, milo, 'read');
     await grantTo(tx, milo, 'decide', WHOLE, false, 'billing');
     await grantTo(tx, milo, 'read', WHOLE, false, 'settings');
   });
   await db.app.withBusiness(bravo, async (tx) => {
+    // She switches the step-up off, which asks the step-up itself.
+    await recordFactor(tx, bea);
     await grantTo(tx, bea, 'read', WHOLE, false, 'settings');
     await grantTo(tx, bea, 'manage', WHOLE, false, 'settings');
   });
@@ -170,17 +178,17 @@ describe.skipIf(serverUrl === undefined)('C59 on the command path', () => {
     const now = await dbNow();
     const stale: Assurance = { level: 'aal1', signedInAt: now - 7200, factorAt: null };
     const fresh: Assurance = { level: 'aal2', signedInAt: now, factorAt: now };
-    expect(await prepareMoney(ava, stale)).toBe('STEP_UP_REQUIRED');
+    expect(await prepareMoney(noa, stale)).toBe('STEP_UP_REQUIRED');
     expect(await prepareMoney(ava, fresh)).toBe('prepared');
 
     const off = await setStepUp(ava, false);
     expect(isCommandRefusal(off)).toBe(false);
     expect(await stepUpValue(alpha)).toBe(false);
-    expect(await prepareMoney(ava, stale)).toBe('prepared');
+    expect(await prepareMoney(noa, stale)).toBe('prepared');
 
     const on = await setStepUp(ava, true);
     expect(isCommandRefusal(on)).toBe(false);
-    expect(await prepareMoney(ava, stale)).toBe('STEP_UP_REQUIRED');
+    expect(await prepareMoney(noa, stale)).toBe('STEP_UP_REQUIRED');
     expect(await prepareMoney(ava, fresh)).toBe('prepared');
   });
 });
@@ -189,9 +197,9 @@ describe.skipIf(serverUrl === undefined)('C59 on the command path', () => {
   it('C59 step-up boundary: a stale sign-in without the grant is refused as no grant, not as a step-up', async () => {
     const now = await dbNow();
     // A stale sign-in tells the order apart: were the step-up asked before the
-    // grant, bea would be told STEP_UP_REQUIRED for a right she does not hold.
+    // grant, bo would be told STEP_UP_REQUIRED for a right he does not hold.
     expect(
-      await prepareMoney(bea, { level: 'aal1', signedInAt: now - 7200, factorAt: null }, bravo),
+      await prepareMoney(bo, { level: 'aal1', signedInAt: now - 7200, factorAt: null }, bravo),
     ).toBe('SCOPE_NOT_GRANTED');
   });
 });
@@ -258,19 +266,7 @@ describe.skipIf(serverUrl === undefined)('C59 on the command path', () => {
       false,
     );
 
-    await db.app.withBusiness(alpha, async (tx) => {
-      const enrolled = await recordFactorEnrolled(tx, {
-        personId: milo.personId,
-        subject: milo.presented.subject,
-        provider: 'supabase',
-        providerFactorId: `factor-${randomUUID()}`,
-      });
-      await recordFactorVerified(tx, {
-        personId: milo.personId,
-        factorId: enrolled.id,
-        subject: milo.presented.subject,
-      });
-    });
+    await db.app.withBusiness(alpha, async (tx) => await recordFactor(tx, milo));
 
     const refused = await read({ level: 'aal1', signedInAt: now, factorAt: null });
     expect(isCommandRefusal(refused)).toBe(true);
@@ -279,14 +275,14 @@ describe.skipIf(serverUrl === undefined)('C59 on the command path', () => {
       false,
     );
 
-    // Ava has no factor: her aal1 sign-in still reads, so one person's factor
+    // Noa has no factor: her aal1 sign-in still reads, so one person's factor
     // is not another's requirement.
-    const avaRead = await executeRead(
+    const noaRead = await executeRead(
       db.app,
       alpha,
-      signedIn(ava, { level: 'aal1', signedInAt: now, factorAt: null }),
+      signedIn(noa, { level: 'aal1', signedInAt: now, factorAt: null }),
       { read: 'settings.read' },
     );
-    expect(isCommandRefusal(avaRead)).toBe(false);
+    expect(isCommandRefusal(noaRead)).toBe(false);
   });
 });

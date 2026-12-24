@@ -113,8 +113,8 @@ export async function legalEvidence(
  * Every item's evidence for records by `recorder`, a person of `businessId`:
  * a restore drill stamped as passed just now (0070), which `tested-backups`
  * needs; the recorder's verified factor, which `second-factor` needs, set on
- * their person row as the factor writers set it (the cast signs its admin in
- * with the second factor and writes no factor row); and items 3 to 6's links
+ * their person row as the factor writers set it, as a recorder other than the
+ * cast's admin has none on record; and items 3 to 6's links
  * (`legalEvidence`).
  */
 export async function gateEvidence(

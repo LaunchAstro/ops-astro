@@ -30,6 +30,13 @@ import {
   readBusinessSetting,
 } from '../../packages/core-records/src/index.ts';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
+import {
+  ADMIN_ACTIONS,
+  ADMIN_COLLECTIONS,
+  ADMIN_EXTRA_PAIRS,
+  enrolCaller,
+  type Caller,
+} from '../acceptance/cast.ts';
 import { serverUrl, tokenFor } from '../acceptance/world.ts';
 
 /**
@@ -124,6 +131,8 @@ if (serverMissing) {
 }
 
 let harness: Harness;
+/** Holds what the admin holds and never enrolled a second factor. */
+let factorless: Caller;
 
 const admin = async <T>(sql: string): Promise<T[]> =>
   (await harness.world.db.admin.execute<T & Record<string, unknown>>(sql)) as T[];
@@ -155,6 +164,13 @@ const wroteBetween = (
 beforeAll(async () => {
   if (serverMissing) return;
   harness = await createHarness('s05stepup');
+  const { db, alpha } = harness.world;
+  factorless = await enrolCaller(db, alpha, 'alpha', 'factorless', {
+    membership: true,
+    actions: ADMIN_ACTIONS,
+    collections: ADMIN_COLLECTIONS,
+    extraPairs: ADMIN_EXTRA_PAIRS,
+  });
 }, 180_000);
 
 afterAll(async () => await harness?.close());
@@ -174,7 +190,7 @@ describe.skipIf(serverMissing)('S0-5 step-up sweep', () => {
         secondFactor: true,
         signedInAt: now - OWNER_WINDOW_SECONDS - 60,
       }),
-      'no second factor': await tokenFor(world.ada.subject),
+      'no second factor': factorless.token,
     };
     const money = COMMAND_SURFACE.filter((one) => stepsUp(one)).toSorted(switchLast);
     expect(money.map((one) => one.name).toSorted()).toEqual([...SWEPT].toSorted());
@@ -224,8 +240,7 @@ describe.skipIf(serverMissing)('S0-5 step-up sweep, setting absent', () => {
     expect(setting).toBeUndefined();
     const prepared = await harness.positiveBody(declarationOf('budget.top_up'));
     if ('exception' in prepared) throw new Error(`budget.top_up: ${prepared.exception}`);
-    const token = await tokenFor(world.ada.subject);
-    const answer = await harness.asPerson('budget.top_up', prepared.body, 'alpha', { token });
+    const answer = await harness.asPerson('budget.top_up', prepared.body, 'alpha', factorless);
     expect({ status: answer.status, code: answer.code }).toEqual({
       status: 403,
       code: 'STEP_UP_REQUIRED',

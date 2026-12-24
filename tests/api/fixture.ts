@@ -105,6 +105,10 @@ export async function tokenFor(
   });
 }
 
+/** The bearer of a member's own sign-in: at the second step exactly when `presented` is. */
+export const signInOf = async ({ presented }: Pick<Member, 'presented'>): Promise<string> =>
+  await tokenFor(presented.subject, { secondFactor: presented.assurance?.level === 'aal2' });
+
 export interface Answer {
   readonly status: number;
   readonly body: Record<string, unknown>;

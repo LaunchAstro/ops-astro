@@ -303,7 +303,7 @@ describe.skipIf(serverUrl === undefined)(
       });
       const bravoClient = await freshClient(
         'Cross Bravo',
-        await tokenFor(maker.presented.subject),
+        await tokenFor(maker.presented.subject, { secondFactor: true }),
         'bravo',
       );
       const x = contactId();
