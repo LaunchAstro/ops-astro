@@ -29,7 +29,7 @@ import {
   type Chat,
   type StandingScope,
 } from './chats.ts';
-import { carried, gaveUp, noted, putBack } from './page-note.ts';
+import { carried, gaveUp, noted, putBack, scopeKept } from './page-note.ts';
 import { PROPOSAL_LINE } from './proposals.ts';
 
 const staled = (plan: NonNullable<AssistantMessage['plan']>): PlanCardState =>
@@ -95,6 +95,13 @@ export function started(
 /** Tab `key` without `page` if it still holds that very add of it: it went with a lost start. */
 export const lost = (state: AssistantState, key: string, page: AssistantPage): AssistantState =>
   change(state, key, (chat) => (chat.page === page ? gaveUp(chat) : chat));
+
+/** Tab `key` with the scope write of `addition` known kept (#2940). */
+export const keptScope = (
+  state: AssistantState,
+  key: string,
+  addition: string | null | undefined,
+): AssistantState => change(state, key, (chat) => scopeKept(chat, addition));
 
 /** A replayed start as its first attempt went, and the resend's own question line. */
 export interface Replay {

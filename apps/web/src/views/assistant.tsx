@@ -65,6 +65,7 @@ import {
   type Sent,
 } from '../assistant/first-question.ts';
 import { resends } from '../assistant/resend.ts';
+import { keptScope } from '../assistant/started.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import { settle } from '../records/use-command.ts';
 import { pathTo, ROUTES, type RouteId } from '../routes.ts';
@@ -210,7 +211,15 @@ function useWrites(
     addPage: (key) => {
       const page = { address: props.here, shows: ROUTES[props.route].title };
       store.update((current) => addPage(current, key, page));
-      written(key, (conversationId) => setScope(props.client, conversationId, page));
+      const addition = store.chat(key)?.addition;
+      written(
+        key,
+        (conversationId) => setScope(props.client, conversationId, page),
+        (outcome) => {
+          if (outcome === 'kept') store.update((current) => keptScope(current, key, addition));
+          return Promise.resolve();
+        },
+      );
     },
     chooseModel: (key, model) => choose(key, model, written),
   };

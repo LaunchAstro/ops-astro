@@ -42,6 +42,8 @@ export interface Noted {
   readonly addition?: string | null;
   /** Each question's line id, with the addition in scope when it was asked. */
   readonly asked?: Readonly<Record<string, string | null>>;
+  /** The addition whose scope write is known kept: set_scope said kept, or it rode in a start. */
+  readonly kept?: string | null;
 }
 
 /** Tab `chat` with `page` in scope; a second one replaces the first, and its note with it. */
@@ -79,16 +81,29 @@ export const carried = <T extends Noted>(chat: T, twin: Noted | undefined): T =>
 const onThisAddition = (chat: Noted, after: string | undefined): boolean =>
   after !== undefined && chat.page !== null && chat.asked?.[after] === chat.addition;
 
+/** A task id as a page address may name it, `/task/<uuid>`: the server cites it by its key. */
+const TASK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
 /**
- * Whether answer `line` cites the task of the page now in scope, by the reference the page names
- * it by. A page named by its id is cited by its key, which the browser cannot look up, so it stays
- * being added: a cite of another task may be the page the conversation had before this one.
+ * Whether answer `line` cites the task of the page now in scope. A page named by its key is
+ * cited by that key. A page named by its id is cited by its key, which the browser cannot look up:
+ * any task cite is taken as the page's only once this addition's scope write is known kept, as the
+ * question was then answered on this page. With the write lost or unknown, a cite may be the task
+ * the conversation had before, so the page stays being added.
  */
 const citesPage = (chat: Noted, line: AssistantMessage): boolean => {
   const task = chat.page === null ? null : taskOf(chat.page.address);
   if (line.role !== 'ai' || task === null) return false;
-  return line.cites.some((cite) => taskOf(cite.href) === task);
+  if (line.cites.some((cite) => taskOf(cite.href) === task)) return true;
+  const keptHere = chat.kept !== undefined && chat.kept !== null && chat.kept === chat.addition;
+  return TASK_ID.test(task) && keptHere && line.cites.some((cite) => taskOf(cite.href) !== null);
 };
+
+/** Tab `chat` with `addition`'s scope write known kept; a later addition is left as it is. */
+export const scopeKept = <T extends Noted>(chat: T, addition: string | null | undefined): T =>
+  addition === null || addition === undefined || chat.addition !== addition
+    ? chat
+    : { ...chat, kept: addition };
 
 /** Whether `line` refuses, for its page (`conversation-replies.ts`'s words), a question `after`. */
 const refusesPage = (line: AssistantMessage): boolean =>
