@@ -6,9 +6,14 @@
 // address already.
 
 import { renewPasswordLink } from '../../../core-custody/src/index.ts';
-import type { TenantQuery } from '../../../core-records/src/index.ts';
+import {
+  refuseCommand,
+  type CommandRefusal,
+  type TenantQuery,
+} from '../../../core-records/src/index.ts';
 import { BY_HAND, CONTACT_LINK } from '../../../core-records/src/people/contacts.ts';
 import { NOT_A_MEMBER } from '../../../core-records/src/people/contact-locks.ts';
+import { applied, refused, type HandlerOutcome } from './outcome.ts';
 
 /** The client's row, locked; whether it is archived. Undefined when this business has none. */
 /** Whether this business has the client, read unlocked, ahead of any lock the act takes. */
@@ -102,16 +107,77 @@ export async function lockContactRow(tx: TenantQuery, personId: string): Promise
   ]);
 }
 
-/** Re-read the accepted invitation after its row lock before renewing its password link. */
+const SIGNED_IN = refuseCommand(
+  'TRANSITION_NOT_PERMITTED',
+  ['clientId'],
+  [
+    'This client has already signed in with a password, so no set-password link was sent.',
+    'If they have forgotten it, they can use Forgot password on the sign-in page.',
+  ],
+);
+const UNCHECKED = refuseCommand(
+  'TRANSITION_NOT_PERMITTED',
+  ['clientId'],
+  [
+    'We could not check whether this client already has a password, so no set-password link was sent. Try again later.',
+    'If they have forgotten their password, they can use Forgot password on the sign-in page.',
+  ],
+);
+
+/**
+ * Whether the login an accepted invitation made has signed in here by password, or `unknown`
+ * when that could not be read. The evidence is a person sign-in this business resolved for that
+ * login. Since 13 October 2026 the API resolves only a token whose first factor is a password
+ * (`FIRST_FACTOR_METHODS`, `apps/api/auth/supabase.ts`): a session a mailed set-password or reset
+ * link opens is refused, and the set-password and reset steps read standing without recording an
+ * attempt (`standingOf`). Client logins began on 9 December 2026, so for them every such row is a
+ * password sign-in. Old first-password rows are left as they are (`20261211103521`): this is asked
+ * at the time of the resend instead.
+ */
+export async function signedInByPassword(
+  tx: TenantQuery,
+  invitationId: string,
+): Promise<boolean | 'unknown'> {
+  await tx.query('savepoint password_sign_in');
+  try {
+    const [row] = await tx.query<{ signed_in: boolean }>(
+      `select exists (select 1 from public.first_password_links f
+          join public.login_provisions p on p.business_id = f.business_id and p.id = f.provision_id
+          join public.authentication_attempts a
+            on a.business_id = f.business_id and a.login_id = f.login_id
+         where f.business_id = $1 and p.invitation_id = $2 and p.state = 'done'
+           and a.owner = 'person_login' and a.outcome = 'resolved' and a.provider = 'supabase'
+        ) as signed_in`,
+      [tx.businessId, invitationId],
+    );
+    await tx.query('release savepoint password_sign_in');
+    return row?.signed_in === true;
+  } catch {
+    await tx.query('rollback to savepoint password_sign_in');
+    return 'unknown';
+  }
+}
+
+/**
+ * Re-read the accepted invitation after its row lock, then renew its password link unless its
+ * login has already signed in by password; the resend's outcome either way.
+ */
 export async function renewAcceptedClient(
   tx: TenantQuery,
   clientId: string,
   invitationId: string,
-): Promise<boolean> {
+  nothingLive: CommandRefusal,
+): Promise<HandlerOutcome> {
   const live = await liveInvitation(tx, clientId, true);
-  return (
-    live?.id === invitationId &&
-    live.state === 'accepted' &&
-    (await renewPasswordLink(tx, invitationId))
-  );
+  if (live?.id !== invitationId || live.state !== 'accepted') return refused(nothingLive);
+  const signedIn = await signedInByPassword(tx, invitationId);
+  if (signedIn === 'unknown') return refused(UNCHECKED);
+  if (signedIn) return refused(SIGNED_IN);
+  if (!(await renewPasswordLink(tx, invitationId))) return refused(nothingLive);
+  return applied(invitationId, null, {
+    invitationId,
+    clientId,
+    state: 'accepted',
+    passwordLink: 'owed',
+  });
 }
