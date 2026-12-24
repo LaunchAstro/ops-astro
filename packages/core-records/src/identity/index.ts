@@ -71,6 +71,7 @@ export {
   endOwnSession,
   listSeenSessions,
   openResetWindow,
+  resetHasRoom,
   sessionEnded,
   sessionEndedHeld,
   settleResetWindow,

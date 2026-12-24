@@ -194,6 +194,7 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // C52-A and C40: a write's last ask takes the subject's and the session's
   // ending keys shared; a reset's window open takes the subject's alone, and a
   // provider sign-out its session's alone, as neither writes an audit event.
+  // #1037: a reset's spend takes one installation-wide room key before that window.
   'packages/core-records/src/identity/sessions.ts',
   // #2717: sign-in's business step holds the audit chain, subject and session
   // ending keys shared before it judges; ending a half-made sign-in takes its

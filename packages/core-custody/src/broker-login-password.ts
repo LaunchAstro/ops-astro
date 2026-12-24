@@ -8,7 +8,8 @@
 // What comes back is read by the operation's answer schema to the user's id
 // alone, and it must be the id asked for. The provider's 422 is `refused`: its
 // no to the password itself, with nothing changed. Any other answer, one that
-// names another user, carries the password however written, or is oversized,
+// names another user, carries the password however written outside an honest
+// user object's ordinary fields (`echoes`), or is oversized,
 // redirected, malformed or slow, is a `fault`: the password may or may not be
 // set.
 
@@ -90,22 +91,34 @@ export async function setLoginPassword(
   return operation.answer(body)?.text === id ? setHeard(body, heard) : 'fault';
 }
 
-/** A JSON text's string literals, one by one. */
-const STRING = /"(?:[^"\\]|\\.)*"/gu;
+/** A JSON text's string literals, one by one, each name together with the string it holds. */
+const STRING = /("(?:[^"\\]|\\.)*")(?:\s*:\s*("(?:[^"\\]|\\.)*"))?/gu;
+
+/**
+ * An honest user object's ordinary fields, whose values a person's password may
+ * spell or be part of: `aud` and `role` are `authenticated`, and some people use
+ * their own address or number (#1037).
+ */
+const ORDINARY: ReadonlySet<string> = new Set(['aud', 'role', 'email', 'phone']);
 
 /**
  * Whether a JSON answer carries the password: a string
  * in it, key or value, read with its escapes, holds it, or the text does (a
  * number, say). A string that is the id asked for is ours and is left out,
- * whatever password it holds part of.
+ * whatever password it holds part of, and so is an ordinary field's own string.
  */
 function echoes(text: string, id: string, password: string): boolean {
   let held = false;
-  const rest = text.replaceAll(STRING, (literal) => {
+  const kept = (literal: string): string => {
     const value = JSON.parse(literal) as string;
     if (value === id) return '""';
     held ||= value.includes(password);
     return literal;
+  };
+  const rest = text.replaceAll(STRING, (_whole, first: string, second: string | undefined) => {
+    if (second === undefined) return kept(first);
+    const ordinary = ORDINARY.has(JSON.parse(first) as string);
+    return `${kept(first)}:${ordinary ? '""' : kept(second)}`;
   });
   return held || rest.includes(password);
 }

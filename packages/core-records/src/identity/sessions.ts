@@ -142,6 +142,18 @@ export async function endSeenSessions(
 }
 
 /**
+ * Whether one more reset may open its window (#1037): at most `most` across the
+ * installation, as all go to its one login provider. Held to commit; a dead reset
+ * counts until its bound.
+ */
+export async function resetHasRoom(tx: TenantQuery, most: number): Promise<boolean> {
+  await advisoryLock(tx, 'password-reset-room');
+  const [open] = await tx.query<{ n: number }>(`select count(*)::int as n
+    from ops.subject_resets where settled_at is null and open_until > clock_timestamp()`);
+  return (open?.n ?? most) < most;
+}
+
+/**
  * Open a reset's window (C40, 20261005144947): every session of the login, in
  * every business, is ended up to the moment the window settles, and until
  * then up to its bound, so a session opened while the reset is in flight is
