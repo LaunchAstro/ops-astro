@@ -105,15 +105,24 @@ served('the order a save carries', () => {
     ['a number of nothing', `${randomUUID()}.0`],
     ['a page that is not a UUID', 'my-page.1'],
     ['two orders', `${randomUUID()}.1, ${randomUUID()}.2`],
-  ])('refuses %s, naming the order, and writes nothing', async (_case, order) => {
+  ])('counts as none when it is %s: the save is kept as it arrives', async (_case, order) => {
     const ada = await reader();
-    const refused = await choose(ada, 'dark', { headers: { [SAVE_ORDER_HEADER]: order } });
-    expect([refused.status, refused.body['code'], refused.body['names']]).toStrictEqual([
-      422,
-      'FIELD_VALUE_INVALID',
-      ['order'],
-    ]);
-    expect(await chosen(ada)).toBeUndefined();
+    const page = randomUUID();
+    await choose(ada, 'light', ordered(page, 2));
+    const kept = await choose(ada, 'dark', { headers: { [SAVE_ORDER_HEADER]: order } });
+    expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+    expect(await chosen(ada)).toBe('dark');
+    // Nor does it make the server forget what a page has saved.
+    await choose(ada, 'system', ordered(page, 1));
+    expect(await chosen(ada)).toBe('dark');
+  });
+
+  it('leaves out no save of another person, whose page has the same id', async () => {
+    const [ada, ben] = [await reader(), await reader()];
+    const page = randomUUID();
+    await choose(ada, 'light', ordered(page, 9));
+    expect((await choose(ben, 'dark', ordered(page, 1))).status).toBe(200);
+    expect([await chosen(ada), await chosen(ben)]).toStrictEqual(['light', 'dark']);
   });
 });
 
@@ -187,10 +196,10 @@ served('an availability change arriving late', () => {
     expect(await stored(ada)).toEqual({ state: 'away', reason: 'Home' });
   });
 
-  it('is refused with an order that is not one, and writes nothing', async () => {
+  it('is kept as it arrives with an order that is not one', async () => {
     const ada = await reader();
-    const refused = await change(ada, { state: 'away' }, 'my-page.1');
-    expect([refused.status, refused.body['names']]).toStrictEqual([422, ['order']]);
-    expect(await stored(ada)).toBeUndefined();
+    await change(ada, { state: 'available' }, `${randomUUID()}.2`);
+    expect((await change(ada, { state: 'away', reason: 'Lunch' }, 'my-page.1')).status).toBe(200);
+    expect(await stored(ada)).toEqual({ state: 'away', reason: 'Lunch' });
   });
 });
