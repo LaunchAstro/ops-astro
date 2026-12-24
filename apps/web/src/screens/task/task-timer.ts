@@ -106,7 +106,8 @@ export class TaskTimer {
     const attempt = this.state.attempt;
     if (!this.ownerOn() || (attempt?.status !== 'unknown' && attempt?.status !== 'refused')) return;
     this.version += 1;
-    const operationId = attempt.uncertain ? attempt.operationId : this.client.newOperationId();
+    const same = attempt.uncertain || attempt.foundNothing === true;
+    const operationId = same ? attempt.operationId : this.client.newOperationId();
     this.dispatch({ ...attempt, operationId, status: 'pending', because: null, refusal: false });
   };
   /** Clears a known refusal, or lets go of a refused unknown: `abandoned` until keep() clears its copy. */
@@ -197,7 +198,9 @@ export class TaskTimer {
     const seen = this.state.binding;
     const binding = seen?.running?.entryId === stop.entryId ? now : seen;
     this.version += 1;
-    this.put({ ...this.state, binding, attempt: null, changed: this.state.changed + 1 });
+    const replacedBy = binding?.running?.entryId;
+    const changed = this.state.changed + 1;
+    this.put({ ...this.state, binding, attempt: null, changed, replacedBy });
     if (binding !== null) readAgain(binding.task.id);
   }
   /** Captured before transport: a pre-Start idle answer cannot erase a newer binding. */

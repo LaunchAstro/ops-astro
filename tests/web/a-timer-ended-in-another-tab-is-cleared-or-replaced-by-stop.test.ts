@@ -3,9 +3,13 @@
 // #1443: the timer this tab shows was ended in another tab. Stop is refused, as its entry
 // no longer runs, and `time.running` is asked what does. Nothing running clears the timer,
 // a newer one takes its place and is stopped only by a new Stop, and with no answer the
-// Stop is kept under its own id for a retry.
+// Stop is kept under its own id for a retry. The refusal is always said: a person who
+// pressed Stop and still sees a timer is told why.
 
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
+import { TimerNotice } from '../../apps/web/src/screens/task/task-timer-notice.tsx';
 import { TaskTimer } from '../../apps/web/src/screens/task/task-timer.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { task } from './task-page-stub.tsx';
@@ -20,6 +24,9 @@ const runs = (taskId: string | null, entryId = 'entry-b') =>
   json({ ok: true, running: taskId === null ? null : { taskId, entryId, startedAt: START } });
 const started = (entryId: string) =>
   json({ recordId: null, revision: null, detail: { entryId, startedAt: START } });
+/** What the person reads beside the timer. */
+const said = (timer: TaskTimer): string =>
+  renderToStaticMarkup(createElement(TimerNotice, { timer, state: timer.snapshot() }));
 const unasked = (_answer: Response): void => {};
 const flush = async () => {
   for (let turn = 0; turn < 6; turn += 1)
@@ -64,6 +71,7 @@ it('Stop on a timer that ended elsewhere, with none running, leaves Start open',
   await flush();
   expect(timer.snapshot()).toMatchObject({ binding: null, attempt: null, changed: changed + 1 });
   expect(stops()).toHaveLength(1);
+  expect(said(timer)).not.toContain('refused');
 });
 
 it('Stop on a timer replaced elsewhere shows the newer one and ends it only on a new Stop', async () => {
@@ -81,7 +89,9 @@ it('Stop on a timer replaced elsewhere shows the newer one and ends it only on a
     running: { entryId: 'entry-b', startedAt: START },
   });
   expect(stops()).toHaveLength(1);
+  expect(said(timer)).toContain('Timer change refused: that timer had already ended.');
   timer.stop();
+  expect(said(timer)).not.toContain('already ended');
   await flush();
   expect(stops()[1]).toMatchObject({ taskId: THERE, expectedEntryId: 'entry-b' });
   expect(stops()[1]?.['operationId']).not.toBe(stops()[0]?.['operationId']);
@@ -96,7 +106,9 @@ it('with no answer to what runs, the Stop is kept and retried under its own id',
   });
   timer.stop();
   await flush();
-  expect(timer.snapshot().attempt).toMatchObject({ command: 'time.stop', status: 'unknown' });
+  expect(timer.snapshot().attempt).toMatchObject({ command: 'time.stop', status: 'refused' });
+  expect(said(timer)).toContain('Timer change refused');
+  expect(said(timer)).not.toContain('unknown');
   expect(timer.snapshot().binding?.running?.entryId).toBe('entry-a');
   answered = true;
   timer.retry();

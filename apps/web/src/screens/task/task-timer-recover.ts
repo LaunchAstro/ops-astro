@@ -51,17 +51,17 @@ export const refusedAsRunning = (attempt: Attempt, outcome: Settlement<unknown>)
 
 /**
  * A refusal of an uncertain write cannot establish that the first attempt did nothing. A Stop that
- * found nothing is held the same way, under its own id, until the running timer is known.
+ * found nothing is a known refusal and is said to be one; it keeps its own id for a retry.
  */
 export function refusedAttempt(attempt: Attempt, current: Attempt, outcome: Failure): Attempt {
-  const uncertain =
-    attempt.uncertain || outcome.kind === 'unknown' || stopFoundNothing(attempt, outcome);
+  const uncertain = attempt.uncertain || outcome.kind === 'unknown';
   return {
     ...current,
     status: uncertain ? 'unknown' : 'refused',
     uncertain,
     refusal: outcome.kind !== 'unknown',
     because: outcome.because,
+    foundNothing: stopFoundNothing(attempt, outcome) ? true : undefined,
   };
 }
 
