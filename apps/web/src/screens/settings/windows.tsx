@@ -9,6 +9,7 @@
 import { useState, type ReactElement } from 'react';
 import { Held, Written } from './panels.tsx';
 import type { SettingsModel } from './use-settings.ts';
+import { useTypedBase } from './typed-base.ts';
 
 const WINDOWS = {
   conversation: {
@@ -36,10 +37,12 @@ export function WindowRow(props: {
 }): ReactElement {
   const { which, model } = props;
   const [days, setDays] = useState('');
+  // The revision the row had at the first keystroke (`typed-base.ts`).
+  const typing = useTypedBase(model, which);
   const save = (): void => {
     const value = daysIn(days);
     if (value === null) model.complain('Type a whole number of days.');
-    else model.save(which, value);
+    else model.save(which, value, typing.base);
   };
   return (
     <div className="setrow" data-set={which}>
@@ -60,6 +63,7 @@ export function WindowRow(props: {
           disabled={model.disabledFor(which)}
           value={days}
           onChange={(event) => {
+            typing.typed();
             setDays(event.target.value);
           }}
         />
