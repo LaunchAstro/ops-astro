@@ -57,6 +57,7 @@ it.skipIf(serverUrl === undefined).each([
   { where: 'under another name', extra: { note: 'authenticated' } },
   { where: 'as a name', extra: { authenticated: true } },
   { where: 'as a list under an ordinary name', extra: { aud: ['authenticated'] } },
+  { where: 'nested under an ordinary name', extra: { user_metadata: { email: 'authenticated' } } },
   { where: 'in a name that ends as an ordinary one does', extra: { 'x"role': 'authenticated' } },
 ])('the same words $where are still a fault', async ({ extra }) => {
   expect(await resetTo('authenticated', extra)).toEqual({

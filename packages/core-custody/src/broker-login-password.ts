@@ -87,7 +87,7 @@ export async function setLoginPassword(
   } catch {
     return 'fault';
   }
-  if (echoes(outbound.body, id, password)) return 'fault';
+  if (echoes(outbound.body, body, id, password)) return 'fault';
   return operation.answer(body)?.text === id ? setHeard(body, heard) : 'fault';
 }
 
@@ -97,7 +97,9 @@ const STRING = /("(?:[^"\\]|\\.)*")(?:\s*:\s*("(?:[^"\\]|\\.)*"))?/gu;
 /**
  * An honest user object's ordinary fields, whose values a person's password may
  * spell or be part of: `aud` and `role` are `authenticated`, and some people use
- * their own address or number (#1037).
+ * their own address or number (#1037). The provider repeats the address deeper
+ * down (`identities`, `user_metadata`), so a nested one is ordinary only where
+ * it holds the same value as the user's own.
  */
 const ORDINARY: ReadonlySet<string> = new Set(['aud', 'role', 'email', 'phone']);
 
@@ -106,8 +108,10 @@ const ORDINARY: ReadonlySet<string> = new Set(['aud', 'role', 'email', 'phone'])
  * in it, key or value, read with its escapes, holds it, or the text does (a
  * number, say). A string that is the id asked for is ours and is left out,
  * whatever password it holds part of, and so is an ordinary field's own string.
+ * `body` is `text` parsed. The hosted login administrator judges by it too.
  */
-function echoes(text: string, id: string, password: string): boolean {
+export function echoes(text: string, body: unknown, id: string, password: string): boolean {
+  const own = (body ?? {}) as Readonly<Record<string, unknown>>;
   let held = false;
   const kept = (literal: string): string => {
     const value = JSON.parse(literal) as string;
@@ -117,7 +121,8 @@ function echoes(text: string, id: string, password: string): boolean {
   };
   const rest = text.replaceAll(STRING, (_whole, first: string, second: string | undefined) => {
     if (second === undefined) return kept(first);
-    const ordinary = ORDINARY.has(JSON.parse(first) as string);
+    const name = JSON.parse(first) as string;
+    const ordinary = ORDINARY.has(name) && own[name] === JSON.parse(second);
     return `${kept(first)}:${ordinary ? '""' : kept(second)}`;
   });
   return held || rest.includes(password);

@@ -2,6 +2,7 @@
 import { withinDeadline } from './deadline.ts';
 import { readBounded } from '../api/auth/factors.ts';
 import {
+  echoes,
   setHeard,
   type LoginPasswordSet,
   type PasswordHeard,
@@ -50,14 +51,7 @@ export function providerPassword(
       const read = await readBounded(response, 16 * 1024, 10_000);
       if (!response.ok || 'fault' in read) return 'fault';
       const body: unknown = JSON.parse(read.text);
-      let echoed = false;
-      const remaining = read.text.replaceAll(/"(?:[^"\\]|\\.)*"/gu, (literal) => {
-        const value = JSON.parse(literal) as string;
-        if (value === subject) return '""';
-        echoed ||= value.includes(password);
-        return literal;
-      });
-      if (echoed || remaining.includes(password)) return 'fault';
+      if (echoes(read.text, body, subject, password)) return 'fault';
       if (typeof body !== 'object' || body === null || Array.isArray(body)) return 'fault';
       return (body as Record<string, unknown>)['id'] === subject ? setHeard(body, heard) : 'fault';
     });
