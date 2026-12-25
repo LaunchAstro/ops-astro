@@ -244,7 +244,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Docs live signals',
     await db.app.withBusiness(alpha, async (tx) => {
       await revokeGrant(tx, grant);
     });
-    // Told at once that their access moved, so the page asks again and is refused.
+    // The signal that their access moved is sent, and their next token is refused.
     expect(await signals(db.admin)).toContainEqual(
       expect.objectContaining({
         topic: topicOf(alpha, 'person', leaving.personId),
@@ -297,5 +297,31 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Docs live signals',
       going,
     ]);
     expect(await docsTopics()).toEqual([topicOf(alpha, 'docs')]);
+  });
+
+  it('a signal that fails to send leaves the save standing, and the next save is told', async () => {
+    const pageId = await page(await folder());
+    const save = async (expectedVersion: number, body: string) =>
+      codeOrApplied(
+        await run(alpha, writer, { command: 'docs.update_page', pageId, expectedVersion, body }),
+      );
+    const seen = async () =>
+      await executeRead(db.app, alpha, reader.presented, { read: 'docs.page', pageId });
+    await clearSignals(db.admin);
+    // Realtime cannot store a Docs message: `realtime.send` meets a real failed insert.
+    await db.admin.execute(
+      `alter table realtime.messages
+         add constraint no_docs_signal check (topic not like '%:docs')`,
+    );
+    try {
+      expect(await save(1, 'Kept words')).toBe('applied');
+      expect(await docsTopics()).toEqual([]);
+      expect(await seen()).toMatchObject({ document: { version: 2, body: 'Kept words' } });
+    } finally {
+      await db.admin.execute('alter table realtime.messages drop constraint no_docs_signal');
+    }
+    expect(await save(2, 'Later words')).toBe('applied');
+    expect(await docsTopics()).toEqual([topicOf(alpha, 'docs')]);
+    expect(await seen()).toMatchObject({ document: { version: 3, body: 'Later words' } });
   });
 });
