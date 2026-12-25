@@ -33,13 +33,11 @@ import type {
   TenantQuery,
 } from '../../../core-records/src/index.ts';
 import { deploymentMediaStore, type CommandContext } from './context.ts';
-import type { CommandRequest } from './requests.ts';
+import type { RequestOf } from './handler-types.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
 import { HOLDER_WORDS, REFUSALS, STORE_OFF } from './media-refusals.ts';
-
-type Of<K extends CommandRequest['command']> = CommandRequest & { readonly command: K };
 
 const TYPE = /^[a-z]+\/[0-9a-z.+-]{1,100}$/u;
 const CODEC = /^[0-9A-Za-z.]{1,64}$/u;
@@ -106,7 +104,7 @@ const isStore = (value: ObjectTransfers | CommandRefusal): value is ObjectTransf
   'partBytes' in value;
 
 /** The start's declaration, checked by value, or the names it got wrong. */
-function declaredOf(request: Of<'media.upload_start'>): DeclaredAsset | readonly string[] {
+function declaredOf(request: RequestOf<'media.upload_start'>): DeclaredAsset | readonly string[] {
   const { kind, type, byteCount, codec, digest } = request;
   const wrong = [
     ...((MEDIA_KINDS as readonly unknown[]).includes(kind) ? [] : ['kind']),
@@ -128,7 +126,7 @@ function declaredOf(request: Of<'media.upload_start'>): DeclaredAsset | readonly
 export async function startUpload(
   tx: TenantQuery,
   context: CommandContext,
-  request: Of<'media.upload_start'>,
+  request: RequestOf<'media.upload_start'>,
 ): Promise<HandlerOutcome> {
   const declared = declaredOf(request);
   const wrong = [
@@ -172,7 +170,7 @@ function assetIdOf(value: unknown): string | HandlerOutcome {
 export async function uploadParts(
   tx: TenantQuery,
   context: CommandContext,
-  request: Of<'media.upload_parts'>,
+  request: RequestOf<'media.upload_parts'>,
 ): Promise<HandlerOutcome> {
   const assetId = assetIdOf(request.assetId);
   if (typeof assetId !== 'string') return assetId;
@@ -193,7 +191,7 @@ export async function uploadParts(
 export async function completeUpload(
   tx: TenantQuery,
   context: CommandContext,
-  request: Of<'media.upload_complete'>,
+  request: RequestOf<'media.upload_complete'>,
 ): Promise<HandlerOutcome> {
   const assetId = assetIdOf(request.assetId);
   if (typeof assetId !== 'string') return assetId;
@@ -224,7 +222,7 @@ export async function completeUpload(
 export async function abandonUpload(
   tx: TenantQuery,
   context: CommandContext,
-  request: Of<'media.upload_abandon'>,
+  request: RequestOf<'media.upload_abandon'>,
 ): Promise<HandlerOutcome> {
   const assetId = assetIdOf(request.assetId);
   if (typeof assetId !== 'string') return assetId;

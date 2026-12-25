@@ -30,14 +30,13 @@ import type {
 import type { CommandDeclaration } from '../../../core-wire/src/index.ts';
 import type { CommandContext } from './context.ts';
 import { readTaskSpine } from './context.ts';
-import type { CommandRequest } from './requests.ts';
+import type { RequestOf } from './handler-types.ts';
 import { lockTask } from './prepare.ts';
 import { refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
 import { refuseUnstorable, unstorableOperands } from './values.ts';
 
-type Of<K extends CommandRequest['command']> = CommandRequest & { readonly command: K };
 type Sent = Readonly<Record<string, unknown>>;
 
 const TEXT_LIMIT = 2000;
@@ -107,7 +106,7 @@ async function settled(
 export async function proposeChange(
   tx: TenantQuery,
   context: CommandContext,
-  request: Of<'review.propose_change'>,
+  request: RequestOf<'review.propose_change'>,
 ): Promise<HandlerOutcome> {
   if (typeof request.commentId !== 'string') return MISSING('commentId');
   if (!isUuid(request.commentId)) return refused(refuseNotFound());
@@ -142,7 +141,7 @@ export async function proposeChange(
 export async function decideChange(
   tx: TenantQuery,
   context: CommandContext,
-  request: Of<'review.decide_change'>,
+  request: RequestOf<'review.decide_change'>,
 ): Promise<HandlerOutcome> {
   // A person's alone: the door keeps every agent credential off this row, and so does this.
   if (context.session.credentialScope !== undefined) return refused(ONLY_A_PERSON_DECIDES);

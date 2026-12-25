@@ -27,13 +27,11 @@ import {
 import type { Covering, DecidableRevision, TenantQuery } from '../../../core-records/src/index.ts';
 import { isInternalReader } from '../reads/tasks.ts';
 import type { CommandContext } from './context.ts';
-import type { CommandRequest } from './requests.ts';
+import type { RequestOf } from './handler-types.ts';
 import { refuseCommand } from './refusal.ts';
 import { applied, refused, type HandlerOutcome, type Refused } from './outcome.ts';
 import { singleOperatorStands } from './live-correction-decide.ts';
 import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
-
-type Of<K extends CommandRequest['command']> = CommandRequest & { readonly command: K };
 
 const DIGEST_LIMIT = 200;
 const REVIEW_LIMIT = 20_000;
@@ -112,7 +110,7 @@ async function endedSince(
 export async function decideReview(
   tx: TenantQuery,
   context: CommandContext,
-  request: Of<'review.decide'>,
+  request: RequestOf<'review.decide'>,
 ): Promise<HandlerOutcome> {
   const { digest } = request;
   if (request.response !== 'approve' || !isText(digest, DIGEST_LIMIT)) {
@@ -157,7 +155,7 @@ export async function decideReview(
 export async function recordAstraReview(
   tx: TenantQuery,
   context: CommandContext,
-  request: Of<'review.record_astra_review'>,
+  request: RequestOf<'review.record_astra_review'>,
 ): Promise<HandlerOutcome> {
   const { verdict, digest, review } = request;
   const wellFormed = {
