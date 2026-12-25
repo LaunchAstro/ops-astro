@@ -33,9 +33,9 @@ export type Judged =
 /**
  * The delegation's own checks on one call, after the credential resolved: the
  * taken-launch exclusion, then the row's authority kind. Nothing is served or
- * written. `authorise` serves on what it answers, and a pickup lists the
- * operations it passes for its own delegation (`agent-reach.ts`), so the two
- * can never tell different stories. `named` finds the task the call names.
+ * written. `authorise` serves on what it answers, and a pickup lists only
+ * operations it passes for its own delegation (`agent-reach.ts`), less any
+ * whose own `alsoAsks` refuses. `named` finds the task the call names.
  */
 export async function judgeUnder<O extends object>(
   tx: TenantQuery,

@@ -134,6 +134,18 @@ export type TypedOperation<O extends object> =
     })
   | (AgentOperationRow<O> & {
       readonly authority: 'purpose';
+      /**
+       * The authority `serve` asks beyond that `read`, or `undefined` when it asks none: a
+       * record row's own key is the door's question, a purpose row's is only here. Never asked
+       * at the door: a pickup's list asks it (`agent-reach.ts`), with the function `serve` uses.
+       */
+      readonly alsoAsks:
+        | ((
+            tx: TenantQuery,
+            delegation: Delegation,
+            taskId: string,
+          ) => Promise<CommandRefusal | undefined>)
+        | undefined;
       readonly serve: (
         tx: TenantQuery,
         call: AgentCall,
@@ -954,6 +966,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
     'session.capabilities',
     row({
       authority: 'purpose',
+      alsoAsks: undefined,
       replay: 'serveAgain',
       identifiers: READ_CATALOGUE['session.capabilities'].identifiers,
       operands: NONE,

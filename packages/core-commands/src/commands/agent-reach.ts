@@ -2,7 +2,8 @@
 //
 // What a pickup tells its worker it may send (#3799): each agent operation the
 // door's own delegation checks (`judgeUnder`, the function `authorise` serves
-// on) let through for this pickup's delegation on its own task. It is
+// on) let through for this pickup's delegation on its own task, and whose own
+// further authority check, where it has one (`alsoAsks`), passes too. It is
 // information for the worker, never a grant: every call is still judged by the
 // door. Operations judged on a record the call itself names (a client, a
 // party, a review or a revision) are not claimed here, as the pickup cannot
@@ -39,7 +40,9 @@ export async function reachableUnder(
         row,
         async () => await Promise.resolve(taskId),
       );
-      return !('refusal' in answer) && answer.decision === undefined;
+      if ('refusal' in answer || answer.decision !== undefined) return false;
+      if (row.authority !== 'purpose' || row.alsoAsks === undefined) return true;
+      return (await row.alsoAsks(tx, delegation, taskId)) === undefined;
     });
     if (passes) reached.push(name);
   }
