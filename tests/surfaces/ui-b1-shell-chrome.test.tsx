@@ -42,7 +42,7 @@ function Drawer(): ReactElement {
 }
 
 describe('UI-POLISH B1 shell chrome', () => {
-  it('publishes the header height on the content column, for rows that stick under it (#3829)', async () => {
+  it('publishes the header height on the content column, for rows that stick under it', async () => {
     const spy = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockImplementation(function (this: HTMLElement) {

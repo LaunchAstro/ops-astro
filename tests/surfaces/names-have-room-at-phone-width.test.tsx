@@ -57,7 +57,7 @@ async function drawn(what: ReactElement, selector: string): Promise<readonly Box
   }
 }
 
-it('#3829 a task name is on show in full beside a timer, subtasks and the row buttons', async () => {
+it('a task name is on show in full beside a timer, subtasks and the row buttons', async () => {
   const actions = {
     onTick: nothing,
     onStartTimer: nothing,
@@ -95,7 +95,7 @@ it('#3829 a task name is on show in full beside a timer, subtasks and the row bu
   }
 }, 30_000);
 
-it('#3829 each permission has room for its name, its warning and its levels', async () => {
+it('each permission has room for its name, its warning and its levels', async () => {
   const choice = {
     rowFor: () => ({ level: 'none', shown: 'none', broader: 'none', places: [] }),
     gives: () => false,
