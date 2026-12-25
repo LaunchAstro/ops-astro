@@ -105,8 +105,8 @@ it('a revision that meets a bin under way waits for it, answers NOT_FOUND and ap
     let writing: ReturnType<typeof revise> | undefined;
     try {
       writing = revise(fixture.compose(undefined, undefined, writer), on);
-      // Parked on the bin, whichever of its statements meets it.
-      await waitingOn(fixture.db.admin, 'transactionid', '');
+      // Parked on the bin, or already answered, which the assertion below then refuses.
+      await Promise.race([writing, waitingOn(fixture.db.admin, 'transactionid', '')]);
     } finally {
       await bin.letGo();
     }

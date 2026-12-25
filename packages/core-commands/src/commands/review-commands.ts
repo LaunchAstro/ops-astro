@@ -10,10 +10,15 @@
 // writes for its delegating person (`review-agent.ts`), on that person's
 // grants, and its delegation is asked again beside them.
 //
+// Both hold the covering grants before the task, the order `access.end` and `grant.revoke` take
+// them, as a pin does (#2402, #3822): an agent takes no access lock at the door, so with the task
+// first the two could each wait on the other.
+//
 // Refusals carry fixed text only: no page, path or revision reaches a refused caller.
 
 import {
   askCaptures,
+  holdCoveringGrants,
   isUuid,
   openPageReview,
   REVIEW_COLLECTION,
@@ -129,6 +134,7 @@ export async function openReviewAs(
   }
   const unstorable = unstorableOperands(request, OPEN_OPERANDS);
   if (unstorable.length > 0) return refused(refuseUnstorable(unstorable));
+  await holdCoveringGrants(tx, acting.covering);
   const opened = await openPageReview(tx, {
     taskId: request.taskId.toLowerCase(),
     pageUrl: request.pageUrl,
@@ -163,6 +169,7 @@ export async function askReviewCaptureAs(
   }
   if (!isUuid(request.revisionId)) return refused(REFUSALS.NOT_FOUND);
   const revisionId = request.revisionId.toLowerCase();
+  await holdCoveringGrants(tx, acting.covering);
   const asked = await askCaptures(tx, revisionId, acting.covering, acting.writer);
   if ('code' in asked) return refused(REFUSALS[asked.code]);
   return await standing(

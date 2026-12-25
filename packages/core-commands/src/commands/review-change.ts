@@ -128,11 +128,11 @@ export async function proposeChange(
   if (unstorable.length > 0) return refused(refuseUnstorable(unstorable));
   const source = await clientPinSource(tx, request.commentId.toLowerCase());
   if (source === undefined) return refused(refuseNotFound());
-  // The task is locked before the review, the order a pin takes.
+  // The task is locked before the review, the order a pin takes; one in the trash takes no
+  // request (#3822), and `lockTask` answers it with its `deleted_at`.
   const spine = await readTaskSpine(tx);
-  if ((await lockTask(tx, spine.taskTypeId, source.taskId)) === undefined) {
-    return refused(refuseNotFound());
-  }
+  const task = await lockTask(tx, spine.taskTypeId, source.taskId);
+  if (task === undefined || task.deleted_at !== null) return refused(refuseNotFound());
   const covering = proposal(context, 'write');
   const filed = await fileChangeRequest(tx, source, text, covering, personOf(context));
   if ('code' in filed) return refused(REFUSALS[filed.code]);
