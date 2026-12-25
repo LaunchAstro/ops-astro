@@ -3,6 +3,7 @@
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { writeRecordData } from '../records/data-write.ts';
+import { pastInstantOf } from '../records/timestamp.ts';
 import { checkVoiceAnswer } from './check.ts';
 import { questionnaireRelease } from './releases.ts';
 import type { VoiceAnswer, VoiceAnswers } from './rules.ts';
@@ -74,21 +75,6 @@ function checkAnswers(
   return { ok: true, answers };
 }
 
-/** A real, non-future instant; retain its fractional precision for Postgres. */
-function instant(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const match =
-    /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/u.exec(value);
-  if (match === null) return undefined;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  if (year < 100 || month < 1 || month > 12 || day < 1 || day > lastDay) return undefined;
-  const at = Date.parse(value);
-  return Number.isFinite(at) && at <= Date.now() ? value : undefined;
-}
-
 function snapshot(
   definition: WebsiteDefinition,
   value: unknown,
@@ -96,8 +82,10 @@ function snapshot(
   if (value === null) return { ok: true, submission: null };
   if (!object(value) || Object.keys(value).some((key) => !['submittedAt', 'answers'].includes(key)))
     return invalid('website.submission');
-  const submittedAt = instant(value['submittedAt']);
-  if (submittedAt === undefined) return invalid('website.submission.submittedAt');
+  // Kept as sent, so the database holds its microseconds.
+  const { submittedAt } = value;
+  if (typeof submittedAt !== 'string' || pastInstantOf(submittedAt) === undefined)
+    return invalid('website.submission.submittedAt');
   const checked = checkAnswers(definition, value['answers'], 'website.submission.answers');
   return checked.ok ? { ok: true, submission: { submittedAt, answers: checked.answers } } : checked;
 }
