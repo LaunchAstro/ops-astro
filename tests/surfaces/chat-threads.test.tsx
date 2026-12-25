@@ -105,3 +105,61 @@ it('a pasted thread link highlights a readable reply and disappearing roots clos
   expect(m.find('[aria-label="Thread"]')).toBeNull();
   expect(m.find('[data-message="reply"]')).toBeNull();
 });
+
+it('scrolls to a linked reply once, and not again when somebody posts', async () => {
+  const scrolled: (string | undefined)[] = [];
+  HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+    if (this.closest('[aria-label="Thread"]') !== null) scrolled.push(this.dataset['message']);
+  };
+  const p = { ...page({ target: 'reply' }), threadId: 'root' };
+  const m = await mount(<ChatPage {...p} />);
+  expect(scrolled).toEqual(['reply']);
+  const later = { ...reply, id: 'later', at: '2026-12-09T09:02:00Z' };
+  await m.render(<ChatPage {...p} messages={[root, reply, later]} />);
+  expect(scrolled).toEqual(['reply']);
+  await m.render(<ChatPage {...p} messages={[root, reply, later]} target="later" />);
+  expect(scrolled).toEqual(['reply', 'later']);
+});
+
+it('still reaches a linked reply that arrives late', async () => {
+  const scrolled: (string | undefined)[] = [];
+  HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+    if (this.closest('[aria-label="Thread"]') !== null) scrolled.push(this.dataset['message']);
+  };
+  const p = { ...page({ target: 'late' }), threadId: 'root' };
+  const m = await mount(<ChatPage {...p} />);
+  expect(scrolled).toEqual([]);
+  const late = { ...reply, id: 'late', at: '2026-12-09T09:02:00Z' };
+  await m.render(<ChatPage {...p} messages={[root, reply, late]} />);
+  expect(scrolled).toEqual(['late']);
+});
+
+it('keeps unsent words to copy or discard after leaving, replies included, and sends none', async () => {
+  const onResend = vi.fn();
+  const onDiscard = vi.fn();
+  const onSend = vi.fn();
+  const unsent = [
+    { id: 'root-send', to: 'group', body: 'Root words', state: 'unanswered' as const },
+    {
+      id: 'reply-send',
+      to: 'group',
+      body: 'Reply words',
+      parentId: 'root',
+      state: 'refused' as const,
+    },
+  ];
+  const waiting = { unsent, onResend, onDiscard };
+  const m = await mount(<ChatPage {...page({ canSend: false, waiting, onSend })} />);
+  expect(m.text()).toContain('You left this channel.');
+  expect(m.all('[data-unsent-words]').map((one) => one.textContent)).toEqual([
+    'Root words',
+    'Reply words',
+  ]);
+  expect(m.find('[data-unsent-resend]')).toBeNull();
+  expect(m.find('[data-unsent-edit]')).toBeNull();
+  expect(m.find('textarea')).toBeNull();
+  await m.click('[data-unsent="refused"] [data-unsent-discard]');
+  expect(onDiscard).toHaveBeenCalledExactlyOnceWith('reply-send');
+  expect(onResend).not.toHaveBeenCalled();
+  expect(onSend).not.toHaveBeenCalled();
+});

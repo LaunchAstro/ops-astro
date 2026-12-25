@@ -49,13 +49,17 @@ function correction(waiting: Waiting, edit: Edit | null, one: Unsent): ReactElem
   );
 }
 
-/** `edit` is null where nothing can be written: a group the reader has left. */
+/**
+ * `edit` is null where nothing can be written: a group the reader has left.
+ * `resend` is false where the words are only there to copy or discard.
+ */
 export function UnsentList(props: {
   readonly waiting: Waiting;
   readonly edit: Edit | null;
+  readonly resend?: boolean;
 }): ReactElement | null {
   const { unsent, onResend, onDiscard } = props.waiting;
-  const { edit } = props;
+  const { edit, resend = true } = props;
   if (unsent.length === 0) return null;
   return (
     <ul className="tmc__unsent" aria-label="Not sent">
@@ -63,7 +67,7 @@ export function UnsentList(props: {
         <li key={one.id} data-unsent={one.state}>
           <p data-unsent-words>{one.body}</p>
           <span className="tmc__why">{SAID[one.state]}</span>
-          {one.state === 'unanswered' ? (
+          {resend && one.state === 'unanswered' ? (
             <button
               type="button"
               className="btn btn--sm"

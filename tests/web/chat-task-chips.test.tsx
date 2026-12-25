@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
 import { act } from 'react';
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatMessages, type TeamMessage } from '../../packages/ui/src/index.ts';
 import { useChatTasks } from '../../apps/web/src/screens/team/chat-tasks.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
@@ -84,7 +84,7 @@ it('task keys are read once per tab and a refused key stays plain text', async (
   expect(reads).toHaveLength(2);
 });
 
-it('keeps resolved chips during another read and caches outages and refusals until reload', async () => {
+it('keeps resolved chips during another read, caches refusals and asks again after an outage', async () => {
   let finish: ((response: Response) => void) | undefined;
   const delay = new Promise<Response>((resolve) => {
     finish = resolve;
@@ -104,7 +104,67 @@ it('keeps resolved chips during another read and caches outages and refusals unt
   );
   await vi.waitFor(() => expect(m.all('.tchip')).toHaveLength(2));
   await m.render(<Probe client={client} messages={[first]} />);
-  expect(reads.toSorted()).toEqual(['T-404', 'T-48', 'T-50', 'T-503']);
+  // Found and refused keys are read once; the one with no answer, at each look.
+  expect(reads.filter((key) => key !== 'T-503').toSorted()).toEqual(['T-404', 'T-48', 'T-50']);
+  expect(reads.filter((key) => key === 'T-503')).toHaveLength(3);
+});
+
+const pass = async (ms: number) => await act(() => vi.advanceTimersByTimeAsync(ms));
+
+describe('#3811 a task name follows the server', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const messages = [{ ...said, body: '#T-48' }];
+  const refused = { refused: true, code: 'NOT_FOUND', names: [], fixes: [] } as const;
+
+  it('draws the name by itself once the server is back', async () => {
+    const { client } = chips();
+    const read = vi.spyOn(client, 'read').mockRejectedValueOnce(new Error('offline'));
+    const m = await mount(<Probe client={client} messages={messages} />);
+    await pass(0);
+    expect(m.all('.tchip')).toHaveLength(0);
+    await pass(5_000);
+    expect(m.all('.tchip')).toHaveLength(1);
+    await pass(10 * 60_000);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('tries an outage again at a slowing pace, and not once Chat is closed', async () => {
+    const { client } = chips();
+    const read = vi.spyOn(client, 'read').mockRejectedValue(new Error('offline'));
+    const m = await mount(<Probe client={client} messages={messages} />);
+    await pass(5 * 60_000);
+    expect(read.mock.calls.length).toBeGreaterThan(4);
+    expect(read.mock.calls.length).toBeLessThan(10);
+    const asked = read.mock.calls.length;
+    await m.unmount();
+    await pass(5 * 60_000);
+    expect(read).toHaveBeenCalledTimes(asked);
+  });
+
+  it('never asks again by itself for a task the person may not see', async () => {
+    const { client } = chips();
+    const read = vi.spyOn(client, 'read').mockResolvedValue(refused);
+    const m = await mount(<Probe client={client} messages={messages} />);
+    await pass(10 * 60_000);
+    expect(m.all('.tchip')).toHaveLength(0);
+    expect(m.text()).toContain('#T-48');
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads an old answer again at the next look, and drops a name no longer theirs', async () => {
+    const { client } = chips();
+    const m = await mount(<Probe client={client} messages={messages} />);
+    await pass(0);
+    expect(m.all('.tchip')).toHaveLength(1);
+    await pass(6 * 60_000);
+    vi.spyOn(client, 'read').mockResolvedValue(refused);
+    await m.render(
+      <Probe client={client} messages={[...messages, { ...said, id: 'more', body: '#T-49' }]} />,
+    );
+    await pass(0);
+    expect(m.all('.tchip')).toHaveLength(0);
+  });
 });
 
 it('isolates resolved chips by client and grant even when the message key is unchanged', async () => {
