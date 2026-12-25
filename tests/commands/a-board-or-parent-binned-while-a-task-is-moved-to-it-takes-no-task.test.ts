@@ -8,6 +8,7 @@
 // where they were. A board with no client still takes the task.
 
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
@@ -19,7 +20,7 @@ import {
   databaseUrlFromEnvironment,
   type FreshDatabase,
 } from '../support/fresh-database.ts';
-import { hold, waitingOn } from '../support/lock-waits.ts';
+import { hold } from '../support/lock-waits.ts';
 import { enrol, grantTo, installSpine, type Member } from './fixture.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
@@ -75,22 +76,55 @@ const placeOf = async (id: string) => {
   return { ...row };
 };
 
-/** `command`, sent while another connection has `binned` in the bin and not yet committed. */
+/**
+ * Waits until the command has answered, or until `pg_blocking_pids` names the bin's own backend
+ * as what a `for share` read waits on. Which of a command's locked reads meets the bin first is
+ * the command's business: a reparent holds its parent before it reads the parent's client.
+ */
+async function answeredOrBehindBin(bin: number, hasAnswered: () => boolean): Promise<string> {
+  for (let attempt = 0; attempt < 500; attempt += 1) {
+    if (hasAnswered()) return 'answered at once';
+    // oxlint-disable-next-line no-await-in-loop -- polls, one look at a time
+    const [row] = await db.admin.execute<{ behind: boolean }>(
+      `select exists (select 1 from pg_stat_activity
+        where datname = current_database() and wait_event_type = 'Lock'
+          and wait_event = 'transactionid' and strpos(query, 'for share') > 0
+          and $1::int = any(pg_blocking_pids(pid))) as behind`,
+      [bin],
+    );
+    if (row?.behind === true) return 'behind the bin';
+    // oxlint-disable-next-line no-await-in-loop -- polls, one look at a time
+    await delay(10);
+  }
+  throw new Error('the command neither answered nor waited behind the bin');
+}
+
+/**
+ * `command`, sent while another connection has `binned` in the bin and not yet committed: what
+ * it met, then its answer.
+ */
 async function whileBinning(
   binned: string,
   command: () => Promise<CommandResult>,
 ): Promise<readonly string[]> {
+  let bin = 0;
   const binning = await hold(db.appUrl, business, async (tx) => {
+    const [backend] = await tx.query<{ pid: number }>('select pg_backend_pid() as pid', []);
+    bin = Number(backend?.pid);
     const trashed = await trashSubtree(tx, { rootId: binned, actorId: mover.actorId });
     expect(trashed).toHaveProperty('batchId');
   });
-  const waiting = command();
+  let done = false;
+  const waiting = command().finally(() => {
+    done = true;
+  });
+  let met = '';
   try {
-    await waitingOn(db.admin, 'transactionid', 'from records');
+    met = await answeredOrBehindBin(bin, () => done);
   } finally {
     await binning.letGo();
   }
-  return answered(await waiting);
+  return [met, ...answered(await waiting)];
 }
 
 describe.skipIf(serverUrl === undefined)('a task sent to a place binned meanwhile', () => {
@@ -110,7 +144,7 @@ describe.skipIf(serverUrl === undefined)('a task sent to a place binned meanwhil
           board: to,
         }),
     );
-    expect(answer).toStrictEqual(['NOT_FOUND', 'board']);
+    expect(answer).toStrictEqual(['behind the bin', 'NOT_FOUND', 'board']);
     expect([await placeOf(task), await placeOf(child)]).toStrictEqual(before);
   }, 30_000);
 
@@ -128,7 +162,7 @@ describe.skipIf(serverUrl === undefined)('a task sent to a place binned meanwhil
           parentId: parent,
         }),
     );
-    expect(answer.slice(0, 2)).toStrictEqual(['PARENT_TRASHED', 'parent']);
+    expect(answer.slice(0, 3)).toStrictEqual(['behind the bin', 'PARENT_TRASHED', 'parent']);
     expect(await placeOf(task)).toStrictEqual(before);
   }, 30_000);
 });
@@ -141,7 +175,7 @@ describe.skipIf(serverUrl === undefined)('a new task on a board binned meanwhile
       board,
       async () => await send({ command: 'task.create', fields: { title }, board }),
     );
-    expect(answer).toStrictEqual(['NOT_FOUND', 'board']);
+    expect(answer).toStrictEqual(['behind the bin', 'NOT_FOUND', 'board']);
     const made = await db.admin.execute(
       `select 1 from public.records where business_id = $1 and data ->> 'title' = $2`,
       [business, title],
