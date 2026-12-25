@@ -145,7 +145,7 @@ function shared(
   panel: string,
   storage: Storage | null = null,
 ) {
-  const props = { client, grantKey: 'alpha:me', storage };
+  const props = { client, grantKey: 'alpha:me:0', storage };
   return (
     <ChatListProvider client={client} grantKey={props.grantKey}>
       <ChatScreen {...props} address={`/chat?conversation=${selected}`} navigate={() => {}} />

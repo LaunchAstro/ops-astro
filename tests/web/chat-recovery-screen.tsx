@@ -46,7 +46,7 @@ export async function openDirect(
   const page = await mount(
     <TeamScreen
       client={api.client}
-      grantKey="alpha:me"
+      grantKey="alpha:me:0"
       storage={storage}
       address={`/team?conversation=${DIRECT}`}
     />,
