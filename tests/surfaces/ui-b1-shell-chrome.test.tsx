@@ -9,7 +9,7 @@
 // face switch, the timer) are pinned by tests/web/mp-2-5-strip.test.tsx.
 
 import { act, useState, type ReactElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Shell, type ShellProps } from '../../packages/ui/src/surfaces/Shell.tsx';
 import { dockOf } from './dock-props.ts';
 import { mount, type Mounted } from './mount.tsx';
@@ -42,6 +42,24 @@ function Drawer(): ReactElement {
 }
 
 describe('UI-POLISH B1 shell chrome', () => {
+  it('publishes the header height on the content column, for rows that stick under it (#3829)', async () => {
+    const spy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return DOMRect.fromRect({ height: this.classList.contains('chrome') ? 104.6 : 0 });
+      });
+    try {
+      const page = await mount(<Shell {...BASE} />);
+      const column = page.find('.main') as HTMLElement;
+      expect(column.style.getPropertyValue('--chrome-h')).toBe('104px');
+      // Never on the shell: a dock panel scrolls by itself, with no header above it.
+      expect((page.find('.shell') as HTMLElement).style.getPropertyValue('--chrome-h')).toBe('');
+      await page.unmount();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('draws the app strip, the tab row and the page header as one block', async () => {
     const page = await mount(
       <Shell

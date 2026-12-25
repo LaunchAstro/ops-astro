@@ -110,6 +110,8 @@ describe('MP-8-4 sticky day headings', () => {
       'utf8',
     ).replaceAll(/\/\*[\s\S]*?\*\//gu, '');
     expect(css).toMatch(/\.act__day\s*\{[^}]*position: sticky;[^}]*top: 0;/u);
+    // Above 900 the page header stays in place, so the day stops below it (#3829).
+    expect(css).toMatch(/\.act__day\s*\{\s*top: var\(--chrome-h, 0px\);/u);
   });
 });
 
