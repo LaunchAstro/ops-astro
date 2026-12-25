@@ -57,7 +57,8 @@ export interface ReviewActing {
   readonly writer: ReviewWriter;
 }
 
-const personActing = ({ session }: CommandContext): ReviewActing => ({
+/** A person writing for themselves, on their own grants. */
+export const personActing = ({ session }: CommandContext): ReviewActing => ({
   covering: { subjects: subjectsOf(session), collection: REVIEW_COLLECTION, action: 'write' },
   writer: { actorId: session.actorId, personId: session.personId, delegationId: null },
 });

@@ -19,16 +19,12 @@ import {
   mediaUploadOver,
   mediaUploadParts,
   MOST_PARTS_SIGNED,
-  REVIEW_COLLECTION,
   startMediaUpload,
-  subjectsOf,
 } from '../../../core-records/src/index.ts';
 import type {
-  Covering,
   DeclaredAsset,
   MediaRefusal,
   Review,
-  ReviewWriter,
   TenantQuery,
 } from '../../../core-records/src/index.ts';
 import { deploymentMediaStore, type CommandContext } from './context.ts';
@@ -36,6 +32,7 @@ import type { RequestOf } from './handler-types.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
+import { personActing } from './review-commands.ts';
 import { HOLDER_WORDS, REFUSALS, STORE_OFF } from './media-refusals.ts';
 
 const TYPE = /^[a-z]+\/[0-9a-z.+-]{1,100}$/u;
@@ -45,20 +42,6 @@ const DIGEST = /^sha256:[0-9a-f]{64}$/u;
 const invalid = (names: readonly string[], fix: string): HandlerOutcome =>
   refused(refuseCommand('FIELD_VALUE_INVALID', [...names], [fix]));
 
-/** Who writes, and the `review:write` they stand on at the review's holder. */
-const actingOf = ({ session }: CommandContext) => ({
-  covering: {
-    subjects: subjectsOf(session),
-    collection: REVIEW_COLLECTION,
-    action: 'write',
-  } satisfies Covering as Covering,
-  writer: {
-    actorId: session.actorId,
-    personId: session.personId,
-    delegationId: null,
-  } satisfies ReviewWriter as ReviewWriter,
-});
-
 /**
  * The judgement before the store: asked of the review the records locked, at the holder read
  * under those locks. A start of `byteCount` is counted against the upload limits as well.
@@ -66,7 +49,7 @@ const actingOf = ({ session }: CommandContext) => ({
 const judgeAt =
   (tx: TenantQuery, context: CommandContext, startBytes?: number) =>
   async (review: Review): Promise<CommandRefusal | undefined> => {
-    const { covering, writer } = actingOf(context);
+    const { covering, writer } = personActing(context);
     const stood = await standsAfterWaits(tx, { covering, partyId: review.partyId });
     if (stood !== 'stands') return endedRefusal(stood, false);
     const ended = await context.standsNow?.();
@@ -138,7 +121,7 @@ export async function startUpload(
     {
       taskId: (request.taskId as string).toLowerCase(),
       declared,
-      writer: actingOf(context).writer,
+      writer: personActing(context).writer,
     },
     store,
     judgeAt(tx, context, declared.byteCount),
@@ -173,7 +156,7 @@ export async function uploadParts(
   if (store === undefined) return refused(STORE_OFF);
   const answered = await mediaUploadParts(
     tx,
-    { assetId, covering: actingOf(context).covering, want: want as number },
+    { assetId, covering: personActing(context).covering, want: want as number },
     store,
     judgeAt(tx, context),
   );
@@ -189,7 +172,7 @@ export async function completeUpload(
   if (typeof assetId !== 'string') return assetId;
   const store = deploymentMediaStore(tx.businessId);
   if (store === undefined) return refused(STORE_OFF);
-  const { covering, writer } = actingOf(context);
+  const { covering, writer } = personActing(context);
   const done = await completeMediaUpload(
     tx,
     { assetId, covering, writer },
@@ -222,7 +205,7 @@ export async function abandonUpload(
   if (store === undefined) return refused(STORE_OFF);
   const done = await abandonMediaUpload(
     tx,
-    { assetId, covering: actingOf(context).covering },
+    { assetId, covering: personActing(context).covering },
     store,
     judgeAt(tx, context),
   );
