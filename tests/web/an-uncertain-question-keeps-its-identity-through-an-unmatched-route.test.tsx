@@ -202,7 +202,6 @@ it('the drawer remembers its route only under its own key', async () => {
 });
 
 const AGENT_TAB = '.dock__tab[data-panel="ai"]';
-const DRAWER = '[data-assistant="input"]';
 
 /** Sign in from the sign-in page, in the App that drew it, back to the address held there. */
 async function signedInTo(address: string) {
@@ -219,14 +218,14 @@ async function signedInTo(address: string) {
 it('signing in from the sign-in page to a page of the app draws it with the drawer', async () => {
   const view = await signedInTo('/projects/');
   await view.click(AGENT_TAB);
-  expect(view.find(DRAWER)).not.toBeNull();
+  expect(view.find('[data-assistant="input"]')).not.toBeNull();
 });
 
 it('signing in from the sign-in page to an unmatched address draws no drawer until a page is opened', async () => {
   const view = await signedInTo(ELSEWHERE);
   expect(view.find('[data-outcome="not-found"]')).not.toBeNull();
   await view.click(AGENT_TAB);
-  expect(view.find(DRAWER), 'nothing to ask about here').toBeNull();
+  expect(view.find('[data-assistant="input"]'), 'nothing to ask about here').toBeNull();
   await goTo('/projects/');
-  expect(view.find(DRAWER), 'the drawer asked for, on a page').not.toBeNull();
+  expect(view.find('[data-assistant="input"]'), 'the drawer asked for, on a page').not.toBeNull();
 });
