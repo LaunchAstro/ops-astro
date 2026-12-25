@@ -85,3 +85,44 @@ it('a held provider answer cannot bypass client sign-off enabled before its comm
     await clientSignOff('false');
   }
 });
+
+// #1312: the first pass went straight from the provider's answer to the comment, so a
+// sign-off turned on during the provider call was never asked, and the comment applied.
+it('a client sign-off enabled during the provider call stops the first pass comment and keeps its answer', async () => {
+  const { taskId, credential } = await launched();
+  await linkClient(r.fixture, taskId);
+  await r.fixture.db.app.withBusiness(r.fixture.business, async (tx) => {
+    await installBusinessSettings(tx);
+  });
+  let providerEffects = 0;
+  const worker = createWorker({
+    transport: throughApi,
+    businessKey: 'alpha',
+    credential: r.agentToken,
+    delegation: credential,
+    reporter: SYNTHETIC_USAGE,
+    runner: COMPUTES_NOTHING,
+    provider: {
+      call: async () => {
+        providerEffects += 1;
+        // The client's sign-off is required while the provider is still answering.
+        await clientSignOff('true');
+        return { status: 200, body: '{}' };
+      },
+    },
+  });
+  try {
+    expect.soft(await worker.applyOnce(taskId)).toMatchObject({
+      refused: { code: 'CLIENT_SIGNOFF_REQUIRED' },
+    });
+    expect.soft(await appliedComments(taskId)).toEqual([{ n: '0' }]);
+    expect(providerEffects).toBe(1);
+    await clientSignOff('false');
+    // Sign-off cleared: the kept answer is commented once, and the provider is not called again.
+    expect(await worker.applyOnce(taskId)).toMatchObject({ applied: { taskId } });
+    expect(await appliedComments(taskId)).toEqual([{ n: '1' }]);
+    expect(providerEffects).toBe(1);
+  } finally {
+    await clientSignOff('false');
+  }
+});
