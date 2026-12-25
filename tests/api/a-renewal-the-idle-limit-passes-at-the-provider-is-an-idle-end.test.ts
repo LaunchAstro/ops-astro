@@ -169,4 +169,27 @@ describe.skipIf(serverUrl === undefined)('another ending while the provider answ
     expect(late.code, late.text).toBe(code);
     expect(renewedToken(late)).toBeUndefined();
   });
+
+  it('access ended, then the row swept as idle by another sign-in, is told as access ended', async () => {
+    const who = await adoptedMember();
+    const late = await renewedLate(who, rotateAtProvider, async () => {
+      await endAccess(who);
+      await idleFor(who.sessionId, SESSION_IDLE_SECONDS + 1);
+      await adopted();
+      expect(await rowOf(who.sessionId)).toBeUndefined();
+      expect(await keptIdle(who.sessionId)).toBe(true);
+    });
+    expect(late.code, late.text).toBe('AUTH_ACCESS_ENDED');
+    expect(renewedToken(late)).toBeUndefined();
+  });
+
+  it('access ended, then the idle limit passed before the next renewal, is told as access ended', async () => {
+    const who = await adoptedMember();
+    await endAccess(who);
+    await idleFor(who.sessionId, SESSION_IDLE_SECONDS + 1);
+    const codes = [(await renew(who.token)).code, (await renew(who.token)).code];
+    expect(codes).toEqual(['AUTH_ACCESS_ENDED', 'AUTH_ACCESS_ENDED']);
+    expect(await ended(who.sessionId)).toBe(true);
+    expect(asked).toEqual([]);
+  });
 });

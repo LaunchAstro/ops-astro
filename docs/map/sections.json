@@ -406,6 +406,7 @@
         "tests/api/a-renewal-is-judged-in-the-business-its-path-names.test.ts",
         "tests/api/a-renewal-racing-a-sign-out-a-revocation-or-another-tab.test.ts",
         "tests/api/a-renewal-tells-the-idle-end-from-every-other-ending.test.ts",
+        "tests/api/a-renewal-the-idle-limit-passes-at-the-provider-is-an-idle-end.test.ts",
         "tests/api/a-renewals-ending-waits-for-a-writes-last-ask-of-its-session.test.ts",
         "tests/api/a-renewing-session-in-use-has-no-fixed-end.test.ts",
         "tests/api/a-sign-out-from-a-session-already-signed-out-is-refused.test.ts",

@@ -9,15 +9,27 @@ import {
   endRenewal,
   holdRenewal,
   idleEnded,
+  standingOf,
   type TenantQuery,
   type VerifiedSubject,
 } from '../../../packages/core-records/src/index.ts';
-import type { CommandRefusal } from '../../../packages/core-commands/src/index.ts';
+import {
+  isCommandRefusal,
+  type CommandRefusal,
+} from '../../../packages/core-commands/src/index.ts';
 import { expired } from './renewal-custody.ts';
 
-/** A session whose row is gone: idle when an idle end alone ended it, else as any ending. */
+/**
+ * A session whose row is gone: idle when an idle end alone ended it, else as any
+ * ending. A person whose access was ended is told that, never idle, so their
+ * drafts go; it is the one other refusal the page reads as an ending.
+ */
 export async function gone(tx: TenantQuery, presented: VerifiedSubject): Promise<CommandRefusal> {
-  return (await endedIdle(tx, presented)) ? idleEnded() : expired();
+  if (!(await endedIdle(tx, presented))) return expired();
+  const standing = await standingOf(tx, presented, 'required');
+  return isCommandRefusal(standing) && standing.code === 'AUTH_ACCESS_ENDED'
+    ? standing
+    : idleEnded();
 }
 
 /**
