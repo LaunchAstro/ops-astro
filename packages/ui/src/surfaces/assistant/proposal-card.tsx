@@ -30,6 +30,23 @@ const PENDING = {
   create: 'Only proposed: no task exists until you click Create task.',
   edit: 'Only proposed: nothing on the task changes until you click Apply to this task.',
 } as const;
+/** Said once a click got no answer: it may have landed, and the same click again is one write. */
+const UNANSWERED = {
+  create:
+    'No answer came back, so the task may already exist. Send again never makes a second one.',
+  edit: 'No answer came back, so the task may already be changed. Send again never changes it twice.',
+} as const;
+
+/** What is so before the server has said the task is made or changed. */
+function Pending(props: { readonly proposal: AssistantProposal }): ReactElement | null {
+  const { action, state, task } = props.proposal;
+  if (state === 'made' || task !== null) return null;
+  return (
+    <p className="aip__plan-meta" data-proposal="pending">
+      {state === 'unknown' ? UNANSWERED[action] : PENDING[action]}
+    </p>
+  );
+}
 
 function Done(props: { readonly proposal: AssistantProposal }): ReactElement | null {
   const { proposal } = props;
@@ -70,6 +87,8 @@ function SitePlayback(props: { readonly site: AssistantSitePlan }): ReactElement
 function Proposed(props: { readonly proposal: AssistantProposal }): ReactElement {
   const { proposal } = props;
   const edit = proposal.action === 'edit';
+  // Made, but its assignment was refused or not answered: the refusal says which.
+  const unassigned = proposal.task !== null && proposal.refusal !== null;
   return (
     <>
       {proposal.title === null ? null : (
@@ -95,7 +114,7 @@ function Proposed(props: { readonly proposal: AssistantProposal }): ReactElement
           Estimate {timeWords(proposal.estimate)}
         </p>
       )}
-      {edit || proposal.site !== undefined ? null : (
+      {edit || unassigned || proposal.site !== undefined ? null : (
         <p className="aip__plan-meta" data-proposal="assignee">
           Assigned to you
         </p>
@@ -122,19 +141,14 @@ export function ProposalCard(props: {
       </span>
       {pick === undefined ? null : <ProposalPick pick={pick} onPick={props.onPick} />}
       <Proposed proposal={proposal} />
-      {proposal.state === 'made' ? null : (
-        <p className="aip__plan-meta" data-proposal="pending">
-          {PENDING[proposal.action]}
-        </p>
-      )}
+      <Pending proposal={proposal} />
       {proposal.refusal === null ? null : (
         <p className="aip__plan-meta aip__plan-refused" role="alert" data-proposal="refusal">
           {proposal.refusal}
         </p>
       )}
-      {proposal.state === 'made' ? (
-        <Done proposal={proposal} />
-      ) : onSend === undefined || proposal.state === 'stale' ? null : (
+      <Done proposal={proposal} />
+      {proposal.state === 'made' || onSend === undefined || proposal.state === 'stale' ? null : (
         <div className="aip__plan-act">
           <button
             className="btn btn--primary btn--sm"
@@ -143,7 +157,9 @@ export function ProposalCard(props: {
             disabled={proposal.state === 'sending' || !picked(pick)}
             onClick={onSend}
           >
-            {proposal.state === 'unknown' ? 'Send again' : SEND[proposal.action]}
+            {proposal.state === 'unknown' || proposal.task !== null
+              ? 'Send again'
+              : SEND[proposal.action]}
           </button>
         </div>
       )}

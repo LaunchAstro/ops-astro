@@ -152,4 +152,24 @@ describe('chat proposal picker card', () => {
     await click();
     expect(writes()).toStrictEqual([update(SIX[0]?.id ?? '', 10)]);
   });
+
+  it('paging away clears the choice, so Apply is never live for a task not on show (#3828)', async () => {
+    const six = targets(true, ...SIX.map((each, at) => [at + 1, each.id, at + 10] as const));
+    const { page, ask, click, writes } = await drawer({ replies: [editing(six)], tasks: READS });
+    track(page);
+    await ask('Rename one');
+    await landed();
+    await pick(page, SIX[0]?.id ?? '');
+    expect(sendButton(page)?.disabled).toBe(false);
+    await page.click('[data-proposal="more"]');
+    await landed();
+    expect(sendButton(page)?.disabled).toBe(true);
+    await click();
+    expect(writes()).toHaveLength(0);
+    await page.click('[data-proposal="earlier"]');
+    await landed();
+    const options = page.all('[data-proposal="option"]') as HTMLInputElement[];
+    expect(options.some((each) => each.checked)).toBe(false);
+    expect(sendButton(page)?.disabled).toBe(true);
+  });
 });
