@@ -1685,7 +1685,12 @@ CALL_LIMIT_REACHED` and retires the work, whatever the answer, which still
   or a send that was not ok) ends the attempt `ANSWER_LOST`, never success
   (R1706-F1). A `run.end` with no answer keeps the work, and the next pass
   computes nothing: it tells the same stop again until `RUN_ENDED` or a refusal
-  answers it, so the sweep never starts the step again untold. The correction is stored `locating`; the M5 pins its base revision (#1693)
+  answers it, so the sweep does not start the step again untold.
+  `QUOTA_EXCEEDED` and `AUTH_SESSION_EXPIRED` are given before the request is
+  looked at and are no answer. The telling ends with the lease at the latest;
+  where the sign-in stays expired, the worker exits after ten refused passes in
+  a row, naming the setting to check. Untold by then, the stop is the sweep's
+  `lease_lost`, and the step starts again as a lost worker's does. The correction is stored `locating`; the M5 pins its base revision (#1693)
   and a person decides it. The runner opens no connection of its own.
 - `copy_registrations`: the copy register's registration half. A call's
   outbound prompt is registered before it is first materialised, and nothing

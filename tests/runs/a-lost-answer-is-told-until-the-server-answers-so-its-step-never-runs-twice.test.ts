@@ -8,8 +8,8 @@
 // again as a new attempt: the turns paid twice, the page made twice.
 //
 // So a stop with no answer keeps the work, and the next pass tells it again,
-// sending only `run.end`. `RUN_ENDED` and a refusal are answers; a fault and a
-// call that never got through are none. Told, the attempt's one outcome is
+// sending only `run.end`. `RUN_ENDED` and a refusal that judged it are answers;
+// a fault and a call that never got through are none. Told, the attempt's one outcome is
 // `ANSWER_LOST` (or the open call's), and nothing starts it again but a
 // person. With no turn sent there is nothing to repeat: the stop is refused,
 // the lease runs out and the sweep's new attempt runs.
