@@ -8,8 +8,14 @@
 // (`registerPendingWrites`), as the brand voice form does. While a failed read has the form off
 // the page the queue is paused: a save on its way is still heard, and what came due goes when the
 // form is back, or at sign-out.
+//
+// A waiting answer never goes by itself over a different one a read has brought since
+// (`newer-answers.ts`): it is held, sign-out included, until the person chooses. Keeping theirs
+// sends it under a new id, as an earlier send under the old one may have landed before the other
+// answer did, and the server would only repeat what it said then. Taking the other sends nothing.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { VoiceDefinition } from '../../../../../packages/core-records/src/voice/definition.ts';
 import type {
   VoiceAnswer,
   VoiceAnswers,
@@ -24,6 +30,7 @@ import { registerPendingWrites } from '../../session/pending-writes.ts';
 import { sessionGeneration, tabOwnerGeneration } from '../../session/token.ts';
 import { moment, type Landed } from '../brand-voice/use-voice-saves.ts';
 import { websiteDrafts, type PendingAnswer } from './drafts.ts';
+import { NewerAnswers, type SavedRead } from './newer-answers.ts';
 
 export interface WebsiteSaveOptions {
   readonly client: OperationsClient;
@@ -34,6 +41,10 @@ export interface WebsiteSaveOptions {
   readonly enabled: boolean;
   /** The form is off the page while its read fails: nothing new is sent until it is back. */
   readonly paused?: boolean;
+  /** The saved answers as last read, for telling somebody else's from the one typed over. */
+  readonly read?: SavedRead | null;
+  /** The questions, so that ticks are compared in any order. */
+  readonly definition?: VoiceDefinition;
 }
 export interface WebsiteSaves {
   readonly drafts: VoiceAnswers;
@@ -41,8 +52,17 @@ export interface WebsiteSaves {
   readonly landed: ReadonlyMap<string, Landed>;
   readonly failed: ReadonlyMap<string, string>;
   readonly pending: boolean;
+  /** Somebody else's answer to each question whose waiting answer the person must choose about. */
+  readonly choices: ReadonlyMap<string, VoiceAnswer>;
+  /** `choices` as they stand now, for a press that has waited since it was drawn. */
+  readonly undecided: () => readonly string[];
   readonly edit: (code: string, answer: VoiceAnswer) => void;
+  /** Saves the waiting answer over somebody else's, once. */
+  readonly keep: (code: string) => void;
+  /** Puts the waiting answer away for somebody else's. */
+  readonly take: (code: string) => void;
   readonly retry: (code: string) => void;
+  /** Sends every waiting save it may; false when one is still waiting. */
   readonly flush: () => Promise<boolean>;
 }
 const KEPT = 'Not saved. Your answer remains in this browser.';
@@ -83,6 +103,11 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
   sends.current = sending;
   // A save came due while none could be sent.
   const owed = useRef(false);
+  const told = useRef<NewerAnswers | null>(null);
+  told.current ??= new NewerAnswers(queue, options.definition);
+  const newer = told.current;
+  const read = options.read ?? null;
+  if (read !== null && newer.learn(read)) owed.current = true;
   const owner = useRef({ session: sessionGeneration(), person: tabOwnerGeneration() });
   const mine = useCallback(
     () =>
@@ -111,6 +136,38 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
     store.write(queue);
     setDrafts(Object.fromEntries([...queue].map(([code, held]) => [code, held.answer])));
   }, [store, queue]);
+  const unfailed = useCallback((code: string): void => {
+    setFailed((now) => new Map([...now].filter(([held]) => held !== code)));
+  }, []);
+  /** What a save's result does to the queue; the new id its answer waits under, if refused. */
+  const heard = useCallback(
+    (code: string, sent: PendingAnswer, result: CallResult<unknown>): string | null => {
+      const lost = isRefusal(result) || isUnavailable(result);
+      if (!lost) {
+        const own = { answer: sent.answer, at: moment() };
+        newer.landed(code, own);
+        setLanded((now) => new Map(now).set(code, own));
+      }
+      const waits = queue.get(code);
+      if (waits?.operationId !== sent.operationId) {
+        // Typed on since: what waits now is over the answer that has just landed.
+        if (!lost && waits !== undefined) queue.set(code, { ...waits, over: [sent.answer] });
+        refresh();
+        return null;
+      }
+      const fresh = endsId(result) ? client.newOperationId() : null;
+      if (fresh !== null) queue.set(code, { ...waits, operationId: fresh });
+      if (!lost) {
+        queue.delete(code);
+        newer.settle(code);
+      }
+      refresh();
+      if (lost) setFailed((now) => new Map(now).set(code, KEPT));
+      else unfailed(code);
+      return fresh;
+    },
+    [client, queue, newer, refresh, unfailed],
+  );
   const flush = useCallback(async (): Promise<boolean> => {
     clearTimeout(timer.current);
     if (!due()) return false;
@@ -119,35 +176,25 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
     const run = async (): Promise<boolean> => {
       const attempted = new Set<string>();
       while (current() && epoch.current === generation) {
-        const next = [...queue].find(([, held]) => !attempted.has(held.operationId));
+        const next = [...queue].find(
+          ([each, { operationId }]) =>
+            !attempted.has(operationId) && newer.standing(each) === undefined,
+        );
         if (next === undefined) break;
         const [code, held] = next;
         attempted.add(held.operationId);
+        queue.set(code, newer.sent(code, held));
+        newer.out = code;
         // oxlint-disable-next-line no-await-in-loop -- one save at a time, newest edits last
         const result = await client.mutate(
           'questionnaire.answer',
           { clientId, version, form: 'website_onboarding', questionCode: code, value: held.answer },
           { operationId: held.operationId },
         );
+        newer.out = null;
         if (!mine() || epoch.current !== generation) return false;
-        if (queue.get(code)?.operationId !== held.operationId) continue;
-        const lost = isRefusal(result) || isUnavailable(result);
-        if (endsId(result)) {
-          const fresh = client.newOperationId();
-          attempted.add(fresh);
-          queue.set(code, { answer: held.answer, operationId: fresh });
-        }
-        if (!lost) {
-          setLanded((now) => new Map(now).set(code, { answer: held.answer, at: moment() }));
-          queue.delete(code);
-        }
-        refresh();
-        setFailed((now) => {
-          const nextFailed = new Map(now);
-          if (lost) nextFailed.set(code, KEPT);
-          else nextFailed.delete(code);
-          return nextFailed;
-        });
+        const fresh = heard(code, held, result);
+        if (fresh !== null) attempted.add(fresh);
       }
       return due() && queue.size === 0;
     };
@@ -158,17 +205,19 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
     } finally {
       if (flight.current === running) flight.current = null;
     }
-  }, [client, clientId, version, queue, refresh, mine, current, due]);
+  }, [client, clientId, version, queue, newer, heard, mine, current, due]);
+  const asked = read?.asked;
   useEffect(() => {
     if (!sending || !owed.current) return;
     owed.current = false;
     void flush();
-  }, [sending, flush]);
+  }, [sending, asked, flush]);
   useEffect(
     () =>
       registerPendingWrites(client, () => {
-        if (!mine() || !allowed.current || queue.size === 0) return;
-        const held = [...queue];
+        if (!mine() || !allowed.current) return;
+        const held = [...queue].filter(([code]) => newer.standing(code) === undefined);
+        if (held.length === 0) return;
         const before = flight.current;
         clearTimeout(timer.current);
         epoch.current += 1;
@@ -185,25 +234,51 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
           }
         };
       }),
-    [client, clientId, version, queue, mine],
+    [client, clientId, version, queue, newer, mine],
   );
   const edit = useCallback(
     (code: string, answer: VoiceAnswer): void => {
       if (!current()) return;
-      queue.set(code, { answer, operationId: client.newOperationId() });
+      const over = queue.get(code)?.over ?? [newer.saved(code)];
+      queue.set(code, { answer, operationId: client.newOperationId(), over });
       refresh();
-      setFailed((now) => new Map([...now].filter(([held]) => held !== code)));
+      unfailed(code);
       clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), 650);
     },
-    [client, queue, refresh, flush, current],
+    [client, queue, newer, refresh, unfailed, flush, current],
   );
+  const choose = (code: string, keep: boolean): void => {
+    const theirs = newer.asked(code);
+    const held = queue.get(code);
+    if (!current() || theirs === undefined || held === undefined) return;
+    if (keep) {
+      const operationId = client.newOperationId();
+      queue.set(code, { answer: held.answer, operationId, over: [theirs] });
+    } else queue.delete(code);
+    newer.settle(code);
+    refresh();
+    unfailed(code);
+    if (keep) void flush();
+  };
+  const undecided = (): readonly string[] =>
+    [...queue.keys()].filter((code) => newer.asked(code) !== undefined);
+  const choices = new Map<string, VoiceAnswer>();
+  for (const code of enabled ? queue.keys() : []) {
+    const theirs = newer.asked(code);
+    if (theirs !== undefined) choices.set(code, theirs);
+  }
   return {
     drafts: enabled ? drafts : {},
     landed,
-    failed: enabled ? failed : new Map(),
+    // Trying again would send nothing while the choice stands open.
+    failed: new Map(enabled ? [...failed].filter(([code]) => !choices.has(code)) : []),
     pending: enabled && queue.size > 0,
+    choices,
+    undecided,
     edit,
+    keep: (code) => choose(code, true),
+    take: (code) => choose(code, false),
     retry: () => void flush(),
     flush,
   };

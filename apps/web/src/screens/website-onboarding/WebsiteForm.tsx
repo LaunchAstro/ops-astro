@@ -23,9 +23,9 @@ export interface WebsiteFormProps {
   readonly hold: WebsiteHold;
 }
 
-/** What the screen holds above its read, for the version this form draws. */
-export function useWebsiteFormHold(options: Omit<WebsiteHoldOptions, 'version'>): WebsiteHold {
-  return useWebsiteHold({ ...options, version: WEBSITE_V1.version });
+/** What the screen holds above its read, for the questionnaire this form draws. */
+export function useWebsiteFormHold(options: Omit<WebsiteHoldOptions, 'definition'>): WebsiteHold {
+  return useWebsiteHold({ ...options, definition: WEBSITE_V1 });
 }
 
 function HeldBanner(props: WebsiteFormProps): ReactElement | null {
@@ -78,6 +78,7 @@ function WebsiteAnswering(props: WebsiteFormProps): ReactElement {
       {section === undefined ? (
         <WebsiteOverview
           answers={answers}
+          undecided={new Set(saves.choices.keys())}
           submittedAt={questionnaire.submissions[0]?.submittedAt ?? null}
           writes={writable}
           busy={actions.busy}
