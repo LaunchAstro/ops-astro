@@ -58,7 +58,7 @@ function register() {
   const fetch: typeof globalThis.fetch = async (input, init) => {
     await Promise.resolve();
     const path = String(input);
-    if (!path.includes('/conversation/start')) return Response.json({ ok: true, detail: {} });
+    if (!path.includes('/conversation/start')) return Response.json({}, { status: 503 });
     const body = String(init?.body ?? '{}');
     const operationId = String((JSON.parse(body) as Record<string, unknown>)['operationId']);
     starts.push({ operationId, body });
@@ -116,6 +116,7 @@ async function ask(page: Mounted, text: string): Promise<void> {
 
 afterEach(() => {
   document.body.innerHTML = '';
+  window.sessionStorage.clear();
 });
 
 it('a lost first question resends under its first id after an unmatched address and back', async () => {
