@@ -318,7 +318,7 @@ async function seedGrants(tx, member, person) {
   // `revokeGrant` only stamps `revoked_at`. So the seed refuses a revocation
   // that would strand a live lease, before it revokes anything, and says what
   // to do instead (final review R1 #60).
-  const keep = new Set(wanted.map(([collection, action]) => `${collection}:${action}`));
+  const wantedKeys = new Set(wanted.map(([collection, action]) => `${collection}:${action}`));
   //
   // Business grants only. A record share is not the role's to take back: it is
   // `shareRecord`'s, and a seed rerun that revoked the external party's share
@@ -334,7 +334,7 @@ async function seedGrants(tx, member, person) {
         and scope_kind = 'business' and not (collection || ':' || action = any($2::text[]))
       order by id
         for update`,
-    [person.personId, [...keep]],
+    [person.personId, [...wantedKeys]],
   );
   for (const grant of dropped) {
     // oxlint-disable-next-line no-await-in-loop
