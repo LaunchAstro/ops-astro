@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { refuseCommand, type CommandRefusal } from '../register.ts';
+import { refuseCommand } from '../register.ts';
+import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { writeRecordData } from '../records/data-write.ts';
 import { checkVoiceAnswer } from './check.ts';
@@ -9,8 +10,6 @@ import type { VoiceAnswer, VoiceAnswers } from './rules.ts';
 import { keepChange, type VoiceChangeBy } from './voice-records.ts';
 import { WEBSITE_ONBOARDING_FORM, type WebsiteDefinition } from './website-definition.ts';
 import { makeWebsiteRecord, readWebsiteAnswers } from './website-store.ts';
-
-type Refused = { readonly ok: false; readonly refusal: CommandRefusal };
 
 export interface WebsiteImportCounts {
   readonly answers: number;
@@ -176,15 +175,7 @@ export async function prepareWebsiteImport(
   const checked = checkedWebsite(clientId, value);
   if (!checked.ok) return checked;
   const held = await readWebsiteAnswers(tx, clientId, { lock: true });
-  if (held === undefined)
-    return {
-      ok: false,
-      refusal: refuseCommand(
-        'NOT_FOUND',
-        ['clientId'],
-        ['No client of this business has that id.'],
-      ),
-    };
+  if (held === undefined) return refusing(CLIENT_NOT_FOUND);
   if (held.archived)
     return {
       ok: false,

@@ -16,6 +16,7 @@
 // by the caller first; here another business's client and an id naming nothing are NOT_FOUND.
 
 import { refuseCommand, type CommandRefusal } from '../register.ts';
+import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import type { VoiceAnswers } from './rules.ts';
 import { BRAND_VOICE_FORM, currentQuestionnaireRelease, questionnaireRelease } from './releases.ts';
@@ -27,15 +28,6 @@ import { readWebsiteAnswers, type WebsiteAnswersRead } from './website-store.ts'
 
 /** The form a website submission is stored as, beside `brand_voice`. */
 export const WEBSITE_SUBMISSION_FORM = 'website_onboarding';
-
-type Refused = { readonly ok: false; readonly refusal: CommandRefusal };
-const refusing = (refusal: CommandRefusal): Refused => ({ ok: false, refusal });
-
-const NOT_FOUND = refuseCommand(
-  'NOT_FOUND',
-  ['clientId'],
-  ['No client of this business has that id.'],
-);
 
 const ARCHIVED = refuseCommand(
   'CLIENT_ARCHIVED',
@@ -91,7 +83,7 @@ export async function submitWebsiteQuestionnaire(
   submit: WebsiteSubmit,
 ): Promise<WebsiteSubmitted> {
   const held = await readWebsiteAnswers(tx, submit.clientId, { lock: true });
-  if (held === undefined) return refusing(NOT_FOUND);
+  if (held === undefined) return refusing(CLIENT_NOT_FOUND);
   if (held.archived) return refusing(ARCHIVED);
   const release = questionnaireRelease(WEBSITE_ONBOARDING_FORM, held.version);
   const readiness = websiteReadiness(

@@ -21,7 +21,8 @@
 // submission holding the answers, at the voice app's time, marked copied from it. Nothing here
 // reads or writes the voice app or the export it came from.
 
-import { refuseCommand, type CommandRefusal } from '../register.ts';
+import { refuseCommand } from '../register.ts';
+import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { writeRecordData } from '../records/data-write.ts';
 import { checkVoiceAnswer } from './check.ts';
@@ -34,15 +35,6 @@ import {
   type VoiceUnmapped,
 } from './answers-store.ts';
 import { makeVoiceRecord } from './voice-records.ts';
-
-type Refused = { readonly ok: false; readonly refusal: CommandRefusal };
-const refusing = (refusal: CommandRefusal): Refused => ({ ok: false, refusal });
-
-const NOT_FOUND = refuseCommand(
-  'NOT_FOUND',
-  ['clientId'],
-  ['No client of this business has that id.'],
-);
 
 const ARCHIVED = refuseCommand(
   'CLIENT_ARCHIVED',
@@ -191,7 +183,7 @@ async function copiedEarlier(tx: TenantQuery, recordIds: readonly string[]): Pro
 /** One voice app space copied onto its client, or checked only when `apply` is false. */
 export async function importVoiceSpace(tx: TenantQuery, copy: VoiceImport): Promise<VoiceImported> {
   const held = await readVoiceAnswers(tx, copy.clientId, { lock: true });
-  if (held === undefined) return refusing(NOT_FOUND);
+  if (held === undefined) return refusing(CLIENT_NOT_FOUND);
   if (held.archived) return refusing(ARCHIVED);
   if (held.recordId !== null) {
     const records = [held.recordId, ...held.earlier.map((record) => record.recordId)];

@@ -6,7 +6,8 @@
 // history, never AI permission. Website drafts and snapshots use website-import.ts.
 // Dry runs return counts without product writes. Source data and the export stay untouched.
 
-import { refuseCommand, type CommandRefusal } from '../register.ts';
+import { refuseCommand } from '../register.ts';
+import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import {
   prepareWebsiteImport,
   writeWebsiteImport,
@@ -27,20 +28,11 @@ import {
   type VoiceRecord,
 } from './voice-records.ts';
 
-type Refused = { readonly ok: false; readonly refusal: CommandRefusal };
-const refusing = (refusal: CommandRefusal): Refused => ({ ok: false, refusal });
-
 /** The brand voice questionnaire's section the standalone Scaling Roadmap was folded into. */
 export const ROADMAP_SECTION = 'Scaling Roadmap';
 
 /** The standalone Scaling Roadmap's one release in the voice app. */
 export const ROADMAP_VERSION = 'roadmap-2026-10-13-v1';
-
-const NOT_FOUND = refuseCommand(
-  'NOT_FOUND',
-  ['clientId'],
-  ['No client of this business has that id.'],
-);
 
 const ARCHIVED = refuseCommand(
   'CLIENT_ARCHIVED',
@@ -230,7 +222,7 @@ export async function importVoiceSections(
   copy: VoiceSectionsImport,
 ): Promise<VoiceSectionsImported> {
   const client = await clientOf(tx, copy.clientId, true);
-  if (client === undefined) return refusing(NOT_FOUND);
+  if (client === undefined) return refusing(CLIENT_NOT_FOUND);
   if (client.archived) return refusing(ARCHIVED);
   const held = await voiceRecordOf(tx, copy.clientId);
   const definition = definitionFor(held?.version);

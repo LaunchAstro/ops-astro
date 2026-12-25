@@ -15,17 +15,12 @@
 
 import { pendingReferenceRefusal } from './references.ts';
 import { refuseCommand, type CommandRefusal } from '../register.ts';
+import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { readVoiceAnswers } from './answers-store.ts';
 import type { VoiceDefinition } from './definition.ts';
 import { BRAND_VOICE_FORM, questionnaireRelease } from './releases.ts';
 import { voiceReadiness, type VoiceAnswers } from './rules.ts';
-
-const NOT_FOUND = refuseCommand(
-  'NOT_FOUND',
-  ['clientId'],
-  ['No client of this business has that id.'],
-);
 
 const ARCHIVED = refuseCommand(
   'CLIENT_ARCHIVED',
@@ -66,7 +61,7 @@ export type VoiceSubmitted =
       readonly recordId: string;
       readonly version: string;
     }
-  | { readonly ok: false; readonly refusal: CommandRefusal };
+  | Refused;
 
 /**
  * The client's answers submitted: the client locked, readiness checked against the release the
@@ -77,15 +72,15 @@ export async function submitVoiceQuestionnaire(
   submit: VoiceSubmit,
 ): Promise<VoiceSubmitted> {
   const held = await readVoiceAnswers(tx, submit.clientId, { lock: true });
-  if (held === undefined) return { ok: false, refusal: NOT_FOUND };
-  if (held.archived) return { ok: false, refusal: ARCHIVED };
+  if (held === undefined) return refusing(CLIENT_NOT_FOUND);
+  if (held.archived) return refusing(ARCHIVED);
   const pending = await pendingReferenceRefusal(tx, submit.clientId, submit.actorId);
-  if (pending !== undefined) return { ok: false, refusal: pending };
+  if (pending !== undefined) return refusing(pending);
   const release = questionnaireRelease(BRAND_VOICE_FORM, held.version);
   const readiness = voiceReadiness(release?.definition ?? UNRELEASED, held.answers);
   if (!readiness.ready || held.recordId === null || held.revision === null) {
     const { remaining, required, total } = readiness;
-    return { ok: false, refusal: notReady(remaining, required, total) };
+    return refusing(notReady(remaining, required, total));
   }
   const [row] = await tx.query<{ readonly id: string }>(
     `insert into public.questionnaire_submissions

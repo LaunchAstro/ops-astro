@@ -17,7 +17,8 @@
 // Not exported from `voice/index.ts`, which is pure for the web. Who may reach which client is
 // asked by the caller first; here another business's client, a task and nothing are NOT_FOUND.
 
-import { refuseCommand, type CommandRefusal } from '../register.ts';
+import { refuseCommand } from '../register.ts';
+import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { writeRecordData } from '../records/data-write.ts';
 import { VOICE_VERSION_FIELD } from './brand-voice-type.ts';
@@ -29,15 +30,6 @@ import { WEBSITE_ONBOARDING_FORM, type WebsiteDefinition } from './website-defin
 import { WEBSITE_LINK, WEBSITE_TYPE_KEY, installWebsiteType } from './website-type.ts';
 
 export * from './website-type.ts';
-
-type Refused = { readonly ok: false; readonly refusal: CommandRefusal };
-const refusing = (refusal: CommandRefusal): Refused => ({ ok: false, refusal });
-
-const NOT_FOUND = refuseCommand(
-  'NOT_FOUND',
-  ['clientId'],
-  ['No client of this business has that id.'],
-);
 
 const ARCHIVED = refuseCommand(
   'CLIENT_ARCHIVED',
@@ -171,7 +163,7 @@ export async function saveWebsiteAnswer(
   save: WebsiteAnswerSave,
 ): Promise<WebsiteAnswerSaved> {
   const client = await clientOf(tx, save.clientId, true);
-  if (client === undefined) return refusing(NOT_FOUND);
+  if (client === undefined) return refusing(CLIENT_NOT_FOUND);
   if (client.archived) return refusing(ARCHIVED);
   const code = typeof save.questionCode === 'string' ? save.questionCode : '';
   const held = await websiteRecordOf(tx, save.clientId);
@@ -186,7 +178,7 @@ export async function saveWebsiteAnswer(
   const written = await writeRecordData(tx, record.recordId, 'data = data || $3::text::jsonb', [
     JSON.stringify({ [code]: checked.value }),
   ]);
-  if (written === undefined) return refusing(NOT_FOUND);
+  if (written === undefined) return refusing(CLIENT_NOT_FOUND);
   const changed = written.changed.includes(code);
   if (changed) await keepChange(tx, record, code, checked.value, written.revision, save);
   return {
