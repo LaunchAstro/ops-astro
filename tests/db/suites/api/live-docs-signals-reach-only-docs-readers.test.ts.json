@@ -1,5 +1,5 @@
 {
   "kind": "invariant",
   "isolation": false,
-  "why": "Docs live signals reach only that business's Docs readers, by business, client and person, once at commit and with no content"
+  "why": "Docs live signals reach only that business's Docs readers, by business, client and person and with no content"
 }
