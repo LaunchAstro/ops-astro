@@ -117,7 +117,7 @@ it('a failed create carrying an id cannot bypass a refused password reset', () =
   expect(out).not.toContain('slice-local-');
 });
 
-it('a users file left readable by others is owner-only once the passwords are in it (#449)', () => {
+it('a users file left readable by others is owner-only once the passwords are in it', () => {
   const { status, mode } = reseed(200, false, (users) => {
     writeFileSync(users, '[]\n');
     chmodSync(users, 0o644);
