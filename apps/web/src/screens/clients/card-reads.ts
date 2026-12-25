@@ -7,8 +7,8 @@
 //   open task under it, whoever holds it, soonest due first. Its length is the
 //   Tasks route card's count and its first dated task is Next up. A reader
 //   held to some records is refused it, and the card then shows no count and
-//   no Next up, never a made-up zero. It follows the board, as every list of
-//   tasks does (#3356), and keeps its last answer drawn while it reads again.
+//   no Next up, never a made-up zero. It is read again on the board's
+//   signals and every 30 seconds while the tab shows (#3356), and keeps its last answer drawn while it reads again.
 // - Whether the reader holds `billing:manage` (`session.capabilities`), which
 //   draws the Xero contact id under More details. This is what the card
 //   shows, not who may read: `record.get` sends the id to every internal
@@ -52,7 +52,9 @@ export function useClientWork(
     run: async () => await client.read<TaskTodosResult>('task.todos', { client: clientId }),
     deps: [client, clientId, changes],
   });
-  useLiveRefresh(client, grantKey, BOARD, refresh, state.outcome !== 'denied');
+  // A reader refused the tasks is not asked again; "too busy" passes, so it is (`record-state.tsx`).
+  const refused = state.outcome === 'denied' && state.refusal.code !== 'QUOTA_EXCEEDED';
+  useLiveRefresh(client, grantKey, BOARD, refresh, !refused);
   const answer = state.outcome === 'loading' ? state.previous : state.value;
   if (answer === null) return { open: null, next: null, known: false };
   const todos = Array.isArray(answer.todos) ? answer.todos : [];

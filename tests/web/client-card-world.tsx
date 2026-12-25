@@ -113,11 +113,14 @@ export interface Stand {
   changed(topic: string): Promise<void>;
 }
 
+/** A read refused with this code. */
+export type RefusalCode = 'SCOPE_NOT_GRANTED' | 'QUOTA_EXCEEDED';
+
 export interface StandOptions {
   readonly record: () => unknown;
   readonly onUpdate?: (body: Record<string, unknown>) => Response | Promise<Response>;
   /** The client's open tasks, or a refusal when null. */
-  readonly todos?: readonly unknown[] | null | (() => readonly unknown[]);
+  readonly todos?: readonly unknown[] | null | (() => readonly unknown[] | RefusalCode);
   /** The reader's keys as `collection:action`. */
   readonly keys?: readonly string[];
   /** The book's clients, beside this one, by name and industry. */
@@ -141,12 +144,11 @@ export function standIn(options: StandOptions, realtime?: FakeRealtime): Stand {
     if (path.endsWith('/record/get')) return json(options.record());
     if (path.endsWith('/team/list')) return json({ ok: true, you: 'p-ada', people: [] });
     if (path.endsWith('/task/todos')) {
-      return options.todos === null
-        ? json(REFUSED, 403)
-        : json({
-            ok: true,
-            todos: typeof options.todos === 'function' ? options.todos() : (options.todos ?? TODOS),
-          });
+      const todos = typeof options.todos === 'function' ? options.todos() : options.todos;
+      if (todos === null) return json(REFUSED, 403);
+      if (typeof todos === 'string')
+        return json({ ...REFUSED, code: todos }, todos === 'QUOTA_EXCEEDED' ? 429 : 403);
+      return json({ ok: true, todos: todos ?? TODOS });
     }
     if (path.endsWith('/session/capabilities')) {
       const grants = (options.keys ?? ['record:read']).map((key) => {
