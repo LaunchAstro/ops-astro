@@ -7,7 +7,7 @@
 // `../authority/c58-end-access-world.ts`.
 
 import { describe, expect, it } from 'vitest';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { WHOLE_BUSINESS } from '../commands/fixture.ts';
 import {
@@ -37,7 +37,7 @@ describe.skipIf(serverUrl === undefined)("C58 end a person's access: their actor
     const api = apiWith(scripted().provider);
     const { person } = await teammate('ida');
     const actorGrant = await harness.world.db.app.withBusiness(harness.world.alpha, async (tx) => {
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'actor', id: person.actorId },
         scope: WHOLE_BUSINESS,
         collection: 'task',

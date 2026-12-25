@@ -9,7 +9,7 @@ import { act } from 'react';
 import { expect, it, vi } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { TeamScreen } from '../../apps/web/src/screens/Team.tsx';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { createGroupWorld, type GroupWorld } from '../api/c71-g-world.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { asBrowser } from '../support/sign-in.ts';
@@ -58,7 +58,7 @@ async function world(part: string) {
   const actorId = ada.actorId;
   if (personId === null || actorId === null) throw new Error('fixture needs a person and grantor');
   await db.app.withBusiness(alpha, async (tx) => {
-    const granted = await issueGrant(tx, [], {
+    const granted = await seedGrant(tx, {
       subject: { kind: 'person', id: personId },
       collection: 'person',
       action: 'read',

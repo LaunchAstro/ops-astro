@@ -12,7 +12,7 @@ import { testSignIn } from '../support/sign-in.ts';
 import { composeApi } from '../../apps/api/server.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { runtimeKeys } from '../../packages/core-runtime/src/runtime-config.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { connect, type Database } from '../../packages/core-records/src/tenancy/database.ts';
 import type { MoveWorld } from './c41-a-move-world.ts';
 
@@ -140,7 +140,7 @@ export function lockHold(the: MoveWorld['the']): LockHold {
     const { db, business } = the.controls.fixture;
     const member = await enrol(db.app, business, 'step-writer');
     const grantId = await db.app.withBusiness(business, async (tx) => {
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: member.personId },
         scope: { kind: 'party', id: clientId },
         collection: 'task',

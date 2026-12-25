@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, it } from 'vitest';
 import { createFreshDatabase, databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { plantAccessManager } from './scan-login-manager.ts';
 
 type Database = Awaited<ReturnType<typeof createFreshDatabase>>;
 type Run = { readonly code: number | null; readonly stderr: string };
@@ -116,6 +117,7 @@ async function withScanLogin(
       'insert into public.businesses (business_id, id, key, name) values ($1, $1, $2, $3)',
       [alpha, 'alpha', 'Alpha'],
     );
+    await plantAccessManager(db.admin, alpha);
     await new Promise<void>((resolve) => {
       server.listen(0, '127.0.0.1', resolve);
     });

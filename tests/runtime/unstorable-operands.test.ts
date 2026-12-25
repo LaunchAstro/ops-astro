@@ -27,7 +27,7 @@ import {
   type IdentWorld,
   type RawAnswer,
 } from '../acceptance/ident-audit-cases.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
@@ -388,7 +388,7 @@ describe.skipIf(serverUrl === undefined)('operands the stores cannot hold', () =
       const issued = await world.db.app.withBusiness(
         world.alpha,
         async (tx) =>
-          await issueGrant(tx, [], {
+          await seedGrant(tx, {
             subject: { kind: 'person', id: manager.personId as string },
             scope: { kind: 'record', id: w.rheaTask.id },
             collection: 'task',

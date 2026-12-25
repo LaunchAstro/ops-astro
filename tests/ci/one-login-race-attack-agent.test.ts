@@ -19,7 +19,6 @@ import {
   endOtherSessions,
   type FactorProvider,
 } from '../../packages/core-commands/src/index.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import { connect, type Database } from '../../packages/core-records/src/index.ts';
 import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
@@ -34,6 +33,7 @@ import {
   type World,
 } from './agent-login.fixture.ts';
 import { providerUsers } from './agent-login-provider.fixture.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 await import(new URL('../support/pooler-at-loopback.mjs', import.meta.url).href);
@@ -158,7 +158,7 @@ async function invitedInBeta(address: string): Promise<{ id: string; token: stri
     const inviter = await insertPerson(tx, 'Ines Inviter');
     const inviterActor = await insertActor(tx, inviter);
     await insertMembership(tx, inviter);
-    const issued = await issueGrant(tx, [{ kind: 'actor', id: inviterActor }], {
+    const issued = await seedGrant(tx, {
       subject: { kind: 'person', id: inviter },
       scope: { kind: 'business', id: null },
       collection: 'access',

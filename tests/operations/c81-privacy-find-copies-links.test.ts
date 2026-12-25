@@ -9,6 +9,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { findCopies } from './c81-privacy-runbook-finder.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const test = it.skipIf(serverUrl === undefined);
 let harness: Harness;
@@ -54,7 +55,8 @@ async function plantSignedInPerson(name: string) {
        values ($1, $2, $3, $4, $5)`,
       [world.alpha, ids.link, ids.login, ids.person, ids.actor],
     );
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.grants
          (business_id, id, subject_kind, subject_id, scope_kind, collection, action, granted_by_actor_id)
        values ($1, $2, 'actor', $3, 'business', 'tasks', 'read', $3)`,
@@ -136,7 +138,8 @@ test('RD-2 find-copies lists a row naming only the agent of a credential the per
                now() + interval '1 day')`,
       [world.alpha, randomUUID(), agent, ids.person, ids.actor, 'a'.repeat(64)],
     );
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.grants
          (business_id, id, subject_kind, subject_id, scope_kind, collection, action, granted_by_actor_id)
        values ($1, $2, 'actor', $3, 'business', 'tasks', 'read', $3)`,
@@ -196,7 +199,8 @@ test('find-copies lists the agent acting for a person through a delegation, and 
         randomUUID(),
       ],
     );
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.grants
          (business_id, id, subject_kind, subject_id, scope_kind, collection, action, granted_by_actor_id)
        values ($1, $2, 'actor', $3, 'business', 'tasks', 'read', $4)`,

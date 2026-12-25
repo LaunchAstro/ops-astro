@@ -22,6 +22,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, it } from 'vitest';
 import { createFreshDatabase, databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { plantAccessManager } from './scan-login-manager.ts';
 
 type Database = Awaited<ReturnType<typeof createFreshDatabase>>;
 type Run = { readonly code: number | null; readonly stderr: string };
@@ -142,6 +143,7 @@ it('business to business and person to person cleanup preserves an active login 
       'insert into public.businesses (business_id, id, key, name) values ($1, $1, $2, $3)',
       [alpha, 'alpha', 'Alpha'],
     );
+    await plantAccessManager(db.admin, alpha);
     await new Promise<void>((resolve) => {
       server.listen(0, '127.0.0.1', resolve);
     });
@@ -194,6 +196,7 @@ it('business to business and person to person cleanup preserves a mapping commit
   try {
     const alpha = randomUUID();
     await db.admin.execute('insert into public.businesses (business_id, id, key, name) values ($1, $1, $2, $3)', [alpha, 'alpha', 'Alpha']);
+    await plantAccessManager(db.admin, alpha);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address() as AddressInfo;
     const made = await cli(db, dir, port, 'make');

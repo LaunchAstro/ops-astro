@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest';
-import { checkAuthority, issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { checkAuthority } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { grantTo, WHOLE_BUSINESS } from '../commands/fixture.ts';
 import { insertActor } from '../identity/fixture.ts';
@@ -18,7 +19,7 @@ describe.skipIf(serverUrl === undefined)('inactive actor factor reset rank', () 
       await grantTo(tx, higher.person, 'manage', WHOLE_BUSINESS, false, 'settings');
       await grantTo(tx, higher.person, 'decide', WHOLE_BUSINESS);
       const inactiveActor = await insertActor(tx, keeper.person.personId, false);
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'actor', id: inactiveActor },
         collection: 'task',
         action: 'decide',

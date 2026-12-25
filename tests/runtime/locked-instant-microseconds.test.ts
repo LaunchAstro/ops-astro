@@ -2,7 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { asOwner, seedGrant } from '../support/as-owner.ts';
 import { checkAuthorityAt } from '../../packages/core-runtime/src/index.ts';
 import { readLease } from '../../packages/core-runtime/src/lease-ownership.ts';
 import { enrol } from '../commands/fixture.ts';
@@ -60,7 +60,7 @@ async function grantExpiry(s: Schedules): Promise<void> {
   const asked = { collection: 'task', action: 'read', scope } as const;
   const subjects = [{ kind: 'person', id: person.personId }] as const;
   const standing = await s.db.app.withBusiness(s.business, async (tx) => {
-    const grant = await issueGrant(tx, [], {
+    const grant = await seedGrant(tx, {
       subject: subjects[0],
       scope,
       collection: 'task',
@@ -69,7 +69,8 @@ async function grantExpiry(s: Schedules): Promise<void> {
       grantedByActorId: person.actorId,
     });
     if (!grant.ok) throw new Error(grant.refusal.code);
-    const [ends] = await tx.query<{ at: string }>(
+    const [ends] = await asOwner<{ at: string }>(
+      tx,
       `update public.grants set expires_at = date_trunc('second', clock_timestamp())
               + interval '1 hour 0.1234 seconds' where id = $1
        returning to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at`,

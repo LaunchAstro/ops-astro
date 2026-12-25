@@ -14,7 +14,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { planPresetSync } from '../../packages/core-records/src/records/preset-plan.ts';
 import { installTaskSpine } from '../../packages/core-records/src/tasks/install.ts';
-import { issueGrant, revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
 import {
   createFreshDatabase,
   databaseUrlFromEnvironment,
@@ -22,6 +22,7 @@ import {
 } from '../support/fresh-database.ts';
 import { insertActor, insertBusiness, insertPerson } from '../identity/fixture.ts';
 import { COMMAND_SURFACE } from '../../packages/core-wire/src/index.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 const WRITES = new Set(
   COMMAND_SURFACE.filter((row) => row.kind === 'write').map((row) => row.name),
@@ -61,7 +62,7 @@ describe.skipIf(serverUrl === undefined)('preset.plan', () => {
       personId = await insertPerson(tx, 'Ada');
       actorId = await insertActor(tx, personId);
       await installTaskSpine(tx);
-      const issued = await issueGrant(tx, [{ kind: 'person', id: personId }], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: personId },
         scope: { kind: 'business', id: null },
         // Finding 3: the grant a legitimate planner holds is `manage` on the

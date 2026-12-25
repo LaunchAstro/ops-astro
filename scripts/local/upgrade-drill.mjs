@@ -110,6 +110,8 @@ async function throwawayDatabase(clusterUrl) {
     admin,
     // A fixed face over the pool `closeSessions` replaces.
     app: {
+      /** The owner's connection, for the rows the application may not write. */
+      owner: admin,
       get log() {
         return pool.log;
       },
