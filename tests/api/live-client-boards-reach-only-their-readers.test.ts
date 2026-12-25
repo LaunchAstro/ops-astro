@@ -107,6 +107,8 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Clients and Leads l
       await db.app.withBusiness(business, async (tx) => {
         await grantTo(tx, member, 'read', WHOLE_BUSINESS, false, 'record');
         await grantTo(tx, member, 'write', WHOLE_BUSINESS, false, 'record');
+        // `client.archive` asks `record:manage`; reading and writing alone do not reach it.
+        await grantTo(tx, member, 'manage', WHOLE_BUSINESS, false, 'record');
       });
     }
     mine = await lead('Example Dental');
