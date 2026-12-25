@@ -170,8 +170,12 @@ function quietTimes(
 ) {
   const last = new Map(raised);
   return {
-    holds: (kind: SecuritySignal['kind'], at: number): boolean =>
-      at - (last.get(kind) ?? Number.NEGATIVE_INFINITY) < (RULES[kind].quietMs ?? 0),
+    // A raise may be noted later than the signal now read (`raisedAt`), so a kind with no
+    // quiet time is never compared: every one of its alerts is raised.
+    holds: (kind: SecuritySignal['kind'], at: number): boolean => {
+      const { quietMs } = RULES[kind];
+      return quietMs !== undefined && at - (last.get(kind) ?? Number.NEGATIVE_INFINITY) < quietMs;
+    },
     raised: (kind: SecuritySignal['kind']): void => void last.set(kind, raisedAt()),
   };
 }

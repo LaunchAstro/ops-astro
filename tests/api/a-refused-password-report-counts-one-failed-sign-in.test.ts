@@ -204,6 +204,35 @@ describe('what the limits leave as it was', () => {
   });
 });
 
+it('only the page’s own alert has a quiet time, whenever a raise is noted', () => {
+  // As the forwarder counts: each signal at its row's time, each raise at the pass's.
+  const raised: string[] = [];
+  const options = { now: () => 0, raisedAt: () => 90_000 };
+  const { observe } = createDetector((kind) => raised.push(kind), options);
+  observe({ kind: 'authority-changed', business: 'alpha' });
+  observe({ kind: 'authority-changed', business: 'bravo' });
+  for (const kind of [
+    'secret-scan-failed',
+    'login-in-two-businesses',
+    'renewal-cookie-replayed',
+  ] as const) {
+    observe({ kind });
+    observe({ kind });
+  }
+  for (let n = 0; n < 10; n += 1) observe({ kind: 'password-refused', slot: 'one' });
+  expect(raised).toEqual([
+    'authority-changed',
+    'authority-changed',
+    'secret-scan-failed',
+    'secret-scan-failed',
+    'login-in-two-businesses',
+    'login-in-two-businesses',
+    'renewal-cookie-replayed',
+    'renewal-cookie-replayed',
+    ALERT,
+  ]);
+});
+
 it('the alert says it is our sign-in page it speaks for', () => {
   expect(plainAlert(ALERT, 'production').text).toContain('on our sign-in page');
 });
