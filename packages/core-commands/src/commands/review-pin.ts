@@ -195,36 +195,11 @@ export async function pinComment(
   );
 }
 
-/** An agent's pin inside `delegation`, for the delegating person and on its task alone. */
-export async function pinCommentAsAgent(
-  tx: TenantQuery,
-  call: {
-    readonly session: { readonly actorId: string };
-    readonly declaration: CommandDeclaration;
-  },
-  sent: Sent,
-  delegation: Delegation,
-): Promise<JudgedLast> {
-  return await pin(
-    tx,
-    {
-      subjects: await delegatingSubjects(tx, delegation),
-      actorId: call.session.actorId,
-      entryPoint: 'api',
-      declaration: call.declaration,
-      operationId: String(sent['operationId']),
-      audiences: AGENT_AUDIENCES,
-      onBehalfOfPersonId: delegation.delegatePersonId,
-      delegation,
-    },
-    sent,
-  );
-}
-
 /**
  * `review.pin_comment`'s agent row: `review:comment` on the task the revision is on, the
  * delegation's own when the body names none, and served on that task alone. A replay is
- * asked again on that task, as a comment's is, so it never answers another task's pin.
+ * asked again on that task, as a comment's is, so it never answers another task's pin. The
+ * agent pins for the delegating person.
  */
 export const PIN_COMMENT: {
   readonly authority: 'record';
@@ -247,5 +222,18 @@ export const PIN_COMMENT: {
   replay: 'reauthorise',
   operands: () => ({}),
   serve: async (tx, call, _operands, delegation) =>
-    await pinCommentAsAgent(tx, call, call.request, delegation),
+    await pin(
+      tx,
+      {
+        subjects: await delegatingSubjects(tx, delegation),
+        actorId: call.session.actorId,
+        entryPoint: 'api',
+        declaration: call.declaration,
+        operationId: String(call.request['operationId']),
+        audiences: AGENT_AUDIENCES,
+        onBehalfOfPersonId: delegation.delegatePersonId,
+        delegation,
+      },
+      call.request,
+    ),
 };
