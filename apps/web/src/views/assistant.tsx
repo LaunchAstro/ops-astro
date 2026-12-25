@@ -66,7 +66,7 @@ import {
 } from '../assistant/first-question.ts';
 import { resends } from '../assistant/resend.ts';
 import { keptScope } from '../assistant/started.ts';
-import { heldTo, pageTo } from '../assistant/unmatched.ts';
+import { heldTo, holdsOf, pageTo } from '../assistant/unmatched.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import { settle } from '../records/use-command.ts';
 import { pathTo, ROUTES, type RouteId } from '../routes.ts';
@@ -131,13 +131,6 @@ function senderFor(
     );
   return { report, start };
 }
-
-/** Whether `body` is a question tab `key` holds as lost: its resend presents its first request. */
-const holdsOf =
-  (replays: Replays) =>
-  (key: string, body: string): boolean =>
-    replays.resent.holds(key, 'conversation.start', body) ||
-    replays.resent.holds(key, 'conversation.message', body);
 
 /** The start, the join, and every write after them, each refusal shown in the tab. */
 function useSender(
