@@ -2,16 +2,23 @@
 //
 // An agent pickup tells its worker which operations it may send. The list is
 // checked against the agent door itself, under the pickup's own credential:
-// every operation listed passes the door's delegation checks (whatever it
-// answers next, it is never a reach refusal), and every operation the door
-// judges on the work's own task that is not listed is refused there for
-// reach. The list is information only; the door's checks are unchanged.
+// every operation listed passes the door's delegation checks, and every
+// operation the door judges on the work's own task that is not listed is
+// refused there for reach. The list is information only.
+//
+// The door reads a body's operands before the delegation (`runRow`,
+// `agent-envelope.ts`), so a badly formed body is refused on its fields and
+// says nothing of reach. Each body is therefore sent first with no credential:
+// the door must refuse it for having none, which it does only once the
+// operands have passed. The same body then goes under the credential.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AGENT_OPERATIONS } from '../../packages/core-commands/src/commands/agent-operations.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { createControls, detailOf, type Controls } from '../api/controls-fixture.ts';
+import { createControls, type Controls } from '../api/controls-fixture.ts';
+import type { Answer } from '../api/fixture.ts';
+import { OPERANDS } from '../api/taken-launch-operands.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -24,18 +31,32 @@ const REACH = new Set([
   'SCOPE_NOT_GRANTED',
 ]);
 
-/** Ends the lease or the run: sent last, so nothing before them meets a settled lease. */
-const LAST = ['run.delegate_child', 'run.end', 'task.handback'];
+/** The door's answers before it judges reach: a delegation that no longer stands, or too many calls. */
+const UNJUDGED = new Set(['DELEGATION_NOT_LIVE', 'QUOTA_EXCEEDED']);
 
-const onItsTask = (name: string): boolean => {
-  const operation = AGENT_OPERATIONS.get(name as never);
-  if (operation === undefined) return false;
-  return operation.open(
-    (row) =>
-      row.authority === 'purpose' ||
-      (row.authority === 'record' && ['lease', 'record', 'task'].includes(row.subjectTask)),
-  );
-};
+/** What is wrong with `answer`, given whether the pickup listed the operation, or nothing. */
+function mismatch(name: string, listed: boolean, answer: Answer): readonly string[] {
+  const code = String(answer.body['code'] ?? 'none');
+  const past = answer.status !== 500 && !UNJUDGED.has(code) && !REACH.has(code);
+  if (listed ? past : REACH.has(code)) return [];
+  return [`${name} is ${listed ? 'listed' : 'not listed'} and answered ${answer.status} ${code}`];
+}
+
+/** Where the door finds the task of each operation it judges on the work's own, by name. */
+const ON_ITS_TASK: ReadonlyMap<string, string> = new Map(
+  [...AGENT_OPERATIONS].flatMap(([name, operation]) => {
+    const subject = operation.open((row) =>
+      row.authority === 'record' ? row.subjectTask : row.authority,
+    );
+    return ['purpose', 'lease', 'record', 'task'].includes(subject) ? [[name, subject]] : [];
+  }),
+);
+
+interface Picked {
+  readonly listed: readonly string[];
+  readonly credential: string;
+  readonly names: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+}
 
 describe.skipIf(serverUrl === undefined)('a pickup lists what its delegation reaches', () => {
   let c: Controls;
@@ -47,34 +68,43 @@ describe.skipIf(serverUrl === undefined)('a pickup lists what its delegation rea
     await c?.drop();
   });
 
-  it('every listed operation passes the door, and every unlisted one on its task is refused for reach', async () => {
+  /** A new task's approved work, picked up, and what a call names it by. */
+  async function pickedUp(): Promise<Picked> {
     const task = await c.createTask(`reach ${randomUUID()}`);
     const proposal = await c.propose(task.id, task.revision, `reach_${randomUUID().slice(0, 8)}`);
-    const reservationId = await c.approve(proposal);
-    const picked = await c.asAgent('task.pickup', { operationId: randomUUID(), reservationId });
-    expect(picked.status, JSON.stringify(picked.body)).toBe(200);
-    const detail = detailOf(picked);
-    const listed = new Set(detail['permittedOperations'] as string[]);
-    const credential = String(detail['credential']);
-    const body = {
-      leaseId: detail['leaseId'],
-      fence: detail['fence'],
-      recordId: task.id,
-      taskId: task.id,
+    const detail = await c.pickup(await c.approve(proposal));
+    return {
+      listed: detail['permittedOperations'] as string[],
+      credential: String(detail['credential']),
+      names: {
+        purpose: {},
+        lease: { leaseId: detail['leaseId'], fence: detail['fence'] },
+        record: { recordId: task.id },
+        task: { taskId: task.id },
+      },
     };
-    const judged = [...AGENT_OPERATIONS.keys()].map(String).filter((name) => onItsTask(name));
-    const unlisted = judged.filter((name) => !listed.has(name));
-    const ordered = [
-      ...[...listed].filter((name) => !LAST.includes(name)),
-      ...LAST.filter((name) => listed.has(name)),
-    ];
-    for (const name of [...unlisted, ...ordered]) {
-      // One call at a time: a lease-ending call must come after the rest.
-      // oxlint-disable-next-line no-await-in-loop
-      const answer = await c.asAgent(name, { operationId: randomUUID(), ...body }, credential);
-      const code = String((answer.body as Record<string, unknown>)['code'] ?? '');
-      if (listed.has(name)) expect(REACH.has(code), `${name} answered ${code}`).toBe(false);
-      else expect(REACH.has(code), `${name} answered ${code}`).toBe(true);
+  }
+
+  it('every listed operation passes the door, and every unlisted one on its task is refused for reach', async () => {
+    const { listed } = await pickedUp();
+    const wrong: string[] = [];
+    expect(listed.filter((name) => !ON_ITS_TASK.has(name))).toStrictEqual([]);
+    /* oxlint-disable no-await-in-loop -- one call at a time, each on a pickup of its own */
+    for (const [name, subject] of ON_ITS_TASK) {
+      const picked = await pickedUp();
+      expect(picked.listed).toStrictEqual(listed);
+      const body =
+        name === 'live_correction.request'
+          ? { ...picked.names['task'], page: '/', word: 'teh', replacement: 'the' }
+          : { ...OPERANDS[name], ...picked.names[subject] };
+      const without = await c.asAgent(name, body);
+      expect(without.body['code'], `${name} with no credential`).toBe(
+        'DELEGATION_EXCLUDES_OPERATION',
+      );
+      const answer = await c.asAgent(name, body, picked.credential);
+      wrong.push(...mismatch(name, listed.includes(name), answer));
     }
+    /* oxlint-enable no-await-in-loop */
+    expect(wrong).toStrictEqual([]);
   }, 120_000);
 });
