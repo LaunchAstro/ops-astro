@@ -4,7 +4,7 @@
 // No SSE route carries `questionnaire:<id>`: the remote change reaches the portal
 // through the hosted Realtime mint and a broadcast (`hosted-stand-in.ts`).
 import { act } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { BrandVoiceScreen } from '../../apps/web/src/screens/brand-voice/BrandVoice.tsx';
 import { FLOOR_MS } from '../../apps/web/src/data/live.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
@@ -118,6 +118,7 @@ function websiteServer(realtime?: FakeRealtime) {
   let answers: VoiceAnswers = {};
   let down = false;
   let reads = 0;
+  let slow = Promise.resolve();
   const saves: Record<string, unknown>[] = [];
   const hosted = hostedStandIn(async (url, init) => {
     const path = new URL(String(url)).pathname;
@@ -132,19 +133,19 @@ function websiteServer(realtime?: FakeRealtime) {
     if (!path.endsWith('/questionnaire/get')) return new Response('{}', { status: 404 });
     reads += 1;
     if (down) throw new TypeError('offline');
-    return await Promise.resolve(
-      json({
-        ok: true,
-        questionnaire: {
-          clientId: CLIENT,
-          version: WEBSITE_V1.version,
-          archived: false,
-          answers,
-          offers: {},
-          submissions: [],
-        },
-      }),
-    );
+    const read = json({
+      ok: true,
+      questionnaire: {
+        clientId: CLIENT,
+        version: WEBSITE_V1.version,
+        archived: false,
+        answers,
+        offers: {},
+        submissions: [],
+      },
+    });
+    await slow;
+    return read;
   }, realtime);
   const client = new OperationsClient({
     origin: 'http://api.test',
@@ -159,6 +160,10 @@ function websiteServer(realtime?: FakeRealtime) {
     joined: hosted.joined,
     fail: (now: boolean) => {
       down = now;
+    },
+    /** Reads asked for from now on answer once `until` has passed, with what was so when asked. */
+    slow: (until: Promise<void>) => {
+      slow = until;
     },
     /** Another permitted person's saved answer; `heard` is the signal of it. */
     elsewhere: (code: string, words: string) => {
@@ -202,7 +207,7 @@ async function websiteForm(live: boolean) {
   return { api, page, valueOf, end };
 }
 
-// oxlint-disable-next-line max-lines-per-function -- the group owns four cases on one form
+// oxlint-disable-next-line max-lines-per-function -- the group owns the cases on one form
 describe('the website form when its questionnaire changes elsewhere', () => {
   afterEach(() => sessionStorage.clear());
 
@@ -238,6 +243,21 @@ describe('the website form when its questionnaire changes elsewhere', () => {
     } finally {
       await end();
     }
+  });
+
+  it('keeps an answer saved while a read asked for before it is still out', async () => {
+    const { api, page, valueOf, end } = await websiteForm(true);
+    onTestFinished(end);
+    const late = new Promise<void>((resolve) => {
+      setTimeout(resolve, 5_000);
+    });
+    api.slow(late);
+    await page.type(boxOf(PHONE), '07 5555 0101');
+    await api.heard();
+    await wait(700);
+    expect(api.saves).toHaveLength(1);
+    await wait(5_000);
+    expect(valueOf(PHONE)).toBe('07 5555 0101');
   });
 
   it('sends nothing while its read fails, then opens the same section and saves the answer once', async () => {

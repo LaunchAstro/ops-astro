@@ -5,16 +5,24 @@
 // Try again replays it; a refusal is an answer, so its id goes and Try again is a new save (the
 // server answers a known id with the refusal it stored). A departed page sends nothing further
 // and never restores storage that sign-out cleared; at sign-out the waiting saves are handed over
-// (`registerPendingWrites`), as the brand voice form does.
+// (`registerPendingWrites`), as the brand voice form does. While a failed read has the form off
+// the page the queue is paused: a save on its way is still heard, and what came due goes when the
+// form is back, or at sign-out.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   VoiceAnswer,
   VoiceAnswers,
 } from '../../../../../packages/core-records/src/voice/rules.ts';
-import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
+import {
+  isRefusal,
+  isUnavailable,
+  type CallResult,
+  type OperationsClient,
+} from '../../operations/client.ts';
 import { registerPendingWrites } from '../../session/pending-writes.ts';
 import { sessionGeneration, tabOwnerGeneration } from '../../session/token.ts';
+import { moment, type Landed } from '../brand-voice/use-voice-saves.ts';
 import { websiteDrafts, type PendingAnswer } from './drafts.ts';
 
 export interface WebsiteSaveOptions {
@@ -24,10 +32,13 @@ export interface WebsiteSaveOptions {
   readonly version: string;
   readonly storage: Storage | null;
   readonly enabled: boolean;
+  /** The form is off the page while its read fails: nothing new is sent until it is back. */
+  readonly paused?: boolean;
 }
 export interface WebsiteSaves {
   readonly drafts: VoiceAnswers;
-  readonly confirmed: VoiceAnswers;
+  /** The answers this page saved, drawn over any read asked for before they landed. */
+  readonly landed: ReadonlyMap<string, Landed>;
   readonly failed: ReadonlyMap<string, string>;
   readonly pending: boolean;
   readonly edit: (code: string, answer: VoiceAnswer) => void;
@@ -36,9 +47,16 @@ export interface WebsiteSaves {
 }
 const KEPT = 'Not saved. Your answer remains in this browser.';
 
+/**
+ * Whether an answer ends its operation id. A refusal does, but "too busy" is said before the
+ * server looks the id up, so it says nothing of an earlier send and the id stays.
+ */
+export const endsId = (result: CallResult<unknown>): boolean =>
+  isRefusal(result) && result.code !== 'QUOTA_EXCEEDED';
+
 // oxlint-disable-next-line max-lines-per-function -- one scoped queue owns its serial flight and lifecycle
 export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
-  const { client, grantKey, clientId, version, storage, enabled } = options;
+  const { client, grantKey, clientId, version, storage, enabled, paused = false } = options;
   const store = useMemo(
     () => websiteDrafts(storage, client.businessKey, grantKey, clientId, version),
     [storage, client, grantKey, clientId, version],
@@ -49,7 +67,7 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
   const [drafts, setDrafts] = useState<VoiceAnswers>(() =>
     Object.fromEntries([...queue].map(([code, held]) => [code, held.answer])),
   );
-  const [confirmed, setConfirmed] = useState<VoiceAnswers>({});
+  const [landed, setLanded] = useState<ReadonlyMap<string, Landed>>(() => new Map());
   const [failed, setFailed] = useState<ReadonlyMap<string, string>>(
     () => new Map([...queue.keys()].map((code) => [code, KEPT])),
   );
@@ -60,15 +78,26 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
   const epoch = useRef(0);
   const allowed = useRef(enabled);
   allowed.current = enabled;
+  const sending = enabled && !paused;
+  const sends = useRef(sending);
+  sends.current = sending;
+  // A save came due while none could be sent.
+  const owed = useRef(false);
   const owner = useRef({ session: sessionGeneration(), person: tabOwnerGeneration() });
-  const current = useCallback(
+  const mine = useCallback(
     () =>
       alive.current &&
-      allowed.current &&
       owner.current.session === sessionGeneration() &&
       owner.current.person === tabOwnerGeneration(),
     [],
   );
+  const current = useCallback(() => mine() && sends.current, [mine]);
+  /** `current`, and when not, what came due is owed. */
+  const due = useCallback((): boolean => {
+    if (current()) return true;
+    owed.current = true;
+    return false;
+  }, [current]);
   useEffect(() => {
     alive.current = true;
     epoch.current += 1;
@@ -84,7 +113,7 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
   }, [store, queue]);
   const flush = useCallback(async (): Promise<boolean> => {
     clearTimeout(timer.current);
-    if (!current()) return false;
+    if (!due()) return false;
     if (flight.current !== null) return await flight.current;
     const generation = epoch.current;
     const run = async (): Promise<boolean> => {
@@ -100,17 +129,16 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
           { clientId, version, form: 'website_onboarding', questionCode: code, value: held.answer },
           { operationId: held.operationId },
         );
-        if (!current() || epoch.current !== generation) return false;
+        if (!mine() || epoch.current !== generation) return false;
         if (queue.get(code)?.operationId !== held.operationId) continue;
-        const refused = isRefusal(result);
-        const lost = refused || isUnavailable(result);
-        if (refused) {
+        const lost = isRefusal(result) || isUnavailable(result);
+        if (endsId(result)) {
           const fresh = client.newOperationId();
           attempted.add(fresh);
           queue.set(code, { answer: held.answer, operationId: fresh });
         }
         if (!lost) {
-          setConfirmed((now) => ({ ...now, [code]: held.answer }));
+          setLanded((now) => new Map(now).set(code, { answer: held.answer, at: moment() }));
           queue.delete(code);
         }
         refresh();
@@ -121,7 +149,7 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
           return nextFailed;
         });
       }
-      return current() && queue.size === 0;
+      return due() && queue.size === 0;
     };
     const running = run();
     flight.current = running;
@@ -130,11 +158,16 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
     } finally {
       if (flight.current === running) flight.current = null;
     }
-  }, [client, clientId, version, queue, refresh, current]);
+  }, [client, clientId, version, queue, refresh, mine, current, due]);
+  useEffect(() => {
+    if (!sending || !owed.current) return;
+    owed.current = false;
+    void flush();
+  }, [sending, flush]);
   useEffect(
     () =>
       registerPendingWrites(client, () => {
-        if (!current() || queue.size === 0) return;
+        if (!mine() || !allowed.current || queue.size === 0) return;
         const held = [...queue];
         const before = flight.current;
         clearTimeout(timer.current);
@@ -152,7 +185,7 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
           }
         };
       }),
-    [client, clientId, version, queue, current],
+    [client, clientId, version, queue, mine],
   );
   const edit = useCallback(
     (code: string, answer: VoiceAnswer): void => {
@@ -167,7 +200,7 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
   );
   return {
     drafts: enabled ? drafts : {},
-    confirmed: enabled ? confirmed : {},
+    landed,
     failed: enabled ? failed : new Map(),
     pending: enabled && queue.size > 0,
     edit,
