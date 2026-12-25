@@ -108,13 +108,14 @@ describe('the older checkout’s packages', () => {
     expect(installLocked(tree)).toMatch(/INTEGRITY/u);
   });
 
+  // Unpacks this whole repository: 6 s on a busy M5, over the 5 s default.
   it('stop the seed when one is missing, naming the command that fetches them, before any row', async () => {
     const head = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
     await expect(seed({ withBusiness: touched }, head)).rejects.toThrow(
       `(ERR_PNPM_NO_OFFLINE_TARBALL); fetch them first: ` +
         `node scripts/local/upgrade-drill-fetch.mjs --commit ${head}`,
     );
-  });
+  }, 60_000);
 });
 
 interface Job {
