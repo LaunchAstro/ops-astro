@@ -10,6 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import type { TenantQuery } from '../tenancy/database.ts';
 import type { Covering } from '../site/covering.ts';
+import { lockReviewOnLiveTask } from './live-task-review.ts';
 import { lockCoveredReview } from './reviews.ts';
 import { holdTaskLease, type LeaseAt, type ObservedRefusal } from '../site/task-lease.ts';
 
@@ -109,7 +110,7 @@ export async function fileChangeRequest(
 
 /**
  * Approves or refuses the proposed request `id`, under the review `covering` covers. A request
- * already decided keeps its decision.
+ * already decided keeps its decision, and one on a task in the trash is not found (#3822).
  */
 export async function decideChangeRequest(
   tx: TenantQuery,
@@ -123,7 +124,7 @@ export async function decideChangeRequest(
     [tx.businessId, id],
   );
   if (named === undefined) return { code: 'NOT_FOUND' };
-  const review = await lockCoveredReview(tx, named.review_id, covering);
+  const review = await lockReviewOnLiveTask(tx, named.review_id, covering);
   if (review === undefined) return { code: 'NOT_FOUND' };
   const state: ChangeRequestState = decision === 'approve' ? 'approved' : 'refused';
   const [row] = await tx.query<{ readonly id: string }>(

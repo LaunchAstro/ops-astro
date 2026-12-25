@@ -235,9 +235,8 @@ export async function addRevision(
 
 /**
  * Ask both widths' captures of a revision whose review the caller's grant covers at its holder.
- * The page is held bound first (site, then page), then the review is locked and the grant judged
- * in that statement and again once the covering grants are held, so a grant revoked while the
- * ask waited covers nothing. A media review, or a revision asked already, stores nothing.
+ * Held in turn: the live task, as an open does (#3822), the site, its bound page, the review. The
+ * grant is judged as the review locks and again after. A media or already asked one stores nothing.
  */
 export async function askCaptures(
   tx: TenantQuery,
@@ -254,6 +253,7 @@ export async function askCaptures(
   if (named === undefined || named.page_url === null || named.path === null) {
     return { code: 'NOT_FOUND' };
   }
+  if ((await holderOfTask(tx, named.task_id)) === undefined) return { code: 'NOT_FOUND' };
   const page = { partyId: named.party_id, pageUrl: named.page_url, path: named.path };
   const bound = await holdBoundPage(tx, page);
   const review = await lockCoveredReview(tx, named.id, covering);

@@ -11,7 +11,7 @@ Astra here means an authenticated agent using a dedicated `astra_review` delegat
 3. Propose and approve work on the reviewed task with purpose `astra_review`. The approving person needs business-wide `review:write` as well as the ordinary task authority. The pickup mint uses the same business-wide grant ceiling as other pickups.
 4. The authenticated external agent picks up the approved work. Its dedicated delegation carries `write` on `task` and `review`, and the existing optional `run` collection. It receives no decision key.
 5. Submit `review.record_run_review` with `leaseId`, `fence`, `revisionId`, `digest`, `verdict` (`approve` or `changes_requested`) and `review` (1 to 20,000 characters). Use a stable `operationId` to retry a lost answer. Actor, person and delegation come from the authenticated lease, never request fields.
-6. A person calls `review.decide` on the exact digest. A later revision needs a new independent verdict. A later `changes_requested` entry from either an agent or a person blocks approval until a new qualifying agent approval.
+6. A person calls `review.decide` on the exact digest. A later revision needs a new independent verdict. A later `changes_requested` entry from either an agent or a person blocks approval until a new qualifying agent approval. While the review's task is in the trash, `review.decide`, `review.record_astra_review`, `review.capture` and `review.decide_change` answer `NOT_FOUND`; once it is restored they work as before.
 
 `review.record_astra_review` remains a person-only notes/refusal command under `gate:decide`. A personal `approve` entry cannot unlock self-approval or override a refusal. Review text stays in the review evidence row and out of audit events.
 
