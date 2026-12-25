@@ -13,6 +13,7 @@ import {
 import { keepImportReceipt } from './reference-import-replay.ts';
 import { deploymentMediaStore } from './context.ts';
 import { endedAfterWaits } from './live-correction-standing.ts';
+import { storeOff } from './reference-authority.ts';
 import type { CommandHandle, CommandResult } from './register-store.ts';
 
 export function keepReferenceReceipt(command: string, handle: CommandHandle): CommandHandle {
@@ -44,8 +45,7 @@ export async function replayReferenceUpload(
       ? refuseCommand('UPLOAD_NOT_OPEN', [], ['This upload is no longer pending.'])
       : { ...stored, detail: { ...stored.detail, status: 'ready', parts: [] } };
   const store = deploymentMediaStore(tx.businessId);
-  if (store === undefined)
-    return refuseCommand('MEDIA_STORE_OFF', [], ['The operator must configure reference storage.']);
+  if (store === undefined) return storeOff();
   try {
     const signed =
       command === 'reference.upload_parts'
