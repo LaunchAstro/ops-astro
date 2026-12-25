@@ -11,7 +11,7 @@
 // worker, this only shapes calls to the API.
 
 import { createHash } from 'node:crypto';
-import type { Answered, Call, Unanswered } from './agent-call.ts';
+import { settlesNothing, type Answered, type Call, type Unanswered } from './agent-call.ts';
 import type { UsageReporter } from './usage.ts';
 
 /** What one worker knows of its own proposing: who it is, and a proposal not yet answered. */
@@ -123,8 +123,9 @@ async function proposeAlone(
     const recordId = String(scope?.id ?? '');
     const own = await queued(recordId);
     // A queue the agent may not read yet tells nothing: the proposal goes on as before.
+    // One not answered now may hold its own approved proposal, so the next pass asks again.
     if ('reservationId' in own) return { queued: { taskId: recordId } };
-    if ('fault' in own) return own;
+    if (!('idle' in own) && settlesNothing(own)) return own;
     const read = await call('task.read', { recordId });
     if (!('body' in read)) return read;
     const task = read.detail['task'] as { revision?: unknown } | undefined;
@@ -145,7 +146,7 @@ async function proposeAlone(
   }
   const sent = mine.unanswered;
   const proposed = await call('task.propose', sent);
-  if ('fault' in proposed) return proposed;
+  if (settlesNothing(proposed)) return answered(sent.recordId, proposed);
   const withheld = 'refused' in proposed && proposed.refused.code.startsWith('DELEGATION_');
   if (withheld && (await committed(call, sent.recordId, String(sent['operationId'])))) {
     return proposed;
