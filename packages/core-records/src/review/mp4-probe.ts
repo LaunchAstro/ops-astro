@@ -139,7 +139,7 @@ function firstEntry(stbl: Uint8Array): { readonly code: string; readonly body: U
 
 /**
  * The sample delta most frames last, of a time-to-sample table: each delta's frames are added up
- * over all its runs, and the first met wins a tie.
+ * over all its runs, and the first met wins a tie. A delta of zero gives no rate, so it is left out.
  */
 function commonestDelta(stbl: Uint8Array): number {
   const stts = child(stbl, 'stts');
@@ -149,7 +149,7 @@ function commonestDelta(stbl: Uint8Array): number {
   for (let index = 0; index < count; index += 1) {
     const frames = u32(stts, 8 + index * 8);
     const delta = u32(stts, 12 + index * 8);
-    framesByDelta.set(delta, (framesByDelta.get(delta) ?? 0) + frames);
+    if (delta > 0) framesByDelta.set(delta, (framesByDelta.get(delta) ?? 0) + frames);
   }
   let best = { frames: 0, delta: 0 };
   for (const [delta, frames] of framesByDelta) if (frames > best.frames) best = { frames, delta };

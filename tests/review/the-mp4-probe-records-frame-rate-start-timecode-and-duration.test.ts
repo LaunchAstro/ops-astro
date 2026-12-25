@@ -115,15 +115,18 @@ describe('the frame rate of a video whose frames do not all last as long', () =>
     expect(await rateOf([second, first])).toStrictEqual({ num: 30, den: 1 });
   });
 
-  it('is not read from a table that is empty, or whose frames mostly last no time', async () => {
+  it('leaves out frames that last no time, in one run or several', async () => {
+    const scattered = [[3, 1000] as const, [2, 0] as const, [2, 0] as const];
+    expect(await rateOf(scattered)).toStrictEqual({ num: 30, den: 1 });
+    const together = [[3, 0] as const, [2, 1000] as const];
+    expect(await rateOf(together)).toStrictEqual({ num: 30, den: 1 });
+  });
+
+  it('is not read from a table that is empty, or none of whose frames last any time', async () => {
     expect(await rateOf([])).toBeUndefined();
     expect(await rateOf([[0, 1000]])).toBeUndefined();
-    expect(
-      await rateOf([
-        [3, 0],
-        [2, 1000],
-      ]),
-    ).toBeUndefined();
+    const timeless = [[3, 0] as const, [2, 0] as const];
+    expect(await rateOf(timeless)).toBeUndefined();
   });
 
   it('is not read from a table that names more runs than it holds', async () => {
