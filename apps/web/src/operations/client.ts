@@ -58,7 +58,7 @@ import {
 import type { CommandName } from '../../../../packages/core-wire/src/index.ts';
 import type { AccountRoute, NotARead, ReadName } from './read-names.ts';
 import { noteRead } from './read-failures.ts';
-import { ACCESS_ENDED, BEFORE_LOGIN, SESSION_ENDED } from './session-endings.ts';
+import { BEFORE_LOGIN, endsSession } from './session-endings.ts';
 import { isEventStream, outcomeOf, UNFINISHED, type Piece } from './streamed.ts';
 import type { ClientOptions } from './client-options.ts';
 import { isWireRefusal } from './results.ts';
@@ -287,9 +287,7 @@ export class OperationsClient {
   }
 
   #heard(status: number, refusal: WireRefusal): void {
-    const lost =
-      refusal.code === ACCESS_ENDED || (refusal.code === 'AUTH_NO_MEMBERSHIP' && this.#answered);
-    const ends = status === 401 ? SESSION_ENDED.has(refusal.code) : status === 403 && lost;
+    const ends = endsSession(status, refusal.code, this.#answered);
     if (ends && this.#options.signedIn) this.#options.onSessionEnded?.(refusal);
     if (status !== 401 && !BEFORE_LOGIN.has(refusal.code)) this.#answered = true;
   }

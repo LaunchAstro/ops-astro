@@ -561,6 +561,7 @@
         "tests/operations/the-api-scan-definition-declares-every-reads-operands.test.ts",
         "tests/operations/the-last-legal-publication-is-current-when-its-transaction-began-first.test.ts",
         "tests/operations/the-operations-view-keeps-every-open-privacy-incident.test.ts",
+        "tests/web/a-renewal-refused-for-a-lost-membership-ends-the-tab-once.test.tsx",
         "tests/web/a-renewing-tab-warns-five-minutes-before-the-idle-end.test.tsx",
         "tests/web/a-renewing-tab-woken-past-its-tokens-end-renews-before-it-ends.test.tsx",
         "tests/web/a-shared-login-completes-its-code-in-another-business.test.tsx",
