@@ -21,16 +21,17 @@
 // submission holding the answers, at the voice app's time, marked copied from it. Nothing here
 // reads or writes the voice app or the export it came from.
 
-import { refuseCommand } from '../register.ts';
+import { refuseCommand, type CommandRefusal } from '../register.ts';
 import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { writeRecordData } from '../records/data-write.ts';
 import { checkVoiceAnswer } from './check.ts';
+import type { VoiceDefinition } from './definition.ts';
 import { voiceQuestion, type VoiceAnswer, type VoiceAnswers } from './rules.ts';
 import {
-  CURRENT_VOICE,
   VOICE_IMPORT_OPERATION,
   VOICE_UNMAPPED_FIELD,
+  currentVoice,
   readVoiceAnswers,
   type VoiceUnmapped,
 } from './answers-store.ts';
@@ -87,24 +88,27 @@ export type VoiceImported =
   | Refused;
 
 // A key that names no question is the file's own text, so its refusal names the field, never it.
-const UNKNOWN_QUESTION = refuseCommand(
-  'VOICE_ANSWER_REFUSED',
-  ['answers'],
-  [
-    `An answer is keyed by a code that is not a question in ${CURRENT_VOICE.version}.`,
-    'Map it to a question code, or send it in unmapped with its old code, question and answer.',
-  ],
-);
+const unknownQuestion = (version: string): CommandRefusal =>
+  refuseCommand(
+    'VOICE_ANSWER_REFUSED',
+    ['answers'],
+    [
+      `An answer is keyed by a code that is not a question in ${version}.`,
+      'Map it to a question code, or send it in unmapped with its old code, question and answer.',
+    ],
+  );
 
 /** The space's answers checked against the current questionnaire, or the first refusal. */
 function checked(
+  definition: VoiceDefinition,
   answers: Readonly<Record<string, unknown>>,
 ): { readonly ok: true; readonly answers: VoiceAnswers } | Refused {
   const given = answers as VoiceAnswers;
   const kept: Record<string, VoiceAnswer> = {};
   for (const [code, value] of Object.entries(answers)) {
-    if (voiceQuestion(CURRENT_VOICE, code) === undefined) return refusing(UNKNOWN_QUESTION);
-    const check = checkVoiceAnswer(CURRENT_VOICE, given, code, value);
+    if (voiceQuestion(definition, code) === undefined)
+      return refusing(unknownQuestion(definition.version));
+    const check = checkVoiceAnswer(definition, given, code, value);
     if (!check.ok) {
       return refusing(refuseCommand('VOICE_ANSWER_REFUSED', [check.questionCode], [check.reason]));
     }
@@ -163,7 +167,8 @@ export async function importVoiceSpace(tx: TenantQuery, copy: VoiceImport): Prom
     const records = [held.recordId, ...held.earlier.map((record) => record.recordId)];
     return refusing((await copiedEarlier(tx, records)) ? COPIED_EARLIER : ANSWERED);
   }
-  const check = checked(copy.answers);
+  const definition = currentVoice();
+  const check = checked(definition, copy.answers);
   if (!check.ok) return check;
   const { answers } = check;
   const counts = {
@@ -173,7 +178,7 @@ export async function importVoiceSpace(tx: TenantQuery, copy: VoiceImport): Prom
   };
   if (!copy.apply) return { ok: true, recordId: null, revision: null, ...counts };
 
-  const record = await makeVoiceRecord(tx, copy.clientId, CURRENT_VOICE);
+  const record = await makeVoiceRecord(tx, copy.clientId, definition);
   if (copy.unmapped.length > 0) await installUnmappedField(tx);
   const fields: Record<string, unknown> = { ...answers };
   if (copy.unmapped.length > 0) fields[VOICE_UNMAPPED_FIELD] = copy.unmapped;
@@ -192,7 +197,7 @@ export async function importVoiceSpace(tx: TenantQuery, copy: VoiceImport): Prom
       [
         tx.businessId,
         copy.clientId,
-        CURRENT_VOICE.version,
+        definition.version,
         JSON.stringify(answers),
         written.revision,
         copy.actorId,

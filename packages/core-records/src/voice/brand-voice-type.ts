@@ -8,13 +8,13 @@
 // when a client's first record of it is made (`voice-records.ts`).
 
 import type { TenantQuery } from '../tenancy/database.ts';
-import { VOICE_V5, type VoiceDefinition } from './definition.ts';
+import type { VoiceDefinition } from './definition.ts';
 import {
   installQuestionnaireType,
   questionnaireFields,
   type QuestionnaireRecords,
 } from './questionnaire-type.ts';
-import { BRAND_VOICE_FORM } from './releases.ts';
+import { BRAND_VOICE_FORM, currentQuestionnaireRelease } from './releases.ts';
 
 export { VOICE_ANSWER_OPERATION, VOICE_VERSION_FIELD } from './questionnaire-type.ts';
 
@@ -38,12 +38,13 @@ export interface VoiceUnmapped {
   readonly answer: string;
 }
 
-/** The release this build ships as current; the registry (`releases.ts`) says which is current. */
-export const CURRENT_VOICE: VoiceDefinition = VOICE_V5;
+/** The release a new client starts on, asked of the registry each time (`releases.ts`). */
+export const currentVoice = (): VoiceDefinition =>
+  currentQuestionnaireRelease(BRAND_VOICE_FORM).definition;
 
 /** The type's fields for one release: the version, then one per question. */
 export const brandVoiceFields = (
-  definition: VoiceDefinition = CURRENT_VOICE,
+  definition: VoiceDefinition = currentVoice(),
 ): ReturnType<typeof questionnaireFields> => questionnaireFields(definition);
 
 /**
@@ -52,7 +53,7 @@ export const brandVoiceFields = (
  */
 export const installBrandVoiceType = async (
   tx: TenantQuery,
-  definition: VoiceDefinition = CURRENT_VOICE,
+  definition: VoiceDefinition = currentVoice(),
 ): Promise<void> => {
   await installQuestionnaireType(tx, BRAND_VOICE_RECORDS, definition);
 };
