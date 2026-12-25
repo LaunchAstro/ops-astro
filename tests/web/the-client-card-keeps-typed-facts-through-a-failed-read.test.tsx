@@ -16,6 +16,7 @@ import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
 import { realtimeOn } from '../support/hosted-stand-in.ts';
 
 const EDIT = `[aria-label="Edit ${CLIENT.name}'s facts"]`;
+const MORE = '.clcard__more > button';
 const BOX = '#client-field-referral_partner';
 const SAVE = '[data-client-edit] button[type="submit"]';
 const RETRY = '.readstate[data-outcome="unavailable"] button';
@@ -50,6 +51,8 @@ async function editing(stand: Stand, grantKey = 'alpha:ada'): Promise<Mounted> {
   await page.click(`[aria-label="Open ${CLIENT.name}'s record"]`);
   await settle();
   await stand.joined();
+  // The box's fact is one of those under More details, folded until it is opened.
+  await page.click(MORE);
   await page.click(EDIT);
   await page.type(BOX, 'Typed, not yet saved');
   return page;
@@ -111,4 +114,8 @@ it('a change of access drops the typed facts', async () => {
   await settle();
   expect(page.host.querySelector(BOX)).toBeNull();
   expect(page.text()).not.toContain('Typed, not yet saved');
+  // The pencil pressed again starts from the stored fact, not from the typing.
+  await page.click(MORE);
+  await page.click(EDIT);
+  expect((page.host.querySelector(BOX) as HTMLInputElement | null)?.value).toBe('First value');
 });
