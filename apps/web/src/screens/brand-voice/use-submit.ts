@@ -10,7 +10,7 @@ import {
   type VoiceAnswers,
 } from '../../../../../packages/core-records/src/voice/rules.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-import { settle } from '../../records/use-command.ts';
+import { settle, type Settlement } from '../../records/use-command.ts';
 import { holding, type Held } from '../task/held-operations.ts';
 import { sectionTitle } from './labels.ts';
 import type { VoiceSaves } from './use-voice-saves.ts';
@@ -34,18 +34,51 @@ function unsavedWords(codes: readonly string[]): string {
 }
 
 /**
+ * The ids of submits not yet answered, for one person at one client. Held above the form's read,
+ * so a read that fails and takes the form off the page never takes them (#3926).
+ */
+export function useSubmitHold(owner: string): Held {
+  const hold = useRef<{ readonly owner: string; readonly ids: Held }>({ owner, ids: {} });
+  if (hold.current.owner !== owner) hold.current = { owner, ids: {} };
+  return hold.current.ids;
+}
+
+/**
+ * What an answer does to the held ids. One that landed lets go of every id held when it was sent
+ * (`earlier`), so answers changed back since are a new submission; an id minted after it stays.
+ * "Too busy" is said before the server looks the id up, so it says nothing of an earlier press
+ * and keeps the id. Any other refusal ends its own.
+ */
+function settleHeld(
+  held: Held,
+  earlier: Held,
+  own: ReturnType<typeof holding>,
+  sent: Settlement,
+): void {
+  if (sent.kind === 'ok') {
+    for (const [key, id] of Object.entries(earlier)) if (held[key] === id) held[key] = undefined;
+    return;
+  }
+  if (sent.kind !== 'unknown' && sent.refusal.code === 'QUOTA_EXCEEDED') return;
+  own.settle(sent.kind);
+}
+
+/**
  * Saves every answer this tab holds, then submits; one that will not save stops it, by name. A
  * submit whose answer was lost keeps its operation id while the answers are the same, so pressing
  * again is one submission; one that lands reads the questionnaire again.
  */
 export function useSubmit(
-  client: OperationsClient,
-  clientId: string,
+  form: {
+    readonly client: OperationsClient;
+    readonly clientId: string;
+    readonly reload: () => void;
+    readonly submitHold: Held;
+  },
   answers: VoiceAnswers,
   saveAll: VoiceSaves['saveAll'],
-  reload: () => void,
 ): Submitting {
-  const held = useRef<Held>({});
+  const { client, clientId, reload, submitHold } = form;
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const run = async (): Promise<void> => {
@@ -60,13 +93,14 @@ export function useSubmit(
     const words = Object.entries(answers)
       .map(([code, { main, followup, note }]) => [code, main, followup, note])
       .toSorted((a, b) => String(a[0]).localeCompare(String(b[0])));
-    const hold = holding(held.current, 'questionnaire.submit', [clientId, words], () =>
+    const hold = holding(submitHold, 'questionnaire.submit', [clientId, words], () =>
       client.newOperationId(),
     );
+    const earlier = { ...submitHold };
     const sent = settle(
       await client.mutate('questionnaire.submit', { clientId }, { operationId: hold.id }),
     );
-    hold.settle(sent.kind);
+    settleHeld(submitHold, earlier, hold, sent);
     setBusy(false);
     setFailure(sent.kind === 'ok' ? null : sent.because);
     if (sent.kind === 'ok') reload();
