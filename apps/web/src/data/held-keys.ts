@@ -9,12 +9,31 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { CapabilitiesResult } from '../../../../packages/core-wire/src/index.ts';
-import { isRefusal, type OperationsClient } from '../operations/client.ts';
+import { isRefusal, type CallResult, type OperationsClient } from '../operations/client.ts';
 import { pageAt } from '../manifest.ts';
 import { noteRefused, wasRefused } from './refused-reads.ts';
 
 /** `collection:action` keys held, or null while not known. */
 export type HeldKeys = ReadonlySet<string> | null;
+
+const inFlight = new WeakMap<OperationsClient, Promise<CallResult<CapabilitiesResult>>>();
+
+/**
+ * `session.capabilities`, joining the read in flight for this client, so the
+ * frame and a page that open together ask once (#3781). For a first read only:
+ * one asked because something changed must not take an answer begun before it.
+ */
+export function readOpeningCapabilities(
+  client: OperationsClient,
+): Promise<CallResult<CapabilitiesResult>> {
+  const asked = inFlight.get(client);
+  if (asked !== undefined) return asked;
+  const asking = client
+    .read<CapabilitiesResult>('session.capabilities', {})
+    .finally(() => inFlight.delete(client));
+  inFlight.set(client, asking);
+  return asking;
+}
 
 /** Each client's keys, asked once when answered; a failed read is asked again. */
 const askedBy = new WeakMap<OperationsClient, Promise<HeldKeys>>();
@@ -24,7 +43,7 @@ function keysOf(client: OperationsClient): Promise<HeldKeys> {
   if (wasRefused(client, 'session.capabilities')) return Promise.resolve(null);
   const known = askedBy.get(client);
   if (known !== undefined) return known;
-  const asking = client.read<CapabilitiesResult>('session.capabilities', {}).then((answer) => {
+  const asking = readOpeningCapabilities(client).then((answer) => {
     if (isRefusal(answer)) noteRefused(client, 'session.capabilities');
     if (!('value' in answer)) throw new Error('no keys');
     return new Set(answer.value.grants.map((grant) => `${grant.collection}:${grant.action}`));

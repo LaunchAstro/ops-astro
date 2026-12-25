@@ -27,8 +27,7 @@ import {
 import { pathTo } from '../../routes.ts';
 import { drawTaskState } from '../../views/task-state.ts';
 import { runLineOf } from './run-line.ts';
-import { RunRestart } from './RunRestart.tsx';
-import type { OperationsClient } from '../../operations/client.ts';
+import { RunStatus, type RestartDoor } from './RunStatus.tsx';
 import type { TaskExecutionRead } from '../../views/task-execution.ts';
 export { runLineOf, type RunShape } from './run-line.ts';
 import { titleOf } from '../../views/task-title.ts';
@@ -41,7 +40,7 @@ interface TaskHeaderProps {
   readonly task: InternalTaskDetail;
   readonly execution: TaskExecutionRead;
   /** Restart's door (#1719); without it no Restart is drawn. */
-  readonly restart?: { readonly client: OperationsClient; readonly onRestarted: () => void };
+  readonly restart?: RestartDoor;
 }
 
 export function TaskHeader(props: TaskHeaderProps): ReactElement {
@@ -172,46 +171,6 @@ function CopyAddress(props: { readonly path: string }): ReactElement {
         <span className="field__error" role="alert" data-copy="failed">
           The link could not be copied. Copy it by hand: {address}
         </span>
-      ) : null}
-    </>
-  );
-}
-
-function RunStatus(props: {
-  readonly task: InternalTaskDetail;
-  readonly run: ReturnType<typeof runLineOf>;
-  readonly restart: TaskHeaderProps['restart'];
-}): ReactElement {
-  const { task, run, restart } = props;
-  return (
-    <>
-      {run === null ? null : (
-        <p className="card__sub" data-run={run.shape}>
-          {run.words}{' '}
-          <span
-            className="tpr__revision"
-            title={task.completedAt === null ? 'Not completed' : `Completed ${task.completedAt}`}
-          >
-            · Revision {task.revision}
-          </span>
-          {run.restart === undefined || restart === undefined ? null : (
-            <>
-              {' '}
-              <RunRestart
-                client={restart.client}
-                recordId={task.id}
-                lineageId={run.restart}
-                onRestarted={restart.onRestarted}
-              />
-            </>
-          )}
-        </p>
-      )}
-      {run === null ? (
-        <div className="card__sub tpr__revision">
-          Revision {task.revision} ·{' '}
-          {task.completedAt === null ? 'not completed' : `completed ${task.completedAt}`}
-        </div>
       ) : null}
     </>
   );
