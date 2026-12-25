@@ -34,6 +34,11 @@ export const storeReadsReviewed: ReadonlyMap<string, string> = new Map([
     '20261221045329_live_receiver_role.sql',
     '279ea01a296b4bfffeaca29ab88ee20a8ccbb0b1dc61bc050dd551a88f390a45',
   ],
+  // Replacement of 20261221045330 (and 20261208220000): the same stored-path and API schema reads.
+  [
+    '20261225074500_api_roles_storage_routines_live_receiver_check.sql',
+    '873e9a00f98090f7d895e32da0f97a986f4c9fbe8ad390c2b70a37f77e864c82',
+  ],
 ]);
 /** Whether this migration's content matches its reviewed version. */
 export const reviewed = (name: string, sql: string): boolean =>

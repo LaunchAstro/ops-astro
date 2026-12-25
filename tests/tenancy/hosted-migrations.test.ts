@@ -18,7 +18,9 @@ import type { Docker } from '../support/hosted-service-helpers.ts';
 // @ts-expect-error -- shared Docker resource tracker is JavaScript
 import { leakRun } from '../support/docker-leak.mjs';
 
+import { RECEIVER_CHECK, STORAGE_ROUTINES_CHECK } from '../support/storage-routines-check.ts';
 import { plants, routinePlants, cataloguePlants } from './hosted-receiver-mutations.ts';
+import { judgesStorageDefiners, proveStorageUpdate } from './hosted-storage-update.ts';
 
 const IMAGE =
   'public.ecr.aws/supabase/postgres@sha256:7c31363a3f7434ff14945f1b8a4880e6eca8b362e197e88b87c476c77aa3cf8c';
@@ -59,8 +61,9 @@ describe('hosted migration upgrade', () => {
     'applies every pending migration with %s platform grants',
     async (mode) => {
       await hosted(mode, async (admin, asPlatform, services, databaseUrl) => {
-        await proveUpgrade(admin);
+        await proveUpgrade(admin, asPlatform);
         refusesReachableReceiver(asPlatform);
+        judgesStorageDefiners(asPlatform);
         if (services === undefined || databaseUrl === undefined)
           throw new Error('real hosted services absent');
         await services.prove(admin, databaseUrl);
@@ -76,8 +79,18 @@ describe('hosted migration upgrade', () => {
   );
 });
 
+describe('hosted migrations from nothing', () => {
+  it('applies every migration from nothing before the Storage update', async () => {
+    await hosted('fresh', async (admin) => {
+      expect((await applyMigrations(admin, migrations)).applied).toEqual(
+        migrations.map(({ version }) => version),
+      );
+    });
+  }, 240_000);
+});
+
 async function hosted(
-  mode: 'stock' | 'planted' | 'old',
+  mode: 'stock' | 'planted' | 'old' | 'fresh',
   run: (
     admin: AdminConnection,
     asPlatform: (sql: string, refused?: string) => void,
@@ -187,27 +200,25 @@ function start(
   ).toBe(0);
 }
 
-const receiverCheck = readFileSync(
-  'migrations/20261221045330_api_roles_outside_public_policies_live_receiver_check.sql',
-  'utf8',
-);
-
 function refusesReachableReceiver(asPlatform: (sql: string, refused?: string) => void): void {
   for (const [plant, refusal] of cataloguePlants) {
-    asPlatform(`begin; ${plant}; ${receiverCheck}; rollback;`, refusal);
+    asPlatform(`begin; ${plant}; ${RECEIVER_CHECK}; rollback;`, refusal);
   }
   for (const plant of routinePlants) {
-    asPlatform(`begin; ${plant}; ${receiverCheck}; rollback;`, 'outside its receive-only profile');
+    asPlatform(`begin; ${plant}; ${RECEIVER_CHECK}; rollback;`, 'outside its receive-only profile');
   }
   for (const plant of plants) {
     asPlatform(
-      `begin; ${plant}; ${receiverCheck}; rollback;`,
+      `begin; ${plant}; ${RECEIVER_CHECK}; rollback;`,
       'Live receiver reachability check failed',
     );
   }
 }
 
-async function proveUpgrade(admin: AdminConnection): Promise<void> {
+async function proveUpgrade(
+  admin: AdminConnection,
+  asPlatform: (sql: string) => void,
+): Promise<void> {
   expect(
     await admin.execute(`select current_user, rolsuper from pg_roles where rolname=current_user`),
   ).toEqual([{ current_user: 'postgres', rolsuper: false }]);
@@ -224,7 +235,9 @@ async function proveUpgrade(admin: AdminConnection): Promise<void> {
     .filter(({ version }) => version > DEPLOYED)
     .map(({ version }) => version);
   expect(pending).toContain('20261221045329_live_receiver_role');
-  expect((await applyMigrations(admin, migrations)).applied).toEqual(pending);
+  const before = pending.filter((version) => version < STORAGE_ROUTINES_CHECK);
+  expect(await proveStorageUpdate(admin, asPlatform, migrations)).toEqual(before);
+  expect((await applyMigrations(admin, migrations)).applied).toEqual(pending.slice(before.length));
   expect((await applyMigrations(admin, migrations)).applied).toEqual([]);
   const platformFunctions = JSON.parse(
     readFileSync(new URL('../support/hosted-realtime-functions.json', import.meta.url), 'utf8'),

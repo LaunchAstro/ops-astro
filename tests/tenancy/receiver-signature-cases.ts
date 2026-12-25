@@ -12,6 +12,7 @@ export function receiverSignatureCases(migrations: URL): void {
   it.each([
     ['20261221045329_live_receiver_role.sql', 3],
     ['20261221045330_api_roles_outside_public_policies_live_receiver_check.sql', 1],
+    ['20261225074500_api_roles_storage_routines_live_receiver_check.sql', 1],
   ] as const)('accepts only the reviewed send signatures in %s', (name, count) => {
     const sql = readFileSync(new URL(name, migrations), 'utf8');
     const expressions = nonPrivateRealtimeSends(sql, reviewed(name, sql));

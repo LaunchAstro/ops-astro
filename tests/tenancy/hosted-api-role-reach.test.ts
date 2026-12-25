@@ -15,14 +15,16 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh-database.ts';
+import { INDIRECT_REACH_CHECK as INDIRECT } from '../support/storage-routines-check.ts';
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
-/** #2678's check, run again by the cases that plant reach that names no API role. */
-const REACH = new URL('../../migrations/20261208150000_api_roles_reach_check.sql', import.meta.url);
-/** #2682's check, which refuses every one of those routes again (`hosted-api-role-indirect-reach.test.ts`). */
-const INDIRECT = new URL(
-  '../../migrations/20261208220000_api_roles_indirect_reach_check.sql',
-  import.meta.url,
+/**
+ * #2678's check, run again by the cases that plant reach that names no API role. INDIRECT, #2682's,
+ * refuses every one of those routes again (`hosted-api-role-indirect-reach.test.ts`).
+ */
+const REACH = readFileSync(
+  new URL('../../migrations/20261208150000_api_roles_reach_check.sql', import.meta.url),
+  'utf8',
 );
 
 const serverUrl = databaseUrlFromEnvironment();
@@ -185,10 +187,10 @@ describe.skipIf(serverUrl === undefined)('API-role reach into public, hosted-sha
       await expect(
         db.admin.transaction(async (execute) => {
           await execute(`create role ${role} nologin; ${plant.replaceAll('R', role)}`);
-          await execute(readFileSync(check, 'utf8'));
+          await execute(check);
           throw new Error('the migration ran');
         }),
-        check.pathname,
+        check === REACH ? 'the reach check' : 'the indirect reach check',
       ).rejects.toThrow(`an API role may reach public through ${route}`);
     }
   });
@@ -196,7 +198,7 @@ describe.skipIf(serverUrl === undefined)('API-role reach into public, hosted-sha
   it('passes the reach check on the migrated database with nothing planted', async () => {
     await expect(
       db.admin.transaction(async (execute) => {
-        await execute(readFileSync(REACH, 'utf8'));
+        await execute(REACH);
         const [row] = await execute<{ path: string }>(
           `select current_setting('search_path') as path`,
         );
@@ -209,7 +211,7 @@ describe.skipIf(serverUrl === undefined)('API-role reach into public, hosted-sha
     await expect(
       db.admin.transaction(async (execute) => {
         await execute('set local search_path = public, pg_catalog');
-        await execute(readFileSync(REACH, 'utf8'));
+        await execute(REACH);
         const [row] = await execute<{ path: string }>(
           `select current_setting('search_path') as path`,
         );
@@ -221,10 +223,7 @@ describe.skipIf(serverUrl === undefined)('API-role reach into public, hosted-sha
   // S2670-1: PUBLIC counts only where an API role exists.
   it('passes the reach check where no API role exists, whatever PUBLIC holds', async () => {
     const absent = `_absent_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
-    const text = readFileSync(REACH, 'utf8').replaceAll(
-      /\b(anon|authenticated|service_role)\b/gu,
-      `$1${absent}`,
-    );
+    const text = REACH.replaceAll(/\b(anon|authenticated|service_role)\b/gu, `$1${absent}`);
     await expect(
       db.admin.transaction(async (execute) => {
         await execute('grant select (id) on public.businesses to public');
