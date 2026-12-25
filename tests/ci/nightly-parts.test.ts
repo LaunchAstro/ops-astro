@@ -76,7 +76,7 @@ const withGh = (
 { printf 'CALL'; printf ' [%s]' "$@"; printf ' token=%s\\n' "\${GH_TOKEN:-}"; } >>"${calls}"
 for a in "$@"; do [ -f "$a" ] && { echo BODY; cat "$a"; } >>"${calls}"; done
 case "$1 $2" in
-"auth token") printf '%s\\n' '${MARKER}' ;;
+"auth token") [ "\${GH_FAIL:-}" = token ] && [ -e "${calls}.once" ] && exit 1; : >"${calls}.once"; printf '%s\\n' '${MARKER}' ;;
 "issue list") printf '%s' "$OPEN_ISSUES" ;;
 "issue create") [ "\${GH_FAIL:-}" = create ] && { echo 'HTTP 403: Forbidden' >&2; exit 1; }
   echo https://github.com/LaunchAstro/ops-astro/issues/9001 ;;
@@ -167,6 +167,19 @@ describe('a report that cannot land as planned', () => {
     );
   });
 
+  // gh with an empty token would post as whoever is signed in on the machine.
+  it('posts as nobody else when the bot token is gone after the first look', () => {
+    withGh(
+      '[]',
+      (calls, out, status) => {
+        expect(status).not.toBe(0);
+        expect(calls).not.toContain('CALL [issue]');
+        expect(out).toContain('NIGHTLY-REPORT FAIL');
+      },
+      { ...BOT, GH_FAIL: 'token' },
+    );
+  });
+
   it.each(['create', 'comment'])(
     'fails loudly, and never says it reported, when gh cannot %s',
     (step) => {
@@ -199,6 +212,8 @@ const withSlots = (plant: (slots: string) => void, check: (slots: string, log: s
     const bin = join(home, 'bin');
     mkdirSync(bin);
     writeFileSync(join(bin, 'sysctl'), '#!/bin/bash\necho "{ 1.00 1.00 1.00 }"\n', { mode: 0o755 });
+    // The clone is missing and cannot be made (#3750), so the run ends there.
+    writeFileSync(join(bin, 'git'), '#!/bin/bash\nexit 128\n', { mode: 0o755 });
     run([], {
       HOME: home,
       PATH: `${bin}:${process.env['PATH'] ?? ''}`,

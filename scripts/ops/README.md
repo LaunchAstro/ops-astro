@@ -52,16 +52,36 @@ on `main`'s head at 02:00 (#2302). Each part runs on its own through
 `scripts/db-conformance.mjs --shard i/k`, on its own throwaway Postgres, under
 its own time limit (`NIGHTLY_PART_LIMIT`, 2700 s).
 
-It runs only while the M5 is free (#3665). Before the night and before each
-part it waits until no heavy lock is held and the 1-minute load is under 12
+It runs only while the M5 is free (#3665). Before the night, each history scan
+step and each part it waits until no heavy lock is held and the 1-minute load is under 12
 (`NIGHTLY_ADMIT_LOAD`). The heavy locks are `~/.local/state/m5-heavy/lock`,
-the M5's one shared lock, which the job holds while it runs, and every
+the M5's one shared lock, which the job holds while a step runs, and every
 directory listed in `~/.local/state/m5-heavy/locks.conf` (one a line, `#`
 comments). A round lists its own lock folder there. A lock exists while its
 directory does; a `holder` file inside names who holds it. If the job is still
 waiting at 06:00 local (`NIGHTLY_DEADLINE`), it logs `NIGHTLY-PARTS DEFERRED`
-with the reason and exits 0. It starts once a night: a second start the same
+with the reason and exits 0. A history scan step starts only before that time,
+on a free M5 too; for a run by hand later in the day, set `NIGHTLY_DEADLINE`.
+While it waits it lets go of the shared lock, and no scan step or part runs
+until it holds that lock again. It starts once a night: a second start the same
 night does nothing. It also takes a gate slot in `~/.oa-gate-slots`.
+
+No step can hold the night, or the lock, for good (#3750). The history scan has
+two steps, `content` and `secrets`, each under `NIGHTLY_SCAN_LIMIT` (5400 s).
+One past its limit is ended and reported as failed with the reason, never as a
+pass. Clean-up lets go of the lock and the slot first; each later clean-up step
+has `NIGHTLY_CLEANUP_LIMIT` (300 s) and logs `NIGHTLY-CLEANUP FAIL` when it
+fails. Each `gh` call has 120 s, Postgres 5 s a look
+and 120 s to answer, and every other outside command `NIGHTLY_STEP_LIMIT`
+(900 s). The lock and the slot are removed only while they name this run. Only
+processes the script started, by their recorded number, are ever ended.
+
+It works from a clone of its own,
+`~/.local/state/ops-astro-nightly-parts/clone` (`NIGHTLY_CLONE`): `main` alone,
+its whole history, no checked-out files, about 90 MB. A missing clone is made
+at the start of the night. A clone under Desktop, Documents or Downloads is
+refused: macOS can stop a program there behind a privacy prompt until someone
+clicks. The night's worktree is in `~/trials` and is removed at the end.
 
 A red suite opens one `nightly parts: <suite> red on main` issue, or comments
 on the open one with that exact title, as the plist's `NIGHTLY_GH_USER`. The
