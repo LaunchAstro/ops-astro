@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "a conversation grant revoked after the call's row commits is judged again at the send, so the question reaches no provider and the call's row is released"
+}

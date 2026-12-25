@@ -4,7 +4,7 @@
 // sections, then one section's questions at a time. The show rules run here as the client
 // types, through the same rules module the server checks with, so a follow-up appears the
 // moment its answer does. Answers save on their own (`use-voice-saves.ts`); every waiting save
-// is sent before a section changes and before a submit.
+// is sent before a section changes. A submit goes out only once every answer on the page is saved.
 //
 // Only the client person holds `questionnaire:write`, so only they answer. Anyone else who may
 // open the address, a teammate, sees the same questionnaire as a preview: labelled, every
@@ -19,14 +19,12 @@ import {
   voiceProgress,
   voiceReadiness,
   voiceQuestion,
-  type VoiceAnswer,
   type VoiceAnswers,
 } from '../../../../../packages/core-records/src/voice/rules.ts';
 import { useHeldKeys } from '../../data/held-keys.ts';
 import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-import { describeFailure } from '../../records/submit.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { sectionMinutes, sectionTitle } from './labels.ts';
 import { Overview } from './overview.tsx';
@@ -34,7 +32,8 @@ import { ReferencesDoor } from './references/Screen.tsx';
 import { AiPermission } from './AiPermission.tsx';
 import { RoadmapDoor, roadmapOf } from './RoadmapResults.tsx';
 import { QuestionCard } from './question-card.tsx';
-import { useVoiceSaves, type VoiceSaves } from './use-voice-saves.ts';
+import { useSubmit } from './use-submit.ts';
+import { moment, useVoiceSaves, type VoiceSaves } from './use-voice-saves.ts';
 
 type Questionnaire = QuestionnaireGetResult['questionnaire'];
 
@@ -85,40 +84,11 @@ function heldBecause(questionnaire: Questionnaire, writes: boolean | null): Held
   return writes ? null : { lead: 'Preview.', words: 'The client answers this.' };
 }
 
-interface Submitting {
-  readonly busy: boolean;
-  readonly failure: string | null;
-  readonly submit: () => void;
-}
-
-/** Sends every waiting save, then submits; a submit that lands reads the questionnaire again. */
-function useSubmit(
-  client: OperationsClient,
-  clientId: string,
-  flush: () => Promise<void>,
-  reload: () => void,
-): Submitting {
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
-  const run = async (): Promise<void> => {
-    setBusy(true);
-    setFailure(null);
-    await flush();
-    const result = await client.mutate('questionnaire.submit', { clientId });
-    const failed = describeFailure(result);
-    setBusy(false);
-    setFailure(failed);
-    if (failed === null) reload();
-  };
-  return { busy, failure, submit: () => void run() };
-}
-
 interface SectionPageProps {
   readonly index: number;
   readonly answers: VoiceAnswers;
   readonly held: boolean;
   readonly saves: VoiceSaves;
-  readonly onAnswer: (code: string, answer: VoiceAnswer) => void;
   readonly go: (index: number | null) => void;
 }
 
@@ -138,7 +108,7 @@ function SectionPage(props: SectionPageProps): ReactElement {
             disabled={props.held}
             failure={saves.failed.get(question.code)}
             onChange={(answer) => {
-              props.onAnswer(question.code, answer);
+              saves.edit(question.code, answer);
             }}
             onRetry={() => {
               saves.retry(question.code);
@@ -170,18 +140,16 @@ const linesOf = (answers: VoiceAnswers) =>
     minutes: sectionMinutes(shownIn(answers, index)),
   }));
 
-/** The answers as drawn: what was read, under the drafts this tab holds, under this page's edits. */
-function useAnswers(
-  questionnaire: Questionnaire,
-  saves: VoiceSaves,
-): { readonly answers: VoiceAnswers; readonly answer: (code: string, to: VoiceAnswer) => void } {
-  const [edits, setEdits] = useState<VoiceAnswers>({});
+/**
+ * The answers as drawn: what was read, under what this page saved since that read was asked for,
+ * under the drafts this tab holds. A later read shows a colleague's later answer; typing stays.
+ */
+function drawnAnswers({ answers }: Questionnaire, asked: number, saves: VoiceSaves): VoiceAnswers {
+  const since = [...saves.landed].filter(([, { at }]) => at > asked);
   return {
-    answers: { ...questionnaire.answers, ...saves.drafts, ...edits },
-    answer: (code, to) => {
-      setEdits((now) => ({ ...now, [code]: to }));
-      saves.edit(code, to);
-    },
+    ...answers,
+    ...Object.fromEntries(since.map(([code, { answer }]) => [code, answer])),
+    ...saves.drafts,
   };
 }
 
@@ -206,6 +174,8 @@ const HeldBanner = (props: { readonly held: Held | null }): ReactElement | null 
 function Answering(
   props: BrandVoiceProps & {
     readonly questionnaire: Questionnaire;
+    /** When this read was asked for, on the tab's own count. */
+    readonly asked: number;
     readonly writes: boolean | null;
     readonly reload: () => void;
   },
@@ -214,9 +184,9 @@ function Answering(
   const held = heldBecause(questionnaire, props.writes);
   const { version } = questionnaire;
   const saves = useVoiceSaves({ client, clientId, version, storage, enabled: held === null });
-  const { answers, answer } = useAnswers(questionnaire, saves);
+  const answers = drawnAnswers(questionnaire, props.asked, saves);
   const [open, setOpen] = useState<number | null>(null);
-  const sending = useSubmit(client, clientId, saves.flush, props.reload);
+  const sending = useSubmit(client, clientId, answers, saves.saveAll, props.reload);
   const go = (index: number | null): void => {
     void saves.flush().then(() => setOpen(index));
   };
@@ -240,14 +210,7 @@ function Answering(
           onSubmit={sending.submit}
         />
       ) : (
-        <SectionPage
-          index={open}
-          answers={answers}
-          held={held !== null}
-          saves={saves}
-          go={go}
-          onAnswer={answer}
-        />
+        <SectionPage index={open} answers={answers} held={held !== null} saves={saves} go={go} />
       )}
     </section>
   );
@@ -256,9 +219,13 @@ function Answering(
 export function BrandVoiceScreen(props: BrandVoiceProps): ReactElement {
   const { client, clientId } = props;
   const keys = useHeldKeys(client, true);
-  const { state, reload, refresh } = useRead<QuestionnaireGetResult>({
+  const { state, reload, refresh } = useRead<QuestionnaireGetResult & { readonly asked: number }>({
     grantKey: props.grantKey,
-    run: async () => await client.read<QuestionnaireGetResult>('questionnaire.get', { clientId }),
+    run: async () => {
+      const asked = moment();
+      const read = await client.read<QuestionnaireGetResult>('questionnaire.get', { clientId });
+      return 'ok' in read ? { ...read, value: { ...read.value, asked } } : read;
+    },
     deps: [clientId],
   });
   useLiveRefresh(client, props.grantKey, `questionnaire:${clientId}`, refresh);
@@ -268,6 +235,7 @@ export function BrandVoiceScreen(props: BrandVoiceProps): ReactElement {
         <Answering
           {...props}
           questionnaire={value.questionnaire}
+          asked={value.asked}
           writes={keys === null ? null : keys.has('questionnaire:write')}
           reload={reload}
         />

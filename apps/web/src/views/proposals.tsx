@@ -111,6 +111,8 @@ export interface ProposalsProps {
   /** The last top-up's answer, held above the read that follows it (T2e). */
   readonly topUpNote: TopUpNote | null;
   readonly onTopUpNote: (note: TopUpNote | null) => void;
+  /** The top-up's step-up prompt opened or closed, so the page holds its reread meanwhile. */
+  readonly onTopUpStepUp?: (open: true | null) => void;
   readonly recordId: string;
   /** The revision the page holds; a proposal is offered against it. */
   readonly revision: number;
@@ -146,6 +148,7 @@ export function Proposals(props: ProposalsProps): ReactElement {
           envelope={props.envelope}
           note={props.topUpNote}
           onNote={props.onTopUpNote}
+          onStepUp={props.onTopUpStepUp}
           onChanged={props.onChanged}
           recordId={props.recordId}
         />

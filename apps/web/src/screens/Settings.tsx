@@ -54,6 +54,7 @@ import { useSettings, type StorageLike, type Which } from './settings/use-settin
 import { KeysPanel } from './settings/keys.tsx';
 import { StepUpPrompt } from '../views/step-up-prompt.tsx';
 import { WindowRow } from './settings/windows.tsx';
+import { useTypedBase } from './settings/typed-base.ts';
 import { PriorityStagesRow } from './settings/priority-stages-row.tsx';
 import { SignOffRow } from './settings/sign-off-row.tsx';
 import { SingleOperatorRow } from './settings/single-operator-row.tsx';
@@ -76,12 +77,13 @@ export function SettingsScreen(props: SettingsScreenProps): ReactElement {
   // the business holds. The server's value is drawn beside them, from the read.
   const [threshold, setThreshold] = useState('');
   const [off, setOff] = useState(false);
+  const fourEyes = useTypedBase(model, 'four-eyes');
 
   const saveFourEyes = (): void => {
     // Null is a real value and not an absence: the band is off, which is what
     // the accepted rule permits and what a zero would not mean.
     if (off) {
-      model.save('four-eyes', null);
+      model.save('four-eyes', null, fourEyes.base);
       return;
     }
     const value = Number(threshold);
@@ -89,7 +91,7 @@ export function SettingsScreen(props: SettingsScreenProps): ReactElement {
       model.complain('Type a number of dollars, or turn the band off.');
       return;
     }
-    model.save('four-eyes', value);
+    model.save('four-eyes', value, fourEyes.base);
   };
 
   /** The fallback line: this browser's own last confirmed write, named as that. */
@@ -202,6 +204,7 @@ export function SettingsScreen(props: SettingsScreenProps): ReactElement {
                   disabled={model.disabledFor('four-eyes') || off}
                   value={threshold}
                   onChange={(event) => {
+                    fourEyes.typed();
                     setThreshold(event.target.value);
                   }}
                 />
@@ -212,6 +215,7 @@ export function SettingsScreen(props: SettingsScreenProps): ReactElement {
                   on={!off}
                   disabled={model.disabledFor('four-eyes')}
                   onChange={(on) => {
+                    fourEyes.typed();
                     setOff(!on);
                   }}
                 />
