@@ -130,5 +130,6 @@ export type Refused = {
 export type SandboxResult<T> = ({ readonly ok: true } & T) | Refused;
 
 export const refuse = (why: Why): Refused => ({ ok: false, reason: 'proxy refused', why });
+export const refuseInput = (why: Why): Refused => ({ ok: false, reason: 'input refused', why });
 export const fault = (why: Why): Refused => ({ ok: false, reason: 'internal', why });
 export const unavailable = (why: Why): Refused => ({ ok: false, reason: 'unavailable', why });
