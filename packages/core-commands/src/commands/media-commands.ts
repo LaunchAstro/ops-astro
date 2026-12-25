@@ -27,7 +27,6 @@ import type {
   Covering,
   DeclaredAsset,
   MediaRefusal,
-  ObjectTransfers,
   Review,
   ReviewWriter,
   TenantQuery,
@@ -96,13 +95,6 @@ function outcomeOf<T extends object>(
   return done(answer as T);
 }
 
-/** The deployment's store, or the refusal for an installation with none. */
-const storeOr = (businessId: string): ObjectTransfers | CommandRefusal =>
-  deploymentMediaStore(businessId) ?? STORE_OFF;
-
-const isStore = (value: ObjectTransfers | CommandRefusal): value is ObjectTransfers =>
-  'partBytes' in value;
-
 /** The start's declaration, checked by value, or the names it got wrong. */
 function declaredOf(request: RequestOf<'media.upload_start'>): DeclaredAsset | readonly string[] {
   const { kind, type, byteCount, codec, digest } = request;
@@ -139,8 +131,8 @@ export async function startUpload(
       'Send taskId as an identifier; kind as video, audio, image or pdf; type as a media type; byteCount as a whole number of bytes; codec as its RFC 6381 name or null; digest as sha256: and 64 lower-case hex digits.',
     );
   }
-  const store = storeOr(tx.businessId);
-  if (!isStore(store)) return refused(store);
+  const store = deploymentMediaStore(tx.businessId);
+  if (store === undefined) return refused(STORE_OFF);
   const started = await startMediaUpload(
     tx,
     {
@@ -177,8 +169,8 @@ export async function uploadParts(
   const { want } = request;
   if (!Number.isSafeInteger(want) || (want as number) < 1 || (want as number) > MOST_PARTS_SIGNED)
     return invalid(['want'], `Send want as a whole number from 1 to ${String(MOST_PARTS_SIGNED)}.`);
-  const store = storeOr(tx.businessId);
-  if (!isStore(store)) return refused(store);
+  const store = deploymentMediaStore(tx.businessId);
+  if (store === undefined) return refused(STORE_OFF);
   const answered = await mediaUploadParts(
     tx,
     { assetId, covering: actingOf(context).covering, want: want as number },
@@ -195,8 +187,8 @@ export async function completeUpload(
 ): Promise<HandlerOutcome> {
   const assetId = assetIdOf(request.assetId);
   if (typeof assetId !== 'string') return assetId;
-  const store = storeOr(tx.businessId);
-  if (!isStore(store)) return refused(store);
+  const store = deploymentMediaStore(tx.businessId);
+  if (store === undefined) return refused(STORE_OFF);
   const { covering, writer } = actingOf(context);
   const done = await completeMediaUpload(
     tx,
@@ -226,8 +218,8 @@ export async function abandonUpload(
 ): Promise<HandlerOutcome> {
   const assetId = assetIdOf(request.assetId);
   if (typeof assetId !== 'string') return assetId;
-  const store = storeOr(tx.businessId);
-  if (!isStore(store)) return refused(store);
+  const store = deploymentMediaStore(tx.businessId);
+  if (store === undefined) return refused(STORE_OFF);
   const done = await abandonMediaUpload(
     tx,
     { assetId, covering: actingOf(context).covering },
