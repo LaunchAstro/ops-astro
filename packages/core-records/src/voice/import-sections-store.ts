@@ -18,6 +18,7 @@ import { writeRecordData } from '../records/data-write.ts';
 import { checkVoiceAnswer } from './check.ts';
 import type { VoiceDefinition, VoiceQuestion } from './definition.ts';
 import { BRAND_VOICE_FORM, currentQuestionnaireRelease, questionnaireRelease } from './releases.ts';
+import { ROADMAP_SECTION } from './roadmap-score.ts';
 import { hasVoiceAnswer, type VoiceAnswer } from './rules.ts';
 import {
   answersIn,
@@ -27,9 +28,6 @@ import {
   voiceRecordOf,
   type VoiceRecord,
 } from './voice-records.ts';
-
-/** The brand voice questionnaire's section the standalone Scaling Roadmap was folded into. */
-export const ROADMAP_SECTION = 'Scaling Roadmap';
 
 /** The standalone Scaling Roadmap's one release in the voice app. */
 export const ROADMAP_VERSION = 'roadmap-2026-10-13-v1';
