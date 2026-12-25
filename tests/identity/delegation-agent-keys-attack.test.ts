@@ -21,11 +21,7 @@ import {
   type Delegation,
   type MintRequest,
 } from '../../packages/core-records/src/authority/delegations.ts';
-import {
-  issueGrant,
-  revokeGrant,
-  type Action,
-} from '../../packages/core-records/src/authority/grants.ts';
+import { revokeGrant, type Action } from '../../packages/core-records/src/authority/grants.ts';
 import { installTaskSpine } from '../../packages/core-records/src/tasks/install.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import {
@@ -41,6 +37,7 @@ import {
   insertMembership,
   insertPerson,
 } from './fixture.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -82,7 +79,7 @@ describe.skipIf(serverUrl === undefined)('attack: a delegation key no agent may 
 
   const grant = async (person: string, actor: string, collection: string, action: Action) =>
     await db.app.withBusiness(business, async (tx) => {
-      const issued = await issueGrant(tx, [{ kind: 'person', id: person }], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: person },
         scope: { kind: 'business', id: null },
         collection,
@@ -199,7 +196,7 @@ describe.skipIf(serverUrl === undefined)('attack: a delegation key no agent may 
     );
 
   describe('attack 1: a mint racing its person losing the key', () => {
-    it('a mint that read the grant, then waited on a delegation row while the grant was revoked, lands; it reaches nothing', async () => {
+    it('a mint that read the grant, then waited on a delegation row while the grant was revoked, is refused and leaves no row', async () => {
       const agent = await newAgent();
       const word = purpose('race');
       // The slot's first holder: a live delegation for this agent and purpose.
@@ -244,15 +241,10 @@ describe.skipIf(serverUrl === undefined)('attack: a delegation key no agent may 
         await held.letGo();
         const minted = await pending;
 
-        // What lands: the delegation is written for a key its person no longer
-        // holds (pre-existing: the mint's grant read takes no lock) ...
-        expect(minted.ok).toBe(true);
-        if (!minted.ok) return;
-        // ... and it reaches nothing on it: every call asks the person again.
-        const answer = await ask(minted.value.delegation, 'task', 'read');
-        expect(answer.ok || answer.refusal.code).toBe('DELEGATION_NARROWED');
-        // And no pair of it is one no agent may hold.
-        expect(pairsOf(minted.value.delegation).filter((k) => !agentMayHold(k))).toEqual([]);
+        // The mint read the grant without a lock, so its own check passed; the path judges the
+        // person again after the insert (20261223100500, #3697), so nothing lands.
+        expect(minted.ok || minted.refusal.code).toBe('DELEGATION_WIDENS');
+        expect((await rowsOf(agent)).length).toBe(1);
       } finally {
         await held.letGo();
       }

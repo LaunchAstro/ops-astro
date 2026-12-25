@@ -21,6 +21,7 @@ import { COMMAND_SURFACE } from '../../packages/core-wire/src/surface.ts';
 import { SYNTHETIC_STEP } from '../../apps/worker/worker.ts';
 import { applied, ownerLaunchWorld, type OwnerLaunchWorld } from './owner-launch-world.ts';
 import { NO_TASK, OPERANDS } from './taken-launch-operands.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -247,10 +248,11 @@ describe.skipIf(serverUrl === undefined)('a taken launch’s credential', () => 
     const manager = await enrol(w.fixture.db.app, beta, 'manager');
     await w.fixture.db.app.withBusiness(beta, async (tx) => {
       const actorId = randomUUID();
-      await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-        beta,
-        actorId,
-      ]);
+      await asOwner(
+        tx,
+        `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+        [beta, actorId],
+      );
       const loginId = await insertLogin(tx, w.fixture.agent.subject);
       await tx.query(
         `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)

@@ -134,10 +134,12 @@ export async function issueAgentCredential(
   });
   if (credential === undefined)
     throw new Error(`agent-credentials: active key ${keyId} is not held`);
-  await tx.query(
-    `insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'agent', null)`,
-    [tx.businessId, agentActorId],
+  // Nobody's by name: the credential says whose it is (20261223103000, #3699).
+  const [made] = await tx.query<{ readonly id: string | null }>(
+    `select public.create_agent_actor($1, $2, null) as id`,
+    [agentActorId, request.personId],
   );
+  if (made?.id !== agentActorId) throw new Error('agent-credentials: the issuer is no member');
   await tx.query(
     `insert into public.agent_credentials
        (business_id, id, agent_actor_id, issued_by_person_id, issued_by_actor_id, purpose, scope,

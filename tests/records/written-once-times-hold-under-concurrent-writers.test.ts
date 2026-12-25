@@ -54,10 +54,10 @@ const asApp = async (sql: string, params: readonly unknown[]) =>
 async function liveCredential(): Promise<string> {
   const id = randomUUID();
   const agent = randomUUID();
-  await asApp(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-    business,
-    agent,
-  ]);
+  await db.admin.execute(
+    `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+    [business, agent],
+  );
   await asApp(
     `insert into public.agent_credentials
        (business_id, id, agent_actor_id, issued_by_person_id, issued_by_actor_id, purpose,

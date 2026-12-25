@@ -13,6 +13,7 @@ import { insertAgentActor } from '../identity/fixture.ts';
 import { attemptsOf, noDatabase, useEmailWorld, w } from './email-world.ts';
 import { eventBody, mountHook, post, sentItem } from './email-hook-world.ts';
 import { extra, useTimingWorld } from './email-timing-world.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const it = noDatabase ? vitestIt.skip : vitestIt;
 
@@ -33,7 +34,8 @@ async function liveDelegation(person: string, task: string): Promise<string> {
       'select id from public.actors where business_id = $1 and person_id = $2 limit 1',
       [tx.businessId, person],
     );
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.delegations
          (business_id, id, agent_actor_id, delegate_person_id, minted_by_actor_id, purpose,
           collections, actions, credential_hash, expires_at, purpose_scope_kind, purpose_scope_id)

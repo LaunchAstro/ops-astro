@@ -13,7 +13,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { STEP_UP_WINDOW_SECONDS } from '../../packages/core-records/src/authority/step-up.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import type { Assurance } from '../../packages/core-records/src/identity/verified-subject.ts';
 import {
   withSession,
@@ -68,7 +68,7 @@ const stale = (): Assurance => {
 
 /** A root grant from ava to `personId`, on the one record. */
 const share = async (tx: TenantQuery, personId: string, collection: string, action: 'read') =>
-  await issueGrant(tx, [], {
+  await seedGrant(tx, {
     subject: { kind: 'person', id: personId },
     scope: { kind: 'record', id: RECORD },
     collection,

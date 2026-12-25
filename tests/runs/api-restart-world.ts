@@ -43,6 +43,7 @@ import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { launchThrough, type HandedBack } from '../support/launch-worker.ts';
 import { sharedKeySetUrl } from '../support/sign-in.ts';
 import { COMPUTES_NOTHING } from '../support/computes-nothing-runner.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 export const noDatabase: boolean = databaseUrlFromEnvironment() === undefined;
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -183,10 +184,11 @@ export async function newAgent(): Promise<Agent> {
   const actorId = randomUUID();
   const subject = `agent-${randomUUID()}`;
   await db.app.withBusiness(business, async (tx) => {
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      business,
-      actorId,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [business, actorId],
+    );
     const loginId = await insertLogin(tx, subject);
     await tx.query(
       `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)

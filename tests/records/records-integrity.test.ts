@@ -30,6 +30,7 @@ import {
   type Database,
   type TenantQuery,
 } from '../../packages/core-records/src/tenancy/database.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -121,7 +122,7 @@ describe.skipIf(serverUrl === undefined)('records integrity', () => {
       // aborts the transaction it is in, so a test that keeps writing after one
       // is testing the abort rather than the rule.
       const id = await db.app.withBusiness(businessId, async (tx) => {
-        const actorId = await claimingActor(tx.query.bind(tx), tx.businessId);
+        const actorId = await claimingActor(tx, tx.businessId);
         const recordId = await insertRecord(tx, typeId, { email: 'grace@example.com' });
         await tx.query(
           `update records set deleted_at = now(), deleted_by_actor_id = $3, trash_batch_id = $4
@@ -845,14 +846,15 @@ async function claims(query: Query, value: string): Promise<number> {
 }
 
 /** An actor to name in the trash envelope, because trashing records who did it. */
-async function claimingActor(query: Query, businessId: string): Promise<string> {
+async function claimingActor(tx: TenantQuery, businessId: string): Promise<string> {
   const personId = crypto.randomUUID();
   const actorId = crypto.randomUUID();
-  await query(`insert into people (business_id, id, display_name) values ($1, $2, 'trasher')`, [
+  await tx.query(`insert into people (business_id, id, display_name) values ($1, $2, 'trasher')`, [
     businessId,
     personId,
   ]);
-  await query(
+  await asOwner(
+    tx,
     `insert into actors (business_id, id, kind, person_id) values ($1, $2, 'person', $3)`,
     [businessId, actorId, personId],
   );

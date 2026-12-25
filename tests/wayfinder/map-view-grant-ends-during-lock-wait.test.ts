@@ -7,7 +7,7 @@
 // section, ticket or version is fetched after the lock is held.
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { readableTaskCondition } from '../../packages/core-records/src/authority/readable-scope.ts';
 import { connect, type Database } from '../../packages/core-records/src/tenancy/database.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
@@ -88,7 +88,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     async function readerOf(name: string, ends: Date | null): Promise<Member> {
       const reader = await w.member(name, []);
       await w.db.app.withBusiness(w.business, async (tx) => {
-        const issued = await issueGrant(tx, [], {
+        const issued = await seedGrant(tx, {
           subject: { kind: 'person', id: reader.personId },
           scope: { kind: 'record', id: map.id },
           collection: 'task',

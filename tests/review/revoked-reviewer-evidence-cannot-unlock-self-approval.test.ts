@@ -12,6 +12,7 @@ import {
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { codeOf } from '../commands/agent-fixture.ts';
 import { agentVerdictWorld, type AgentVerdictWorld } from './agent-verdict-world.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 type Surface = 'command' | 'database';
@@ -59,7 +60,8 @@ describe.skipIf(serverUrl === undefined)('review evidence after its delegation e
             expect(await revokeDelegation(tx, w.delegationId)).not.toBeNull();
           else if (ending === 'settled') await settleDelegation(tx, w.delegationId);
           else
-            await tx.query(
+            await asOwner(
+              tx,
               "update public.delegations set expires_at = clock_timestamp() + interval '0.1 seconds' where business_id = $1 and id = $2",
               [w.world.business, w.delegationId],
             );

@@ -19,6 +19,7 @@ import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import type { ReadRequest } from '../../packages/core-commands/src/reads/requests.ts';
 import type { TaskLedgerResult } from '../../packages/core-wire/src/index.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 export type Command = Parameters<typeof executeCommand>[4];
 
@@ -170,7 +171,7 @@ async function people(db: FreshDatabase) {
 /** Ada's read is delegable, and she hands Dele a read of this one task. */
 async function delegate(db: FreshDatabase, alpha: string, ada: Member, dele: Member, task: string) {
   await db.app.withBusiness(alpha, async (tx) => {
-    const root = await issueGrant(tx, [], {
+    const root = await seedGrant(tx, {
       subject: { kind: 'person', id: ada.personId },
       scope: { kind: 'business', id: null },
       collection: 'task',

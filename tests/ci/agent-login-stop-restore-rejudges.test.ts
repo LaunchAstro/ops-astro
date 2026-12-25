@@ -9,7 +9,6 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connectAsAdmin, isBusinessId } from '../../packages/core-records/src/tenancy/database.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import {
   lockAgentCredential,
   revokeAgentCredential,
@@ -28,6 +27,7 @@ import {
   type World,
 } from './agent-login.fixture.ts';
 import { providerUsers } from './agent-login-provider.fixture.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 await import(new URL('../support/pooler-at-loopback.mjs', import.meta.url).href);
 Reflect.set(globalThis, Symbol.for('ops-astro.test.plaintext-at-loopback'), true);
@@ -60,7 +60,7 @@ async function issueActorGrantOnly(): Promise<{ value: string }> {
   if (operatorActor === undefined || !isBusinessId(world.alpha))
     throw new Error('operator setup invalid');
   const issued = await world.db.app.withBusiness(world.alpha, async (tx) => {
-    const grant = await issueGrant(tx, [{ kind: 'actor', id: operatorActor.id }], {
+    const grant = await seedGrant(tx, {
       subject: { kind: 'actor', id: operatorActor.id },
       scope: { kind: 'business', id: null },
       collection: 'operations',

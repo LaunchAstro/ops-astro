@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { codeOf, detailOf } from '../commands/agent-fixture.ts';
 import { agentVerdictWorld, type AgentVerdictWorld } from './agent-verdict-world.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 let w: AgentVerdictWorld;
@@ -55,7 +56,7 @@ describe.skipIf(serverUrl === undefined)('an independent agent review run', () =
   it('allows a reviewer different from both the author agent and its delegation', async () => {
     const authored = await w.world.db.app.withBusiness(w.world.business, async (tx) => {
       const author = randomUUID();
-      await tx.query("insert into public.actors (business_id,id,kind) values ($1,$2,'agent')", [
+      await asOwner(tx, "insert into public.actors (business_id,id,kind) values ($1,$2,'agent')", [
         w.world.business,
         author,
       ]);

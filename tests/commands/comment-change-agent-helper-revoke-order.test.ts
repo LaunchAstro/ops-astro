@@ -18,6 +18,7 @@ import { aiWorld, type AiWorld } from './ai-assign-world.ts';
 import { codeOf } from './agent-fixture.ts';
 import { enrol, grantTo } from './fixture.ts';
 import { insertLogin } from '../identity/fixture.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 let w: AiWorld;
 beforeAll(async () => {
@@ -47,10 +48,11 @@ async function helperWithComment() {
   const helperActorId = randomUUID();
   const helper = { provider: 'supabase', subject: `helper_${randomUUID()}` };
   await w.world.db.app.withBusiness(w.world.business, async (tx) => {
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      tx.businessId,
-      helperActorId,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [tx.businessId, helperActorId],
+    );
     const loginId = await insertLogin(tx, helper.subject);
     await tx.query(
       `insert into public.actor_logins

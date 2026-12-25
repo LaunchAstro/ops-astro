@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#3697: a delegation's expiry moves only through public.renew_delegation, which copies it from that delegation's own live lease inside a lease's lifetime, and changes nothing for another delegation, a lapsed, over-long or released lease"
+}

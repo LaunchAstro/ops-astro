@@ -15,7 +15,7 @@ import {
   type DelegableAction,
   type Delegation,
 } from '../../packages/core-records/src/authority/delegations.ts';
-import { issueGrant, type Action } from '../../packages/core-records/src/authority/grants.ts';
+import { type Action } from '../../packages/core-records/src/authority/grants.ts';
 import { installTaskSpine } from '../../packages/core-records/src/tasks/install.ts';
 import type { TenantQuery } from '../../packages/core-records/src/index.ts';
 import {
@@ -30,6 +30,7 @@ import {
   insertMembership,
   insertPerson,
 } from './fixture.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 const TASK_WORK = ['read', 'comment', 'write'] as const;
@@ -50,7 +51,7 @@ async function person(
   await insertMembership(tx, personId);
   for (const [collection, action] of grants) {
     // oxlint-disable-next-line no-await-in-loop -- issueGrant reads the granter's rows
-    const issued = await issueGrant(tx, [{ kind: 'person', id: personId }], {
+    const issued = await seedGrant(tx, {
       subject: { kind: 'person', id: personId },
       scope: { kind: 'business', id: null },
       collection,

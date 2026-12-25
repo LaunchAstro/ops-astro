@@ -27,6 +27,7 @@ import {
   type Schedules,
   type Work,
 } from './schedules-harness.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 export const noDatabase: boolean = databaseUrlFromEnvironment() === undefined;
 
@@ -53,10 +54,11 @@ export async function insertHelper(on: Schedules): Promise<Helper> {
   const actorId = randomUUID();
   const subject = `helper-${randomUUID()}`;
   await on.db.app.withBusiness(on.business, async (tx) => {
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      on.business,
-      actorId,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [on.business, actorId],
+    );
     await tx.query(
       `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)
        values ($1, $2, $3, $4, $5)`,
@@ -197,8 +199,8 @@ async function rawRow(
 }
 
 /**
- * A row written straight through the application role, bypassing every line
- * of `mintChildDelegation`: what the database itself admits. Answers
+ * A row written straight as the owner (the application role may not, #3697),
+ * bypassing every line of `mintChildDelegation`: what the table's own guards admit. Answers
  * `inserted` or the Postgres error's message.
  */
 export async function insertRaw(
@@ -211,7 +213,8 @@ export async function insertRaw(
   purposes += 1;
   try {
     await on.db.app.withBusiness(on.business, async (tx) => {
-      await tx.query(
+      await asOwner(
+        tx,
         `insert into public.delegations
            (business_id, id, agent_actor_id, delegate_person_id, minted_by_actor_id, purpose,
             collections, actions, purpose_scope_kind, purpose_scope_id, credential_hash,
@@ -239,19 +242,19 @@ export async function insertRaw(
   }
 }
 
-/** An update straight through the application role; `updated` or the error's message. */
+/** An update straight as the application role, or as the owner; `updated` or the error's message. */
 export async function updateRaw(
   on: Schedules,
   id: string,
   assignment: string,
   parameters: readonly unknown[] = [],
+  as: 'application' | 'owner' = 'owner',
 ): Promise<string> {
+  const text = `update public.delegations set ${assignment} where business_id = $1 and id = $2`;
+  const values = [on.business, id, ...parameters];
   try {
     await on.db.app.withBusiness(on.business, async (tx) => {
-      await tx.query(
-        `update public.delegations set ${assignment} where business_id = $1 and id = $2`,
-        [on.business, id, ...parameters],
-      );
+      await (as === 'owner' ? asOwner(tx, text, values) : tx.query(text, values));
     });
     return 'updated';
   } catch (cause) {

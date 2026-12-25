@@ -29,12 +29,13 @@ import {
   installBusinessSettings,
   readBusinessSettings,
 } from '../packages/core-records/src/records/business-settings.ts';
-import { issueGrant, revokeGrant } from '../packages/core-records/src/authority/grants.ts';
+import { revokeGrant } from '../packages/core-records/src/authority/grants.ts';
 import { shareRecord } from '../packages/core-records/src/authority/shares.ts';
 import { ensureCredentialKeyFile } from '../packages/core-records/src/authority/credential-keys.ts';
 import { declarationOf } from '../packages/core-wire/src/surface.ts';
 import { readEnvFile } from '../packages/core-records/src/env-file.ts';
 import { admitMadeUp, bindSeed, markMadeUp, SEED_TAG } from './ops/made-up-only.ts';
+import { asOwnerOf, insertFirstActor, insertFirstGrant } from './ops/first-grants.ts';
 import { GRANTS_BY_ROLE } from './local-seed-roles.ts';
 import { PEOPLE, BUSINESS_KEYS, agentAddress, externalAddress } from './local/synthetic-logins.mjs';
 import { vouchSignIns } from './ops/made-up-sign-ins.ts';
@@ -126,8 +127,19 @@ async function businessIdFor(admin, key) {
   return id;
 }
 
+/**
+ * One transaction of the owner's in `businessId`, tagged as the seed's: the made-up guard notes any
+ * other write by the owner, and the next run would refuse the database (`made-up-only.ts`).
+ */
+async function asSeedOwner(businessId, run) {
+  return await asOwnerOf(admin, businessId, async (tx) => {
+    await tx.query(`select 1 from ${SEED_TAG}`);
+    return await run(tx);
+  });
+}
+
 async function seedPerson(tx, member) {
-  const personId = await ensure(
+  return await ensure(
     tx,
     async () => {
       const rows = await tx.query('select id from public.people where display_name = $1', [
@@ -144,8 +156,11 @@ async function seedPerson(tx, member) {
       return id;
     },
   );
+}
 
-  const actorId = await ensure(
+/** The person's own acting identity, the owner's to write: nobody in a new business may make one. */
+async function seedPersonActor(tx, personId) {
+  return await ensure(
     tx,
     async () => {
       const rows = await tx.query(
@@ -156,16 +171,10 @@ async function seedPerson(tx, member) {
     },
     async () => {
       const id = randomUUID();
-      await tx.query(
-        `insert into public.actors (business_id, id, kind, person_id, active)
-         values ($1, $2, 'person', $3, true)`,
-        [tx.businessId, id, personId],
-      );
+      await insertFirstActor(tx, { id, personId });
       return id;
     },
   );
-
-  return { personId, actorId };
 }
 
 async function seedLogin(tx, member, person) {
@@ -289,15 +298,7 @@ async function seedGrants(tx, member, person) {
     );
     if (held[0]) continue;
     // oxlint-disable-next-line no-await-in-loop
-    const issued = await issueGrant(tx, [], {
-      subject: { kind: 'person', id: person.personId },
-      scope: { kind: 'business', id: null },
-      collection,
-      action,
-      parentGrantId: null,
-      grantedByActorId: person.actorId,
-    });
-    if (!issued.ok) throw new Error(`local-seed: grant refused ${issued.refusal.code}`);
+    await insertFirstGrant(tx, { ...person, collection, action });
   }
 
   // A grant the file does not name is taken back, not left behind.
@@ -539,18 +540,14 @@ function ensureAgentActor(tx, agent) {
     },
     async () => {
       const id = randomUUID();
-      await tx.query(
-        `insert into public.actors (business_id, id, kind, active) values ($1, $2, 'agent', true)`,
-        [tx.businessId, id],
-      );
+      await insertFirstActor(tx, { id, personId: null });
       return id;
     },
   );
 }
 
 /** One agent actor, its login and the mapping, all idempotent by lookup. */
-async function seedAgent(tx, agent) {
-  const actorId = await ensureAgentActor(tx, agent);
+async function seedAgent(tx, agent, actorId) {
   const loginId = await ensure(
     tx,
     async () => {
@@ -821,8 +818,10 @@ try {
     const businessId = businessIds[tag];
     if (businessId === undefined) throw new Error(`local-seed: unknown business ${agent.business}`);
     // oxlint-disable-next-line no-await-in-loop
+    const agentActor = await asSeedOwner(businessId, (tx) => ensureAgentActor(tx, agent));
+    // oxlint-disable-next-line no-await-in-loop
     await database.withBusiness(businessId, async (tx) => {
-      const seededAgent = await seedAgent(tx, agent);
+      const seededAgent = await seedAgent(tx, agent, agentActor);
       const cap = await seedCap(tx);
       console.log(
         `local-seed: ${agent.business} agent actor ${seededAgent.actorId} ` +
@@ -858,22 +857,27 @@ try {
       throw new Error(`local-seed: unknown business ${member.business}`);
     // The whole seed runs on one connection and one business at a time, so
     // these are sequential by construction rather than by choice.
+    const person = { personId: null, actorId: null };
+    if (member.role !== 'none') {
+      // oxlint-disable-next-line no-await-in-loop
+      person.personId = await database.withBusiness(businessId, (tx) => seedPerson(tx, member));
+      // oxlint-disable-next-line no-await-in-loop
+      person.actorId = await asSeedOwner(businessId, (tx) => seedPersonActor(tx, person.personId));
+    }
     // oxlint-disable-next-line no-await-in-loop
-    await database.withBusiness(businessId, async (tx) => {
-      const person =
-        member.role === 'none' ? { personId: null, actorId: null } : await seedPerson(tx, member);
-      const login = await seedLogin(tx, member, person);
-      if (person.personId !== null) people.set(member.email, person);
-      const grants =
-        person.personId === null
-          ? { granted: 0, revoked: 0 }
-          : await seedGrants(tx, member, person);
-      console.log(
-        `local-seed: ${member.email} login ${login.loginId} ` +
-          `${login.mapped ? `person ${person.personId} role ${member.role}` : 'no membership'} ` +
-          `grants ${grants.granted} revoked ${grants.revoked}`,
-      );
-    });
+    const login = await database.withBusiness(businessId, (tx) => seedLogin(tx, member, person));
+    if (person.personId !== null) people.set(member.email, person);
+    // The owner's to write: nobody in a new business holds the key to give them.
+    const grants =
+      person.personId === null
+        ? { granted: 0, revoked: 0 }
+        : // oxlint-disable-next-line no-await-in-loop
+          await asSeedOwner(businessId, (tx) => seedGrants(tx, member, person));
+    console.log(
+      `local-seed: ${member.email} login ${login.loginId} ` +
+        `${login.mapped ? `person ${person.personId} role ${member.role}` : 'no membership'} ` +
+        `grants ${grants.granted} revoked ${grants.revoked}`,
+    );
   }
   const made = [...people.values()].map((person) => person.personId);
   await markMadeUp(admin, Object.values(businessIds), made);

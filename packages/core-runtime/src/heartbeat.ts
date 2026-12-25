@@ -238,7 +238,7 @@ async function startProvider(
 /**
  * Write: the lease reaches at most one renewal past the locked instant and no
  * further than its lifetime after the pickup, and never shortens. An agent's
- * delegation moves with it, copied from the lease row in SQL rather than
+ * delegation moves with it, copied from the lease row in the database rather than
  * through the `Date`, which keeps milliseconds where the column keeps
  * microseconds.
  */
@@ -266,13 +266,8 @@ async function renew(
   );
   const expiresAt = only(renewed, 'heartbeat: the live lease renewed above').expires_at;
   if (delegationId !== null) {
-    await tx.query(
-      `update public.delegations d set expires_at = l.expires_at
-         from public.leases l
-        where d.business_id = $1 and d.id = $2 and d.revoked_at is null and d.settled_at is null
-          and l.business_id = $1 and l.id = $3`,
-      [tx.businessId, delegationId, request.leaseId],
-    );
+    // The one way its expiry moves (20261223100500, #3697), and only with a live lease.
+    await tx.query(`select public.renew_delegation($1, $2)`, [delegationId, request.leaseId]);
   }
   return expiresAt;
 }

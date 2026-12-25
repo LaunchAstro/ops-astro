@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#3697: a delegation is written only through public.mint_delegation, which refuses a pair the person does not hold, a minter who is not that person, a parent no longer live and a grant revoked while the mint waited, and its expiry moves only through public.renew_delegation with its own live lease; the application role holds no insert and may only end one, once"
+}

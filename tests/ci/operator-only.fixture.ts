@@ -16,7 +16,6 @@ import {
   TEST_ISSUER,
   type ServedKeySet,
 } from '../support/sign-in.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import type { TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
 import {
   createFreshDatabase,
@@ -34,6 +33,7 @@ import {
   insertPerson,
 } from '../identity/fixture.ts';
 import { CANARY, scratch, type Marks } from './operator-only-commands.fixture.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 export const ISSUER: string = TEST_ISSUER;
 
@@ -68,7 +68,7 @@ export const person = async (
   await insertMembership(tx, id);
   await insertMapping(tx, await insertLogin(tx, subject), id, actor);
   if (grant !== undefined) {
-    const issued = await issueGrant(tx, [{ kind: 'actor', id: actor }], {
+    const issued = await seedGrant(tx, {
       subject: { kind: 'person', id },
       scope:
         grant.scope === 'business'
@@ -182,7 +182,7 @@ export function operatorOnlyHooks(share: (state: OperatorOnlyState) => void): vo
       // agent credential is refused even where a row names it.
       const agent = await insertAgentActor(tx);
       await insertAgentMapping(tx, await insertLogin(tx, subjects.agent), agent, agent);
-      const planted = await issueGrant(tx, [{ kind: 'actor', id: agent }], {
+      const planted = await seedGrant(tx, {
         subject: { kind: 'actor', id: agent },
         scope: { kind: 'business', id: null },
         collection: 'operations',

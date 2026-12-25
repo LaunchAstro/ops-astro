@@ -17,6 +17,7 @@ import { addClient, grantTo } from '../commands/fixture.ts';
 import { insertLogin } from '../identity/fixture.ts';
 import { executeAgentCommand } from '../../packages/core-commands/src/commands/agent-envelope.ts';
 import { authorised, post, tokenFor, BUSINESS_KEY } from '../api/fixture.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -155,10 +156,11 @@ describe.skipIf(serverUrl === undefined)('a taken launch’s pickup credential',
     const subject = `sol-other-${randomUUID()}`;
     await w.fixture.db.app.withBusiness(w.fixture.business, async (tx) => {
       const actor = randomUUID();
-      await tx.query("insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')", [
-        tx.businessId,
-        actor,
-      ]);
+      await asOwner(
+        tx,
+        "insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')",
+        [tx.businessId, actor],
+      );
       const login = await insertLogin(tx, subject);
       await tx.query(
         'insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id) values ($1, $2, $3, $4, $5)',

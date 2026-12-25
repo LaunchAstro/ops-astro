@@ -30,6 +30,7 @@ import {
   type Detail,
   type Schedules,
 } from './schedules-harness.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 export const EFFECT = { kind: 'synthetic_comment', payload: {} } as const;
 
@@ -151,10 +152,11 @@ export async function otherPerson(s: Schedules, key: string): Promise<Schedules>
       // eslint-disable-next-line no-await-in-loop
       await grantTo(tx, decider, action, undefined, true);
     }
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      s.business,
-      agentActorId,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [s.business, agentActorId],
+    );
     await tx.query(
       `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)
        values ($1, $2, $3, $4, $5)`,

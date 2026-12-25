@@ -130,14 +130,12 @@ export async function createAgent(
   ownerPersonId: string,
   name: string,
 ): Promise<string> {
-  const rows = await tx.query<{ readonly id: string }>(
-    `insert into public.actors (business_id, id, kind, person_id, display_name, owner_person_id)
-     values ($1, gen_random_uuid(), 'agent', null, $2, $3)
-     returning id`,
-    [tx.businessId, name, ownerPersonId],
+  // The one way an agent is made (20261223103000, #3699), for an active member alone.
+  const [made] = await tx.query<{ readonly id: string | null }>(
+    `select public.create_agent_actor(gen_random_uuid(), $1, $2) as id`,
+    [ownerPersonId, name],
   );
-  const made = rows[0];
-  if (made === undefined) throw new Error('agents: the insert returned no row');
+  if (made === undefined || made.id === null) throw new Error('agents: the owner is no member');
   return made.id;
 }
 

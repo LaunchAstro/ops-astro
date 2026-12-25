@@ -11,6 +11,7 @@ import { enrol, grantTo, type Member } from '../commands/fixture.ts';
 import { insertLogin } from '../identity/fixture.ts';
 import { authorised, post, tokenFor, type Answer } from '../api/fixture.ts';
 import { PROPOSAL, type Controls } from '../api/controls-fixture.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 /** A run the world made: its id and its task's. */
 export interface Ran {
@@ -47,10 +48,11 @@ async function installBravo(
       [bravo, randomUUID()],
     );
     const actorId = randomUUID();
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      bravo,
-      actorId,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [bravo, actorId],
+    );
     await tx.query(
       `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)
        values ($1, $2, $3, $4, $5)`,

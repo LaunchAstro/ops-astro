@@ -16,6 +16,7 @@ import {
   type TenantQuery,
 } from '../../packages/core-records/src/index.ts';
 import { openSchedules, racer, seedSchedules, type Schedules } from './schedules-harness.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const noDatabase = process.env['DATABASE_URL'] === undefined;
 const it = noDatabase ? vitestIt.skip : vitestIt;
@@ -55,7 +56,7 @@ async function agents(tx: TenantQuery): Promise<number> {
 }
 
 const addAgent = async (tx: TenantQuery): Promise<void> => {
-  await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
+  await asOwner(tx, `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
     tx.businessId,
     randomUUID(),
   ]);
