@@ -89,6 +89,7 @@
         "tests/api/preferences.test.ts",
         "tests/browser/cases-settings.mjs",
         "tests/browser/tab-order.mjs",
+        "tests/rich-text/a-link-changed-with-the-caret-inside-it-takes-the-new-address.test.tsx",
         "tests/web/a-repair-save-uses-a-fresh-operation-id-and-never-waits-on-an-unanswered-save.test.ts",
         "tests/web/app-cascade.ts",
         "tests/web/c1-search.test.tsx",
