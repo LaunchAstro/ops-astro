@@ -15,6 +15,7 @@ import type { DeleteRequestView } from '../../../../../packages/core-wire/src/in
 import type { OperationsClient } from '../../operations/client.ts';
 import { useCommand } from '../../records/use-command.ts';
 import { usePageBusy } from '../../records/page-writes.ts';
+import { receiptOf, type DeletedTaskReceipt } from './BinReceipt.tsx';
 
 export interface DeleteRequestProps {
   readonly client: OperationsClient;
@@ -25,6 +26,13 @@ export interface DeleteRequestProps {
   };
   readonly disabled: boolean;
   readonly onAnswered: () => void;
+  /**
+   * Whether this person may answer (`may.ts`). False draws the request without
+   * its buttons; null, not known yet, draws neither them nor the words for it.
+   */
+  readonly mayAnswer?: boolean | null;
+  /** A confirmed delete, with its receipt, for a host that can offer the task back. */
+  readonly onBinned?: (bin: DeletedTaskReceipt) => void;
 }
 
 type Answer = 'task.confirm_delete' | 'task.decline_delete';
@@ -32,6 +40,7 @@ type Answer = 'task.confirm_delete' | 'task.decline_delete';
 export function DeleteRequest(props: DeleteRequestProps): ReactElement | null {
   const { busy, because, locked, run } = useCommand();
   const elsewhere = usePageBusy();
+  const { mayAnswer = true } = props;
   const request = props.task.deleteRequest ?? null;
   if (request === null) return null;
   const answer = (command: Answer): void => {
@@ -43,7 +52,10 @@ export function DeleteRequest(props: DeleteRequestProps): ReactElement | null {
           { expectedRevision: props.task.revision },
         ),
       (settlement) => {
-        if (settlement.kind === 'ok') props.onAnswered();
+        if (settlement.kind !== 'ok') return;
+        const bin = command === 'task.confirm_delete' ? receiptOf(settlement.value.detail) : null;
+        if (bin !== null && props.onBinned !== undefined) props.onBinned(bin);
+        else props.onAnswered();
       },
     );
   };
@@ -55,7 +67,14 @@ export function DeleteRequest(props: DeleteRequestProps): ReactElement | null {
         title={`${who} asks to delete this task`}
         sub={`${request.reason} Nothing is erased, and a deleted task can be restored. The request lapses on ${lapses}.`}
       >
-        <Answers busy={busy} disabled={props.disabled || locked || elsewhere} onAnswer={answer} />
+        {mayAnswer === true ? (
+          <Answers busy={busy} disabled={props.disabled || locked || elsewhere} onAnswer={answer} />
+        ) : null}
+        {mayAnswer === false ? (
+          <p className="card__sub" data-delete-request-waits>
+            It waits for someone who can approve decisions on this task.
+          </p>
+        ) : null}
       </Card>
       {because === null ? null : (
         <p className="card__sub" role="alert" data-delete-request-refused>

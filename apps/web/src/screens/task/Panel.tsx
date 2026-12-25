@@ -67,6 +67,8 @@ import { useSubtaskDoor } from './subtask-door.ts';
 import { HandlingTicks } from './Ticks.tsx';
 import { DescriptionField } from './Writing.tsx';
 import { PanelHead } from './PanelHead.tsx';
+import { PanelDeleteRequest } from './PanelDeleteRequest.tsx';
+import { PageWrites } from '../../records/page-writes.ts';
 
 /** What opened the panel: the task, the door pressed, and the conversation tab it was pressed on. */
 export interface PanelOpening {
@@ -102,7 +104,9 @@ type Body = TaskPanelProps & {
 export function TaskPanel(props: TaskPanelProps): ReactElement {
   return (
     <TaskTimerBoundary client={props.client} grantKey={props.grantKey}>
-      <TimerPanel {...props} />
+      <PageWrites>
+        <TimerPanel {...props} />
+      </PageWrites>
     </TaskTimerBoundary>
   );
 }
@@ -159,10 +163,10 @@ function TimerPanel(props: TaskPanelProps): ReactElement {
   );
 }
 
-function PanelBody(
-  props: Body & AgentSideProps & { readonly states: readonly TaskStateView[] },
-): ReactElement {
-  const { client, task } = props;
+type PanelBodyProps = Body & AgentSideProps & { readonly states: readonly TaskStateView[] };
+
+function PanelBody(props: PanelBodyProps): ReactElement {
+  const { task } = props;
   const [perspective, setPerspective] = usePanelPerspective(props.opening);
   const body = useSubtaskDoor(props.opening, task.id, perspective, setPerspective);
   const counts = perspectiveCounts({
@@ -173,6 +177,7 @@ function PanelBody(
   return (
     <div ref={body} className="stack" data-task={task.id} data-revision={task.revision}>
       <PanelHead {...props} />
+      {(task.deleteRequest ?? null) === null ? null : <PanelDeleteRequest {...props} />}
       <Perspectives
         name="panel-perspective"
         before={
@@ -184,29 +189,34 @@ function PanelBody(
         counts={counts}
         selected={perspective}
         onSelect={setPerspective}
-        team={
-          <>
-            <DescriptionField
-              client={client}
-              recordId={task.id}
-              revision={task.revision}
-              value={task.description}
-              onSaved={props.onChanged}
-            />
-            <PanelWork {...props} />
-            <PanelConversation
-              grantKey={props.grantKey}
-              client={client}
-              task={task}
-              held={props.conversation}
-              onChanged={props.onChanged}
-            />
-            <History history={task.history} fold={props.fold} />
-          </>
-        }
+        team={<PanelTeam {...props} />}
         agent={<PanelAgent {...props} />}
       />
     </div>
+  );
+}
+
+function PanelTeam(props: PanelBodyProps): ReactElement {
+  const { client, task } = props;
+  return (
+    <>
+      <DescriptionField
+        client={client}
+        recordId={task.id}
+        revision={task.revision}
+        value={task.description}
+        onSaved={props.onChanged}
+      />
+      <PanelWork {...props} />
+      <PanelConversation
+        grantKey={props.grantKey}
+        client={client}
+        task={task}
+        held={props.conversation}
+        onChanged={props.onChanged}
+      />
+      <History history={task.history} fold={props.fold} />
+    </>
   );
 }
 
