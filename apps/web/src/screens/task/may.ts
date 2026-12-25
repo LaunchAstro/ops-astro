@@ -13,6 +13,7 @@
 
 import { useRef } from 'react';
 import type { CapabilitiesResult } from '../../../../../packages/core-wire/src/index.ts';
+import { readOpeningCapabilities } from '../../data/held-keys.ts';
 import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { OperationsClient } from '../../operations/client.ts';
@@ -29,9 +30,17 @@ export interface TaskMay {
 }
 
 export function useTaskMay(client: OperationsClient, grantKey: string): TaskMay {
+  // The first ask joins the frame's, so the page opens with no read of its own for it.
+  const opening = useRef(true);
   const { state, reload, refresh } = useRead<CapabilitiesResult>({
     grantKey,
-    run: async () => await client.read<CapabilitiesResult>('session.capabilities', {}),
+    run: () => {
+      const first = opening.current;
+      opening.current = false;
+      return first
+        ? readOpeningCapabilities(client)
+        : client.read<CapabilitiesResult>('session.capabilities', {});
+    },
     // Not the client: a step-up brings a new one for the same person, and a reset
     // read would close the top-up that is waiting to be sent again through it.
     deps: [],

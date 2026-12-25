@@ -65,7 +65,7 @@ export function DeleteRequest(props: DeleteRequestProps): ReactElement | null {
     <div data-delete-request={request.id} role="region" aria-label="Request to delete this task">
       <Card
         title={`${who} asks to delete this task`}
-        sub={`${request.reason} Nothing is erased, and a deleted task can be restored. The request lapses on ${lapses}.`}
+        sub={`${request.reason} The task and its subtasks go to the bin, where they can be restored until the retention window ends. The request lapses on ${lapses}.`}
       >
         {mayAnswer === true ? (
           <Answers busy={busy} disabled={props.disabled || locked || elsewhere} onAnswer={answer} />
