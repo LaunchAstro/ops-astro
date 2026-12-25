@@ -27,20 +27,36 @@
 // escaped the gate. There is no exemption list now, and there must not be
 // one: a path that cannot be read is a failure, not an entry.
 //
-// This runner reads the JSON report and fails on four things:
+// This runner reads the JSON report and fails on five things:
 //
 //   1. dependency-cruiser returned no readable report, which is what a parse
 //      error looks like from here;
 //   2. it cruised zero modules, whatever it says about violations;
 //   3. a source file in scope was not cruised at all;
-//   4. any rule at severity `error` was violated.
+//   4. any rule at severity `error` was violated, unless the list below names
+//      that very problem;
+//   5. the list is missing or empty, names a problem that is gone, names one
+//      twice, or holds a line the base branch's copy does not.
+//
+// The list is tests/ci/deps-cruise-known.txt: the problems this tree had when
+// the check began to refuse new ones (#3723), one name a line, compared whole.
+// It lets a named problem pass and never a file go unread, and it may only
+// shrink. A change that fixes a problem takes its line out. The change that
+// takes the last line out takes the file and its reading here out too.
+//
+// The base is BASE_SHA when set, else origin/$GITHUB_BASE_REF, else
+// origin/main, as in scripts/lint-ratchet.mjs, read where this branch left it,
+// so a line main has since dropped does not fail a branch that is behind.
+//
+// The list is this repository's: a tree named by DEPS_CRUISE_ROOT has none,
+// and a run on named targets cannot tell that a problem is gone.
 //
 // Usage: node scripts/deps-cruise.mjs [targets...]
 //   DEPS_CRUISE_ROOT    the tree to cruise (default: this repository)
 //   DEPS_CRUISE_CONFIG  the configuration (default: <root>/.dependency-cruiser.cjs)
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 const repoRoot = resolve(import.meta.dirname, '..');
@@ -124,6 +140,10 @@ const read = new Set(modules.map((m) => String(m.source ?? '')));
 
 const failures = [];
 
+if (!Array.isArray(summary.violations)) {
+  failures.push('the report names no violations at all, not even none, so it was not finished.');
+}
+
 // 2. Silence is failure.
 if (cruised === 0) {
   failures.push(
@@ -148,15 +168,97 @@ if (skipped.length > 0) {
   );
 }
 
+/**
+ * A problem's whole name. dependency-cruiser reports a cycle once, from
+ * whichever of its imports sorts first, so two imports do not name it: the
+ * whole ring does, written from its first member by name.
+ */
+function nameOf(v) {
+  const rule = String(v.rule?.name ?? 'rule');
+  if (Array.isArray(v.cycle) && v.cycle.length > 0) {
+    const ring = v.cycle.map((member) => String(member.name));
+    const first = ring.indexOf(ring.toSorted()[0]);
+    const turned = [...ring.slice(first), ...ring.slice(0, first)];
+    return `${rule}: ${[...turned, turned[0]].join(' → ')}`;
+  }
+  const to = String(v.to ?? '') === String(v.from ?? '') ? '' : ` → ${String(v.to)}`;
+  return `${rule}: ${String(v.from)}${to}`;
+}
+
+const LIST = 'tests/ci/deps-cruise-known.txt';
+const linesOf = (text) => (text === '' ? [] : text.replace(/\n$/u, '').split('\n'));
+
+function git(...gitArgs) {
+  const answer = spawnSync('git', gitArgs, { cwd: root, encoding: 'utf8' });
+  return answer.status === 0 ? answer.stdout : undefined;
+}
+
+const ref = process.env['BASE_SHA'] || `origin/${process.env['GITHUB_BASE_REF'] || 'main'}`;
+
+/** The base branch's commit, or nothing when it cannot be read. */
+function baseTip() {
+  const tip = git('rev-parse', '--verify', '--quiet', `${ref}^{commit}`)?.trim();
+  if (tip || process.env['GITHUB_ACTIONS'] !== 'true' || !ref.startsWith('origin/')) return tip;
+  git('fetch', '--no-tags', '--depth=1', 'origin', ref.slice('origin/'.length));
+  return git('rev-parse', '--verify', '--quiet', 'FETCH_HEAD^{commit}')?.trim();
+}
+
+/** The lines the base branch allows, or undefined for the change that brings the list. */
+function baseLines(tip) {
+  // Where the branch left the base; a checkout of one commit has only the tip.
+  const fork = git('merge-base', 'HEAD', tip)?.trim();
+  for (const commit of [fork, tip]) {
+    const text = commit && git('show', `${commit}:${LIST}`);
+    if (text !== undefined && text !== '') return linesOf(text);
+  }
+  // No list on the base. Before the base's runner reads one, this change brings
+  // it; after, the list is gone for good and no line may return.
+  const runner = git('show', `${tip}:scripts/deps-cruise.mjs`);
+  return runner !== undefined && !runner.includes(LIST) ? undefined : [];
+}
+
+// 5. The list itself, held before anything passes by it.
+const listed = root === repoRoot;
+const known = new Set();
+if (listed) {
+  const path = join(root, LIST);
+  const lines = existsSync(path) ? linesOf(readFileSync(path, 'utf8')) : undefined;
+  if (lines === undefined || lines.length === 0) {
+    failures.push(
+      `${LIST} is ${lines === undefined ? 'missing' : 'empty'}. If no known problem is left,\n` +
+        '        take the file and its reading in scripts/deps-cruise.mjs out together.',
+    );
+  }
+  const tip = baseTip();
+  if (!tip) failures.push(`cannot read the base ${ref}; set BASE_SHA to the base branch's commit.`);
+  const base = tip ? baseLines(tip) : undefined;
+  for (const line of lines ?? []) {
+    if (known.has(line)) failures.push(`twice in the list: ${line}`);
+    else if (base !== undefined && !base.includes(line)) {
+      failures.push(`not on the base's list: ${line}\n        ${LIST} may only shrink.`);
+    }
+    known.add(line);
+  }
+}
+
 // 4. The rules themselves. The severity sits on the rule the violation cites,
 // not on the violation, and reading the wrong one silently drops every
 // finding. It did, until the cycle fixture in tests/ci/deps-cruise-cases.mjs
 // caught it.
+const found = new Set();
 for (const v of violations) {
   const severity = String(v.rule?.severity ?? v.severity ?? '');
   if (severity !== 'error') continue;
-  const to = String(v.to ?? '') === String(v.from ?? '') ? '' : ` → ${String(v.to)}`;
-  failures.push(`${String(v.rule?.name ?? 'rule')}: ${String(v.from)}${to}`);
+  const name = nameOf(v);
+  found.add(name);
+  if (!known.has(name)) failures.push(listed ? `new problem: ${name}` : name);
+}
+
+if (listed && args.length === 0) {
+  for (const line of known) {
+    if (!found.has(line))
+      failures.push(`no longer there: ${line}\n        Take it out of ${LIST}.`);
+  }
 }
 
 console.log(
@@ -169,4 +271,8 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
+if (listed) {
+  const passed = [...found].filter((name) => known.has(name)).length;
+  console.log(`deps-cruise: ${String(passed)} known problem(s) passed by name, from ${LIST}.`);
+}
 console.log('deps-cruise: the structural rules hold, and the tree was actually read.');
