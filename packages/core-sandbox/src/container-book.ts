@@ -17,12 +17,12 @@
 // leaves only on a delete answered success or "no such container"; any
 // other answer keeps it and the caller sweeps.
 //
-// The record is read back as text, so `readContainerBook` is a closed
+// The record is read back as text, so `containerBookOf` is a closed
 // reader: exact keys, the full id, counts and booleans of their own type.
 
 import { CONTAINER_ID } from './proxy-request.ts';
 import { fault, refuse, type SandboxResult } from './refusal.ts';
-import { hasExactKeys, type Json, parseStrictJson } from './strict-json.ts';
+import { hasExactKeys, type Json } from './strict-json.ts';
 
 export type Recorded = {
   readonly id: string;
@@ -115,9 +115,6 @@ export const deleteAnswered = (
 ): { book: ContainerBook; sweep: boolean } =>
   answer === 'failed' ? { book, sweep: true } : { book: EMPTY_CONTAINERS, sweep: false };
 
-export const writeContainerBook = (book: ContainerBook): Uint8Array =>
-  new TextEncoder().encode(JSON.stringify(book));
-
 const KEYS = ['id', 'createdAt', 'deadline', 'wall', 'waitAt', 'attachAt', 'closedAt'];
 const isTime = (value: Json | undefined): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -140,12 +137,7 @@ function readRecorded(value: Json | undefined): Recorded | null {
   return fits ? { id, createdAt, deadline, wall, waitAt, attachAt, closedAt } : null;
 }
 
-export function readContainerBook(bytes: Uint8Array): SandboxResult<{ book: ContainerBook }> {
-  const read = parseStrictJson(bytes);
-  return read.ok ? containerBookOf(read.value) : fault('container record');
-}
-
-/** The book a parsed record holds, read as `readContainerBook` reads its bytes. */
+/** The book a parsed record holds. */
 export function containerBookOf(value: Json): SandboxResult<{ book: ContainerBook }> {
   if (!hasExactKeys(value, ['container'])) return fault('container record');
   const held = value['container'];

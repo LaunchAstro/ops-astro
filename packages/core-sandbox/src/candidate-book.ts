@@ -22,13 +22,13 @@
 // class (`pinnedFor`, given the sites B8 left usable): a site's only with
 // its own entry's `Env`, the base's with its own, the probe's as pinned.
 //
-// The record is read back as text, so `readBook` is a closed reader: exact
+// The record is read back as text, so `bookOf` is a closed reader: exact
 // keys, the pin list's own entry grammar, and the counts that check allows.
 
 import { type CreateShape, IMAGE_ID } from './create-body.ts';
 import { type PinList, SITE_ID, type SiteEntry, siteEntry } from './pin-list.ts';
 import { fault, refuse, type SandboxResult } from './refusal.ts';
-import { hasExactKeys, type Json, parseStrictJson } from './strict-json.ts';
+import { hasExactKeys, type Json } from './strict-json.ts';
 
 export type CandidateRun = { readonly statusCode: number | null; readonly inTime: boolean };
 export type Candidate = {
@@ -212,9 +212,6 @@ export const bookValue = (book: CandidateBook): Json => ({
   accepted: book.accepted.map((pin) => ({ ...pin })),
 });
 
-export const writeBook = (book: CandidateBook): Uint8Array =>
-  new TextEncoder().encode(JSON.stringify(bookValue(book)));
-
 const isCount = (value: Json | undefined, max: number): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= max;
 
@@ -263,12 +260,7 @@ function readAccepted(value: Json): AcceptedPin | null {
   return fits ? { site, id, lockfile, attempt } : null;
 }
 
-export function readBook(bytes: Uint8Array): SandboxResult<{ book: CandidateBook }> {
-  const read = parseStrictJson(bytes);
-  return read.ok ? bookOf(read.value) : fault('candidate record');
-}
-
-/** The book a parsed record holds, read as `readBook` reads its bytes. */
+/** The book a parsed record holds. */
 export function bookOf(value: Json): SandboxResult<{ book: CandidateBook }> {
   if (!hasExactKeys(value, ['candidates', 'accepted'])) return fault('candidate record');
   const { candidates: listed, accepted: pins } = value;
