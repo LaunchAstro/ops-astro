@@ -11,7 +11,7 @@ import { setClientPrivacy } from '../../packages/core-commands/src/commands/clie
 import type { CommandContext } from '../../packages/core-commands/src/commands/context.ts';
 import type { HandlerOutcome } from '../../packages/core-commands/src/commands/outcome.ts';
 import { importQuestionnaire } from '../../packages/core-commands/src/commands/questionnaire-import.ts';
-import type { TenantQuery } from '../../packages/core-records/src/index.ts';
+import { pastInstantOf, type TenantQuery } from '../../packages/core-records/src/index.ts';
 import { prepareWebsiteImport } from '../../packages/core-records/src/voice/website-import.ts';
 import { receipt } from '../records/voice-import-sections-world.ts';
 import { websiteSection } from '../records/website-import-world.ts';
@@ -110,12 +110,43 @@ describe('a date in a voice app copy', () => {
     '2026-10-11T04:05:06.123456Z',
     '2026-10-11T04:05:06+15:59',
     '2026-10-11T24:00:00Z',
+    // The website check once refused years 1 to 99 alone; the three now agree.
+    '0001-01-01T00:00:00Z',
+    '0099-12-31T23:59:59Z',
   ])('%s passes all three checks', async (at) => {
     expect(await judged(() => submission(at))).toBe(REACHED);
     expect(await judged(() => imported({ consents: [receipt(1, { acceptedAt: at })] }))).toBe(
       REACHED,
     );
     expect(await judged(() => website(at))).toBe(REACHED);
+  });
+});
+
+describe('a consent list with one bad date', () => {
+  const good = receipt(1);
+  const bad = receipt(2, { acceptedAt: '2026-02-30T03:04:05Z' });
+
+  it.each([
+    ['last', [good, bad]],
+    ['first', [bad, good]],
+  ])('is refused whole when the bad receipt is %s', async (_where, consents) => {
+    const refusal = { code: 'FIELD_VALUE_INVALID', names: ['consents'] };
+    expect(await judged(() => imported({ consents }))).toStrictEqual(refusal);
+    expect(await judged(() => imported({ consents, apply: true }))).toStrictEqual(refusal);
+    expect(await judged(() => imported({ consents: [good] }))).toBe(REACHED);
+  });
+});
+
+describe('the instant kept for a real date', () => {
+  it.each([
+    ['2026-10-11T04:05:06Z', '2026-10-11T04:05:06.000Z'],
+    ['2026-10-11T04:05:06.123456Z', '2026-10-11T04:05:06.123Z'],
+    ['2026-10-11T04:05:06+10:30', '2026-10-10T17:35:06.000Z'],
+    ['2026-10-11T20:05:06-08:00', '2026-10-12T04:05:06.000Z'],
+    ['2026-10-11T24:00:00Z', '2026-10-12T00:00:00.000Z'],
+    ['2024-02-29T00:00:00+10:00', '2024-02-28T14:00:00.000Z'],
+  ])('%s is %s', (sent, kept) => {
+    expect(pastInstantOf(sent)?.toISOString()).toBe(kept);
   });
 });
 
@@ -165,7 +196,8 @@ describe('the day of a client’s written request', () => {
     },
   );
 
-  it.each(['2024-02-29', '2026-06-01'])('%s is taken', async (day) => {
+  // A day to come is taken here, as it always was: only the calendar is asked.
+  it.each(['2024-02-29', '2026-06-01', '2999-01-01'])('%s is taken', async (day) => {
     expect(await judged(() => switchOn(day))).toBe(REACHED);
   });
 });

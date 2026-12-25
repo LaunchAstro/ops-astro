@@ -4,7 +4,6 @@
 // onboarding form (#2732) on the same rules with its own required, link and progress rules.
 // Pure, so the server's commands and the web's screens import the same thing.
 
-export * from '../records/timestamp.ts';
 export * from './definition.ts';
 export * from './rules.ts';
 export * from './check.ts';
