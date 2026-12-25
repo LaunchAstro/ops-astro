@@ -909,10 +909,7 @@ export interface AccessPreview extends AccessPermission {
   readonly stepUp: boolean;
 }
 
-/**
- * A person on Team or Clients, with the preview of what they may do now and
- * the live grants behind it, each by id, so one can be revoked.
- */
+/** A person on Team or Clients: what they may do now, and the live grants behind it, each revocable by id. */
 export interface AccessPerson extends PersonView {
   readonly permissions: readonly AccessPreview[];
   readonly grants: readonly AccessGrant[];
@@ -925,6 +922,8 @@ export interface AccessAgent {
   readonly purpose: string;
   readonly person: PersonView;
   readonly expiresAt: string;
+  /** Its launch has started: it may only read its task and send its run's own commands. */
+  readonly heldToRun: boolean;
   /** Its delegation's narrowing of its person's grants, on the one record it is for. */
   readonly permissions: readonly AccessPermission[];
 }

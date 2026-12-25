@@ -105,17 +105,27 @@ interface DelegationRow {
   readonly purpose_scope_kind: 'record';
   readonly purpose_scope_id: string;
   readonly expires_at: Date;
+  readonly held_to_run: boolean;
 }
 
 /**
  * The delegations Access lists: live by their own lifetime, their agent
  * active, and a child's parent live too (not handed back, revoked or
  * expired), as `checkDelegatedAuthority` asks at each of the child's calls.
+ *
+ * `held_to_run` says the server holds it to its run's commands, by the rule
+ * `excludedFromTakenLaunch` asks at each call: a launch's own delegation once
+ * the launch left `waiting`, and a pickup's child of a launch in any state.
+ * Read here without that check's locks: a list never makes a command wait.
  */
 async function standingDelegations(tx: TenantQuery): Promise<readonly DelegationRow[]> {
   return await tx.query<DelegationRow>(
     `select d.id, d.agent_actor_id, p.id as person_id, p.display_name, d.purpose, d.collections,
-            d.actions, d.purpose_scope_kind, d.purpose_scope_id, d.expires_at
+            d.actions, d.purpose_scope_kind, d.purpose_scope_id, d.expires_at,
+            exists (select 1 from public.task_launches l
+                     where l.business_id = d.business_id
+                       and ((l.delegation_id = d.id and l.state <> 'waiting')
+                            or l.delegation_id = d.parent_delegation_id)) as held_to_run
        from public.delegations d
        join public.actors a
          on a.business_id = d.business_id and a.id = d.agent_actor_id and a.active
@@ -249,7 +259,9 @@ function once(held: readonly AccessPermission[]): AccessPermission[] {
  * delegation's one record, for each collection and action its purpose
  * carries. The check is called, not copied, so whose grants a delegation
  * draws on (its person's, a Launch's minting identity, a helper's parent)
- * and which of them count is the check's rule alone.
+ * and which of them count is the check's rule alone. One held to its run
+ * (`held_to_run`) keeps only its task's read: every other key the check
+ * grants is refused to it at the call, whatever its launch was given.
  */
 async function agentsOf(tx: TenantQuery, rows: readonly DelegationRow[]): Promise<AccessAgent[]> {
   const agents: AccessAgent[] = [];
@@ -260,6 +272,7 @@ async function agentsOf(tx: TenantQuery, rows: readonly DelegationRow[]): Promis
     const permissions: AccessPermission[] = [];
     for (const collection of row.collections) {
       for (const action of row.actions as readonly Action[]) {
+        if (row.held_to_run && !(collection === 'task' && action === 'read')) continue;
         const request = { collection, action, scope };
         // oxlint-disable-next-line no-await-in-loop -- one transaction and connection
         if (delegation && (await checkDelegatedAuthority(tx, delegation, request)).ok) {
@@ -273,6 +286,7 @@ async function agentsOf(tx: TenantQuery, rows: readonly DelegationRow[]): Promis
       purpose: row.purpose,
       person: { personId: row.person_id, name: row.display_name },
       expiresAt: row.expires_at.toISOString(),
+      heldToRun: row.held_to_run,
       permissions,
     });
   }

@@ -281,6 +281,12 @@ export function AgentPage(props: {
         title={agent.purpose}
         sub={`Agent acting for ${agent.person.name}, on a live delegation`}
       >
+        {agent.heldToRun ? (
+          <p data-held-to-run>
+            This agent has started its work. It may only read its task and send its own run’s
+            updates, so it cannot comment on the task or edit it.
+          </p>
+        ) : null}
         <MayDo permissions={agent.permissions} clients={props.clients} />
         <span data-revoke={agent.delegationId}>
           <Button onClick={() => props.onRevoke(agent)}>Revoke delegation</Button>
