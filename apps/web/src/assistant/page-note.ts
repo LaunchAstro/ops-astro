@@ -68,14 +68,25 @@ export const noted = <T extends Noted>(chat: T, page: AssistantPage): T => {
   };
 };
 
+const notNote = (line: AssistantMessage): boolean => line.id !== 'page';
+
 /**
- * Tab `chat` with its folded twin's added page when it has none, so the answers to the questions
- * asked on that page still speak to its note.
+ * Tab `chat` with its folded twin's added page when it has none or the twin's is `newer`, so the
+ * answers to the questions asked on that page still speak to its note. One page note is kept, the
+ * page's own.
  */
-export const carried = <T extends Noted>(chat: T, twin: Noted | undefined): T =>
-  chat.page !== null || twin === undefined || twin.page === null
-    ? chat
-    : { ...chat, page: twin.page, addition: twin.addition ?? null };
+export function carried<T extends Noted>(
+  chat: T,
+  twin: Noted,
+  newer: boolean,
+): { readonly chat: T; readonly lines: readonly AssistantMessage[] } {
+  if (twin.page === null || (chat.page !== null && !newer)) {
+    return { chat, lines: chat.page === null ? twin.messages : twin.messages.filter(notNote) };
+  }
+  const { page, addition = null } = twin;
+  const messages = chat.messages.filter(notNote);
+  return { chat: { ...chat, page, addition, gave: null, messages }, lines: twin.messages };
+}
 
 /** Whether `after` is a question asked on the addition now in scope. */
 const onThisAddition = (chat: Noted, after: string | undefined): boolean =>

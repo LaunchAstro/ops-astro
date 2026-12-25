@@ -17,23 +17,30 @@
 // conversation in turn, inside the tab's queue.
 
 import type { AssistantPage } from '@launchastro/ui';
-import type {
-  CallResult,
-  CommandOutcome,
-  ConversationReply,
-  OperationsClient,
-} from '../operations/client.ts';
+import type { CommandOutcome, ConversationReply, OperationsClient } from '../operations/client.ts';
 import { settle } from '../records/use-command.ts';
-import type { Chat, StandingScope } from './chats.ts';
+import type { Chat } from './chats.ts';
 import { citesOf } from './cites.ts';
-import type { Outcome } from './models.ts';
 import type { Baseline } from './proposals.ts';
-import type { Asked, Kept, Resends } from './resend.ts';
-import { currentWrite, keptScope, lost, replayed, started } from './started.ts';
-import type { Replay, Write } from './started.ts';
+import type { Asked, Kept } from './resend.ts';
+import {
+  correct,
+  keptInto,
+  setScope,
+  settleFold,
+  type Context,
+  type Replays,
+  type Sending,
+} from './sending.ts';
+import { keptScope, lost, replayed, started, type Replay } from './started.ts';
 import type { Store } from './store.ts';
 import type { Subject } from './subject.ts';
 import { withPieces } from './writing.ts';
+
+export { setScope } from './sending.ts';
+export type { Context, Replays, Sending, Sent } from './sending.ts';
+
+type Attempt = Kept<Context>;
 
 export const KEPT = 'Kept in this conversation. The agent does not answer here yet.';
 
@@ -41,8 +48,6 @@ const RETRY_REFUSED =
   'This question may already have been kept. Retry here to check the same attempt, or use New chat to ask it as a new question.';
 
 export const APART = 'Already asked in a conversation of its own: its answer is in that tab.';
-
-export type Sent = Promise<CallResult<CommandOutcome>>;
 
 export interface Opening {
   readonly chat: Chat;
@@ -53,36 +58,6 @@ export interface Opening {
   readonly baseline: Baseline | null;
   /** The question's line in the asking tab. */
   readonly question: string;
-}
-
-/** What a start keeps beside its request: the page it carried, by reference, and the tab's scope. */
-export interface Context {
-  readonly page: AssistantPage | null;
-  readonly scope: StandingScope;
-}
-
-type Attempt = Kept<Context>;
-
-/**
- * The tab's lost questions, and how an answer's edit is bound to a revision.
- * A replay's answer is bound to what its first attempt read, not this send's
- * fresh read, so an old proposal cannot overwrite newer work.
- */
-export interface Replays {
-  readonly resent: Resends<Context>;
-  readonly keep: (
-    reply: { readonly messageId: string; readonly body: string },
-    at: Baseline | null,
-  ) => void;
-}
-
-/** What a start goes through: the client, the drawer's own store, a write's report, the replays. */
-export interface Sending {
-  readonly client: OperationsClient;
-  readonly store: Store;
-  readonly report: (key: string, sent: Sent) => Promise<Outcome>;
-  readonly replays: Replays;
-  readonly model: (key: string, conversationId: string, model: string) => Promise<void>;
 }
 
 /** The agent's answer to a kept question, why there is none, or that none comes here. */
@@ -105,23 +80,6 @@ function bound(reply: ConversationReply | undefined, sent: Attempt, replays: Rep
     replays.keep(reply, sent.baseline ?? null);
   }
 }
-
-export const setScope = (
-  client: OperationsClient,
-  conversationId: string,
-  page: AssistantPage,
-): Sent => client.mutate('conversation.set_scope', { conversationId, page });
-
-export const setModel = (client: OperationsClient, conversationId: string, model: string): Sent =>
-  client.mutate('conversation.set_model', { conversationId, model });
-
-const written = (client: OperationsClient, conversationId: string, write: Write): Sent => {
-  if (write.kind === 'rename') {
-    return client.mutate('conversation.rename', { conversationId, title: write.title });
-  }
-  if (write.kind === 'set_model') return setModel(client, conversationId, write.model);
-  return setScope(client, conversationId, write.page);
-};
 
 /** A replay as its first attempt went: what `started.ts` restores from. */
 function replayOf(sent: Attempt, outcome: CommandOutcome, question: string): Replay {
@@ -150,10 +108,10 @@ async function replayIn(
   outcome: CommandOutcome,
   replay: { readonly sent: Attempt; readonly question: string },
 ): Promise<void> {
-  const { client, store, report, replays } = sending;
+  const { store, replays } = sending;
   const { sent, question } = replay;
   const restored = replayed(store.now(), key, replayOf(sent, outcome, question));
-  keptInto(sending, key, String(outcome.detail?.['conversationId']));
+  const fold = keptInto(sending, key, String(outcome.detail?.['conversationId']));
   store.update(() => restored.state);
   if (restored.apart) store.line(key, 'note', APART);
   bound(outcome.reply, sent, replays);
@@ -161,29 +119,8 @@ async function replayIn(
     replied(store, restored.answer.key, outcome.reply, restored.answer.after);
   }
   const id = String(outcome.detail?.['conversationId']);
-  for (const write of restored.writes) {
-    const chat = store.chat(key);
-    const current = chat === undefined ? null : currentWrite(chat, write);
-    if (current === null) continue;
-    // oxlint-disable-next-line no-await-in-loop -- each write in turn, as the tab made them
-    if (current.kind === 'set_model') await sending.model(key, id, current.model);
-    // oxlint-disable-next-line no-await-in-loop -- corrections follow the restored fields in order
-    else await report(key, written(client, id, current));
-  }
-}
-
-/**
- * A twin reopened on conversation `id` folds into unstarted tab `key` as its
- * start lands (`started`), so its lost questions move with it: a resend from
- * the folded tab replays its own identity.
- */
-function keptInto(sending: Sending, key: string, id: string): void {
-  const { chats } = sending.store.now();
-  const source = chats.find((chat) => chat.key === key);
-  const twin = chats.find((chat) => chat.key !== key && chat.conversationId === id);
-  if (source?.conversationId === null && twin !== undefined) {
-    sending.replays.resent.fold(twin.key, key);
-  }
+  if (fold !== null && restored.writes.length > 0) await sending.turns.get(fold.twin.key);
+  await correct(sending, key, id, restored.writes);
 }
 
 /** A start with no conversation back: why, and the page given up if a lost start kept it. */
@@ -255,9 +192,12 @@ export async function startWith(
   bound(reply, sent, replays);
   if (page !== null) store.update((current) => keptScope(current, chat.key, chat.addition));
   replied(on, chat.key, reply);
-  keptInto(sending, chat.key, id);
+  const fold = keptInto(sending, chat.key, id);
   store.update((current) => started(current, chat.key, id));
-  if (page !== null) await report(chat.key, setScope(client, id, page));
+  if (fold !== null) settleFold(sending, chat.key, id, chat, fold);
+  // The page again, now its conversation is known; a page a folded twin set later is the page.
+  const shown = fold === null ? page : (store.chat(chat.key)?.page ?? page);
+  if (page !== null && shown !== null) await report(chat.key, setScope(client, id, shown));
   return id;
 }
 
