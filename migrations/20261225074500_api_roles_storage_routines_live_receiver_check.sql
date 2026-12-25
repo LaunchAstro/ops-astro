@@ -19,17 +19,20 @@
 --   - `protect_active_lifecycle_states()`, `wake_lifecycle_state()` and
 --     `reconcile_lifecycle_state(text, boolean)` are new and run as their
 --     owner. The first two only fire as triggers on `storage.buckets`, the
---     third is granted to `service_role` alone. They read that table and
---     read and write `storage.bucket_lifecycle_states`, name nothing else
---     outside `pg_catalog`, and return no row to the caller.
+--     third is granted to `service_role` alone. The second calls the third.
+--     Beyond that they read that table, read and write
+--     `storage.bucket_lifecycle_states`, name nothing else outside
+--     `pg_catalog`, and return no row to the caller. They pass together or
+--     not at all.
 -- `delete_lifecycle_objects(uuid[])` is new too, runs as its caller and is
 -- granted to `service_role` alone: neither check counts it.
 --
 -- Each of the eight is pinned by signature, owner and body (the md5 of
 -- `prosrc`). The four changed ones pass with either reviewed body, the one of
 -- Storage's migration 73 or of 83: the body tells the two versions apart, and
--- a routine a version lacks has nothing to check. Any other body, overload or
--- Storage routine is refused as before.
+-- a routine a version lacks has nothing to check. Any other body of the eight
+-- is refused, and any other overload or Storage routine PUBLIC may run, as
+-- before. The other 14 stay pinned without their bodies, as before.
 
 -- 20261221045330's check.
 do $$
@@ -756,7 +759,8 @@ begin
     -- run by neither PUBLIC, anon nor authenticated but as a trigger on
     -- storage.buckets; the two tables its body names Storage's own ordinary
     -- ones, tied to nothing in public, with no rule, and no trigger on the one
-    -- it writes; and the migrating role no member of their owner.
+    -- it writes; and the migrating role no member of their owner. All three or
+    -- none: one calls another, so an unread body in one is unread code in the other.
     with recursive reviewed(fn) as (
       select f.oid
         from pg_proc f
@@ -800,7 +804,7 @@ begin
         join pg_roles o on o.oid = f.proowner
         cross join pg_roles r
        where f.prosecdef
-         and f.oid not in (select fn from reviewed)
+         and not (f.oid in (select fn from reviewed) and 3 = (select count(*) from reviewed))
          and not (o.rolsuper and not o.oid = any (mig))
          and not (r.rolname = 'authenticated'
                   and f.oid::regprocedure::text in ('public.ops_carry_may_join(text)',

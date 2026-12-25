@@ -48,6 +48,8 @@ export const definerPlants: readonly string[] = [
     'create function storage.reconcile_lifecycle_state(text) returns void language plpgsql security definer set search_path = pg_catalog as $f$ begin return; end $f$',
   ),
   'create or replace function storage.protect_active_lifecycle_states() returns trigger language plpgsql security definer set search_path = pg_catalog as $f$ begin return old; end $f$',
+  // The one a trigger's definer calls: unread code would run as that definer's owner.
+  'create or replace function storage.reconcile_lifecycle_state(target_bucket_id text, policy_changed boolean) returns void language plpgsql security invoker set search_path = pg_catalog as $f$ begin return; end $f$',
   'alter function storage.wake_lifecycle_state() set search_path = public',
   'alter function storage.wake_lifecycle_state() owner to postgres',
   'grant execute on function storage.reconcile_lifecycle_state(text, boolean) to authenticated',
