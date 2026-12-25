@@ -352,6 +352,45 @@ scan() {
   esac
 }
 
+# The merge refuses an unsigned commit, and a head that shares more than one
+# common ancestor with main, but by then the branch is public. A normal origin
+# push is refused for either before it is scanned. Only commits beyond main are
+# read, so a merge GitHub made on main never counts. The signature is looked
+# for in the commit itself and not verified: `git log`'s own reading needs a list
+# of signers this machine may not have, and calls a signed commit unsigned.
+unsigned_commits() {
+  commits=$(git rev-list "$1..$2") || return 1
+  for commit in $commits; do
+    text=$(git cat-file commit "$commit") || return 1
+    printf '%s\n' "$text" | sed '/^$/q' | grep -qE '^gpgsig(-sha256)? ' || echo "$commit"
+  done
+}
+refuse_unmergeable() {
+  if unsigned=$(unsigned_commits "$1" "$2"); then
+    :
+  else
+    echo "pre-push: cannot read the signatures of the outgoing commits. Refusing the push."
+    exit 1
+  fi
+  if [ -n "$unsigned" ]; then
+    echo "pre-push: these commits carry no signature. Refusing the push."
+    printf '%s\n' "$unsigned" | sed 's/^/pre-push:   /'
+    echo "pre-push: sign them (git commit --amend -S, or git rebase -S) and push again."
+    exit 1
+  fi
+  # Exit 1 is no common ancestor at all, which is not this rule's to judge.
+  if ancestors=$(git merge-base --all "$1" "$2"); then
+    if [ "$(printf '%s\n' "$ancestors" | wc -l)" -gt 1 ]; then
+      echo "pre-push: $2 shares more than one common ancestor with main. Refusing the push."
+      echo "pre-push: build the change again on today's main and push that."
+      exit 1
+    fi
+  elif [ "$?" -ne 1 ]; then
+    echo "pre-push: cannot compare the push with main. Refusing the push."
+    exit 1
+  fi
+}
+
 # Git hands a pre-push hook the refs being pushed on stdin, one per line:
 # <local ref> <local sha> <remote ref> <remote sha>. Scan exactly those.
 # Scanning every local branch instead would refuse a clean push because some
@@ -401,6 +440,11 @@ if [ -n "$pushed" ]; then
       echo "pre-push: main baseline unavailable; refusing the push. Fetch origin main."
       exit 1
     fi
+  fi
+  if [ -n "$bounded_main" ]; then
+    for item in $pushed; do
+      refuse_unmergeable "$bounded_main" "${item%%:*}"
+    done
   fi
   # Each ref by its own commit's scanners, over its own range.
   for item in $pushed; do
