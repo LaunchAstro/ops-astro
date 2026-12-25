@@ -31,14 +31,17 @@ const first = (provider: string): string => {
 const PLAN = first(CHATGPT_PLAN_PROVIDER);
 const PAID = first(OPENROUTER_PROVIDER);
 
-/** A conversation on no task holding this choice; none when undefined. `refused` is what the plan refused. */
-const tx = (model: string | null | undefined, refused: readonly string[] = []): TenantQuery =>
+/** The choice that stands for a conversation this person does not have. */
+const NOT_THEIRS = 'no such conversation';
+
+/** A conversation on no task holding this choice, or none. `refused` is what the plan refused. */
+const tx = (model: string | null, refused: readonly string[] = []): TenantQuery =>
   ({
     businessId,
     query: async (sql: string) => {
       if (sql.includes('from conversations')) {
         return await Promise.resolve(
-          model === undefined
+          model === NOT_THEIRS
             ? []
             : [{ model_id: model, scope_record_id: null, page_address: null }],
         );
@@ -54,7 +57,7 @@ const as = (roleKey: string): Session =>
   ({ personId, actorId: randomUUID(), roleKey }) as unknown as Session;
 
 const asked = async (
-  model: string | null | undefined,
+  model: string | null,
   { role = 'owner', provider = OLLAMA_PROVIDER, refused = [] as readonly string[] } = {},
 ): Promise<string | undefined | null> =>
   await askedModel(tx(model, refused), as(role), conversationId, provider);
@@ -74,7 +77,7 @@ afterEach(() => {
 describe('the model an exchange asks for', () => {
   it('is the install’s default where none was chosen, and none for a conversation that is not theirs', async () => {
     expect(await asked(null)).toBe(first(OLLAMA_PROVIDER));
-    expect(await asked(undefined)).toBeNull();
+    expect(await asked(NOT_THEIRS)).toBeNull();
   });
 
   it('is a plan model for the owner on Ollama alone, and not once the plan refused it', async () => {
