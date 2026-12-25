@@ -61,11 +61,13 @@ const THROUGH_0032 = (version: string): boolean => version.slice(0, 4) <= '0032'
 // And #1623 R1's run outcomes: that runtime's pickup reads a stopped attempt's outcome.
 // And AW-08's 0108 reviewed outputs: that runtime's completed handback asks whether a
 // launched step was dispatched and never observed (#1623 R2).
+// And 20261011125541's task launches: that runtime's pickup asks for the agent's launches (#2193).
 const SEEDED = (version: string): boolean =>
   THROUGH_0032(version) ||
   ['0036', '0085', '0087', '0088', '0100', '0105', '0108'].includes(version.slice(0, 4)) ||
   version.startsWith('20261004040200') ||
   version.startsWith('20261011115838') ||
+  version.startsWith('20261011125541') ||
   `${version}.sql` === '20261019105500_run_outcomes.sql';
 
 /** Proposes work on the task and approves it, answering the reservation the approval made. */
