@@ -51,9 +51,14 @@
 // moving to the other audience's tab drops it, and a message of the other
 // audience is never a parent there, so words typed under Internal never reach
 // the client by way of a reply. All has no audience of its own, so a reply
-// typed there goes where its message is. The thread itself, the pencil and
-// the ×, and the signals are drawn by `Thread.tsx`; an edit or a delete goes
-// out through its own command and the task is read again, as a post is.
+// typed there goes where its message is. Reply pressed on a message of the
+// other audience opens that message's tab first, unless words typed under
+// Internal would go to the client by it. A reply whose message is not on the
+// tab is never posted, as a new message or otherwise: the box says why until
+// the person opens the message's tab or cancels the reply. The thread itself,
+// the pencil and the ×, and the signals are drawn by `Thread.tsx`; an edit or
+// a delete goes out through its own command and the task is read again, as a
+// post is.
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { CountBadge, TabPanel, TabStrip } from '@launchastro/ui';
@@ -189,10 +194,11 @@ function OwnedComments(props: CommentsProps): ReactElement {
   const cleanup = !hold.kept && pending === null;
   // Let go, but its stored copy is still there: the one control clears that copy.
   const letGo = cleanup && hold.answered === 'abandoned';
-  const cannotPost = busy || (!cleanup && (locked || draft.needsPeople));
+  const cannotPost =
+    busy || (!cleanup && (locked || draft.needsPeople || draft.astray !== undefined));
   const rows = useRowActions(props, (commentId) => {
     setNavigation(null);
-    draft.put({ replyTo: commentId });
+    draft.onReply(commentId);
   });
   const because = hold.failure?.because ?? props.refusal;
   const form = useRef<HTMLFormElement>(null);
@@ -266,6 +272,14 @@ function OwnedComments(props: CommentsProps): ReactElement {
         {draft.parent === undefined ? null : (
           <ReplyingTo
             body={draft.parent.body}
+            onCancel={() => {
+              draft.put({ replyTo: null });
+            }}
+          />
+        )}
+        {draft.astray === undefined ? null : (
+          <ReplyAstray
+            to={draft.astray}
             onCancel={() => {
               draft.put({ replyTo: null });
             }}
@@ -417,6 +431,30 @@ function commentIntent(current: CommentDraft, comments: readonly InternalComment
   return { parent, intent: pending ?? { ...tabPost, parentId: parent?.id ?? null } };
 }
 
+/** Why a reply cannot be posted from here: its message is on the other tab, or gone. */
+type Astray = 'internal' | 'client' | 'gone';
+
+/** A reply being written whose message this tab does not hold, which no post may go out for. */
+function astrayReply(
+  current: CommentDraft,
+  parent: InternalCommentView | undefined,
+  comments: readonly InternalCommentView[],
+): Astray | undefined {
+  if (current.pending !== null || current.replyTo === null || parent !== undefined) return;
+  const audience = comments.find((comment) => comment.id === current.replyTo)?.audience;
+  return audience === 'internal' || audience === 'client' ? audience : 'gone';
+}
+
+/**
+ * The tab a reply to this message is written on: the message's own, but All
+ * stays, and words typed under Internal are never carried to the client.
+ */
+function replyTab(current: CommentDraft, audience: string | undefined): ConversationTab {
+  if (current.tab === 'all') return 'all';
+  if (audience === 'internal') return 'internal';
+  return audience === 'client' && current.body.trim() === '' ? 'client' : current.tab;
+}
+
 /** The box showing a held attempt: its words, audience, reply and recipients. */
 function heldDraft(hostDraft: CommentDraft, held: PendingComment): CommentDraft {
   return {
@@ -448,6 +486,11 @@ function useCommentDraft(props: CommentsProps, held: PendingComment | null) {
     const keeps = parent === undefined || next === 'all' || parent.audience === next;
     put(keeps ? { tab: next } : { tab: next, replyTo: null });
   };
+  const onReply = (commentId: string): void => {
+    const audience = props.comments.find((comment) => comment.id === commentId)?.audience;
+    put({ replyTo: commentId, tab: replyTab(current, audience) });
+  };
+  const astray = astrayReply(current, parent, props.comments);
   const mentions = intent.audience === 'internal' ? (current.mentions ?? []) : [];
   const people = useInternalTaskMentions({
     client: props.client,
@@ -455,7 +498,7 @@ function useCommentDraft(props: CommentsProps, held: PendingComment | null) {
     ...(props.grantKey === undefined ? {} : { grantKey: props.grantKey }),
   });
   const needsPeople = pending === null && unavailableMentions(people, mentions, current.body);
-  return { current, intent, parent, put, onTab, mentions, people, needsPeople };
+  return { current, intent, parent, astray, put, onTab, onReply, mentions, people, needsPeople };
 }
 
 /** On All nobody has said who may read a post. */
@@ -574,6 +617,25 @@ function ReplyingTo(props: { readonly body: string; readonly onCancel: () => voi
   return (
     <p className="card__sub" data-comment="replying">
       Replying to “{excerpt(props.body)}”{' '}
+      <button type="button" className="btn btn--ghost" onClick={props.onCancel}>
+        Cancel reply
+      </button>
+    </p>
+  );
+}
+
+const ASTRAY_WORDS: Readonly<Record<Astray, string>> = {
+  internal: 'The message you are replying to is on Internal. Open that tab to reply to it.',
+  client:
+    'The message you are replying to is on Client. Open that tab to reply to it: the client will read these words.',
+  gone: 'The message you were replying to is no longer here. Cancel the reply to post your words as a new message.',
+};
+
+/** A reply that cannot go out from this tab, why, and a way out of replying. */
+function ReplyAstray(props: { readonly to: Astray; readonly onCancel: () => void }): ReactElement {
+  return (
+    <p className="card__sub" role="status" data-comment="reply-astray">
+      {ASTRAY_WORDS[props.to]}{' '}
       <button type="button" className="btn btn--ghost" onClick={props.onCancel}>
         Cancel reply
       </button>
