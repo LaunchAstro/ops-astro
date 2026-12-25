@@ -94,7 +94,7 @@ describe.skipIf(serverUrl === undefined)('the runtime sends no NOTIFY (RN-01)', 
       .map((entry) => entry.text)
       .join('\n');
     // The capture is real: the journey's writes are in it.
-    expect(text).toMatch(/insert into (public\.)?gate_decisions/iu);
+    expect(text).toMatch(/select public\.record_gate_decision\(/iu);
     expect(text).toMatch(/insert into (public\.)?reservations/iu);
     expect(text).toMatch(/insert into (public\.)?run_events/iu);
     expect(runtime().filter((entry) => NOTIFYING.test(entry.text))).toStrictEqual([]);

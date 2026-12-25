@@ -17,7 +17,6 @@ import {
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { serveTestKeySetApart, type ServedKeySet } from '../support/sign-in.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import {
   createFreshDatabase,
   databaseUrlFromEnvironment,
@@ -48,6 +47,7 @@ import {
   CALLERS,
 } from './service-stop.fixture.ts';
 import { outputDigest } from '../../scripts/ops/build-output.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 const serverUrl: string | undefined = databaseUrlFromEnvironment();
 
@@ -115,7 +115,7 @@ describe.skipIf(serverUrl === undefined)('S0-1 gated stop', () => {
       // credential is refused even where a row names it.
       const agent = await insertAgentActor(tx);
       await insertAgentMapping(tx, await insertLogin(tx, subjects.agent), agent, agent);
-      const planted = await issueGrant(tx, [{ kind: 'actor', id: agent }], {
+      const planted = await seedGrant(tx, {
         subject: { kind: 'actor', id: agent },
         scope: { kind: 'business', id: null },
         collection: 'operations',

@@ -29,12 +29,13 @@ import {
   installBusinessSettings,
   readBusinessSettings,
 } from '../packages/core-records/src/records/business-settings.ts';
-import { issueGrant, revokeGrant } from '../packages/core-records/src/authority/grants.ts';
+import { revokeGrant } from '../packages/core-records/src/authority/grants.ts';
 import { shareRecord } from '../packages/core-records/src/authority/shares.ts';
 import { ensureCredentialKeyFile } from '../packages/core-records/src/authority/credential-keys.ts';
 import { declarationOf } from '../packages/core-wire/src/surface.ts';
 import { readEnvFile } from '../packages/core-records/src/env-file.ts';
 import { admitMadeUp, bindSeed, markMadeUp, SEED_TAG } from './ops/made-up-only.ts';
+import { asOwnerOf, insertFirstGrant } from './ops/first-grants.ts';
 import { GRANTS_BY_ROLE } from './local-seed-roles.ts';
 import { PEOPLE, BUSINESS_KEYS, agentAddress, externalAddress } from './local/synthetic-logins.mjs';
 import { vouchSignIns } from './ops/made-up-sign-ins.ts';
@@ -124,6 +125,17 @@ async function businessIdFor(admin, key) {
     [id, key, key],
   );
   return id;
+}
+
+/**
+ * One transaction of the owner's in `businessId`, tagged as the seed's: the made-up guard notes any
+ * other write by the owner, and the next run would refuse the database (`made-up-only.ts`).
+ */
+async function asSeedOwner(businessId, run) {
+  return await asOwnerOf(admin, businessId, async (tx) => {
+    await tx.query(`select 1 from ${SEED_TAG}`);
+    return await run(tx);
+  });
 }
 
 async function seedPerson(tx, member) {
@@ -289,15 +301,7 @@ async function seedGrants(tx, member, person) {
     );
     if (held[0]) continue;
     // oxlint-disable-next-line no-await-in-loop
-    const issued = await issueGrant(tx, [], {
-      subject: { kind: 'person', id: person.personId },
-      scope: { kind: 'business', id: null },
-      collection,
-      action,
-      parentGrantId: null,
-      grantedByActorId: person.actorId,
-    });
-    if (!issued.ok) throw new Error(`local-seed: grant refused ${issued.refusal.code}`);
+    await insertFirstGrant(tx, { ...person, collection, action });
   }
 
   // A grant the file does not name is taken back, not left behind.
@@ -836,21 +840,23 @@ try {
     // The whole seed runs on one connection and one business at a time, so
     // these are sequential by construction rather than by choice.
     // oxlint-disable-next-line no-await-in-loop
-    await database.withBusiness(businessId, async (tx) => {
-      const person =
+    const { person, login } = await database.withBusiness(businessId, async (tx) => {
+      const found =
         member.role === 'none' ? { personId: null, actorId: null } : await seedPerson(tx, member);
-      const login = await seedLogin(tx, member, person);
-      if (person.personId !== null) people.set(member.email, person);
-      const grants =
-        person.personId === null
-          ? { granted: 0, revoked: 0 }
-          : await seedGrants(tx, member, person);
-      console.log(
-        `local-seed: ${member.email} login ${login.loginId} ` +
-          `${login.mapped ? `person ${person.personId} role ${member.role}` : 'no membership'} ` +
-          `grants ${grants.granted} revoked ${grants.revoked}`,
-      );
+      return { person: found, login: await seedLogin(tx, member, found) };
     });
+    if (person.personId !== null) people.set(member.email, person);
+    // The owner's to write: nobody in a new business holds the key to give them.
+    const grants =
+      person.personId === null
+        ? { granted: 0, revoked: 0 }
+        : // oxlint-disable-next-line no-await-in-loop
+          await asSeedOwner(businessId, (tx) => seedGrants(tx, member, person));
+    console.log(
+      `local-seed: ${member.email} login ${login.loginId} ` +
+        `${login.mapped ? `person ${person.personId} role ${member.role}` : 'no membership'} ` +
+        `grants ${grants.granted} revoked ${grants.revoked}`,
+    );
   }
   const made = [...people.values()].map((person) => person.personId);
   await markMadeUp(admin, Object.values(businessIds), made);

@@ -22,7 +22,8 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { issueGrant, revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import {
   raiseInboxItem,
   recordDeliveryAttempt,
@@ -85,7 +86,7 @@ describe.skipIf(serverUrl === undefined)('INB-1d the inbox read and count', () =
     );
   const grantRead = async (who: Member, scope: { kind: 'record' | 'party'; id: string }) =>
     await inAlpha<string>(async (tx) => {
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: who.personId },
         scope,
         collection: 'task',

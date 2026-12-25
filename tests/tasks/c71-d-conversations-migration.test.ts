@@ -11,7 +11,7 @@ import {
   readConversationTypes,
   writeComment,
 } from '../../packages/core-records/src/index.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { installTaskSpine } from '../../packages/core-records/src/tasks/install.ts';
 import {
   applyMigrations,
@@ -155,7 +155,7 @@ async function installsOnceAndKeeps(world: World): Promise<void> {
   // business lets chat: Mia is granted `chat:comment` across it, as teammates are.
   await db.app.withBusiness(alpha, async (tx) => {
     await installTaskSpine(tx);
-    const chat = await issueGrant(tx, [], {
+    const chat = await seedGrant(tx, {
       subject: { kind: 'person', id: mia },
       scope: { kind: 'business', id: null },
       collection: 'chat',

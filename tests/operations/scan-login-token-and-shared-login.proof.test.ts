@@ -12,6 +12,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, it } from 'vitest';
 import { grantAccess } from '../../packages/core-records/src/authority/access.ts';
 import { createFreshDatabase, databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { plantAccessManager } from './scan-login-manager.ts';
 
 type Run = { code: number | null; stdout: string; stderr: string };
 
@@ -88,6 +89,7 @@ async function fixture(
       'insert into public.businesses (business_id,id,key,name) values ($1,$1,$2,$3)',
       [alpha, 'alpha', 'Alpha'],
     );
+    await plantAccessManager(db.admin, alpha);
     await new Promise<void>((resolve) => {
       server.listen(0, '127.0.0.1', resolve);
     });
@@ -232,12 +234,15 @@ it('a grant given to the scan person while remove runs is revoked with the rest'
     expect(made.code, made.stderr).toBe(0);
     const [scan] = await db.app.withBusiness(alpha, (tx) =>
       tx.query<{ id: string; person_id: string }>(
-        "select id, person_id from public.actors where kind = 'person'",
+        `select a.id, a.person_id from public.actors a
+           join public.people p on p.id = a.person_id
+          where a.kind = 'person' and p.display_name = 'Scan Alpha'`,
       ),
     );
     if (scan === undefined) throw new Error('make left no scan person');
     // The grant is given and held uncommitted; it commits once the removal
     // waits on a lock, or once the removal reaches the provider delete.
+    const manager = await plantAccessManager(db.admin, alpha);
     let deleting = false;
     hooks.onDelete = () => {
       deleting = true;
@@ -250,7 +255,7 @@ it('a grant given to the scan person while remove runs is revoked with the rest'
       const issued = await grantAccess(
         tx,
         { personId: scan.person_id, collection: 'task', action: 'manage', clientId: null },
-        scan.id,
+        manager,
       );
       expect(issued.ok).toBe(true);
       given();

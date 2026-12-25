@@ -87,6 +87,20 @@ export const PART_GRANTS: readonly { readonly from: string; readonly line: strin
   ...TRACE_GRANTS,
   ...SIGN_IN_GRANTS,
   ...SITE_GRANTS,
+  // 20261223062700 (#681): the owner stamp reads a membership for share as the decision path.
+  {
+    from: '20261223062700',
+    line: 'ops_astro_decision_path UPDATE public.memberships.joined_at',
+  },
+  // 20261223100500 (#3697): a renewal moves the expiry, and reads its lease for update.
+  {
+    from: '20261223100500',
+    line: 'ops_astro_delegation_path UPDATE public.delegations.expires_at',
+  },
+  {
+    from: '20261223100500',
+    line: 'ops_astro_delegation_path UPDATE public.leases.released_at',
+  },
 ];
 
 /**
@@ -104,6 +118,13 @@ export const PART_GROUPS: readonly (readonly [string, string])[] = [
   ...CLIENT_REFERENCE_GROUPS,
   ...EXTERNAL_ID_GROUPS,
   ...LIVE_LINK_GROUPS,
+  // 20261223062700 (#681): a decision is written by record_gate_decision alone.
+  ['s', 'gate_decisions'],
+  // 20261223094500 (#3698): a grant is written by issue_grant alone, and revoked by column grant.
+  ['s', 'grants'],
+  // 20261223100500 (#3697): a delegation is written by mint_delegation alone, renewed by renew_delegation
+  // and ended by column grant.
+  ['s', 'delegations'],
 ];
 export const PART_EXECUTES: readonly string[] = [
   ...MANDATE_EXECUTES,
@@ -112,6 +133,13 @@ export const PART_EXECUTES: readonly string[] = [
   ...CLIENT_RECORD_EXECUTES,
   ...SIGN_IN_EXECUTES,
   ...LIVE_LINK_EXECUTES,
+  // 20261223062700 (#681): the decision path, the one way a gate decision is written.
+  'public.record_gate_decision',
+  // 20261223094500 (#3698): the grant path, the one way a grant is written.
+  'public.issue_grant',
+  // 20261223100500 (#3697): the delegation path, the one way a delegation is written or renewed.
+  'public.mint_delegation',
+  'public.renew_delegation',
 ];
 export const PART_UPDATES: readonly {
   readonly table: string;
@@ -123,7 +151,23 @@ export const PART_UPDATES: readonly {
   ...SITE_UPDATES,
   ...LOGIN_UPDATES,
   ...CLIENT_REFERENCE_UPDATES,
+  // 20261223094500 (#3698): a grant is revoked, once, and nothing else of it is changed.
+  { table: 'public.grants', from: '20261223094500', columns: ['revoked_at'] },
+  // 20261223100500 (#3697): a delegation is ended, once, and nothing else of it is changed.
+  {
+    table: 'public.delegations',
+    from: '20261223100500',
+    columns: ['revocation_cause', 'revoked_at', 'settled_at'],
+  },
 ];
 
 /** Grants a part's migration takes back, keyed by table: the live links' (#2708). */
-export const PART_REVOKED: typeof LIVE_LINK_REVOKED = LIVE_LINK_REVOKED;
+export const PART_REVOKED: typeof LIVE_LINK_REVOKED = {
+  ...LIVE_LINK_REVOKED,
+  // 20261223062700 takes back insert: record_gate_decision writes a decision.
+  'public.gate_decisions': { from: '20261223062700', letters: 'i' },
+  // 20261223094500 takes back insert and update: issue_grant writes a grant.
+  'public.grants': { from: '20261223094500', letters: 'iu' },
+  // 20261223100500 takes back insert and update: mint_delegation writes a delegation.
+  'public.delegations': { from: '20261223100500', letters: 'iu' },
+};

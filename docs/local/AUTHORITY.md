@@ -1385,7 +1385,8 @@ all four callers this section used to list as missing are built:
 
 What is still absent:
 
-- **No grant-issuing route.** `issueGrant` is still an internal function.
+- **No grant-issuing route.** `issueGrant` is still an internal function, and
+  writes through `public.issue_grant` ([DATA.md](DATA.md)).
   Revocation has routes: `grant.revoke` and `delegation.revoke`, described
   under [Revocation](#revocation).
 - **No exported share operation.** `shareRecord` is reached from the seed and

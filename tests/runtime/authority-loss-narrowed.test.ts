@@ -17,7 +17,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DELEGATION_HEADER } from '../../packages/core-wire/src/surface.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { ADMIN_ACTIONS, ADMIN_COLLECTIONS, enrolAgent, enrolCaller } from '../acceptance/cast.ts';
 import { PROPOSAL } from '../acceptance/role-case-bodies.ts';
 import {
@@ -298,7 +298,7 @@ describe.skipIf(serverUrl === undefined)('R-B: authority loss answers DELEGATION
   it('an alternate live write grant keeps the work, and nothing is recorded', async () => {
     const x = await work('narrowed_alternate');
     await w.h.world.db.app.withBusiness(w.h.world.alpha, async (tx) => {
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: x.approver.personId as string },
         scope: { kind: 'record', id: x.picked.taskId },
         collection: 'task',

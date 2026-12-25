@@ -7,6 +7,7 @@ import {
   mintDelegation,
 } from '../../packages/core-records/src/authority/delegations.ts';
 import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { launchPurpose } from '../../packages/core-records/src/authority/launches.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import {
   clientTask,
@@ -42,7 +43,8 @@ it.each(['revoked grant', 'ended membership', 'moved client'] as const)(
           agentActorId: agent,
           delegatePersonId: member.personId,
           mintedByActorId: member.actorId,
-          purpose: 'client_scope_read',
+          // Only a launch rests on its launcher's reach to one task, and it is named so (#3697).
+          purpose: launchPurpose(task),
           collections: ['task'],
           actions: ['read'],
           purposeScope: { kind: 'record', id: task },

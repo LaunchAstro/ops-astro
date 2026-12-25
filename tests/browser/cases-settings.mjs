@@ -32,7 +32,8 @@
 
 import { chromium } from 'playwright';
 import { connect, connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
-import { issueGrant, revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import {
   VIEWPORT,
   WEB,
@@ -85,7 +86,7 @@ async function personOf(admin, businessId, email) {
 /** `settings:manage` for as long as the case needs it, then taken back. */
 async function withSettingsGrant(database, businessId, person, work) {
   const id = await database.withBusiness(businessId, async (tx) => {
-    const issued = await issueGrant(tx, [], {
+    const issued = await seedGrant(tx, {
       subject: { kind: 'person', id: person.person_id },
       scope: { kind: 'business', id: null },
       collection: 'settings',

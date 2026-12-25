@@ -13,7 +13,7 @@ import {
   type Database,
   type TransactionQuery,
 } from '../../packages/core-records/src/index.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { executeAgentCommand } from '../../packages/core-commands/src/commands/agent-envelope.ts';
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
@@ -52,7 +52,7 @@ it.each([
     await w.world.db.app.withBusiness(w.world.business, async (tx) => {
       for (const action of ['read', 'comment', 'write', 'assign'] as const) {
         // oxlint-disable-next-line no-await-in-loop -- one transaction and connection
-        const grant = await issueGrant(tx, [], {
+        const grant = await seedGrant(tx, {
           subject: { kind: holder, id: holder === 'actor' ? launcher.actorId : launcher.personId },
           scope: { kind: 'record', id: taskId },
           collection: 'task',

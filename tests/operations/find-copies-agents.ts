@@ -6,6 +6,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Harness } from '../acceptance/role-case-harness.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 export type Query = Parameters<Parameters<Harness['world']['db']['app']['withBusiness']>[1]>[0];
 
@@ -48,7 +49,8 @@ export async function plantDelegation(
   actor: string,
 ): Promise<string> {
   const id = randomUUID();
-  await tx.query(
+  await asOwner(
+    tx,
     `insert into public.delegations
        (business_id, id, agent_actor_id, delegate_person_id, minted_by_actor_id, purpose,
         collections, actions, credential_hash, expires_at, purpose_scope_kind, purpose_scope_id)
@@ -79,7 +81,8 @@ export async function plantIssuedAgent(
 /** A grant to `subject`, given by `grantor`; answers its id. */
 export async function plantGrant(tx: Query, subject: string, grantor: string): Promise<string> {
   const id = randomUUID();
-  await tx.query(
+  await asOwner(
+    tx,
     `insert into public.grants
        (business_id, id, subject_kind, subject_id, scope_kind, collection, action, granted_by_actor_id)
      values (${BUSINESS}, $1, 'actor', $2, 'business', 'tasks', 'read', $3)`,

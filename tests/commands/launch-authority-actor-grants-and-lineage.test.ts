@@ -11,7 +11,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { configuredCredentialKeys } from '../../packages/core-records/src/index.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import {
   checkDelegatedAuthority,
   resolveLiveById,
@@ -172,7 +172,7 @@ async function launchedOn(on: 'person' | 'actor'): Promise<string> {
   await w.world.db.app.withBusiness(w.world.business, async (tx) => {
     for (const action of LAUNCH_ACTIONS) {
       // oxlint-disable-next-line no-await-in-loop -- one transaction and connection
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: on, id: on === 'person' ? launcher.personId : launcher.actorId },
         scope: { kind: 'record', id: task },
         collection: 'task',

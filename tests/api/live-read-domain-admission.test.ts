@@ -12,6 +12,7 @@ import {
   opened,
   type TokenWorld,
 } from './live-token-world.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 let world: TokenWorld;
 let portal: Member;
@@ -129,7 +130,8 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('live read domain ad
     let grant = '';
     await world.fixture.db.app.withBusiness(world.alpha, async (tx) => {
       grant = await grantTo(tx, reader, 'read', undefined, false, 'docs');
-      await tx.query(
+      await asOwner(
+        tx,
         "update public.grants set expires_at = clock_timestamp() + interval '55 seconds' where business_id = $1 and id = $2",
         [world.alpha, grant],
       );

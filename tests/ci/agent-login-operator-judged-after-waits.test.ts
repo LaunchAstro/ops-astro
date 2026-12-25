@@ -9,7 +9,6 @@
 // for share until the step commits: its revocation waits.
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import { connectAsAdmin, isBusinessId } from '../../packages/core-records/src/tenancy/database.ts';
 import { requireOperator } from '../../scripts/ops/operator.ts';
 import { SESSION_ABSOLUTE_SECONDS } from '../../packages/core-records/src/identity/verified-subject.ts';
@@ -17,6 +16,7 @@ import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { signBearer } from '../support/sign-in.ts';
 import { agentOf, makeArgs, makeWorld, runAct, type World } from './agent-login.fixture.ts';
 import { holdingTheAgent } from './agent-login-provider.fixture.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 await import(new URL('../support/pooler-at-loopback.mjs', import.meta.url).href);
 Reflect.set(globalThis, Symbol.for('ops-astro.test.plaintext-at-loopback'), true);
@@ -92,7 +92,7 @@ async function actorGrantOnly(): Promise<string> {
   if (operatorActor === undefined || !isBusinessId(world.alpha))
     throw new Error('operator setup invalid');
   const issued = await world.db.app.withBusiness(world.alpha, async (tx) => {
-    const grant = await issueGrant(tx, [{ kind: 'actor', id: operatorActor.id }], {
+    const grant = await seedGrant(tx, {
       subject: { kind: 'actor', id: operatorActor.id },
       scope: { kind: 'business', id: null },
       collection: 'operations',

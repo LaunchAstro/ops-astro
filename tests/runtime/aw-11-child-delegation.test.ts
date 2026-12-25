@@ -163,15 +163,25 @@ it('AW-11 set frozen at mint: no update changes a delegation’s operation set, 
     // Sequential: each assignment is its own refused statement.
     // oxlint-disable-next-line no-await-in-loop
     expect(await updateRaw(w.s, id, assignment, parameters), assignment).toMatch(REFUSED);
+    // oxlint-disable-next-line no-await-in-loop
+    expect(await updateRaw(w.s, id, assignment, parameters, 'application'), assignment).toMatch(
+      /permission denied for table delegations/u,
+    );
   }
   // The parent's set is frozen too: widening a parent would widen the ceiling
   // its children were checked against.
   expect(await updateRaw(w.s, parent.id, `actions = array['read']`)).toMatch(REFUSED);
   expect(await updateRaw(w.s, parent.id, `collections = array['task']`)).toMatch(REFUSED);
-  // The lifecycle columns still move: the lease's heartbeat and revocation.
+  // The lifecycle columns still move: the lease's heartbeat (through its path) and revocation.
   expect(await updateRaw(w.s, id, `expires_at = now() + interval '2 hours'`)).toBe('updated');
   expect(
-    await updateRaw(w.s, id, `revoked_at = now(), revocation_cause = 'delegation_revoked'`),
+    await updateRaw(
+      w.s,
+      id,
+      `revoked_at = now(), revocation_cause = 'delegation_revoked'`,
+      [],
+      'application',
+    ),
   ).toBe('updated');
 });
 

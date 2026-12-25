@@ -25,7 +25,7 @@ import {
   type Custody,
   type MailSettings,
 } from '../../packages/core-custody/src/index.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { raiseInboxItem, type InboxReason } from '../../packages/core-records/src/index.ts';
 import { installTaskSpine } from '../../packages/core-records/src/tasks/install.ts';
 import type { TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
@@ -160,7 +160,7 @@ async function seed(): Promise<void> {
                   where business_id = $1 and id = $3`;
     await tx.query(set, [tx.businessId, clientA, w.task]);
     await tx.query(set, [tx.businessId, randomUUID(), w.otherTask]);
-    const granted = await issueGrant(tx, [], {
+    const granted = await seedGrant(tx, {
       subject: { kind: 'person', id: w.person },
       scope: { kind: 'party', id: clientA },
       collection: 'task',
@@ -176,7 +176,7 @@ async function seed(): Promise<void> {
     w.bravoPerson = await insertPerson(tx, 'Bruno');
     const actor = await insertActor(tx, w.bravoPerson);
     w.bravoTask = await createTask(tx, spine, { title: 'bravo work', parentId: null });
-    const granted = await issueGrant(tx, [], {
+    const granted = await seedGrant(tx, {
       subject: { kind: 'person', id: w.bravoPerson },
       scope: { kind: 'business', id: null },
       collection: 'task',

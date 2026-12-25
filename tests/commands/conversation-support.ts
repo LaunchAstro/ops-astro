@@ -17,7 +17,7 @@ import { addClient, enrol, grantTo, installSpine, type Member } from './fixture.
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { agentWorld, type AgentWorld, type Decider } from './agent-fixture.ts';
 
 export type Body = Readonly<Record<string, unknown>>;
@@ -182,7 +182,7 @@ export const onClient = async (client: string, taskId: string): Promise<Member> 
       [{ kind: 'record', id: taskId }, 'comment'],
     ] as const) {
       // oxlint-disable-next-line no-await-in-loop
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: personId },
         scope,
         collection: 'task',

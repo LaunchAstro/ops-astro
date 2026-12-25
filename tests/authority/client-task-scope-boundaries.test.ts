@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import {
   readableRecordIds,
   readableScope,
@@ -36,7 +36,7 @@ it('a staff actor grant reaches its client only while its actor and membership a
   await w.db.app.withBusiness(w.alpha, async (tx) => {
     expect(
       (
-        await issueGrant(tx, [], {
+        await seedGrant(tx, {
           subject: subjects[0]!,
           collection: 'task',
           action: 'read',
@@ -69,7 +69,7 @@ it.each(['agent', 'worker', 'group'] as const)(
         ]);
       expect(
         (
-          await issueGrant(tx, [], {
+          await seedGrant(tx, {
             subject,
             collection: 'task',
             action: 'read',

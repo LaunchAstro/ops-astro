@@ -14,6 +14,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { confirm, keep } from './scan-login-file.mjs';
+import { accessManager } from './scan-login-giver.mjs';
 import { endPersonAuthority } from '../../packages/core-commands/src/commands/authority-controls.ts';
 import { lockAccess } from '../../packages/core-records/src/index.ts';
 import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
@@ -121,6 +122,8 @@ async function member(tx, subject) {
      values ($1,$2,$3,'member',true)`,
     [id, randomUUID(), personId],
   );
+  const manager = await accessManager(tx);
+  if (manager === undefined) stop(`nobody manages access in ${SCAN_BUSINESS}`);
   for (const [collection, action] of SCAN_GRANTS) {
     // eslint-disable-next-line no-await-in-loop -- one per grant, in order, in one transaction
     const issued = await issueGrant(tx, [], {
@@ -129,7 +132,7 @@ async function member(tx, subject) {
       collection,
       action,
       parentGrantId: null,
-      grantedByActorId: actorId,
+      grantedByActorId: manager,
     });
     if (!issued.ok) throw new Error(`grant refused ${issued.refusal.code}`);
   }

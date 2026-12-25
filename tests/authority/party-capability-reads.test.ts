@@ -15,7 +15,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pathOf, type CommandName } from '../../packages/core-wire/src/surface.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import { shareRecord } from '../../packages/core-records/src/authority/shares.ts';
 import {
   bearer,
@@ -27,6 +26,7 @@ import {
   type Caller,
   type World,
 } from '../acceptance/world.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 describe.skipIf(serverUrl === undefined)('R4 and the two reads that describe a business', () => {
   let world: World;
@@ -45,7 +45,7 @@ describe.skipIf(serverUrl === undefined)('R4 and the two reads that describe a b
 
   const grant = async (to: Caller, recordId: string, action: 'comment' | 'write') =>
     await world.db.app.withBusiness(world.alpha, (tx) =>
-      issueGrant(tx, [{ kind: 'person', id: world.ada.personId as string }], {
+      seedGrant(tx, {
         subject: { kind: 'person', id: to.personId as string },
         scope: { kind: 'record', id: recordId },
         collection: 'task',

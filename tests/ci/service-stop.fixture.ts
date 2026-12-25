@@ -20,7 +20,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect } from 'vitest';
 import { signBearer, signForged, TEST_ISSUER } from '../support/sign-in.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import type { TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
 import {
   insertActor,
@@ -29,6 +28,7 @@ import {
   insertMembership,
   insertPerson,
 } from '../identity/fixture.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 export const STOP: string = new URL('../../scripts/ops/stop-production.mjs', import.meta.url)
   .pathname;
@@ -133,7 +133,7 @@ export const person = async (
   await insertMembership(tx, id);
   await insertMapping(tx, await insertLogin(tx, subject), id, actor);
   if (grant !== undefined) {
-    const issued = await issueGrant(tx, [{ kind: 'actor', id: actor }], {
+    const issued = await seedGrant(tx, {
       subject: { kind: 'person', id },
       scope:
         grant.scope === 'business'

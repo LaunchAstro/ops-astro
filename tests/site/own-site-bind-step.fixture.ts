@@ -10,7 +10,6 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect } from 'vitest';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import type { TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
 import { RECORD_FILE } from '../../scripts/ops/deployment-record.ts';
 import {
@@ -27,6 +26,7 @@ import {
   insertPerson,
 } from '../identity/fixture.ts';
 import { serveTestKeySet, signBearer, TEST_ISSUER, type ServedKeySet } from '../support/sign-in.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 export const serverUrl: string | undefined = databaseUrlFromEnvironment();
 
@@ -57,7 +57,7 @@ async function person(
   const actor = await insertActor(tx, id);
   await insertMembership(tx, id);
   await insertMapping(tx, await insertLogin(tx, subject), id, actor);
-  const issued = await issueGrant(tx, [{ kind: 'actor', id: actor }], {
+  const issued = await seedGrant(tx, {
     subject: { kind: 'person', id },
     scope: { kind: 'business', id: null },
     collection: 'operations',

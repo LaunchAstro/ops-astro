@@ -30,7 +30,8 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readEnvFile } from '../../packages/core-records/src/env-file.ts';
-import { issueGrant, revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import {
   API,
   DOCKER,
@@ -252,7 +253,7 @@ async function personOf(admin, businessId, email) {
 /** `task:decide` for as long as the approval needs it, then taken back, as P2 holds it. */
 async function withDecideGrant(database, businessId, person, work) {
   const id = await database.withBusiness(businessId, async (tx) => {
-    const issued = await issueGrant(tx, [], {
+    const issued = await seedGrant(tx, {
       subject: { kind: 'person', id: person.person_id },
       scope: { kind: 'business', id: null },
       collection: 'task',

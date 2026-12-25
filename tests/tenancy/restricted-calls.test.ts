@@ -949,6 +949,27 @@ const TABLE_CALLERS: readonly CallerName[] = [
 ];
 
 /**
+ * The roles that each own one write path, writing under row security, sorted as
+ * `<name> path`. Each is proved in its own suite: take_lease (20261004040200) in
+ * tests/db/take-lease-path.test.ts; record_gate_decision (20261223062700, #681) in
+ * tests/db/gate-decision-path.test.ts; issue_grant (20261223094500, #3698) in
+ * tests/db/grant-path.test.ts; the mint and the renewal (20261223100500, #3697) in
+ * tests/db/delegation-path.test.ts; the map read models' four writers of the summary and
+ * frontier (20261006181500) in tests/db/click-through-seed-map.test.ts; and the links' live
+ * view and two definers, holding only record_links (20261210013841, #2708), in
+ * tests/records/live-record-links.test.ts.
+ */
+const WRITE_PATHS: readonly string[] = [
+  'ops_astro_lease_path',
+  'ops_astro_decision_path',
+  'ops_astro_grant_path',
+  'ops_astro_delegation_path',
+  'ops_astro_map_path',
+  'ops_astro_link_path',
+];
+const pathClass = (role: string): string => role.slice('ops_astro_'.length).replaceAll('_', ' ');
+
+/**
  * Every role on the cluster that is not the server's own, sorted into the
  * classes a call is made for. A role that fits none of them is returned as
  * `unclassified` and the suites fail on it: a role nobody decided about is the
@@ -979,18 +1000,16 @@ async function roleClasses(
                  when r.rolname = 'ops_astro_forwarder' then 'forwarder'
                  when r.rolname = 'ops_astro_restore_drill' then 'restore drill'
                  when r.rolname = 'ops_astro_upkeep' then 'upkeep'
-                 when r.rolname = 'ops_astro_lease_path' then 'lease path'
-                 when r.rolname = 'ops_astro_map_path' then 'map path'
+                 when r.rolname = any ($5) then replace(substr(r.rolname, 11), '_', ' ')
                  when r.rolname = 'ops_astro_trace' then 'trace'
                  when r.rolname = 'ops_astro_sign_in' then 'sign-in'
                  when r.rolname = 'ops_astro_sign_in_owner' then 'sign-in owner'
-                 when r.rolname = 'ops_astro_link_path' then 'link path'
                  when r.rolname = 'ops_astro_live_receiver' then 'live receiver'
                  when r.rolcanlogin and not r.rolbypassrls and not r.rolcreaterole
                       and not r.rolcreatedb then 'outsider'
                  else 'unclassified' end as class
        from pg_roles r where r.rolname !~ '^pg_' order by 1`,
-    [APPLICATION_ROLE, WORKER_ROLE, BROKER_ROLE, OCCURRENCE_ROLE],
+    [APPLICATION_ROLE, WORKER_ROLE, BROKER_ROLE, OCCURRENCE_ROLE, WRITE_PATHS],
   );
   const classes: Record<string, string[]> = {};
   for (const row of rows) (classes[row.class] ??= []).push(row.rolname);
@@ -1016,6 +1035,7 @@ const DEFINERS: readonly string[] = [
   'enrolment_token_find(text)',
   'factor_login_live_elsewhere(uuid)',
   'handback_reports_append_only()',
+  'issue_grant(text,uuid,text,uuid,text,text,boolean,boolean,uuid,uuid,timestamp with time zone)',
   // #2656: the live updates' eight (20261207100000, #1277), each with its reason in
   // `LIVE_DEFINERS`, called on a hosted world as anon, authenticated and every caller here.
   'live_access_emit()',
@@ -1035,6 +1055,7 @@ const DEFINERS: readonly string[] = [
   'map_summary_on_map_part()',
   'map_summary_on_record()',
   'map_summary_refresh(uuid)',
+  'mint_delegation(uuid,uuid,uuid,uuid,text,text[],text[],uuid,text,text,timestamp with time zone,uuid)',
   'model_call_carriers_ring()',
   'model_route_room(text,integer)',
   'ops.close_mail_owner_test()',
@@ -1049,6 +1070,8 @@ const DEFINERS: readonly string[] = [
   'ops_live_may_receive(text)',
   'password_reset_token_find(text)',
   'planned_runs_origin_is_approved()',
+  'record_gate_decision(jsonb,text,text,text)',
+  'renew_delegation(uuid,uuid)',
   'take_lease(uuid,uuid,uuid,uuid,uuid,timestamp with time zone,text)',
 ];
 
@@ -1140,12 +1163,8 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     // 20261002105957: the daily upkeep deletes second-factor codes past their horizon through
     // ops.expire_second_factor_codes(), proved in tests/db/second-factor-codes-retention.test.ts.
     expect(classes['upkeep']).toStrictEqual(['ops_astro_upkeep']);
-    // 20261004040200: the pickup path's role owns public.take_lease and inserts leases under row security,
-    // proved in tests/db/take-lease-path.test.ts.
-    expect(classes['lease path']).toStrictEqual(['ops_astro_lease_path']);
-    // 20261006181500: the map read models' role owns their four writers and writes the summary and
-    // frontier under row security, proved in tests/db/click-through-seed-map.test.ts.
-    expect(classes['map path']).toStrictEqual(['ops_astro_map_path']);
+    // One role to a write path, each there and none twice (`WRITE_PATHS`).
+    for (const role of WRITE_PATHS) expect(classes[pathClass(role)], role).toStrictEqual([role]);
     // 20261018222300: the trace export's role reads the run-event cells and call counts a span is made
     // of and writes its own cursor, gaps and retention record, proved in tests/db/trace-export-login.test.ts.
     expect(classes['trace']).toStrictEqual(['ops_astro_trace']);
@@ -1154,9 +1173,6 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     // proved in tests/tenancy/sign-in-definers.test.ts.
     expect(classes['sign-in']).toStrictEqual(['ops_astro_sign_in']);
     expect(classes['sign-in owner']).toStrictEqual(['ops_astro_sign_in_owner']);
-    // 20261210013841 (#2708): the links' path owns the live view and its two definers and holds
-    // only record_links, proved in tests/records/live-record-links.test.ts.
-    expect(classes['link path']).toStrictEqual(['ops_astro_link_path']);
     // Receive-only privileges and forbidden API/Storage role switches are proved in live-receiver-role.test.ts.
     expect(classes['live receiver']).toStrictEqual(['ops_astro_live_receiver']);
     expect(classes['application login']).toContain(world.db.loginRole);
@@ -1497,6 +1513,25 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
       expect(fn?.config).toStrictEqual(['search_path=pg_catalog, pg_temp']);
       expect(fn?.firedBy).toStrictEqual([]);
     });
+  });
+
+  it.each(['issue_grant(', 'mint_delegation(', 'renew_delegation('])(
+    'the path %s) is a definer, fired by nothing and under row security',
+    (name) => {
+      const fn = functions.find((each) => each.definer && each.signature.startsWith(name));
+      expect(fn?.trigger).toBe(false);
+      expect(fn?.config).toStrictEqual(['search_path=pg_catalog, pg_temp']);
+      expect(fn?.firedBy).toStrictEqual([]);
+    },
+  );
+
+  it('the decision path is a definer, fired by nothing and under row security', () => {
+    const fn = functions.find(
+      (each) => each.definer && each.signature === 'record_gate_decision(jsonb,text,text,text)',
+    );
+    expect(fn?.trigger).toBe(false);
+    expect(fn?.config).toStrictEqual(['search_path=pg_catalog, pg_temp']);
+    expect(fn?.firedBy).toStrictEqual([]);
   });
 
   it("the occurrence run's origin check is a trigger fired only by an insert of a run, pinned", () => {

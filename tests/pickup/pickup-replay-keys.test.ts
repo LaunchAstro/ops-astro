@@ -17,6 +17,7 @@ import {
 } from '../../packages/core-records/src/authority/credential-keys.ts';
 import { digestOf } from '../../packages/core-records/src/authority/delegations.ts';
 import { detailOf, replayWorld, type Approver, type ReplayWorld } from './pickup-replay-harness.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -114,25 +115,31 @@ describe.skipIf(serverUrl === undefined)('the keyring behind replay (group 4)', 
     expect(digestOf(underA.credential)).toBe(hash);
   });
 
+  /** One column of the delegation written in the application's transaction, by it or as the owner. */
+  const move = async (id: string, assignment: string, as: 'application' | 'owner') =>
+    await world.fixture.db.app.withBusiness(world.fixture.business, async (tx) => {
+      const text = `update public.delegations set ${assignment} where id = $1`;
+      await (as === 'owner' ? asOwner(tx, text, [id]) : tx.query(text, [id]));
+    });
+
   it('fails closed on corrupted metadata, and the trigger forbids writing it', async () => {
     useKeys('test/a@1', `test/a@1:${keyA},test/b@1:${keyB}`);
     const picked = await world.pickUp(approver, 'keys_corrupt');
     const delegationId = String(detailOf(picked.lost)['delegationId']);
 
-    // The application role cannot move the key id, the scheme or the digest.
+    // Nobody can move the key id, the scheme or the digest: the trigger refuses the
+    // owner, and the application role may not write the columns at all (#3697).
     for (const assignment of [
       `credential_key_id = 'test/b@1'`,
       `credential_scheme = 'legacy-random', credential_key_id = null`,
       `credential_hash = repeat('0', 64)`,
     ]) {
       // eslint-disable-next-line no-await-in-loop
-      await expect(
-        world.fixture.db.app.withBusiness(world.fixture.business, async (tx) => {
-          await tx.query(`update public.delegations set ${assignment} where id = $1`, [
-            delegationId,
-          ]);
-        }),
-      ).rejects.toThrow(/fixed at mint/u);
+      await expect(move(delegationId, assignment, 'owner')).rejects.toThrow(/fixed at mint/u);
+      // eslint-disable-next-line no-await-in-loop
+      await expect(move(delegationId, assignment, 'application')).rejects.toThrow(
+        /permission denied for table delegations/u,
+      );
     }
 
     // Past the trigger, as a person with the database could: a held key under
@@ -209,7 +216,8 @@ describe.skipIf(serverUrl === undefined)('the keyring behind replay (group 4)', 
     // And nothing may relabel it derivable.
     await expect(
       world.fixture.db.app.withBusiness(world.fixture.business, async (tx) => {
-        await tx.query(
+        await asOwner(
+          tx,
           `update public.delegations
               set credential_scheme = 'hmac-sha256-v1', credential_key_id = 'test/a@1'
             where id = $1`,
