@@ -4,7 +4,8 @@
 // `site_publish` step, approved, is picked up as the runner's agent actor, its
 // task's correction published under that lease, the lease renewed while the
 // publish is followed and handed back once settled. Work with another purpose
-// stays on the queue. Every provider is a double.
+// stays on the queue. A renewal or a hand-back the API answers with a fault
+// loses neither the publish nor the work (#3782). Every provider is a double.
 
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -147,4 +148,66 @@ describe.skipIf(serverUrl === undefined)('the site runner, claiming through the 
     expect(merges(given.site)).toHaveLength(0);
     expect(await leaseOf(taskId)).toBeUndefined();
   });
+});
+
+/** The agent's calls, with the next answer to `verb` turned into a fault: before the API has it, or after. */
+function faulting(verb: string, when: 'before' | 'after'): AgentCall {
+  let owed = true;
+  return async (asked, body, pickup) => {
+    const faults = owed && asked === verb;
+    if (faults) owed = false;
+    if (faults && when === 'before') return { fault: true };
+    const answer = await call(asked, body, pickup);
+    return faults ? { fault: true } : answer;
+  };
+}
+
+const settledReports = async (taskId: string): Promise<number> => {
+  const [row] = await w.world.db.admin.execute<{ n: number }>(
+    `select count(*)::int as n from public.handback_reports hr
+       join public.leases l on l.business_id = hr.business_id and l.id = hr.lease_id
+      where l.task_id = $1 and hr.disposition = 'settled'`,
+    [taskId],
+  );
+  return row?.n ?? 0;
+};
+
+describe.skipIf(serverUrl === undefined)('the site runner, when the API faults', () => {
+  it('still follows a publish whose renewal met a fault, and raises nothing', async () => {
+    const { taskId, correctionId } = await queued(SITE_PURPOSE);
+    const given = world();
+    building(given.site);
+    const claims = queueClaims(
+      faulting('task.heartbeat', 'before'),
+      w.world.db.app,
+      w.world.business,
+    );
+    const runner = runnerFor(given, claims);
+
+    expect(await runner.pass()).toEqual([{ correctionId, outcome: 'following' }]);
+    time.clock += 15_000;
+    expect(await runner.pass()).toEqual([{ correctionId, outcome: 'following' }]);
+    expect(given.raised).toEqual([]);
+    built(given.site);
+    expect(await runner.pass()).toEqual([{ correctionId, outcome: 'live' }]);
+    expect(merges(given.site)).toHaveLength(1);
+    expect(await settledReports(taskId)).toBe(1);
+  });
+
+  it.each(['before', 'after'] as const)(
+    'settles the work once when the hand-back’s first answer is a fault, %s the API had it',
+    async (when) => {
+      const { taskId, correctionId } = await queued(SITE_PURPOSE);
+      const given = world();
+      const claims = queueClaims(faulting('task.handback', when), w.world.db.app, w.world.business);
+      const runner = runnerFor(given, claims);
+
+      expect(await runner.pass()).toEqual([{ correctionId, outcome: 'live' }]);
+      expect(await settledReports(taskId)).toBe(when === 'before' ? 0 : 1);
+      expect(await runner.pass()).toEqual([]);
+      expect(await settledReports(taskId)).toBe(1);
+      expect((await leaseOf(taskId))?.state).not.toBe('live');
+      expect(merges(given.site)).toHaveLength(1);
+    },
+  );
 });
