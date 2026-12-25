@@ -11,8 +11,6 @@ import { appendAction } from './results-log.mjs';
 import { entryId, writeSummary } from './summary.mjs';
 
 const gh = (args, input) => spawnSync('gh', args, { encoding: 'utf8', input });
-const UNSET =
-  'not set yet (the agent acting on this results-log entry sets it with test-summary.mjs ticket)';
 
 // A log path as `~/...`, so a public ticket names it without the home folder.
 const homePath = (path) => (path ? String(path).replace(homedir(), '~') : '(unknown)');
@@ -27,6 +25,12 @@ const headOf = (s) => [
   '',
 ];
 
+/** The automatic report: what went red and the entry to read; the rest waits for `ticket`. */
+const reportBody = (s, key, { result }) =>
+  [...headOf(s), `- What failed: ${key}`, `- Result: ${result === 'timeout' ? 'timeout' : 'red'}`]
+    .map((line) => redact(line))
+    .join('\n');
+
 /** A security finding: section, type and test name only; the detail stays in the private log. */
 const securityBody = (s, key, f, u, facts) =>
   [
@@ -37,23 +41,19 @@ const securityBody = (s, key, f, u, facts) =>
     '- Detail: in the private log on the M5, under the results-log entry above.',
   ].join('\n');
 
-const causeOf = (facts) => {
-  if (facts.cause) return facts.cause;
-  if (facts.causeNotFound) return `cause not yet found. Checked: ${facts.causeNotFound}`;
-  return UNSET;
-};
+const causeOf = (facts) => facts.cause || `cause not yet found. Checked: ${facts.causeNotFound}`;
 
-/** The ticket body; the automatic report leaves the agent's facts "not set yet". */
-const ticketBody = (s, key, f, u, facts = {}) => {
+/** The ticket body, with the facts the acting agent gives. */
+const ticketBody = (s, key, f, u, facts) => {
   if (facts.security) return securityBody(s, key, f, u, facts);
   return [
     ...headOf(s),
     `- Type: bug${facts.testBug ? ' (test bug: the test itself is at fault)' : ''}`,
-    `- Severity: ${facts.severity ? `${facts.severity} (${facts.reason})` : UNSET}`,
-    `- Section: ${facts.section ?? UNSET}`,
+    `- Severity: ${facts.severity} (${facts.reason})`,
+    `- Section: ${facts.section}`,
     `- What failed: ${describeFailure(f, u, key)}`,
-    `- Failing check: ${facts.check ?? UNSET}`,
-    `- Code under test: ${facts.code ?? UNSET}`,
+    `- Failing check: ${facts.check}`,
+    `- Code under test: ${facts.code}`,
     `- Cause: ${causeOf(facts)}`,
     `- Failing test: ${f?.test ?? '(none named)'}`,
     `- First assertion: ${f?.assertion ?? '(none)'}`,
@@ -143,7 +143,7 @@ export const report = (opts) => {
     s.reports.push(
       f?.loadOnly
         ? { key, result: 'rerun-first', issue: null, error: null }
-        : fileTicket(opts.repo, key, labels, ticketBody(s, key, f, u)),
+        : fileTicket(opts.repo, key, labels, reportBody(s, key, f ?? u)),
     );
   }
   writeSummary(path, s);

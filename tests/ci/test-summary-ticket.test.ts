@@ -82,6 +82,7 @@ it('records type, severity with its reason, section, both locations, cause, test
     'Full log: ',
   ])
     expect(body).toContain(field);
+  expect(body).not.toMatch(/\/(Users|home|private)\//u);
   expect(readFileSync(join(bin, 'calls.log'), 'utf8')).toContain(
     '--label test-red,type: bug,area: database,severity:major',
   );

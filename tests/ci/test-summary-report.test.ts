@@ -17,6 +17,16 @@ const report = (summaryDir: string, env: Record<string, string>) =>
     },
   );
 
+// The whole text an automatic report sends: nothing else from the summary is in it.
+const reported = (key: string, result: string) =>
+  [
+    'Opened from an M5 test run, for an agent to pick up (docs/ci/test-summary.md). ' +
+      'Results-log entry: precheck/fixture-run/1970-01-01T00:16:30Z.',
+    '',
+    `- What failed: ${key}`,
+    `- Result: ${result}`,
+  ].join('\n');
+
 it('comments on the open issue for a test, and opens one for a test with none', () => {
   const out = scratch();
   summarise(out, [`db1:1:2460:${join(fixtures, 'db1-log.txt')}`]);
@@ -52,17 +62,25 @@ it('comments on the open issue for a test, and opens one for a test with none', 
   expect(calls).toContain('issue create');
   expect(calls).toContain('test red: tests/ci/staging-reset-keeps-ended-session-times.test.ts');
   expect(calls).toContain('--label test-red,type: bug');
-  const body = readFileSync(join(bin, 'body.txt'), 'utf8');
-  for (const field of [
-    'Failing test: staging reset puts each carried subject-session ending back with the time it had',
-    'First assertion: AssertionError: precondition: the first reset finishes',
-    'Commit: c0ffee',
-    'Full log: ',
-    'Severity: not set yet',
-    'Cause: not set yet',
-  ])
-    expect(body).toContain(field);
-  expect(body).not.toMatch(/\/(Users|home|private)\//u);
+  expect(readFileSync(join(bin, 'body.txt'), 'utf8')).toBe(
+    reported('tests/ci/staging-reset-keeps-ended-session-times.test.ts', 'red'),
+  );
+});
+
+it('reports a unit that ran out of time by its name and `timeout` only', () => {
+  const out = scratch();
+  summarise(out, [`iso1:124:3600:${join(fixtures, 'iso1-log.txt')}`]);
+  const bin = fakeGh(scratch());
+  writeFileSync(join(bin, 'open.json'), JSON.stringify([{ number: 12, title: 'test red: iso1' }]));
+  const done = report(out, {
+    BIN: bin,
+    FAKE_GH_OPEN: join(bin, 'open.json'),
+    FAKE_GH_LOG: join(bin, 'calls.log'),
+    FAKE_GH_FAIL: '',
+  });
+  expect(done.status, done.stderr).toBe(0);
+  expect(read(out).reports).toEqual([{ key: 'iso1', result: 'commented', issue: 12, error: null }]);
+  expect(readFileSync(join(bin, 'body.txt'), 'utf8')).toBe(reported('iso1', 'timeout'));
 });
 
 it('opens no ticket for a load-only red: it gets its one solo rerun first', () => {

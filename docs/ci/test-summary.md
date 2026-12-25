@@ -161,6 +161,9 @@ titled `test red: <file or unit>`, labelled `test-red` and `type: bug`: a
 comment on it when one is open, a new issue otherwise. A `loadOnly` red is not
 reported yet: its entry reads `rerun-first` until its one solo rerun. Each
 outcome lands in `reports`, and the command exits 1 when any report failed.
+The issue or comment gives only the file or unit, `red` or `timeout`, and the
+results-log entry. Everything else stays in the run's summary until an agent
+has judged the failure and calls `ticket`.
 
 The agent acting on the entry then completes the ticket for a real failure
 (one ticket per cause):
