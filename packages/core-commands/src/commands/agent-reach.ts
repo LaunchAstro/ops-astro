@@ -14,18 +14,25 @@ import type { Delegation, TenantQuery } from '../../../core-records/src/index.ts
 import { declarationOf, type CommandName } from '../../../core-wire/src/index.ts';
 import type { AgentRequest } from './agent-call.ts';
 import { judgeUnder } from './agent-judge.ts';
-import { AGENT_OPERATIONS } from './agent-operations.ts';
+import type { AgentOperation } from './agent-row.ts';
 
 const ON_ITS_TASK: ReadonlySet<string> = new Set(['lease', 'record', 'task']);
 
-/** The agent operations this delegation reaches on `taskId`, in name order. */
+/** `reachableUnder` as a pickup is handed it, over the table its row is in: a list, never a grant. */
+export type Reaches = (delegation: Delegation, taskId: string) => ReturnType<typeof reachableUnder>;
+
+/**
+ * The operations of the agent table this delegation reaches on `taskId`, in name order. The
+ * table is handed in by its own pickup row (`agent-operations.ts`), never imported here.
+ */
 export async function reachableUnder(
   tx: TenantQuery,
+  operations: ReadonlyMap<CommandName, AgentOperation>,
   delegation: Delegation,
   taskId: string,
 ): Promise<readonly CommandName[]> {
   const reached: CommandName[] = [];
-  for (const [name, operation] of AGENT_OPERATIONS) {
+  for (const [name, operation] of operations) {
     // One operation at a time, in the pickup's own transaction: reads only.
     // oxlint-disable-next-line no-await-in-loop
     const passes = await operation.open(async (row) => {

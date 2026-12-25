@@ -11,9 +11,8 @@ import {
 } from '../../../core-records/src/index.ts';
 import type { Delegation, ScopeRequest, TenantQuery } from '../../../core-records/src/index.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
-import type { TypedOperation } from './agent-operations.ts';
+import type { TypedOperation } from './agent-row.ts';
 import type { AgentCall } from './agent-call.ts';
-import { unreachable, type Asked } from './agent-authority.ts';
 
 const TAKEN_LAUNCH_FIXES: readonly string[] = [
   'A run taken to answer reads its task and its own delegation and picks up the plan on that task; its pickup sends the run’s own commands and the correction; nothing else.',
@@ -23,6 +22,16 @@ const TAKEN_LAUNCH_FIXES: readonly string[] = [
 const DOCS_DELEGATION_FIXES: readonly string[] = [
   'Docs are written under a delegation that carries docs:write itself, minted for the task you name.',
 ];
+
+/** What a record or purpose row's check asked, which the final standing check asks again. */
+export interface Asked {
+  readonly delegation: Delegation;
+  readonly request: Parameters<typeof checkDelegatedAuthority>[2];
+}
+
+export function unreachable(): never {
+  throw new Error('agent-envelope: a delegation permitted a decision or a business-wide call');
+}
 
 /** What `judgeUnder` found: refused, a decision to refuse in its own words, or the check passed. */
 export type Judged =

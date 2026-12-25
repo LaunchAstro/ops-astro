@@ -3,20 +3,15 @@
 // The delegation check an agent call answers to, in the order AUTHORITY.md
 // puts it, chosen by the operation's `authority` row (`agent-operations.ts`).
 
-import {
-  checkDelegatedAuthority,
-  resolveDelegation,
-  isUuid,
-  taskOfRevision,
-} from '../../../core-records/src/index.ts';
-import type { Delegation, TenantQuery } from '../../../core-records/src/index.ts';
+import { resolveDelegation, isUuid, taskOfRevision } from '../../../core-records/src/index.ts';
+import type { TenantQuery } from '../../../core-records/src/index.ts';
 import { decideAsAgent } from '../../../core-runtime/src/index.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
-import type { TypedOperation } from './agent-operations.ts';
+import type { TypedOperation } from './agent-row.ts';
 import type { AgentCall, AgentRequest } from './agent-call.ts';
 import type { HandlerOutcome } from './outcome.ts';
 import { taskOfLease } from './prepare.ts';
-import { judgeUnder } from './agent-judge.ts';
+import { judgeUnder, unreachable, type Asked } from './agent-judge.ts';
 import { reviewTaskOf } from './review-agent.ts';
 
 export const NO_DELEGATION_FIXES: readonly string[] = [
@@ -28,12 +23,6 @@ const PRE_PICKUP_DECISION_FIXES: readonly string[] = [
   'A person decides, with their own credential.',
   ...NO_DELEGATION_FIXES.slice(1),
 ];
-
-/** What a record or purpose row's check asked, which the final standing check asks again. */
-export interface Asked {
-  readonly delegation: Delegation;
-  readonly request: Parameters<typeof checkDelegatedAuthority>[2];
-}
 
 /**
  * What `authorise` answered: the refusal, or `run`, which serves the row
@@ -146,10 +135,6 @@ export async function authorise<O extends object>(
     run: async (operands) => await serve(tx, call, operands, delegation, named),
     asked: { delegation, request: question },
   };
-}
-
-export function unreachable(): never {
-  throw new Error('agent-envelope: a delegation permitted a decision or a business-wide call');
 }
 
 /**
