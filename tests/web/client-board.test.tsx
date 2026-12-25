@@ -10,6 +10,7 @@ import type { ClientBoardRow } from '../../packages/core-wire/src/views-client-b
 import { mount, settle } from '../surfaces/mount.tsx';
 import { press } from './frame-support.tsx';
 import { json, open } from './mp-2-1-support.tsx';
+import { hostedStandIn } from '../support/hosted-stand-in.ts';
 import { held } from './work-log-stand-in.tsx';
 
 const clients: readonly ClientBoardRow[] = [
@@ -67,12 +68,12 @@ async function board() {
     origin: 'http://api.test',
     businessKey: 'alpha',
     signedIn: true,
-    fetch: (input) => {
+    fetch: hostedStandIn((input) => {
       const path = new URL(String(input)).pathname;
       calls.push(path);
       if (path.endsWith('/client/create')) return create.response;
       return Promise.resolve(json({ ok: true, clients }));
-    },
+    }).fetch,
   });
   const screen = (address = '/clients/') =>
     SCREENS['agency:clients']({

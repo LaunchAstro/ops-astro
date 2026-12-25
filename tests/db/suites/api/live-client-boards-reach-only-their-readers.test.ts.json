@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Clients and Leads live signals reach only the people client.board shows that client to, by business, client and person"
+}
