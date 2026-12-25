@@ -1679,6 +1679,7 @@
         "apps/web/src/screens/clients/**",
         "apps/web/src/screens/brand-voice/**",
         "tests/**/*questionnaire*",
+        "tests/web/the-ai-permission-control-recovers-when-its-transport-changes.test.tsx",
         "tests/**/*brand-voice*",
         "tests/**/*client-record*",
         "tests/**/*client-tag*",
@@ -1713,6 +1714,7 @@
         "packages/core-records/src/services/index.ts",
         "packages/core-records/src/services/service-type.ts",
         "packages/core-records/src/services/services.ts",
+        "tests/web/the-website-form-saves-a-refused-answer-on-try-again-and-at-sign-out.test.tsx",
         "tests/web/website-style-images.test.ts",
         "tests/web/website-style-pictures-harness.test.tsx",
         "tests/web/words-typed-in-the-crm-outlive-what-changes-around-them.test.tsx"
