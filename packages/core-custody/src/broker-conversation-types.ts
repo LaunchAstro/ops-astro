@@ -40,6 +40,12 @@ export interface ConversationCallRequest {
   readonly carry?: (callId: string) => Handoff;
   /** A paid call's seams to the caller's own transactions (#1508); absent, nothing paid is sent. */
   readonly paid?: PaidSeams;
+  /**
+   * The caller's standing, judged again at the handoff to custody (#1509): an
+   * unpriced call whose grant or session ended after its row was written sends
+   * nothing. The exchange always passes it; a paid call is judged on `paid`.
+   */
+  readonly standing?: Pick<PaidSeams, 'asCaller'>;
   /** On the owner's plan (#2175): who wrote each turn sent, the page and the earlier tasks. */
   readonly plan?: PlanAsk;
 }
