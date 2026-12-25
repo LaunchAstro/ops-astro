@@ -1,0 +1,21 @@
+[
+  "storage.allow_any_operation(text[])",
+  "storage.allow_only_operation(text)",
+  "storage.can_insert_object(text,text,uuid,jsonb)",
+  "storage.enforce_bucket_lifecycle_service_role()",
+  "storage.enforce_bucket_name_length()",
+  "storage.extension(text)",
+  "storage.filename(text)",
+  "storage.foldername(text)",
+  "storage.get_common_prefix(text,text,text)",
+  "storage.get_size_by_bucket(text,text)",
+  "storage.list_multipart_uploads_with_delimiter(text,text,text,integer,text,text,text)",
+  "storage.list_objects_with_delimiter(text,text,text,integer,text,text,text,text,text,timestamp with time zone,text)",
+  "storage.operation()",
+  "storage.protect_bucket_control_columns()",
+  "storage.protect_delete()",
+  "storage.search(text,text,integer,integer,integer,text,text,text,text,text)",
+  "storage.search_by_timestamp(text,text,integer,integer,text,text,text,text,text,text,text)",
+  "storage.search_v2(text,text,integer,integer,text,text,text,text,text,text,timestamp with time zone,text,boolean)",
+  "storage.update_updated_at_column()"
+]
