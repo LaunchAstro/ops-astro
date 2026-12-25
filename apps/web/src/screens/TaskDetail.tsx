@@ -194,7 +194,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const { state, reload, live, refresh, own } = useRead<TaskReadResult>({
     grantKey: props.grantKey,
     run: timerRead.run,
-    deps: [props.taskKey, props.changes ?? 0],
+    deps: [props.taskKey],
     live: {
       hub,
       floor: false,
@@ -208,6 +208,8 @@ function TaskPage(props: TaskDetailProps): ReactElement {
     refresh,
     taskDependencyAdmission(state, own) === 'admitted',
   );
+  // A change made in the dock is this task read again, so an open edit here stays drawn (#3438).
+  useRereadOn(props.changes ?? 0, reload);
   const timerRefresh = useTimerRefresh(timerRead.changed, state.outcome, reload);
   useTaskDependencies(client, props.grantKey, refresh, taskDependencyAdmission(state, own));
   useRereadOn(assignments.state.changed, refresh);
