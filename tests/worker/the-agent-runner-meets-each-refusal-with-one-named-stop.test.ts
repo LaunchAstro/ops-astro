@@ -131,7 +131,8 @@ describe('a refused turn', () => {
     expect(ends).toEqual([code]);
   });
 
-  it.each(['FIELD_VALUE_INVALID', 'A_CODE_NO_ONE_NAMED'])(
+  // The last is a name every object carries: not an end code either.
+  it.each(['FIELD_VALUE_INVALID', 'A_CODE_NO_ONE_NAMED', 'toString'])(
     '%s falls back to TURN_MALFORMED, sent through run.end',
     async (code) => {
       const { end, ends } = await endOf('turn', code);

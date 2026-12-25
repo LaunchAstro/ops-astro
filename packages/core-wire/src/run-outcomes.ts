@@ -136,10 +136,6 @@ const OUTCOME_OF: { readonly [Code in EndCode]: RunOutcome } = {
 /** The outcome an end code belongs to: the one place a code finds it. */
 export const outcomeOf = (code: EndCode): RunOutcome => OUTCOME_OF[code];
 
-/** Whether a code from the wire is one of the contract's end codes. */
-export const isEndCode = (code: unknown): code is EndCode =>
-  typeof code === 'string' && Object.hasOwn(OUTCOME_OF, code);
-
 /** What the execution read shows of a run's latest stop (`task.execution`). */
 export interface RunOutcomeView {
   readonly attemptId: string;

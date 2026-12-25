@@ -10,9 +10,12 @@
 // the surface's own (`TURN_MALFORMED`, `TOOL_REFUSED`), so the worker never
 // reports an outcome the contract does not name.
 
-import { isWorkerEndCode, type EndCode } from '../../packages/core-wire/src/index.ts';
-// Not re-exported from the package index, which is at its size limit.
-import { isEndCode } from '../../packages/core-wire/src/run-outcomes.ts';
+import {
+  isWorkerEndCode,
+  outcomeOf,
+  RUN_OUTCOMES,
+  type EndCode,
+} from '../../packages/core-wire/src/index.ts';
 
 /** The attempt's stop: its code, and whether the server records it (else `run.end` does). */
 export interface Stop {
@@ -41,6 +44,10 @@ const AUTHORITY_GONE: ReadonlySet<string> = new Set([
   'AUTH_SESSION_EXPIRED',
   'AUTH_NO_AGENT_IDENTITY',
 ]);
+
+/** Whether a code from the wire is one of the contract's end codes: only those have a named outcome. */
+const isEndCode = (code: string): code is EndCode =>
+  RUN_OUTCOMES.includes(outcomeOf(code as EndCode));
 
 function kindOf(code: string, surface: Surface): Kind {
   if (DOOR_CODES.has(code)) return 'door';
