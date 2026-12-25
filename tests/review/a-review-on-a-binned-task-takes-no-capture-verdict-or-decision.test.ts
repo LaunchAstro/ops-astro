@@ -14,7 +14,7 @@ import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import { restoreBatch, trashSubtree } from '../../packages/core-records/src/index.ts';
 import type { TenantQuery } from '../../packages/core-records/src/index.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { hold, waitingOn } from '../support/lock-waits.ts';
+import { hold, revokedOrBehindWriter, waitingOn } from '../support/lock-waits.ts';
 import { codeOf, detailOf } from '../commands/agent-fixture.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
 import { c57World, type C57World } from './c57-world.ts';
@@ -177,6 +177,10 @@ describe.skipIf(serverUrl === undefined)('a review whose task is in the trash', 
   });
 });
 
+// The decision's locking read of its review. `pg_stat_activity` keeps a statement's first 1,023
+// bytes, and this one's `from` comes after them, so it is known by the columns it selects.
+const REVIEW_LOCK = 'select c.id, c.task_id';
+
 describe.skipIf(serverUrl === undefined)('a review and a bin that comes second', () => {
   it('a bin that comes second waits for the decision, and the decided operation still answers after it', async () => {
     const next = openedOf(detailOf(await w.open(w.ava)));
@@ -192,7 +196,8 @@ describe.skipIf(serverUrl === undefined)('a review and a bin that comes second',
     const binner = connect(w.world.db.appUrl);
     let binning: Promise<string> | undefined;
     let deciding: Promise<CommandResult> | undefined;
-    let first: string | undefined;
+    let binned = false;
+    let met: string | undefined;
     try {
       const review = await hold(w.world.db.appUrl, w.world.business, async (tx) => {
         await tx.query(
@@ -202,14 +207,12 @@ describe.skipIf(serverUrl === undefined)('a review and a bin that comes second',
       });
       try {
         deciding = decide();
-        await waitingOn(w.world.db.admin, 'transactionid', 'from public.reviews c');
-        binning = binner.withBusiness(w.world.business, bin);
-        first = await Promise.race([
-          binning.then(() => 'the bin'),
-          waitingOn(w.world.db.admin, 'transactionid', 'order by id for update').then(
-            () => 'the decision',
-          ),
-        ]);
+        await waitingOn(w.world.db.admin, 'transactionid', REVIEW_LOCK);
+        binning = binner.withBusiness(w.world.business, bin).finally(() => {
+          binned = true;
+        });
+        // The backend the bin waits on is the decision's, itself still waiting for the review.
+        met = await revokedOrBehindWriter(w.world.db.admin, REVIEW_LOCK, () => binned);
       } finally {
         await review.letGo();
       }
@@ -217,8 +220,8 @@ describe.skipIf(serverUrl === undefined)('a review and a bin that comes second',
       const batchId = await binning;
       const repeated = codeOf(await decide());
       await restore(batchId);
-      expect({ first, decided, repeated }).toStrictEqual({
-        first: 'the decision',
+      expect({ met, decided, repeated }).toStrictEqual({
+        met: 'behind the writer',
         decided: 'not-a-refusal',
         repeated: 'not-a-refusal',
       });
