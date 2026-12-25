@@ -21,6 +21,30 @@ const PROVIDERS = [
   { value: 'chatgpt', label: 'ChatGPT' },
 ];
 
+/** A choice of providers as the select's one value, in the stored order the server compares. */
+const choiceOf = (providers: readonly string[]): string => providers.join();
+
+const providersIn = (choice: string): readonly string[] => choice.split(',');
+
+const nameOf = (provider: string): string =>
+  PROVIDERS.find((each) => each.value === provider)?.label ?? provider;
+
+/** The providers offered, and any other choice the client has or the form holds, under its names. */
+function offeredProviders(...held: readonly string[]) {
+  const others = [...new Set(held)].filter(
+    (choice) => choice !== '' && !PROVIDERS.some((each) => each.value === choice),
+  );
+  return [
+    ...PROVIDERS,
+    ...others.map((choice) => ({
+      value: choice,
+      label: providersIn(choice)
+        .map((each) => nameOf(each))
+        .join(' and '),
+    })),
+  ];
+}
+
 const OFF = { modelEgress: false, providers: [], handlesHealth: false, noAgentEdits: false };
 
 /** The settings in words, model use first. */
@@ -74,8 +98,8 @@ function RequestFields(props: {
   );
 }
 
-const switchesOn = (now: ClientPrivacyView | undefined, provider: string): boolean =>
-  now?.modelEgress !== true || now.providers.join() !== provider;
+const switchesOn = (now: ClientPrivacyView | undefined, choice: string): boolean =>
+  now?.modelEgress !== true || choiceOf(now.providers) !== choice;
 
 type Settings = Omit<ClientPrivacyView, 'clientId'>;
 
@@ -99,7 +123,8 @@ function usePrivacyForm(result: AccessReadResult) {
       const chosen = result.clientPrivacy.find((each) => each.clientId === id);
       setClientId(id);
       setSettings(chosen ?? OFF);
-      setProvider(chosen?.providers[0] ?? 'claude');
+      // Every provider stored, so a save that changes something else sends them back unchanged.
+      setProvider(choiceOf(chosen?.providers ?? []) || 'claude');
       // A written request is one client's: another client starts with none.
       setRequest({});
     },
@@ -108,7 +133,7 @@ function usePrivacyForm(result: AccessReadResult) {
     body: (): Readonly<Record<string, unknown>> => ({
       clientId,
       ...settings,
-      providers: settings.modelEgress ? [provider] : [],
+      providers: settings.modelEgress ? providersIn(provider) : [],
       ...(asking ? request : {}),
     }),
   };
@@ -132,7 +157,7 @@ function Fields(props: { readonly form: ReturnType<typeof usePrivacyForm> }): Re
             label="Provider"
             value={form.provider}
             onChange={form.setProvider}
-            options={PROVIDERS}
+            options={offeredProviders(choiceOf(form.current?.providers ?? []), form.provider)}
           />
         </div>
       ) : null}
