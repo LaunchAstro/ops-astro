@@ -5,7 +5,7 @@
 // task is in the trash and `review.open` refuses that task, so these find no review there.
 
 import type { TenantQuery } from '../tenancy/database.ts';
-import type { Covering } from '../site/covering.ts';
+import type { Covering, GrantWait } from '../site/covering.ts';
 import { holderOfTask, lockCoveredReview, type Review } from './reviews.ts';
 
 /**
@@ -18,6 +18,7 @@ export async function lockReviewOnLiveTask(
   tx: TenantQuery,
   id: string,
   covering: Covering,
+  wait: GrantWait = 'wait',
 ): Promise<Review | undefined> {
   const [named] = await tx.query<{ readonly task_id: string }>(
     'select task_id from public.reviews where business_id = $1 and id = $2',
@@ -26,5 +27,5 @@ export async function lockReviewOnLiveTask(
   if (named === undefined || (await holderOfTask(tx, named.task_id)) === undefined) {
     return undefined;
   }
-  return await lockCoveredReview(tx, id, covering);
+  return await lockCoveredReview(tx, id, covering, wait);
 }

@@ -10,9 +10,10 @@
 // writes for its delegating person (`review-agent.ts`), on that person's
 // grants, and its delegation is asked again beside them.
 //
-// Both hold the covering grants before the task, the order `access.end` and `grant.revoke` take
-// them, as a pin does (#2402, #3822): an agent takes no access lock at the door, so with the task
-// first the two could each wait on the other.
+// Both take the covering grants after their last row wait and never wait for one while they hold
+// the task (`withGrantsAfterTask`, #3822). An agent takes no access lock at the door, so
+// `access.end` and `grant.revoke`, which take the grants and then the task, are let through first,
+// and the write is judged on what they left.
 //
 // Refusals carry fixed text only: no page, path or revision reaches a refused caller.
 
@@ -23,6 +24,7 @@ import {
   openPageReview,
   REVIEW_COLLECTION,
   subjectsOf,
+  withGrantsAfterTask,
 } from '../../../core-records/src/index.ts';
 import type {
   Covering,
@@ -134,14 +136,22 @@ export async function openReviewAs(
   }
   const unstorable = unstorableOperands(request, OPEN_OPERANDS);
   if (unstorable.length > 0) return refused(refuseUnstorable(unstorable));
-  await holdCoveringGrants(tx, acting.covering);
-  const opened = await openPageReview(tx, {
-    taskId: request.taskId.toLowerCase(),
-    pageUrl: request.pageUrl,
-    path: request.path,
-    sourceRevision: request.sourceRevision,
-    writer: acting.writer,
-  });
+  const { covering, writer } = acting;
+  const opened = await withGrantsAfterTask(
+    tx,
+    async () => await holdCoveringGrants(tx, covering),
+    async (inner, wait) => {
+      const written = await openPageReview(inner, {
+        taskId: request.taskId.toLowerCase(),
+        pageUrl: request.pageUrl,
+        path: request.path,
+        sourceRevision: request.sourceRevision,
+        writer,
+      });
+      if (!('code' in written)) await holdCoveringGrants(inner, covering, wait);
+      return written;
+    },
+  );
   if ('code' in opened) return refused(REFUSALS[opened.code]);
   return await standing(
     tx,
@@ -169,8 +179,12 @@ export async function askReviewCaptureAs(
   }
   if (!isUuid(request.revisionId)) return refused(REFUSALS.NOT_FOUND);
   const revisionId = request.revisionId.toLowerCase();
-  await holdCoveringGrants(tx, acting.covering);
-  const asked = await askCaptures(tx, revisionId, acting.covering, acting.writer);
+  const { covering, writer } = acting;
+  const asked = await withGrantsAfterTask(
+    tx,
+    async () => await holdCoveringGrants(tx, covering),
+    async (inner, wait) => await askCaptures(inner, revisionId, covering, writer, wait),
+  );
   if ('code' in asked) return refused(REFUSALS[asked.code]);
   return await standing(
     tx,

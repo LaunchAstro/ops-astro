@@ -3,7 +3,7 @@
 import type { TenantQuery } from '../tenancy/database.ts';
 import { delegatingSubjects, type Delegation } from '../authority/delegations.ts';
 import type { Subject } from '../authority/grants.ts';
-import { coveredAt } from '../site/covering.ts';
+import { coveredAt, withGrantsAfterTask, type GrantWait } from '../site/covering.ts';
 import { holdTaskLease, type LeaseAt, type ObservedRefusal } from '../site/task-lease.ts';
 import { taskOfRevision } from './pins.ts';
 import { lockReviewOnLiveTask } from './live-task-review.ts';
@@ -20,14 +20,14 @@ export type HeldRunReview =
 
 /**
  * Share-lock, in id order and in one statement, every write grant `subjects` hold on
- * `collections`, with the grants each descends from. The review's hold and the lease's
- * (`holdTaskLease`) each take a part of these later, after the task; `access.end` takes them all
- * before it. Held here first, neither can wait on the other (#3822).
+ * `collections`, with the grants each descends from. The lease's own hold (`holdTaskLease`) takes
+ * a part of these after it, and then waits for none of them (#3822).
  */
 async function holdWriteGrants(
   tx: TenantQuery,
   subjects: readonly Subject[],
   collections: readonly string[],
+  wait: GrantWait,
 ): Promise<void> {
   await tx.query(
     `with recursive chain as (
@@ -43,7 +43,7 @@ async function holdWriteGrants(
      select g.id from public.grants g
       where g.business_id = $1 and g.id in (select id from chain)
       order by g.id
-      for share`,
+      for share${wait === 'nowait' ? ' nowait' : ''}`,
     [
       tx.businessId,
       collections,
@@ -75,20 +75,22 @@ export async function holdRunReview(
     [tx.businessId, at.leaseId, delegation.id],
   );
   if (sameLease === undefined) return { ok: false, code: 'LEASE_NOT_OWNED' };
-  const covering = {
-    subjects: await delegatingSubjects(tx, delegation),
-    collection: 'review',
-    action: 'write',
-  };
-  await holdWriteGrants(tx, covering.subjects, delegation.collections);
-  const held = await holdTaskLease(tx, at, async (taskId) => {
-    const named = await taskOfRevision(tx, revisionId);
-    if (named === undefined || named.taskId !== taskId) return;
-    const review = await lockReviewOnLiveTask(tx, named.reviewId, covering);
-    return review === undefined
-      ? undefined
-      : { review, revision: await latestRevision(tx, review.id) };
-  });
+  const { collections } = delegation;
+  const subjects = await delegatingSubjects(tx, delegation);
+  const covering = { subjects, collection: 'review', action: 'write' };
+  const held = await withGrantsAfterTask(
+    tx,
+    async () => await holdWriteGrants(tx, subjects, collections, 'wait'),
+    async (inner, wait) =>
+      await holdTaskLease(inner, at, async (taskId) => {
+        const named = await taskOfRevision(inner, revisionId);
+        if (named === undefined || named.taskId !== taskId) return;
+        const review = await lockReviewOnLiveTask(inner, named.reviewId, covering, wait);
+        if (review === undefined) return;
+        await holdWriteGrants(inner, subjects, collections, wait);
+        return { review, revision: await latestRevision(inner, review.id) };
+      }),
+  );
   if (!held.ok) return held;
   const { review, revision } = held.subject;
   if (revision === undefined || revision.id !== revisionId || revision.digest !== digest) {

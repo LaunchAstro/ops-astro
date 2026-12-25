@@ -15,13 +15,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { shareClientSite } from '../site/party-sites.ts';
-import {
-  COVERED,
-  EFFECTIVE_AT,
-  coveringParameters,
-  holdCoveringGrants,
-  type Covering,
-} from '../site/covering.ts';
+import { COVERED, EFFECTIVE_AT, coveringParameters, holdCoveringGrants } from '../site/covering.ts';
+import type { Covering, GrantWait } from '../site/covering.ts';
 
 export const REVIEW_COLLECTION = 'review';
 /** The two widths a revision is captured at: a laptop and a phone. */
@@ -243,6 +238,7 @@ export async function askCaptures(
   revisionId: string,
   covering: Covering,
   writer: ReviewWriter,
+  wait: GrantWait,
 ): Promise<{ readonly review: Review; readonly captureIds: readonly string[] } | ReviewRefusal> {
   const [named] = await tx.query<ReviewRow>(
     `select ${REVIEW_COLUMNS} from public.reviews c
@@ -256,7 +252,7 @@ export async function askCaptures(
   if ((await holderOfTask(tx, named.task_id)) === undefined) return { code: 'NOT_FOUND' };
   const page = { partyId: named.party_id, pageUrl: named.page_url, path: named.path };
   const bound = await holdBoundPage(tx, page);
-  const review = await lockCoveredReview(tx, named.id, covering);
+  const review = await lockCoveredReview(tx, named.id, covering, wait);
   if (review === undefined) return { code: 'NOT_FOUND' };
   if (!bound) return { code: 'PAGE_OUTSIDE_HOLDER_SITE' };
   const asked = await tx.query<{ readonly id: string }>(
@@ -274,12 +270,14 @@ export async function askCaptures(
 /**
  * One review the caller's grant covers at its holder, locked for the caller's write, or
  * undefined: absent, in another business, or not covered are one answer. Judged in the locking
- * read and again in a fresh statement once the covering grants are held.
+ * read and again in a fresh statement once the covering grants are held. A caller that holds the
+ * task takes them `nowait` (`withGrantsAfterTask`).
  */
 export async function lockCoveredReview(
   tx: TenantQuery,
   id: string,
   covering: Covering,
+  wait: GrantWait = 'wait',
 ): Promise<Review | undefined> {
   const parameters = [tx.businessId, ...coveringParameters(covering), id];
   const [row] = await tx.query<ReviewRow>(
@@ -290,7 +288,7 @@ export async function lockCoveredReview(
     parameters,
   );
   if (row === undefined) return undefined;
-  await holdCoveringGrants(tx, covering);
+  await holdCoveringGrants(tx, covering, wait);
   const still = await tx.query<{ readonly id: string }>(
     `${EFFECTIVE_AT}
      select c.id from public.reviews c where c.business_id = $1 and c.id = $6 and ${COVERED}`,
