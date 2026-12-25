@@ -194,9 +194,9 @@ function AtWidth(props: WidthProps): ReactElement {
           revisionId={after.revisionId}
           width={width}
           spot={spot}
-          onPinned={(pinned) => {
-            // Only this pin's own spot: the person may have moved on to another one.
-            props.mark((now) => (now?.spot === pinned ? null : now));
+          onPinned={(settled) => {
+            // The form decides: a draft the person changed meanwhile keeps its spot.
+            if (settled) props.mark(null);
             props.reload();
           }}
           onCancel={() => {
