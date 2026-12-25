@@ -22,6 +22,7 @@ import {
   AGENT_MODEL_CALL_LIMIT,
   AGENT_TOOLS,
   outcomeOf,
+  type EndCode,
   type RunOutcome,
   type ToolCall,
 } from '../../packages/core-wire/src/index.ts';
@@ -129,37 +130,52 @@ function toolsOver(context: StepContext): ReadonlyMap<string, ToolRun> {
 }
 
 /**
+ * The attempt's stop, told to the server. `RUN_ENDED` and a refusal are its
+ * answers. With none the server may not have it, so this throws and the worker
+ * keeps the work: let go untold, the lease would run out and the sweep start
+ * the step again, its turns paid and its Docs pages made twice.
+ */
+async function tell(context: StepContext, endCode: EndCode): Promise<void> {
+  const answer = await context.call('run.end', { ...context.lease, endCode });
+  if ('fault' in answer) {
+    throw new Error(`run.end had no answer (${String(answer.fault.status)}); it is told again`);
+  }
+}
+
+/**
  * The runner the worker computes an accepted plan with, the agent's loop in
- * place of the synthetic step. An attempt is computed once: a second compute,
- * after a pass that threw, is refused here, since its turns may already have
- * been sent: it sends nothing, `run.end` included, and ends `ANSWER_LOST`,
- * never success. It does not throw, since the worker keeps work whose pass
- * threw and goes on beating its lease. Work that ended it lets go, so the
- * lease runs out and the server's sweep records the attempt's stop.
+ * place of the synthetic step. An attempt is computed once, since its turns
+ * may already have been sent. A second compute, after a pass that threw, only
+ * tells the stop that pass left untold: an answer lost, unless the first
+ * compute had come to another. It is never success, and it throws in turn
+ * until the server answers.
  */
 export function agentRunner(options: AgentRunnerOptions): StepRunner {
-  const started = new Set<string>();
+  /** Each attempt begun here, by its id, and the stop a second compute tells. */
+  const begun = new Map<string, EndCode>();
   return {
     compute: async (context): Promise<StepEnd> => {
-      if (started.has(context.attemptId)) {
-        return { outcome: outcomeOf(LOST.refused), endCode: LOST.refused };
+      const untold = begun.get(context.attemptId);
+      if (untold !== undefined) {
+        await tell(context, untold);
+        return { outcome: outcomeOf(untold), endCode: untold };
       }
-      started.add(context.attemptId);
+      begun.set(context.attemptId, LOST.refused);
+      const end = async (code: EndCode): Promise<void> => {
+        begun.set(context.attemptId, code);
+        await tell(context, code);
+      };
       const first = await context.call('task.read', { recordId: context.taskId });
       if (!('body' in first)) {
         const stop = stopOf(first);
-        if (!stop.recorded) {
-          await context.call('run.end', { ...context.lease, endCode: stop.refused });
-        }
+        if (!stop.recorded) await end(stop.refused);
         return { outcome: outcomeOf(stop.refused), endCode: stop.refused };
       }
       const state = attemptState(context.taskId, revisionOf(first), AGENT_TOOLS);
       const ports: AttemptPorts = {
         broker: brokerOver(context, options.operation),
         tools: toolsOver(context),
-        end: async (code) => {
-          await context.call('run.end', { ...context.lease, endCode: code });
-        },
+        end,
       };
       return await runAttempt(
         state,

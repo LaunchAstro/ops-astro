@@ -1683,7 +1683,9 @@ CALL_LIMIT_REACHED` and retires the work, whatever the answer, which still
   delegation: `task.read`, and `live_correction.request` as a person sends it.
   A turn answered with no words (a reply lost and replayed from the ledger,
   or a send that was not ok) ends the attempt `ANSWER_LOST`, never success
-  (R1706-F1). The correction is stored `locating`; the M5 pins its base revision (#1693)
+  (R1706-F1). A `run.end` with no answer keeps the work, and the next pass
+  computes nothing: it tells the same stop again until `RUN_ENDED` or a refusal
+  answers it, so the sweep never starts the step again untold. The correction is stored `locating`; the M5 pins its base revision (#1693)
   and a person decides it. The runner opens no connection of its own.
 - `copy_registrations`: the copy register's registration half. A call's
   outbound prompt is registered before it is first materialised, and nothing
@@ -2345,8 +2347,8 @@ provider. One case per authority, each with a positive control, and each
 shown red once against a broken boundary: the agent's working state reaches
 the provider and no public or ops product row, and its next step is a person's decision on
 the review gate the product holds (A1); its own resume of its handed-back
-attempt, the same lease and credential computed again, sends nothing and
-moves no gate, decision, lease, call or outcome until a person decides (A2);
+attempt, the same lease and credential computed again, sends the provider
+nothing, has its stop refused and moves no gate, decision, lease, call or outcome until a person decides (A2);
 its own turn with no reservation to cover it, after the hand-back or on an
 invented lease, is refused with nothing sent (A3); a planted provider key in
 custody's file reaches the provider and nothing the agent, the worker's

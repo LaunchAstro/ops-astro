@@ -11,10 +11,13 @@
 // a refusal that leaves the attempt live with no outcome for the sweep to call
 // `lease_lost` while the first answer may have acted.
 //
-// With nothing open, the claim needs the attempt's latest call settled. A
-// settled call followed by a hold never sent proves no lost answer and no
-// limit, so the end is refused `TRANSITION_NOT_PERMITTED`, nothing is written
-// and the lease stays live. A latest call settled records the claim as itself.
+// With nothing open, a call limit needs the attempt's latest call settled: a
+// settled call followed by a hold never sent proves no limit, so the end is
+// refused `TRANSITION_NOT_PERMITTED`, nothing is written and the lease stays
+// live. A lost answer needs any settled call: refused there, the lease would
+// run out and the sweep start the step again, its settled turns paid twice. So
+// it is recorded as itself, the unsent hold goes back, and no new attempt
+// starts. With no call settled or open nothing went out, and it is refused.
 
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -26,7 +29,8 @@ import {
   type Broker,
   type Custody,
 } from '../../packages/core-custody/src/index.ts';
-import { liveWork, racer, rows, type Work } from '../runtime/schedules-harness.ts';
+import { asAgent, codeOf, liveWork, racer, rows, type Work } from '../runtime/schedules-harness.ts';
+import { attemptsOf } from './agent-drop-world.ts';
 import { attemptOfLease } from './run-outcomes-read.ts';
 import {
   authorityOf,
@@ -37,6 +41,7 @@ import {
   named,
   noDatabase,
   outcomesOf,
+  restartAndAdvance,
   runEnd,
   s,
   shapeOf,
@@ -169,23 +174,66 @@ for (const { claim, cause, kept } of CLAIMS) {
       await callDb.close();
     }
   });
-
-  it(`${claim} after a settled call and a later hold never sent is refused and writes nothing`, async () => {
-    const work = await fresh(`${claim} unsent latest`);
-    world.provider.mode('answer');
-    await modelCall(work);
-    await reserveUnsent(work);
-    expect(
-      (await callsOf(work)).map((row) => row.state),
-      'setup: settled, then a hold never sent',
-    ).toEqual(['settled', 'reserved']);
-
-    const ended = await runEnd(work, claim);
-    expect(ended.body['code'], JSON.stringify(ended.body)).toBe('TRANSITION_NOT_PERMITTED');
-    expect(await outcomesOf(work)).toEqual([]);
-    expect(await authorityOf(work)).toMatchObject({ lease: 'live' });
-  });
 }
+
+/** A settled call, then a hold the worker took and never sent. */
+async function settledThenUnsent(what: string): Promise<Work> {
+  const work = await fresh(what);
+  world.provider.mode('answer');
+  await modelCall(work);
+  await reserveUnsent(work);
+  expect(
+    (await callsOf(work)).map((row) => row.state),
+    'setup: settled, then a hold never sent',
+  ).toEqual(['settled', 'reserved']);
+  return work;
+}
+
+async function refusedWritingNothing(work: Work, claim: string): Promise<void> {
+  const before = await callsOf(work);
+  const ended = await runEnd(work, claim);
+  expect(ended.body['code'], JSON.stringify(ended.body)).toBe('TRANSITION_NOT_PERMITTED');
+  expect(await outcomesOf(work)).toEqual([]);
+  expect(await callsOf(work)).toEqual(before);
+  expect(await authorityOf(work)).toMatchObject({ lease: 'live' });
+}
+
+it('CALL_LIMIT_REACHED after a settled call and a later hold never sent is refused and writes nothing', async () => {
+  await refusedWritingNothing(await settledThenUnsent('limit unsent latest'), 'CALL_LIMIT_REACHED');
+});
+
+it('ANSWER_LOST after a settled call and a later hold never sent is recorded, and the sweep starts no new attempt', async () => {
+  const work = await settledThenUnsent('answer lost unsent latest');
+  const ended = await runEnd(work, 'ANSWER_LOST');
+  const stopped = await outcomesOf(work);
+  await restartAndAdvance(work);
+
+  expect(
+    (await attemptsOf(work.taskId)).map((one) => one['run_outcome']),
+    'the attempt that stopped, and no other',
+  ).toEqual(['unknown_provider_outcome']);
+  expect(ended.body['code'], JSON.stringify(ended.body)).toBe('RUN_ENDED');
+  expect(shapeOf(stopped)).toEqual([named('unknown_provider_outcome', 'ANSWER_LOST')]);
+  expect(await outcomesOf(work), 'the row never changes').toEqual(stopped);
+  expect(await authorityOf(work)).toMatchObject({ lease: 'released', cause: 'work_retired' });
+  expect(
+    (await callsOf(work)).map((row) => row.state),
+    'the unsent hold went back',
+  ).toEqual(['settled', 'released']);
+  const again = await asAgent(s, {
+    command: 'task.pickup',
+    operationId: randomUUID(),
+    reservationId: work.decision['reservationId'],
+    leaseSeconds: 600,
+  });
+  expect(codeOf(again), 'only a person starts it again').toBe('RESERVATION_NOT_CLAIMABLE');
+});
+
+it('ANSWER_LOST with only a hold never sent is refused and writes nothing', async () => {
+  const work = await fresh('answer lost, nothing sent');
+  await reserveUnsent(work);
+  await refusedWritingNothing(work, 'ANSWER_LOST');
+});
 
 it('ANSWER_LOST with the latest call settled records the claim as itself', async () => {
   const work = await fresh('answer lost settled');

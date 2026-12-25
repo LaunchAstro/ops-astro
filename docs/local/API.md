@@ -1807,10 +1807,10 @@ the codes only the worker can see (`TOOL_NOT_CATALOGUED`, `TOOL_REFUSED`,
 or the door's refusal of its call while its delegation was live
 (`SCOPE_NOT_GRANTED`, `GATE_SHUT`, `DELEGATION_EXCLUDES_OPERATION`,
 `OPERATION_ID_REUSED`); the server derives the outcome and never takes one from
-the body. `ANSWER_LOST` and `CALL_LIMIT_REACHED` need a call still open or the
-attempt's latest call settled, and `DEFINITION_MISMATCH` the pinned file's own
-mismatch, read again; otherwise the end is `TRANSITION_NOT_PERMITTED` and
-nothing is written.
+the body. `ANSWER_LOST` needs a call still open or any settled call of the
+lease, `CALL_LIMIT_REACHED` a call still open or the attempt's latest call
+settled, and `DEFINITION_MISMATCH` the pinned file's own mismatch, read again;
+otherwise the end is `TRANSITION_NOT_PERMITTED` and nothing is written.
 
 Under the run, the lease and its delegation, in the lock order, it reads the
 lease and its fence again, then records the attempt's outcome and retires the
