@@ -2,7 +2,8 @@
 // #3752: on 24 December 2026 Docker started no container for hours and every check that
 // needs a database only looked slow or red. scripts/ops/docker-ready.mjs names that
 // within a minute, and names each folder macOS guards.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -31,30 +32,36 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(home, { recursive: true, force: true }));
 
-/** Runs the script on a stand-in Docker whose `case "$*"` arms are `arms`; all else answers at once. */
-const look = (arms: string, args: string[], env: Record<string, string> = {}) => {
-  const calls = join(home, 'calls');
+/** Puts in place a stand-in Docker whose `case "$*"` arms are `arms`; all else answers at once. */
+const standIn = (arms: string, env: Record<string, string> = {}): NodeJS.ProcessEnv => {
   writeFileSync(
     join(home, 'bin/docker'),
-    `#!/bin/bash\necho "$*" >>"${calls}"\ncase "$*" in\n${arms}\nesac\nexit 0\n`,
+    `#!/bin/bash\necho "$*" >>"${join(home, 'calls')}"\ncase "$*" in\n${arms}\nesac\nexit 0\n`,
     { mode: 0o755 },
   );
+  return {
+    ...process.env,
+    HOME: home,
+    PATH: `${join(home, 'bin')}:${process.env['PATH'] ?? ''}`,
+    OA_DOCKER_LIMIT: '1',
+    ...env,
+  };
+};
+const begin = (arms: string, args: string[]) =>
+  spawn(process.execPath, [script, ...args], { env: standIn(arms), stdio: 'ignore' });
+/** Runs the script on that Docker to its end. */
+const look = (arms: string, args: string[], more: Record<string, string> = {}) => {
+  const env = standIn(arms, more);
   const began = Date.now();
   const done = spawnSync(process.execPath, [script, ...args], {
     encoding: 'utf8',
     timeout: 15_000,
-    env: {
-      ...process.env,
-      HOME: home,
-      PATH: `${join(home, 'bin')}:${process.env['PATH'] ?? ''}`,
-      OA_DOCKER_LIMIT: '1',
-      ...env,
-    },
+    env,
   });
   return {
     status: done.status,
     out: done.stdout + done.stderr,
-    calls: read(calls).split('\n').filter(Boolean),
+    calls: read(join(home, 'calls')).split('\n').filter(Boolean),
     ms: Date.now() - began,
   };
 };
@@ -81,7 +88,7 @@ describe('a look at Docker before a runner starts', () => {
     expect(status, out).toBe(FROZEN);
     expect(out).toContain('DOCKER FROZEN');
     expect(out).toContain(named);
-    expect(out).toContain('not a red test');
+    expect(out).toContain('proves nothing');
     expect(ms).toBeLessThan(12_000);
   });
 
@@ -128,9 +135,9 @@ describe('the folders a runner works in', () => {
   });
 });
 
-describe('a container start', () => {
-  const start = ['--start', 'run', '-d', '--name', 'db', '-e', 'PW=made-up-value', 'image'];
+const start = ['--start', 'run', '-d', '--name', 'db', '-e', 'PW=made-up-value', 'image'];
 
+describe('a container start', () => {
   it('passes the answer and the exit code of Docker through', () => {
     const good = look(`'run -d'*) echo cid-1 ;;`, start);
     expect(good.status, good.out).toBe(0);
@@ -138,6 +145,31 @@ describe('a container start', () => {
     const bad = look(`'run -d'*) echo 'name is taken' >&2; exit 125 ;;`, start);
     expect(bad.status).toBe(125);
     expect(bad.out).toContain('name is taken');
+  });
+});
+
+describe('a container start past its limit', () => {
+  it('of a Docker that is only slow is named and then waited for', () => {
+    // Every start takes longer than the limit, so the first look misses too.
+    const { status, out } = look(
+      `*--rm*) exec /bin/sleep 20 ;;\n'run -d'*) /bin/sleep 3; echo cid-slow ;;`,
+      start,
+    );
+    expect(status, out).toBe(0);
+    expect(out).toContain('DOCKER FROZEN, or far too slow');
+    expect(out).toContain('cid-slow');
+    expect(out).not.toContain('was ended');
+  });
+
+  it('takes its docker client with it when it is told to stop', async () => {
+    const pidFile = join(home, 'client');
+    const child = begin(`'run -d'*) echo $$ >"${pidFile}"; ${HANG_ALONE} ;;`, start);
+    const closed = once(child, 'exit');
+    await vi.waitFor(() => expect(read(pidFile)).toMatch(/\d/u), 10_000);
+    child.kill('SIGTERM');
+    expect(await closed).toEqual([143, null]);
+    const pid = Number(read(pidFile));
+    await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), 5_000);
   });
 
   it('is ended and named when Docker is frozen, without its arguments', () => {

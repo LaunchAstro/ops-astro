@@ -10,9 +10,11 @@
 //   node scripts/ops/docker-ready.mjs --start <docker arguments>
 //     One detached container start (`run -d`, `start`), its output and exit
 //     code passed through. Past the limit it looks whether Docker still starts
-//     a plain container: if so it waits on, since an image may be on its way.
+//     a plain container. If so it waits on, since an image may be on its way.
+//     If not it says so and waits on, since Docker may only be slow; a second
+//     such look in a row ends the start.
 //
-// Exit 0 ready; 75 Docker is frozen; 69 Docker refused, as when it is not
+// Exit 0 ready; 75 Docker is frozen, or too slow to tell; 69 Docker refused, as when it is not
 // running. A guarded folder is a warning: where work lives is the owner's
 // choice. OA_DOCKER_LIMIT (seconds) is the limit of each container start, and
 // OA_DOCKER_FETCH_LIMIT that of an image fetch.
@@ -28,7 +30,7 @@ import { pathToFileURL } from 'node:url';
 export const LIMIT_SECONDS = 25;
 /** How long the removal of a stuck container of its own may take. */
 export const STOP_SECONDS = 3;
-const FETCH_SECONDS = 600;
+const FETCH_SECONDS = 1800;
 const FROZEN = 75;
 const REFUSED = 69;
 // postgres:17-alpine, the image the database checks pin: a runner has it already.
@@ -40,6 +42,24 @@ const seconds = (name, fallback) => {
 };
 const limit = seconds('OA_DOCKER_LIMIT', LIMIT_SECONDS);
 const fetchLimit = seconds('OA_DOCKER_FETCH_LIMIT', FETCH_SECONDS);
+
+/** The docker clients still running: they end with this script. */
+const clients = new Set();
+function client(args, stdio) {
+  const child = spawn('docker', args, { stdio });
+  clients.add(child);
+  child.on('exit', () => clients.delete(child));
+  return child;
+}
+for (const [signal, code] of [
+  ['SIGHUP', 129],
+  ['SIGINT', 130],
+  ['SIGTERM', 143],
+])
+  process.on(signal, () => {
+    for (const child of clients) child.kill('SIGKILL');
+    process.exit(code);
+  });
 
 const say = (line) => console.error(`docker-ready: ${line}`);
 
@@ -69,7 +89,7 @@ function guarded(folder) {
  */
 function docker(args, within) {
   return new Promise((done) => {
-    const child = spawn('docker', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = client(args, ['ignore', 'ignore', 'pipe']);
     let said = '';
     child.stderr.on('data', (chunk) => (said += chunk));
     const timer = setTimeout(() => {
@@ -87,7 +107,7 @@ function docker(args, within) {
 
 const frozen = (what, within) => ({
   code: FROZEN,
-  why: `DOCKER FROZEN: ${what} did not come within ${within} s. This is not a red test. Look for an unanswered macOS prompt on the Mac's screen first.`,
+  why: `DOCKER FROZEN, or far too slow: ${what} did not come within ${within} s. Until it does, a check that needs a container proves nothing. Look first for an unanswered macOS prompt on the Mac's screen.`,
 });
 const refused = (said) => ({
   code: REFUSED,
@@ -101,8 +121,9 @@ async function starts(what, mounts, within) {
   const { code, said } = await docker([...args, ...mounts, '--entrypoint', 'true', IMAGE], within);
   if (code === 0) return null;
   if (code !== undefined) return refused(said);
-  // Left behind, it would only start and end once Docker wakes.
-  await docker(['rm', '--force', '--volumes', name], STOP_SECONDS);
+  const removed = await docker(['rm', '--force', '--volumes', name], STOP_SECONDS);
+  // It holds nothing and does nothing, but may stay listed as Created.
+  if (removed.code !== 0) say(`it may leave an unstarted container behind: ${name}`);
   return frozen(what, limit);
 }
 
@@ -141,8 +162,8 @@ async function look(given) {
   return wrong?.code ?? 0;
 }
 
-/** Waits for a start's exit code, with a look at Docker each time `limit` passes; ends it if Docker is frozen. */
-async function watched(child, ended, began) {
+/** Waits for a start's exit code, with a look at Docker each time `limit` passes; ends it once two looks in a row find Docker frozen. */
+async function watched(child, ended, began, missed = false) {
   const left = Math.max(fetchLimit - (Date.now() - began) / 1000, 0);
   const pause = new AbortController();
   const code = await Promise.race([
@@ -151,22 +172,24 @@ async function watched(child, ended, began) {
   ]);
   pause.abort();
   if (code !== undefined) return code;
-  const wrong =
-    (Date.now() - began) / 1000 >= fetchLimit
-      ? { code: FROZEN, why: `a container did not start within ${fetchLimit} s; it was ended` }
-      : await plainStart({ fetch: false });
+  const late = (Date.now() - began) / 1000 >= fetchLimit;
+  const wrong = late
+    ? { code: FROZEN, why: `a container did not start within ${fetchLimit} s` }
+    : await plainStart({ fetch: false });
   // It may have answered during that look.
   const answered = await Promise.race([ended, sleep(0)]);
   if (answered !== undefined) return answered;
   if (wrong?.code !== FROZEN) return watched(child, ended, began);
-  child.kill('SIGKILL');
   say(wrong.why);
+  if (!late && !missed) return watched(child, ended, began, true);
+  child.kill('SIGKILL');
+  say('the start was ended');
   return FROZEN;
 }
 
 /** One start, its output passed through. Never prints the arguments: they can carry a password. */
 function start(args) {
-  const child = spawn('docker', args, { stdio: ['ignore', 'inherit', 'inherit'] });
+  const child = client(args, ['ignore', 'inherit', 'inherit']);
   const ended = new Promise((done) => {
     child.on('exit', (code) => done(code ?? 1));
     child.on('error', (error) => {

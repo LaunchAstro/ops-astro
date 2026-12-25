@@ -10,6 +10,8 @@ vi.setConfig({ testTimeout: 30_000 });
 
 const SETUP = '[nightly parts: setup red on main]';
 const SUITE = '[nightly parts: tests/a.test.ts red on main]';
+// A part that never ends, and is cut off at its limit.
+const CUT_OFF = { hangPart: 'tests/a.test.ts#1/2', env: { NIGHTLY_PART_LIMIT: '20' } };
 
 describe('a Docker that starts no container', () => {
   it('is reported before the history scan, which still runs, and no part does', () => {
@@ -34,10 +36,15 @@ describe('a Docker that starts no container', () => {
       expect(ran(calls)).toHaveLength(4);
     });
   });
+});
 
-  it('that froze during a part is named, and the part is not reported as red', () => {
+describe('a Docker that stops during a part', () => {
+  it('is named when the part has no verdict, and the part is not reported as red', () => {
     withNight(
-      { docker: 'freezes', failPart: 'tests/a.test.ts#1/2' },
+      {
+        docker: 'freezes',
+        ...CUT_OFF,
+      },
       ({ status, log, calls, home }) => {
         expect(status, log).toBe(2);
         expect(log).toContain('NIGHTLY-PART NOT COUNTED tests/a.test.ts#1/2');
@@ -50,11 +57,31 @@ describe('a Docker that starts no container', () => {
     );
   });
 
-  it('is looked for after a red part only: a red part on a working Docker stays red', () => {
-    withNight({ failPart: 'tests/a.test.ts#1/2' }, ({ status, log, calls }) => {
+  it.each([
+    ['named a failed assertion', ''],
+    ['failed with no assertion named', 'yes'],
+  ])('never hides a part that %s: it is reported before the night stops', (_what, quiet) => {
+    withNight(
+      { docker: 'freezes', failPart: 'tests/a.test.ts#1/2', env: { NO_ASSERTION: quiet } },
+      ({ status, log, calls, home }) => {
+        expect(status, log).toBe(2);
+        expect(log).toContain('NIGHTLY-PART FAIL tests/a.test.ts#1/2');
+        expect(log).not.toContain('NOT COUNTED');
+        expect(calls).toContain('Red parts: 1/2');
+        // The next part finds no Postgres, and both are reported, the red one first.
+        expect(log).toContain('setup failed: a Postgres for tests/a.test.ts#2/2');
+        expect(calls.indexOf(SUITE)).toBeGreaterThan(-1);
+        expect(calls.indexOf(SUITE)).toBeLessThan(calls.indexOf(SETUP));
+        free(home);
+      },
+    );
+  });
+
+  it('is looked for after a part with no verdict: on a working Docker that part is red', () => {
+    withNight(CUT_OFF, ({ status, log, calls }) => {
       expect(status, log).toBe(1);
       expect(calls).toContain(SUITE);
-      // At the start, then after the red part.
+      // At the start, then after that part.
       expect(lines(calls, 'LOOK')).toHaveLength(2);
     });
   });

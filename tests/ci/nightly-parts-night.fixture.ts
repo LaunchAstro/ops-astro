@@ -150,6 +150,7 @@ if [ -n "\${LOCK_AFTER:-}" ] && [ ! -e "$LOCK_AFTER.once" ]; then
   mkdir -p "$LOCK_AFTER" "$LOCK_AFTER.once"; echo "OA-Merge round run pid=$$" >"$LOCK_AFTER/holder"
 fi
 if [ "$suite#$shard" = "\${FAIL_PART:-}" ]; then
+  [ -n "\${NO_ASSERTION:-}" ] && { echo 'db-conformance: 1 problem(s)'; exit 1; }
   echo "db-conformance: failed assertion in $suite [$shard]"
   echo "  a named case"
   echo "AssertionError: expected 'SCOPE_NOT_GRANTED' to be 'ok'"

@@ -51,16 +51,17 @@ Run it before a test runner starts, with the runner's checkout and every folder
 its containers mount, and again when a check that needs a container is red. It
 starts one plain container, then one with those folders mounted read-only, each
 under `OA_DOCKER_LIMIT` (25 s). Exit 0: Docker starts containers. Exit 75:
-`DOCKER FROZEN`, so no red test means anything yet; look first for an unanswered
-macOS prompt on the Mac's screen. Exit 69: Docker refused, with its reason.
+`DOCKER FROZEN, or far too slow`. It judges by time alone, so a very busy machine
+can cause it too. Either way a check that needs a container proves nothing until
+Docker answers. Look first for an unanswered macOS prompt on the Mac's screen. Exit 69: Docker refused, with its reason.
 
 It also prints `GUARDED FOLDER` for each folder under Desktop, Documents or
 Downloads, links into them included, and goes on.
 
 `node scripts/ops/docker-ready.mjs --start run -d ...` is one container start
-under that limit. Past it, the start is ended only if Docker no longer starts a
-plain container, or after `OA_DOCKER_FETCH_LIMIT` (600 s), so a slow image
-download is not called a freeze. `db:up`, `auth:up` and the nightly parts start
+under that limit. Past it, it looks whether Docker still starts a plain container
+and says so if not; two such looks in a row end the start, and so does
+`OA_DOCKER_FETCH_LIMIT` (1800 s). A slow start or image download is waited for. `db:up`, `auth:up` and the nightly parts start
 their containers this way.
 
 ## The nightly parts run on the M5
@@ -107,8 +108,10 @@ worktrees are in `checkouts` under that folder, refused in the same three places
 Before the history scan the night looks whether Docker starts containers, with
 its worktree as the mounted folder (#3752). If not, it reports that at once as
 the suite `setup`, still runs the scan, looks again, and then runs the parts or
-exits 2. After a red part it looks once more: if Docker has stopped starting
-containers, the part is logged `NIGHTLY-PART NOT COUNTED` and never reported red.
+exits 2. After a part cut off at its time limit with no failed assertion named, it
+looks once more: if Docker has stopped starting containers, the part is logged
+`NIGHTLY-PART NOT COUNTED` and not reported red. A part that failed by itself is
+always red.
 
 A red suite opens one `nightly parts: <suite> red on main` issue, or comments
 on the open one with that exact title, as the plist's `NIGHTLY_GH_USER`. The

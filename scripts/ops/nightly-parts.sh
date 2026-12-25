@@ -283,6 +283,7 @@ setup_failed() {
   # The report is public: no line that names a lock's place.
   tail -80 "$LOG" | grep -v 'heavy lock' >"$SCRATCH/setup.log"
   file_issue setup "$SCRATCH/setup.log" "${SHA:-unknown}" || exit 3
+  [ $UNREPORTED -eq 0 ] || exit 3
   exit 2
 }
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/nightly-parts.XXXXXX")
@@ -415,6 +416,19 @@ SUITES=$HEARD
 # docker_ready: whether Docker starts a plain container and one that mounts the
 # checkout, each under docker-ready.mjs's own short limit; what is wrong is logged.
 docker_ready() { limited "$STEP_LIMIT" node "$WT/scripts/ops/docker-ready.mjs" "$WT"; }
+# docker_stopped_it <exit code> <log>: whether a part has no verdict because Docker
+# starts nothing: cut off at its limit, no failed assertion named, Docker frozen or
+# refusing. A part the runner judged is red, whatever Docker does afterwards.
+# Asked before the clean-up, which a frozen Docker would hold to its limit.
+docker_stopped_it() {
+  local rc
+  [ "$1" -eq 124 ] || return 1
+  grep -q '^db-conformance: failed assertion in ' "$2" && return 1
+  docker_ready; rc=$?
+  [ $rc -eq 75 ] || [ $rc -eq 69 ]
+}
+# The suite's red parts so far, reported before the night stops inside it.
+report_red_so_far() { [ -z "$RED_PARTS" ] || file_issue "$suite" "$out" "$SHA" || UNREPORTED=1; }
 # Looked at first, so a frozen Docker is reported now and not after the scan,
 # which needs no container and still runs.
 DOCKER_REPORTED=""
@@ -513,14 +527,14 @@ while read -r suite count; do
     gate "$name"
     if ! fresh_db; then
       echo "nightly-parts: no Postgres for $name"
+      report_red_so_far
       setup_failed "a Postgres for $name"
     fi
     t0=$(date +%s)
     run_part "$i/$count" "$name" "$SCRATCH/part.log"; rc=$?
-    # Before the clean-up, which a frozen Docker would hold to its limit.
-    if [ $rc -ne 0 ] && ! docker_ready; then
+    if docker_stopped_it $rc "$SCRATCH/part.log"; then
       echo "NIGHTLY-PART NOT COUNTED $name seconds=$(( $(date +%s) - t0 )) exit=$rc sha=$SHA: Docker stopped starting containers"
-      [ -z "$RED_PARTS" ] || file_issue "$suite" "$out" "$SHA" || UNREPORTED=1
+      report_red_so_far
       setup_failed "Docker stopped starting containers during $name, which counts as neither red nor passed"
     fi
     drop_db

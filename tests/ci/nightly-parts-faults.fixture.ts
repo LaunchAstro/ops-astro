@@ -41,7 +41,11 @@ esac
 // answers as the night's `docker` option says.
 export const LOOK = (calls: string): string => `case "$1" in */scripts/ops/docker-ready.mjs)
   shift
-  [ "$1" = --start ] && { shift; exec docker "$@"; }
+  if [ "$1" = --start ]; then
+    shift
+    case "$DOCKER_STATE $(grep -c '^RUN' "${calls}")" in "freezes "[1-9]*) exit 75 ;; esac
+    exec docker "$@"
+  fi
   seen="$(grep -c '^LOOK' "${calls}" 2>/dev/null) $(grep -c '^RUN' "${calls}" 2>/dev/null)"
   echo "LOOK $*" >>"${calls}"
   case "$DOCKER_STATE $seen" in "frozen "* | "wakes 0 "* | "freezes "*" "[1-9]*)
