@@ -46,7 +46,9 @@ function kindOf(code: string, surface: Surface): Kind {
   if (DOOR_CODES.has(code)) return 'door';
   if (LEASE_CODES.has(code)) return 'lease';
   if (AUTHORITY_GONE.has(code)) return 'authority';
-  // A turn's other end codes are the broker's refusals, recorded in its own transaction.
+  // A turn's other end codes are the broker's refusals, never sent through `run.end`. It records
+  // them in its own transaction, except a `DECISION_STALE` or `AUTHORITY_LOST` met while it takes
+  // its locks (`lockFacts`): that writes nothing, and `run.end` takes neither from a worker.
   if (surface === 'turn' && (code === 'ANSWER_ENDED' || isEndCode(code))) return 'recorded';
   if (surface === 'tool' && isWorkerEndCode(code)) return 'own';
   return 'unknown';

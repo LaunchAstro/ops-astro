@@ -1816,8 +1816,8 @@ Under the run, the lease and its delegation, in the lock order, it reads the
 lease and its fence again, then records the attempt's outcome and retires the
 work: unsent holds released, the lease released, the delegation revoked. A
 call still dispatched makes the outcome `unknown_provider_outcome /
-OPEN_CALL_AT_STOP`, the claimed code kept as its stop cause, `ANSWER_LOST`
-included. The answer is the
+OPEN_CALL_AT_STOP`, the claimed code kept as its stop cause; a claimed
+`ANSWER_LOST` is itself unknown, so that row has no stop cause. The answer is the
 retained refusal `RUN_ENDED` 409, `names` the outcome and its code, committed
 with its register row and audit event; the same operation id replays it, and
 the same id with other operands is `OPERATION_ID_REUSED`. A delegation revoked

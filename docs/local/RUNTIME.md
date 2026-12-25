@@ -1624,8 +1624,8 @@ both tenancy-scoped with row security forced, and the fair share's count
   launched step dispatched and never observed, which records
   `LIABILITY_UNKNOWN` (`core-runtime/src/handback-success.ts`). A call still
   dispatched or held unknown at the stop makes the row
-  `unknown_provider_outcome`, the stop's own code kept as `stop_cause`. The
-  first writer wins; the row never changes. The reconciliation pass's
+  `unknown_provider_outcome`, the stop's own code kept as `stop_cause` unless
+  that code is itself unknown. The first writer wins; the row never changes. The reconciliation pass's
   provider phase (`reconcileProviderCalls`, `core-custody/src/broker-reconcile.ts`,
   run per business by `passDeployment` after the sweep) asks the provider, through
   custody and by the call's id (the operation id every call sends, a

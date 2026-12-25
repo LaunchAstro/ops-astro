@@ -78,10 +78,10 @@ export async function endRun(
 }
 
 /** Whether the server's records show the claimed code. A lost answer or a worker-seen call limit
- * needs a call still open, which then decides the stop (`OPEN_CALL_AT_STOP`, the claim kept as its
- * cause), or the attempt's latest call settled: one settled call long ago never proves the last
- * answer was lost. A definition mismatch needs the pinned read's own mismatch; the rest are facts
- * only the worker sees. */
+ * needs a call still open, which then decides the stop (`OPEN_CALL_AT_STOP`, with the call limit
+ * kept as its cause and a lost answer not, being itself unknown), or the attempt's latest call
+ * settled: one settled call long ago never proves the last answer was lost. A definition mismatch
+ * needs the pinned read's own mismatch; the rest are facts only the worker sees. */
 async function shown(
   tx: TenantQuery,
   code: WorkerEndCode,

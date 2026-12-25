@@ -5,8 +5,9 @@
 // R2 "Precedence at the stop").
 //
 // A call still dispatched at the end decides the stop: the attempt records
-// `unknown_provider_outcome / OPEN_CALL_AT_STOP` with the claimed code kept as
-// its stop cause, the work is retired, and the late answer still settles. Never
+// `unknown_provider_outcome / OPEN_CALL_AT_STOP`, the work is retired, and the
+// late answer still settles. A claimed call limit is kept as the stop cause; a
+// lost answer is itself unknown, which the table takes as no cause. Never
 // a refusal that leaves the attempt live with no outcome for the sweep to call
 // `lease_lost` while the first answer may have acted.
 //
@@ -48,7 +49,11 @@ const it = noDatabase ? vitestIt.skip : vitestIt;
 
 useStopWorld('runendlatest');
 
-const CLAIMS = ['ANSWER_LOST', 'CALL_LIMIT_REACHED'] as const;
+/** Each claim, and the stop cause its row keeps when an open call decides the stop. */
+const CLAIMS = [
+  { claim: 'ANSWER_LOST', cause: null, kept: 'no cause' },
+  { claim: 'CALL_LIMIT_REACHED', cause: 'CALL_LIMIT_REACHED', kept: 'the claim as cause' },
+] as const;
 
 const fresh = async (what: string): Promise<Work> =>
   await liveWork(s, `run end latest ${what} ${randomUUID()}`, 2_000);
@@ -129,8 +134,8 @@ async function reserveUnsent(work: Work): Promise<string> {
   return held.reserved.callId;
 }
 
-for (const claim of CLAIMS) {
-  it(`${claim} while a call is dispatched records OPEN_CALL_AT_STOP with the claim kept`, async () => {
+for (const { claim, cause, kept } of CLAIMS) {
+  it(`${claim} while a call is dispatched records OPEN_CALL_AT_STOP with ${kept}`, async () => {
     const work = await fresh(`${claim} open`);
     world.provider.mode('answer');
     const gate = gatedCustody();
@@ -142,7 +147,7 @@ for (const claim of CLAIMS) {
       const ended = await runEnd(work, claim);
       expect(ended.body['code'], JSON.stringify(ended.body)).toBe('RUN_ENDED');
       expect(shapeOf(await outcomesOf(work)), 'the open call decides the row').toEqual([
-        named('unknown_provider_outcome', 'OPEN_CALL_AT_STOP', claim),
+        named('unknown_provider_outcome', 'OPEN_CALL_AT_STOP', cause),
       ]);
       expect(await authorityOf(work), 'the stop retires the work').toMatchObject({
         lease: 'released',
@@ -156,7 +161,7 @@ for (const claim of CLAIMS) {
         state: 'settled',
       });
       expect(shapeOf(await outcomesOf(work)), 'the row never changes').toEqual([
-        named('unknown_provider_outcome', 'OPEN_CALL_AT_STOP', claim),
+        named('unknown_provider_outcome', 'OPEN_CALL_AT_STOP', cause),
       ]);
     } finally {
       gate.open();
