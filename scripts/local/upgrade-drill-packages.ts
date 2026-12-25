@@ -7,6 +7,15 @@
 // `installLocked` never reaches the network unless its caller says so, and the
 // drill never does: `upgrade-drill-fetch.mjs` puts the packages on the machine
 // before a drill, and a drill that misses one stops and names that command.
+//
+// pnpm wants two things on the machine, each kept in its own place. The packages
+// are in its store. The registry's record of each package is in its cache, or
+// the pass it noted there for the same lockfile: before any install, offline
+// too, pnpm holds the lockfile against the older pnpm-workspace.yaml's rules on
+// a version's age and trust. Without the record it stops with
+// ERR_PNPM_META_FETCH_FAIL, even where every package is in the store; without a
+// package, with ERR_PNPM_NO_OFFLINE_TARBALL. The rules stay on, and the fetch
+// brings both. A new pnpm can start an empty cache, as 12.10 did after 12.3.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

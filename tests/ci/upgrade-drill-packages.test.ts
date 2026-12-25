@@ -11,25 +11,24 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 import { installLocked } from '../../scripts/local/upgrade-drill-packages.ts';
 // @ts-expect-error -- a plain script, with no types of its own
 import { seed } from '../../scripts/local/upgrade-drill-seed.mjs';
 
 let folder: string;
-let storeBefore: string | undefined;
 
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'drill-packages-'));
-  storeBefore = process.env['pnpm_config_store_dir'];
-  // A store of the case's own, with nothing in it.
-  process.env['pnpm_config_store_dir'] = join(folder, 'store');
+  // A store and a cache of the case's own, with nothing in them: what the
+  // machine's hold would decide which of the two pnpm misses first.
+  vi.stubEnv('pnpm_config_store_dir', join(folder, 'store'));
+  vi.stubEnv('pnpm_config_cache_dir', join(folder, 'cache'));
 });
 
 afterEach(() => {
-  if (storeBefore === undefined) delete process.env['pnpm_config_store_dir'];
-  else process.env['pnpm_config_store_dir'] = storeBefore;
+  vi.unstubAllEnvs();
   rmSync(folder, { recursive: true, force: true });
 });
 
@@ -107,15 +106,33 @@ describe('the older checkout’s packages', () => {
     packOlder('export const older = "changed";');
     expect(installLocked(tree)).toMatch(/INTEGRITY/u);
   });
+});
 
+const AGE_AND_TRUST_OFF = {
+  pnpm_config_minimum_release_age: '0',
+  pnpm_config_trust_policy: 'off',
+};
+
+describe('the seed', () => {
   // Unpacks this whole repository: 6 s on a busy M5, over the 5 s default.
-  it('stop the seed when one is missing, naming the command that fetches them, before any row', async () => {
-    const head = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
-    await expect(seed({ withBusiness: touched }, head)).rejects.toThrow(
-      `(ERR_PNPM_NO_OFFLINE_TARBALL); fetch them first: ` +
-        `node scripts/local/upgrade-drill-fetch.mjs --commit ${head}`,
-    );
-  }, 60_000);
+  it.each([
+    // pnpm holds the lockfile against the age and trust rules first, and that
+    // takes the registry's record of each package.
+    { missing: 'the registry’s records', code: 'ERR_PNPM_META_FETCH_FAIL', rules: {} },
+    // With those rules out of the way it gets as far as the packages.
+    { missing: 'a package', code: 'ERR_PNPM_NO_OFFLINE_TARBALL', rules: AGE_AND_TRUST_OFF },
+  ])(
+    'stops without $missing, naming the command that fetches them, before any row',
+    async ({ code, rules }) => {
+      for (const [name, value] of Object.entries(rules)) vi.stubEnv(name, value);
+      const head = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+      await expect(seed({ withBusiness: touched }, head)).rejects.toThrow(
+        `(${code}); fetch them first: ` +
+          `node scripts/local/upgrade-drill-fetch.mjs --commit ${head}`,
+      );
+    },
+    60_000,
+  );
 });
 
 interface Job {

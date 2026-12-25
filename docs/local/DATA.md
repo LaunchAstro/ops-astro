@@ -314,8 +314,9 @@ alone, and it fails a declaration whose change never happened
 reads `.sql` files only.
 
 The drill seeds through an older commit's own commands, on the packages that
-commit's lockfile names, and it never downloads one. Where they are missing it
-stops and names the command that fetches them:
+commit's lockfile names, and it never downloads one. Where a package is missing,
+or the registry's record pnpm checks it against, the drill stops and names the
+command that fetches both:
 `node scripts/local/upgrade-drill-fetch.mjs`, which with no `--commit` covers
 the versions the suites start from.
 

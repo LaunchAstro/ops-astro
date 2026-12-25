@@ -4,8 +4,9 @@
 //
 // Puts on this machine the packages an upgrade drill's older commits are locked
 // to, so the drill itself needs no network (upgrade-drill-packages.ts). They
-// come from the public registry into pnpm's store and nowhere else: neither
-// this checkout's packages nor its lockfile changes. With no --commit it
+// come from the public registry into pnpm's store, and the registry's records of
+// them into its cache; neither this checkout's packages nor its lockfile changes.
+// With no --commit it
 // fetches for the versions the suites start from.
 
 import { parseArgs } from 'node:util';

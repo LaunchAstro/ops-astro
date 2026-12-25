@@ -193,7 +193,7 @@ export async function seed(app, commit) {
     const failed = installLocked(older);
     if (failed !== null)
       throw new Failure(
-        `the packages ${commit.slice(0, 10)} is locked to are not all on this machine (${failed}); ` +
+        `the packages ${commit.slice(0, 10)} is locked to cannot be installed from this machine alone (${failed}); ` +
           `fetch them first: node scripts/local/upgrade-drill-fetch.mjs --commit ${commit}`,
       );
     const product = await productAt(older);
