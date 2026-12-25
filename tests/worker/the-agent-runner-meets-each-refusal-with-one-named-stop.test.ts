@@ -217,6 +217,31 @@ const endingWith =
 
 const FAULT: Unanswered = { fault: { status: 502 } };
 
+/** A fault, or a refusal given before the server looks at the request: neither is an answer. */
+const NO_ANSWERS: readonly (readonly [string, Unanswered])[] = [
+  ['a fault', FAULT],
+  ['QUOTA_EXCEEDED', { refused: { code: 'QUOTA_EXCEEDED', names: [] } }],
+  ['AUTH_SESSION_EXPIRED', { refused: { code: 'AUTH_SESSION_EXPIRED', names: [] } }],
+];
+
+it.each(NO_ANSWERS)(
+  'a run.end met by %s is not answered: that same stop is told again, by the second compute too',
+  async (_what, unanswered) => {
+    const runner = agentRunner({ operation: 'model.replay_turn' });
+    for (let pass = 0; pass < 2; pass += 1) {
+      const sent: Sent[] = [];
+      const door = endingWith(
+        doorRefusing('turn', 'GATE_SHUT', pass === 0 ? [] : sent),
+        unanswered,
+        sent,
+      );
+      // eslint-disable-next-line no-await-in-loop -- one compute after the other
+      await expect(runner.compute(contextOf(door))).rejects.toThrow('no answer');
+      expect(sent).toEqual(told('GATE_SHUT'));
+    }
+  },
+);
+
 it.each([
   ['first read', 'GATE_SHUT', 'GATE_SHUT'],
   ['tool', 'CHANGE_ENVELOPE_EXCEEDED', 'TOOL_REFUSED'],

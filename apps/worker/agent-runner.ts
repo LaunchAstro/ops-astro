@@ -26,7 +26,7 @@ import {
   type RunOutcome,
   type ToolCall,
 } from '../../packages/core-wire/src/index.ts';
-import type { Answered, Unanswered } from './agent-call.ts';
+import { settlesNothing, type Answered, type Unanswered } from './agent-call.ts';
 import { stopOfRefusal, type Stop } from './refusal-stops.ts';
 import type { StepContext, StepEnd, StepRunner } from './step-runner.ts';
 
@@ -131,15 +131,14 @@ function toolsOver(context: StepContext): ReadonlyMap<string, ToolRun> {
 
 /**
  * The attempt's stop, told to the server. `RUN_ENDED` and a refusal are its
- * answers. With none the server may not have it, so this throws and the worker
- * keeps the work: let go untold, the lease would run out and the sweep start
- * the step again, its turns paid and its Docs pages made twice.
+ * answers, but not one that settles nothing (`settlesNothing`). With no answer
+ * the server may not have it, so this throws and the worker keeps the work: let
+ * go untold, the lease would run out and the sweep start the step again, its
+ * turns paid and its Docs pages made twice.
  */
 async function tell(context: StepContext, endCode: EndCode): Promise<void> {
   const answer = await context.call('run.end', { ...context.lease, endCode });
-  if ('fault' in answer) {
-    throw new Error(`run.end had no answer (${String(answer.fault.status)}); it is told again`);
-  }
+  if (settlesNothing(answer)) throw new Error('run.end had no answer; it is told again');
 }
 
 /**
