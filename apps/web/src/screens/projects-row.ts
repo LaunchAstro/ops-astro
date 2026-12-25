@@ -82,8 +82,8 @@ export function rowActions(options: {
   readonly mayStopTimer?: boolean;
   readonly href: (key: string) => string;
   readonly reload: () => void;
-  /** Each write's outcome: what the board says about it, or null once one lands. */
-  readonly onSettled: (refused: string | null) => void;
+  /** Each write's outcome: what the board says about it, or null once one lands; an assignment's names its row. */
+  readonly onSettled: (refused: string | null, recordId?: string) => void;
   /** The dock task panel, which rows open beside the board (MP-5-8, CS-5.14). */
   readonly panel?: {
     readonly host: BoardPanelHost;
