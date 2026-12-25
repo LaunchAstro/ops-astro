@@ -13,7 +13,7 @@ import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { hold, waitingOn } from '../support/lock-waits.ts';
 import { codeOf } from '../commands/agent-fixture.ts';
 import { c35World, type C35World } from './c35-world.ts';
-import { pickUpForVerdict, verdictBody, type VerdictPickup } from './verdict-pickup.ts';
+import { pickUpForVerdict, verdictBody, type VerdictPickup } from './verdict-lease.ts';
 
 const noDatabase = databaseUrlFromEnvironment() === undefined;
 const it = noDatabase ? vitestIt.skip : vitestIt;

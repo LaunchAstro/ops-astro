@@ -26,7 +26,7 @@ import { grantTo } from '../commands/fixture.ts';
 import { agentLogin } from './c35-landing.ts';
 import { ABOUT, c35World, PAGE, pickUpReviewed, underReview, type C35World } from './c35-world.ts';
 import { openedOf } from './c35-x-world.ts';
-import { pickUpForVerdict, verdictBody } from './verdict-pickup.ts';
+import { pickUpForVerdict, verdictBody } from './verdict-lease.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 if (serverUrl === undefined) console.warn('#3822 review and access.end: DATABASE_URL is unset.');
