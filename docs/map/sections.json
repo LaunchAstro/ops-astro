@@ -89,6 +89,7 @@
         "tests/api/preferences.test.ts",
         "tests/browser/cases-settings.mjs",
         "tests/browser/tab-order.mjs",
+        "tests/rich-text/a-link-changed-with-the-caret-inside-it-takes-the-new-address.test.tsx",
         "tests/web/a-repair-save-uses-a-fresh-operation-id-and-never-waits-on-an-unanswered-save.test.ts",
         "tests/web/app-cascade.ts",
         "tests/web/c1-search.test.tsx",
@@ -268,6 +269,7 @@
         "apps/web/src/data/refused-reads.ts",
         "apps/web/src/data/use-read.ts",
         "apps/web/src/views/gate-controls.tsx",
+        "apps/web/src/views/proposal-forms.tsx",
         "apps/web/src/views/proposal-record.tsx",
         "apps/web/src/views/proposals.tsx",
         "apps/web/src/views/propose-form.tsx",
@@ -333,6 +335,7 @@
         "tests/api/served-identity-names-each-dirty-file-exactly.test.ts",
         "tests/api/t2b-identity-route.test.ts",
         "tests/api/t2b-identity.test.ts",
+        "scripts/db-conformance-detail.ts",
         "tests/rich-text/core.test.ts",
         "apps/web/src/data/opening-reads.ts"
       ]
@@ -594,6 +597,11 @@
         "tests/web/mp-2-1-isolation-api.test.tsx",
         "tests/web/mp-2-1-isolation.test.tsx",
         "tests/web/mp-3-1-isolation-api.test.tsx",
+        "apps/api/business-turns.ts",
+        "apps/api/refused-password-report.ts",
+        "tests/api/a-reset-settles-in-the-provider-time.test.ts",
+        "tests/api/the-hosted-reset-carries-the-provider-time.test.ts",
+        "tests/operations/scan-login-manager.ts",
         "tests/web/mp-3-1-isolation-world.tsx",
         "tests/web/verified-json-write-boundary.test.ts"
       ]
@@ -748,6 +756,9 @@
         "scripts/publication-receipt.sh",
         "tests/placeholder.test.ts",
         "scripts/repo-map.mjs",
+        "scripts/ci/test-summary.mjs",
+        "scripts/ci/test-summary/**",
+        "scripts/vitest-progress.mjs",
         "scripts/repo-map/**",
         "tests/ci/repo-map-*cases.mjs"
       ]
@@ -817,6 +828,7 @@
         "tests/**/*restore*",
         "tests/**/*production-unit*",
         "scripts/m5/**",
+        "scripts/local/upgrade-drill-errors.ts",
         "scripts/local/upgrade-drill-changes.mjs",
         "scripts/local/upgrade-drill-seed.mjs",
         "scripts/local/upgrade-drill-packages.ts",
@@ -869,6 +881,7 @@
         "tests/web/a-let-go-create-files-no-old-project.test.tsx",
         "tests/web/a-let-go-the-browser-cannot-save-returns-after-reload-under-its-own-id.test.ts",
         "tests/web/a-let-go-timer-start-the-browser-cannot-remove-returns-after-reload.test.ts",
+        "tests/web/a-lost-time-log-is-retried-as-one-write-from-the-dock-or-the-page.test.tsx",
         "tests/web/a-lost-write-keeps-its-operation-through-a-changes-reread.test.tsx",
         "tests/web/a-memory-only-score-let-go-allows-a-fresh-change.test.ts",
         "tests/web/a-note-enter-ignored-while-saving-keeps-the-lost-saves-id.test.tsx",
@@ -883,6 +896,7 @@
         "tests/web/a-reopen-into-an-unstarted-state-sharing-its-position-lands-in-the-chosen-one.test.tsx",
         "tests/web/a-running-timer-replaces-log-time-with-a-clock.test.tsx",
         "tests/web/a-time-note-typed-during-its-save-survives-the-page-reread.test.tsx",
+        "tests/web/a-timer-ended-in-another-tab-is-cleared-or-replaced-by-stop.test.ts",
         "tests/web/an-assignment-without-site-data-still-needs-its-revision.test.tsx",
         "tests/web/an-earlier-note-saved-again-does-not-replay-its-stored-receipt.test.tsx",
         "tests/web/an-earlier-note-saved-again-is-a-new-intent.test.tsx",
@@ -1033,6 +1047,9 @@
         "tests/web/work-log-window.test.ts",
         "tests/web/write-race-support.tsx",
         "tests/web/writing-support.tsx",
+        "tests/web/p05-assignment-own-agent-held.test.tsx",
+        "tests/api/timing-list-signals-reach-only-its-business-owners-and-admins.test.ts",
+        "tests/web/the-timing-list-counts-up-for-owners-and-shows-staff-nothing.test.tsx",
         "tests/web/due-tone-and-comment-door.test.tsx",
         "tests/web/my-time-week.test.ts"
       ]
@@ -1693,7 +1710,8 @@
         "packages/core-records/src/services/service-type.ts",
         "packages/core-records/src/services/services.ts",
         "tests/web/website-style-images.test.ts",
-        "tests/web/website-style-pictures-harness.test.tsx"
+        "tests/web/website-style-pictures-harness.test.tsx",
+        "tests/web/words-typed-in-the-crm-outlive-what-changes-around-them.test.tsx"
       ]
     },
     {

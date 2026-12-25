@@ -131,19 +131,19 @@ function OpenCards(
   props: ContactsProps & {
     readonly write: ContactWrite;
     readonly selected: string | null;
-    readonly visible: readonly ContactCard[];
     readonly adding: boolean;
     readonly onAdded: () => void;
   },
 ): ReactElement {
   const { write } = props;
-  const card = props.visible.find((each) => each.personId === props.selected);
+  // Among all of them: one a new contact moved out of the first three stays open, and its edit.
+  const card = props.contacts.find((each) => each.personId === props.selected);
   const holder = props.loginHolder ?? null;
   return (
     <>
       {card === undefined ? null : (
         <PersonCard
-          key={`${card.personId}:${String(card.revision)}`}
+          key={card.personId}
           clientId={props.clientId}
           card={card}
           archived={props.archived}
@@ -217,7 +217,6 @@ function ContactsBody(props: ContactsProps): ReactElement {
         {...props}
         write={write}
         selected={selected}
-        visible={visible}
         adding={adding}
         onAdded={() => {
           setAdding(false);

@@ -10,6 +10,18 @@ export interface DeletedTaskReceipt {
   readonly until: number;
 }
 
+/** The receipt a delete's answer carries, or null when it names no batch to restore. */
+export function receiptOf(
+  detail: Readonly<Record<string, unknown>> | null | undefined,
+): DeletedTaskReceipt | null {
+  if (typeof detail?.['batchId'] !== 'string') return null;
+  return {
+    batchId: detail['batchId'],
+    count: typeof detail['deleted'] === 'number' ? detail['deleted'] : 1,
+    until: Date.now() + 8000,
+  };
+}
+
 function useUndo(until: number, absent: boolean): boolean {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {

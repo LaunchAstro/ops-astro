@@ -19,6 +19,14 @@ export const routinePlants = [
   'grant execute on function realtime.topic() to postgres with grant option',
   'create function public.unlisted_helper() returns int language sql as $f$ select 1 $f$',
   'create function ops.unlisted_helper() returns int language sql as $f$ select 1 $f$',
+  // MIGFAIL1055: Storage's pinned routines, by exact signature, owner, security, grant and USAGE.
+  'set local role supabase_storage_admin; create function storage.unlisted_helper() returns int language sql as $f$ select 1 $f$; reset role',
+  'set local role supabase_storage_admin; create function storage.foldername(integer) returns text[] language sql as $f$ select null::text[] $f$; reset role',
+  'create function storage.supabase_admin_helper() returns int language sql as $f$ select 1 $f$',
+  'alter function storage.foldername(text) security definer',
+  'alter function storage.foldername(text) owner to postgres',
+  'grant execute on function storage.foldername(text) to postgres with grant option',
+  'grant usage on schema storage to ops_astro_live_receiver',
 ] as const;
 
 // The API catalogue checks permissive policies and pg_get_functiondef (including

@@ -5,8 +5,10 @@
 // a failed save keeps the newest value and says so. The newest successful save clears it; an
 // older save, landed or lost, says nothing. One question's saves go one after another, the
 // latest value last; different questions save side by side. `flush`
-// sends every waiting save at once and waits for all of them: the screen calls it before a
-// submit and before it changes section. Sign-out detaches pending writes before clearing
+// sends every waiting save at once and waits for all of them: the screen calls it before it
+// changes section. `saveAll`, before a submit, sends every answer this tab still holds, a failed
+// one included, and says which are not saved after it (#3814). A page left with a save on its way
+// and opened again waits its turn, so an older answer never lands over a newer one. Sign-out detaches pending writes before clearing
 // the session and drains them under a deadline. A preview never saves at all.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -33,6 +35,42 @@ export interface VoiceSaves {
   /** Sends a question's held draft again, now. */
   readonly retry: (code: string) => void;
   readonly flush: () => Promise<void>;
+  /** Saves every answer held here; the questions still not saved, or null once the session ended. */
+  readonly saveAll: () => Promise<readonly string[] | null>;
+  /** The answers this page saved, drawn over any read asked for before they landed. */
+  readonly landed: ReadonlyMap<string, Landed>;
+}
+
+/** An answer this page saved, and when it landed on this tab's own count (`moment`). */
+export interface Landed {
+  readonly answer: VoiceAnswer;
+  readonly at: number;
+}
+
+let moments = 0;
+/** The next number of this tab's count: what came first, whatever the clock says. */
+export const moment = (): number => {
+  moments += 1;
+  return moments;
+};
+
+const turns = new WeakMap<OperationsClient, Map<string, Promise<unknown>>>();
+/** One question's sends one after another, whichever page of this tab began them. */
+async function inTurn<T>(
+  client: OperationsClient,
+  key: string,
+  send: () => Promise<T>,
+): Promise<T> {
+  const mine = turns.get(client) ?? new Map<string, Promise<unknown>>();
+  turns.set(client, mine);
+  const before = mine.get(key);
+  const turn = before === undefined ? send() : before.then(send, send);
+  mine.set(key, turn);
+  try {
+    return await turn;
+  } finally {
+    if (mine.get(key) === turn) mine.delete(key);
+  }
 }
 
 interface Options {
@@ -95,21 +133,28 @@ export function useVoiceSaves(options: Options): VoiceSaves {
   const [failed, setFailed] = useState<ReadonlyMap<string, string>>(
     () => new Map(Object.keys(store.of(clientId)).map((code) => [code, KEPT_IN_BROWSER])),
   );
+  const [landed, setLanded] = useState<ReadonlyMap<string, Landed>>(() => new Map());
   // The newest edit's number, by question. Only the save of the newest edit speaks: an older
   // one, landed or lost, leaves the draft and the message to the edit typed after it.
   const latest = useRef(new Map<string, number>());
   const save = useCallback<Save>(
-    async (code, queued) => {
+    async (code, queued, signal) => {
       const body = { clientId, version, questionCode: code, value: queued.answer };
-      const result = await client.mutate('questionnaire.answer', body);
-      if (!store.current() || queued.edit !== (latest.current.get(code) ?? 0)) return;
+      const result = await inTurn(client, `${clientId} ${code}`, async () => {
+        // The wait for an earlier page's save may have outlasted this session, or its drain.
+        const over = signal === undefined ? !store.current() : signal.aborted;
+        return over ? null : await client.mutate('questionnaire.answer', body);
+      });
+      if (result === null || !store.current() || queued.edit !== (latest.current.get(code) ?? 0))
+        return;
       if (isRefusal(result) || isUnavailable(result)) {
         setFailed((map) =>
           new Map(map).set(code, store.keptInTab(clientId, code) ? KEPT_IN_BROWSER : KEPT_ON_PAGE),
         );
         return;
       }
-      store.drop(clientId, code);
+      store.drop(clientId, code, queued.answer);
+      setLanded((map) => new Map(map).set(code, { answer: queued.answer, at: moment() }));
       setDrafts(store.of(clientId));
       setFailed((map) => without(map, code));
     },
@@ -136,5 +181,14 @@ export function useVoiceSaves(options: Options): VoiceSaves {
     },
     [enabled, store, clientId, queue],
   );
-  return { drafts, failed, edit, retry, flush: () => queue.flush() };
+  const saveAll = async (): Promise<readonly string[] | null> => {
+    for (const [code, answer] of Object.entries(enabled ? store.of(clientId) : {})) {
+      if (!queue.holds(code)) {
+        queue.waiting.set(code, { answer, edit: latest.current.get(code) ?? 0 });
+      }
+    }
+    await queue.flush();
+    return store.current() ? Object.keys(store.of(clientId)) : null;
+  };
+  return { drafts, failed, landed, edit, retry, saveAll, flush: () => queue.flush() };
 }

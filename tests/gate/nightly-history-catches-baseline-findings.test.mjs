@@ -82,6 +82,46 @@ test('the nightly Gitleaks history scan refuses a deleted key outside the lockfi
   assert.match(result.output, /leaks found/u);
 });
 
+// #3750: the nightly runs the two halves as steps of their own.
+const step = (f, name) => {
+  const result = spawnSync(
+    'sh',
+    [join(source, 'scripts/gate/full-history.sh'), f.repo, f.git('rev-parse', 'HEAD'), name],
+    {
+      cwd: f.scratch,
+      encoding: 'utf8',
+      timeout: 120000,
+      env: { ...process.env, HUB_GATE_TERMS: f.terms },
+    },
+  );
+  return { ...result, output: result.stdout + result.stderr };
+};
+
+test('each history step finds its own kind of finding, and only the two together say the scan passed', (t) => {
+  const f = firstPushFixture(t, { hooked: false });
+  assert.equal(step(f, 'content').status, 0);
+  const secrets = step(f, 'secrets');
+  assert.equal(secrets.status, 0, secrets.output);
+  assert.doesNotMatch(secrets.output, /history scan passed/u);
+  f.commit('old.txt', `token = ${githubShaped()}\n`, 'old content');
+  f.commit('old.txt', null, 'remove old content');
+  const leak = step(f, 'secrets');
+  assert.equal(leak.status, 1, leak.output);
+  assert.match(leak.output, /leaks found/u);
+  f.commit('named.txt', readFileSync(f.terms, 'utf8'), 'content');
+  f.commit('named.txt', null, 'remove content');
+  const content = step(f, 'content');
+  assert.equal(content.status, 1, content.output);
+  assert.match(content.output, /refusing the push/iu);
+});
+
+test('an unknown history step is refused, never passed', (t) => {
+  const f = firstPushFixture(t, { hooked: false });
+  const result = step(f, 'secret');
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /no history scan step 'secret'/u);
+});
+
 test('the nightly history stage refuses when its private list cannot be read', (t) => {
   const f = firstPushFixture(t, { hooked: false });
   rmSync(f.terms);

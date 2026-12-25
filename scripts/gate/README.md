@@ -35,7 +35,8 @@ An older pushed public scanner receives the explicit range and checks its
 complete commit trees. Scanner overrides and unpinned environments retain the
 conservative checks below.
 
-The nightly main run calls `scripts/gate/full-history.sh REPO COMMIT`.
+The nightly main run calls `scripts/gate/full-history.sh REPO COMMIT STEP`,
+once with `content` and once with `secrets` (Gitleaks); without STEP both run.
 It scans all reachable history with the hash/shape, public-content and literal
 checks, path-free lockfile scans and Gitleaks history detection. It neither
 reads nor writes scan receipts. Missing private terms fail the stage. Detailed
