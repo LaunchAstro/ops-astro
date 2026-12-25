@@ -32,11 +32,10 @@ import type {
   ConversationModelUnavailableView,
 } from '../../../core-wire/src/index.ts';
 import {
+  admittedTo,
   installProvider,
   modelFacts,
-  hermesListed,
   offeredModels,
-  outsideListed,
   planStanding,
   refusedPlanModels,
   type ModelFacts,
@@ -93,15 +92,7 @@ async function answerOf(
   session: Session,
   facts: ModelFacts | null,
 ): Promise<ConversationModelsResult> {
-  const plan = planStanding(session) === undefined;
-  const models = await offeredModels(
-    tx,
-    installProvider(),
-    facts,
-    outsideListed(tx, session),
-    plan,
-    hermesListed(tx, session),
-  );
+  const models = await offeredModels(tx, installProvider(), facts, admittedTo(tx, session));
   const unavailable = await unavailableOf(tx, session, facts, models);
   return {
     ok: true,
