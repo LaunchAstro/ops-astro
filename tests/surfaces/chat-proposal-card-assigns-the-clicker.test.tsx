@@ -82,6 +82,7 @@ describe('chat proposal card assignee', () => {
       'The task was created but not assigned',
     );
     expect(page.find('[data-proposal="refusal"]')?.textContent).toContain(because);
+    expect(page.find('[data-proposal="assignee"]')).toBeNull();
     expect(page.find('[data-proposal="send"]')).toBeNull();
   });
 
@@ -90,6 +91,11 @@ describe('chat proposal card assignee', () => {
     const { page, click, sent, assigned } = await asked({ assigns: [lost] });
     await click();
     expect(page.find('[data-proposal="send"]')?.textContent).toBe('Send again');
+    // #3828: the task is made, so the card names it and does not say it is assigned.
+    expect(page.find('[data-proposal="task"]')?.getAttribute('href')).toBe('/task/T-31');
+    expect(page.find('[data-proposal="pending"]')).toBeNull();
+    expect(page.find('[data-proposal="assignee"]')).toBeNull();
+    expect(page.find('[data-proposal="refusal"]')?.textContent).toContain('The task was created');
     await click();
     const writes = sent.filter((each) => each.name.startsWith('task.'));
     expect(writes.map((each) => [each.name, each.options['operationId']])).toStrictEqual([
@@ -131,6 +137,15 @@ describe('chat proposal card assignee', () => {
     expect(page.find('[data-proposal="refusal"]')?.textContent).toContain(
       'The task was created but not assigned',
     );
+  });
+
+  it('a create with no answer never says that no task exists', async () => {
+    const lost: Answer = { unavailable: true, because: 'The network dropped.' };
+    const { page, click } = await asked({ writes: [lost] });
+    expect(page.find('[data-proposal="pending"]')?.textContent).toContain('no task exists');
+    await click();
+    expect(page.find('[data-proposal="pending"]')?.textContent).toContain('may already exist');
+    expect(page.find('[data-proposal="task"]')).toBeNull();
   });
 
   it('a create refused sends no assignment', async () => {
