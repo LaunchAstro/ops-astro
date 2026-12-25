@@ -30,7 +30,7 @@ const WAITS: readonly Step[] = [
   {
     name: "The team reads the website answers on the client's card",
     detail:
-      "Waits for #3911. The client's card shows the brand voice answers only; the team reads the website answers on the form's own page.",
+      "Waits for #3911. The client's card shows the brand voice answers only, and the app refuses the team the form's own page.",
     status: 'waits',
     pictures: [],
   },
