@@ -42,7 +42,7 @@ import {
   type JudgedLast,
   type Refused,
 } from './outcome.ts';
-import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
+import { endedAfterWaits } from './live-correction-standing.ts';
 import {
   AGENT_AUDIENCES,
   audiencesOf,
@@ -116,16 +116,14 @@ function anchorOf(sent: Sent): Extract<AnchorParse, { ok: true }>['anchor'] | Re
  * Asked again as the pin's `lastCheck`, since the agent path waits on its actor, login and
  * audit chain after the pin returns (its last waits, `agent-standing.ts`).
  */
-const endedAfterWaits =
+const endedSince =
   (tx: TenantQuery, { delegation }: Pinner, covering: Covering, partyId: string | null) =>
-  async () => {
-    const stood = await standsAfterWaits(tx, {
+  async () =>
+    await endedAfterWaits(tx, {
       covering,
       partyId,
       ...(delegation === undefined ? {} : { delegationId: delegation.id }),
     });
-    return stood === 'stands' ? undefined : endedRefusal(stood, delegation !== undefined);
-  };
 
 async function pin(tx: TenantQuery, by: Pinner, sent: Sent): Promise<JudgedLast> {
   if (!CLIENT_REVIEW_OPEN && sent['audience'] === 'client' && by.audiences.has('client')) {
@@ -170,7 +168,7 @@ async function pin(tx: TenantQuery, by: Pinner, sent: Sent): Promise<JudgedLast>
     sent['audience'] === 'client' ? 'client' : undefined,
   );
   if (isRefused(written)) return written;
-  const ended = endedAfterWaits(tx, by, covering, locked.review.partyId);
+  const ended = endedSince(tx, by, covering, locked.review.partyId);
   const first = await ended();
   return first === undefined ? { ...written, lastCheck: ended } : refused(first);
 }

@@ -5,18 +5,16 @@ import {
   type ReferenceJudge,
 } from '../../../core-records/src/index.ts';
 import type { CommandContext } from './context.ts';
-import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
+import { endedAfterWaits } from './live-correction-standing.ts';
 
 export const referenceJudge =
   (tx: TenantQuery, context: CommandContext): ReferenceJudge =>
-  async (clientId) => {
-    const stood = await standsAfterWaits(tx, {
+  async (clientId) =>
+    (await endedAfterWaits(tx, {
       partyId: clientId,
       covering: {
         subjects: subjectsOf(context.session),
         collection: 'questionnaire',
         action: 'write',
       },
-    });
-    return stood === 'stands' ? await context.standsNow?.() : endedRefusal(stood, false);
-  };
+    })) ?? (await context.standsNow?.());

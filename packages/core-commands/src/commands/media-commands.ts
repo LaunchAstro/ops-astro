@@ -31,7 +31,7 @@ import { deploymentMediaStore, type CommandContext } from './context.ts';
 import type { RequestOf } from './handler-types.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
-import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
+import { endedAfterWaits } from './live-correction-standing.ts';
 import { personActing } from './review-commands.ts';
 import { HOLDER_WORDS, REFUSALS, STORE_OFF } from './media-refusals.ts';
 
@@ -50,9 +50,9 @@ const judgeAt =
   (tx: TenantQuery, context: CommandContext, startBytes?: number) =>
   async (review: Review): Promise<CommandRefusal | undefined> => {
     const { covering, writer } = personActing(context);
-    const stood = await standsAfterWaits(tx, { covering, partyId: review.partyId });
-    if (stood !== 'stands') return endedRefusal(stood, false);
-    const ended = await context.standsNow?.();
+    const ended =
+      (await endedAfterWaits(tx, { covering, partyId: review.partyId })) ??
+      (await context.standsNow?.());
     if (ended !== undefined) return ended;
     if (startBytes === undefined) return undefined;
     const limits = mediaUploadLimits();

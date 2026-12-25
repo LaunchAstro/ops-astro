@@ -29,7 +29,7 @@ import type { CommandContext } from './context.ts';
 import type { RequestOf } from './handler-types.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 import { applied, refused, type Applied, type HandlerOutcome } from './outcome.ts';
-import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
+import { endedAfterWaits } from './live-correction-standing.ts';
 import { refuseUnstorable, unstorableOperands } from './values.ts';
 
 export type ReviewOpen = RequestOf<'review.open'>;
@@ -70,12 +70,11 @@ async function endedSince(
   partyId: string | null,
 ): Promise<CommandRefusal | undefined> {
   const { delegationId } = writer;
-  const stood = await standsAfterWaits(tx, {
+  return await endedAfterWaits(tx, {
     covering,
     partyId,
     ...(delegationId === null ? {} : { delegationId }),
   });
-  return stood === 'stands' ? undefined : endedRefusal(stood, delegationId !== null);
 }
 
 /**

@@ -34,7 +34,7 @@ import type { RequestOf } from './handler-types.ts';
 import { lockTask } from './prepare.ts';
 import { refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
-import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
+import { endedAfterWaits } from './live-correction-standing.ts';
 import { refuseUnstorable, unstorableOperands } from './values.ts';
 
 type Sent = Readonly<Record<string, unknown>>;
@@ -98,8 +98,8 @@ async function settled(
   covering: Covering,
   written: { readonly id: string; readonly state: string; readonly partyId: string | null },
 ): Promise<HandlerOutcome> {
-  const stood = await standsAfterWaits(tx, { covering, partyId: written.partyId });
-  if (stood !== 'stands') return refused(endedRefusal(stood, false));
+  const ended = await endedAfterWaits(tx, { covering, partyId: written.partyId });
+  if (ended !== undefined) return refused(ended);
   return applied(written.id, null, { changeRequestId: written.id, state: written.state });
 }
 

@@ -12,7 +12,7 @@ import {
 } from '../../../core-records/src/index.ts';
 import { keepImportReceipt } from './reference-import-replay.ts';
 import { deploymentMediaStore } from './context.ts';
-import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
+import { endedAfterWaits } from './live-correction-standing.ts';
 import type { CommandHandle, CommandResult } from './register-store.ts';
 
 export function keepReferenceReceipt(command: string, handle: CommandHandle): CommandHandle {
@@ -32,11 +32,11 @@ export async function replayReferenceUpload(
   if (!isUuid(referenceId)) return referenceMissing();
   const row = await lockOwnedReference(tx, String(referenceId), session.personId);
   if ('refused' in row) return row;
-  const stood = await standsAfterWaits(tx, {
+  const ended = await endedAfterWaits(tx, {
     partyId: row.client_id,
     covering: { subjects: subjectsOf(session), collection: 'questionnaire', action: 'write' },
   });
-  if (stood !== 'stands') return endedRefusal(stood, false);
+  if (ended !== undefined) return ended;
   if (row.status === 'removing')
     return refuseCommand('UPLOAD_NOT_OPEN', [], ['This reference is being removed.']);
   if (row.status === 'ready')

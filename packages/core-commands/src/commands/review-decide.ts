@@ -31,7 +31,7 @@ import type { RequestOf } from './handler-types.ts';
 import { refuseCommand } from './refusal.ts';
 import { applied, refused, type HandlerOutcome, type Refused } from './outcome.ts';
 import { singleOperatorStands } from './live-correction-decide.ts';
-import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
+import { endedAfterWaits } from './live-correction-standing.ts';
 
 export const DIGEST_LIMIT = 200;
 export const REVIEW_LIMIT = 20_000;
@@ -103,8 +103,8 @@ async function endedSince(
   context: CommandContext,
   partyId: string | null,
 ): Promise<HandlerOutcome | undefined> {
-  const stood = await standsAfterWaits(tx, { covering: gateAt(context), partyId });
-  return stood === 'stands' ? undefined : refused(endedRefusal(stood, false));
+  const ended = await endedAfterWaits(tx, { covering: gateAt(context), partyId });
+  return ended === undefined ? undefined : refused(ended);
 }
 
 export async function decideReview(
