@@ -116,8 +116,9 @@ export function change(
   return { ...state, chats: state.chats.map((chat) => (chat.key === key ? edit(chat) : chat)) };
 }
 
-/** `edit` on tab `key`, setting `field` there now. */
+/** `edit` on tab `key`, setting `field` there now; a tab that is not there changes nothing. */
 function set(state: AssistantState, key: string, field: Field, edit: (chat: Chat) => Chat) {
+  if (!has(state, key)) return state;
   const stamp = (state.stamp ?? 0) + 1;
   return change({ ...state, stamp }, key, (chat) => ({
     ...edit(chat),
