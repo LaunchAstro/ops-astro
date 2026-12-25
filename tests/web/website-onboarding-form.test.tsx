@@ -51,6 +51,7 @@ function world(
         {...{ grantKey }}
         client={client}
         clientId="client-a"
+        version={WEBSITE_V1.version}
         storage={sessionStorage}
         read={{
           questionnaire: {

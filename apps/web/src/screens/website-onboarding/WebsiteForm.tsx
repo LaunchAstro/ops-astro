@@ -9,7 +9,7 @@ import type { OperationsClient } from '../../operations/client.ts';
 import type { WebsiteData } from './model.ts';
 import { WebsiteOverview } from './overview.tsx';
 import { WebsiteSectionPage } from './section-page.tsx';
-import type { WebsiteHold } from './use-website-hold.ts';
+import { useWebsiteHold, type WebsiteHold, type WebsiteHoldOptions } from './use-website-hold.ts';
 import { matchingSources, websiteSources } from './accepted-sources.ts';
 
 export interface WebsiteFormProps {
@@ -21,6 +21,11 @@ export interface WebsiteFormProps {
   readonly writes: boolean | null;
   /** The open section, the save queue and Submit, held above the read. */
   readonly hold: WebsiteHold;
+}
+
+/** What the screen holds above its read, for the version this form draws. */
+export function useWebsiteFormHold(options: Omit<WebsiteHoldOptions, 'version'>): WebsiteHold {
+  return useWebsiteHold({ ...options, version: WEBSITE_V1.version });
 }
 
 function HeldBanner(props: WebsiteFormProps): ReactElement | null {

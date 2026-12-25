@@ -6,7 +6,6 @@
 // one save follows another through the outage. While the form is away nothing new is sent.
 
 import { useRef, useState } from 'react';
-import { WEBSITE_V1 } from '../../../../../packages/core-records/src/voice/website-definition.ts';
 import type { VoiceAnswers } from '../../../../../packages/core-records/src/voice/rules.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import type { WebsiteData } from './model.ts';
@@ -24,6 +23,8 @@ export interface WebsiteHoldOptions {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly clientId: string;
+  /** The version the form draws. Answers of any other are read only. */
+  readonly version: string;
   readonly storage: Storage | null;
   /** The read the form is drawn from, or null while there is none to draw. */
   readonly read: WebsiteRead | null;
@@ -57,13 +58,13 @@ function drawnAnswers(read: WebsiteRead | null, saves: WebsiteSaves): VoiceAnswe
 
 /** For one person at one client: its owner is keyed by both, so a change of either starts empty. */
 export function useWebsiteHold(options: WebsiteHoldOptions): WebsiteHold {
-  const { client, grantKey, clientId, storage, read } = options;
+  const { client, grantKey, clientId, version, storage, read } = options;
   const [open, setOpen] = useState<number | null>(null);
   // Whether the last good read takes answers; a failed one says nothing about it.
   const takes = useRef(false);
   if (read !== null) {
-    const { archived, version } = read.questionnaire;
-    takes.current = !archived && version === WEBSITE_V1.version;
+    const { questionnaire } = read;
+    takes.current = !questionnaire.archived && questionnaire.version === version;
   }
   const writable = options.writes === true && takes.current;
   const current = useWebsiteOwner();
@@ -71,7 +72,7 @@ export function useWebsiteHold(options: WebsiteHoldOptions): WebsiteHold {
     client,
     grantKey,
     clientId,
-    version: WEBSITE_V1.version,
+    version,
     storage,
     enabled: writable,
     paused: read === null,
@@ -80,7 +81,7 @@ export function useWebsiteHold(options: WebsiteHoldOptions): WebsiteHold {
   const actions = useWebsiteActions({
     client,
     clientId,
-    version: read?.questionnaire.version ?? WEBSITE_V1.version,
+    version: read?.questionnaire.version ?? version,
     answers,
     asked: read?.asked,
     writable,
