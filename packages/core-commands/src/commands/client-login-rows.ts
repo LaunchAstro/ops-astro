@@ -10,10 +10,12 @@ import {
   refuseCommand,
   type CommandRefusal,
   type TenantQuery,
+  type TransactionQuery,
 } from '../../../core-records/src/index.ts';
 import { BY_HAND, CONTACT_LINK } from '../../../core-records/src/people/contacts.ts';
 import { NOT_A_MEMBER } from '../../../core-records/src/people/contact-locks.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
+import { isRetryableViolation } from './register-store.ts';
 
 /** The client's row, locked; whether it is archived. Undefined when this business has none. */
 /** Whether this business has the client, read unlocked, ahead of any lock the act takes. */
@@ -124,6 +126,14 @@ const UNCHECKED = refuseCommand(
   ],
 );
 
+/** The handler's transaction is the store's: its savepoint keeps a failed read from failing it. */
+function asTransaction(tx: TenantQuery): TransactionQuery {
+  const held = tx as Partial<TransactionQuery>;
+  if (typeof held.savepoint !== 'function')
+    throw new Error('client_login.resend needs a savepoint');
+  return tx as TransactionQuery;
+}
+
 /**
  * Whether the login an accepted invitation made has signed in here by password, or `unknown`
  * when that could not be read. The evidence is a person sign-in this business resolved for that
@@ -133,29 +143,40 @@ const UNCHECKED = refuseCommand(
  * attempt (`standingOf`). Client logins began on 9 December 2026, so for them every such row is a
  * password sign-in. Old first-password rows are left as they are (`20261211103521`): this is asked
  * at the time of the resend instead.
+ *
+ * The read runs in a savepoint, so one that fails leaves the command's transaction going and its
+ * refusal is kept. The failure's code goes to the server log; a deadlock victim is thrown on, for
+ * the envelope to try the command once more.
  */
 export async function signedInByPassword(
   tx: TenantQuery,
   invitationId: string,
 ): Promise<boolean | 'unknown'> {
-  await tx.query('savepoint password_sign_in');
-  try {
-    const [row] = await tx.query<{ signed_in: boolean }>(
-      `select exists (select 1 from public.first_password_links f
+  let signedIn = false;
+  let fault: unknown;
+  const read = await asTransaction(tx).savepoint(async (inner) => {
+    try {
+      const [row] = await inner.query<{ signed_in: boolean }>(
+        `select exists (select 1 from public.first_password_links f
           join public.login_provisions p on p.business_id = f.business_id and p.id = f.provision_id
           join public.authentication_attempts a
             on a.business_id = f.business_id and a.login_id = f.login_id
          where f.business_id = $1 and p.invitation_id = $2 and p.state = 'done'
            and a.owner = 'person_login' and a.outcome = 'resolved' and a.provider = 'supabase'
         ) as signed_in`,
-      [tx.businessId, invitationId],
-    );
-    await tx.query('release savepoint password_sign_in');
-    return row?.signed_in === true;
-  } catch {
-    await tx.query('rollback to savepoint password_sign_in');
-    return 'unknown';
-  }
+        [inner.businessId, invitationId],
+      );
+      signedIn = row?.signed_in === true;
+    } catch (error) {
+      fault = error;
+      throw error;
+    }
+  });
+  if (read) return signedIn;
+  if (isRetryableViolation(fault)) throw fault;
+  const { code } = (fault ?? {}) as { readonly code?: unknown };
+  console.warn(`client_login.resend: the password sign-in read failed (${String(code)})`);
+  return 'unknown';
 }
 
 /**

@@ -7,9 +7,12 @@
 // a sign-in the API resolved: only a token whose first factor is a password
 // resolves there. A session a mailed link opens is refused at the door, so a
 // link alone never counts, and a sign-in in another business counts only there.
+// When that read fails in the database, nothing is sent and the owner is told so.
 
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { executeCommand } from '../../packages/core-commands/src/index.ts';
+import type { Database, TransactionQuery } from '../../packages/core-records/src/index.ts';
 import { signBearer, TEST_ISSUER } from '../support/sign-in.ts';
 import { answerOf, bearerOf, posted, useApiDoors } from './c39-c-api-doors.ts';
 import { as, c, codeOf, noDatabase, signedIn, useClientLoginWorld, w } from './c39-c-world.ts';
@@ -77,6 +80,46 @@ const resendFor = async (accepted: Accepted) =>
     clientId: accepted.clientId,
   });
 
+/** Text only the resend's password sign-in read carries. */
+const SIGN_IN_READ = "a.owner = 'person_login' and a.outcome = 'resolved'";
+
+/**
+ * The world's database with the resend's sign-in read raising `code` in the server, inside the
+ * command's own transaction, the first `times` it is sent; and how often it was sent.
+ */
+function readFails(code: string, times: number): { database: Database; sent: () => number } {
+  let sent = 0;
+  const failing = (tx: TransactionQuery): TransactionQuery => ({
+    businessId: tx.businessId,
+    query: async <Row>(text: string, parameters?: readonly unknown[]) => {
+      if (!text.includes(SIGN_IN_READ)) return await tx.query<Row>(text, parameters);
+      sent += 1;
+      return sent > times
+        ? await tx.query<Row>(text, parameters)
+        : await tx.query<Row>(
+            `do $$ begin raise exception 'made to fail' using errcode = '${code}'; end $$`,
+          );
+    },
+    savepoint: async (work) => await tx.savepoint(async (inner) => await work(failing(inner))),
+  });
+  const { app } = w.db;
+  const database: Database = {
+    log: app.log,
+    close: async () => await app.close(),
+    withBusiness: async (business, work, options) =>
+      await app.withBusiness(business, async (tx) => await work(failing(tx)), options),
+  };
+  return { database, sent: () => sent };
+}
+
+/** The resend as alpha's administrator on `database`, under `operationId`. */
+const resendOn = async (database: Database, accepted: Accepted, operationId: string) =>
+  await executeCommand(database, w.alpha, c.admin.presented, 'api', {
+    command: 'client_login.resend',
+    operationId,
+    clientId: accepted.clientId,
+  } as never);
+
 describe.skipIf(noDatabase)('resending a client login after a password sign-in', () => {
   it('sends no set-password link to a client who has signed in with a password', async () => {
     const accepted = await lapsed();
@@ -134,5 +177,44 @@ describe.skipIf(noDatabase)('resending a client login after a password sign-in',
 
     expect(codeOf(await resendFor(here))).toBe('applied');
     expect(codeOf(await resendFor(there))).toBe('TRANSITION_NOT_PERMITTED');
+  });
+
+  it('answers in plain words and sends nothing when the sign-in read fails', async () => {
+    const accepted = await lapsed();
+    const { database, sent } = readFails('42501', 1);
+    const operationId = randomUUID();
+    const warned = vi.spyOn(console, 'warn').mockReturnValue();
+    const logged = await resendOn(database, accepted, operationId)
+      .then((resent) => {
+        expect(codeOf(resent)).toBe('TRANSITION_NOT_PERMITTED');
+        expect(JSON.stringify(resent)).toContain('could not check');
+        return warned.mock.calls.flat().join(' ');
+      })
+      .finally(() => {
+        warned.mockRestore();
+      });
+
+    expect(sent()).toBe(1);
+    expect(logged).toContain('42501');
+    // The transaction went on: the refusal is audited, once, and no failed attempt beside it.
+    const audited = await one<{ said: string }>(
+      `select string_agg(outcome || ' ' || coalesce(refusal_code, ''), ', ') as said
+         from audit_events where operation_id = $1`,
+      [operationId],
+    );
+    expect(audited.said).toBe('refused TRANSITION_NOT_PERMITTED');
+    expect(await pass(await workerOf())).toStrictEqual({ ok: true, emails: 0 });
+
+    expect(codeOf(await resendFor(accepted))).toBe('applied');
+    expect(await pass(await workerOf())).toStrictEqual({ ok: true, emails: 1 });
+  });
+
+  it('tries the resend once more when the sign-in read lost a deadlock', async () => {
+    const accepted = await lapsed();
+    const { database, sent } = readFails('40P01', 1);
+
+    expect(codeOf(await resendOn(database, accepted, randomUUID()))).toBe('applied');
+    expect(sent()).toBe(2);
+    expect(await pass(await workerOf())).toStrictEqual({ ok: true, emails: 1 });
   });
 });
