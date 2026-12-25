@@ -20,6 +20,7 @@ import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import type { VoiceAnswers } from './rules.ts';
 import { BRAND_VOICE_FORM, currentQuestionnaireRelease, questionnaireRelease } from './releases.ts';
+import { listSubmissions, type VoiceSubmissionRead } from './submissions-store.ts';
 import { answersIn, voiceRecordOf, type VoiceChangeBy } from './voice-records.ts';
 import { WEBSITE_ONBOARDING_FORM, type WebsiteDefinition } from './website-definition.ts';
 import { websiteOffers, type WebsiteOffer } from './website-offers.ts';
@@ -113,53 +114,13 @@ export async function submitWebsiteQuestionnaire(
   return { ok: true, submissionId: row.id, recordId: held.recordId, version: held.version };
 }
 
-export interface WebsiteSubmissionRead {
-  readonly submissionId: string;
-  readonly version: string;
-  readonly submittedBy: string;
-  readonly submittedAt: string;
-  readonly copiedFrom: string | null;
-  readonly copiedAt: string | null;
-  readonly answers?: VoiceAnswers;
-}
-
 /** A client's website submissions, newest first, each with its snapshot when `withAnswers`. */
-export async function listWebsiteSubmissions(
+export const listWebsiteSubmissions = async (
   tx: TenantQuery,
   clientId: string,
   withAnswers: boolean,
-): Promise<readonly WebsiteSubmissionRead[]> {
-  const rows = await tx.query<{
-    readonly id: string;
-    readonly version: string;
-    readonly actor: string;
-    readonly at: string;
-    readonly copied_from: string | null;
-    readonly copied_at: string | null;
-    readonly answers: VoiceAnswers | null;
-  }>(
-    `select s.id::text as id, s.version, s.submitted_by_actor_id::text as actor,
-            to_char(s.submitted_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at,
-            s.copied_from,
-            to_char(s.copied_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as copied_at,
-            case when $3 then s.answers end as answers
-       from public.questionnaire_submissions s
-      where s.business_id = $1 and s.client_id = $2::uuid and s.form = $4
-      order by s.submitted_at desc, s.id desc`,
-    [tx.businessId, clientId, withAnswers, WEBSITE_SUBMISSION_FORM],
-  );
-  return rows.map((row) => {
-    const listed = {
-      submissionId: row.id,
-      version: row.version,
-      submittedBy: row.actor,
-      submittedAt: row.at,
-      copiedFrom: row.copied_from,
-      copiedAt: row.copied_at,
-    };
-    return withAnswers ? Object.assign(listed, { answers: row.answers ?? {} }) : listed;
-  });
-}
+): Promise<readonly VoiceSubmissionRead[]> =>
+  await listSubmissions(tx, WEBSITE_SUBMISSION_FORM, clientId, withAnswers);
 
 /**
  * The prefill offers for a client's website answers: from that client's own brand voice answers

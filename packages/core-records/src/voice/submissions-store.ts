@@ -114,9 +114,13 @@ export interface VoiceSubmissionRead {
   readonly answers?: VoiceAnswers;
 }
 
-/** A client's submissions, newest first, each with its snapshot when `withAnswers`. */
-export async function listVoiceSubmissions(
+/** The form a submission is stored as (`questionnaire_submissions.form`). */
+type SubmissionForm = 'brand_voice' | 'website_onboarding';
+
+/** A client's submissions of one form, newest first, each with its snapshot when `withAnswers`. */
+export async function listSubmissions(
   tx: TenantQuery,
+  form: SubmissionForm,
   clientId: string,
   withAnswers: boolean,
 ): Promise<readonly VoiceSubmissionRead[]> {
@@ -135,9 +139,9 @@ export async function listVoiceSubmissions(
             to_char(s.copied_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as copied_at,
             case when $3 then s.answers end as answers
        from public.questionnaire_submissions s
-      where s.business_id = $1 and s.client_id = $2::uuid and s.form = 'brand_voice'
+      where s.business_id = $1 and s.client_id = $2::uuid and s.form = $4
       order by s.submitted_at desc, s.id desc`,
-    [tx.businessId, clientId, withAnswers],
+    [tx.businessId, clientId, withAnswers, form],
   );
   return rows.map((row) => {
     const listed = {
@@ -151,3 +155,11 @@ export async function listVoiceSubmissions(
     return withAnswers ? Object.assign(listed, { answers: row.answers ?? {} }) : listed;
   });
 }
+
+/** A client's brand voice submissions, newest first, each with its snapshot when `withAnswers`. */
+export const listVoiceSubmissions = async (
+  tx: TenantQuery,
+  clientId: string,
+  withAnswers: boolean,
+): Promise<readonly VoiceSubmissionRead[]> =>
+  await listSubmissions(tx, 'brand_voice', clientId, withAnswers);
