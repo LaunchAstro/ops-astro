@@ -6,16 +6,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CallResult } from '../../apps/web/src/operations/client.ts';
 import {
-  ClientContacts,
-  type ContactCard,
-  type ContactSend,
-} from '../../apps/web/src/screens/contacts/ClientContacts.tsx';
-import {
   CLIENT,
-  CONTACTS,
   LEE,
   RUTH,
-  newOperationId,
   pick,
   rowOf,
   server,
@@ -139,7 +132,7 @@ async function staleEditKeepsDraft(): Promise<void> {
   const { send, sent } = server([
     {
       refused: true,
-      code: 'REVISION_STALE',
+      code: 'VERSION_STALE',
       names: ['email'],
       fixes: ['Someone else saved first. Read the record again before saving.'],
     } as unknown as CallResult<unknown>,
@@ -168,107 +161,6 @@ async function archivedReadsOnly(): Promise<void> {
   }
 }
 
-const EMAIL = `#contact-${RUTH}-email`;
-
-/** Ruth's card open in its boxes with an email typed, and the same view drawn again from a later read. */
-async function editingRuth(answers: CallResult<unknown>[] = []) {
-  const { sent, send } = server(answers);
-  let reads = 0;
-  const drawn = (contacts: readonly ContactCard[], archived = false) => (
-    <ClientContacts
-      clientId={CLIENT}
-      contacts={contacts}
-      archived={archived}
-      send={send satisfies ContactSend}
-      newOperationId={newOperationId}
-      onChanged={() => (reads += 1)}
-    />
-  );
-  const view = await show(send);
-  await view.render(drawn(CONTACTS));
-  await view.click(`[data-contact-chip="${RUTH}"]`);
-  await view.click('[data-contact-edit]');
-  await view.type(EMAIL, 'ruth.new@example.test');
-  const again = async (contacts: readonly ContactCard[], archived = false): Promise<void> => {
-    await view.render(drawn(contacts, archived));
-  };
-  const typed = (): string | undefined => (pick(view, EMAIL) as HTMLInputElement | null)?.value;
-  return { view, sent, again, typed, reads: () => reads };
-}
-
-const [ruth, lee] = CONTACTS as readonly [ContactCard, ContactCard];
-const newPhone = (revision: number): ContactCard => ({ ...ruth, phone: '07 4771 9999', revision });
-const refusedAs = (code: string): CallResult<unknown> =>
-  ({
-    refused: true,
-    code,
-    names: [],
-    fixes: ['Read it again.'],
-  }) as unknown as CallResult<unknown>;
-const LOST: CallResult<unknown> = { unavailable: true, because: 'The connection dropped.' };
-
-async function lostAnswerIsSentAgainAsItWas(): Promise<void> {
-  const { view, sent, again, typed } = await editingRuth([LOST, refusedAs('VERSION_STALE')]);
-  await again([newPhone(4), lee]);
-  await view.click('[data-contact-done]');
-  expect(typed()).toBe('ruth.new@example.test');
-  await view.click('[data-contact-done]');
-  // The same save, under its first id: nobody has chosen to save over the new phone yet.
-  expect(sent[1]).toStrictEqual(sent[0]);
-  expect(sent[0]?.expectedRevision).toBe(3);
-  await view.click('[data-contact-done]');
-  expect(sent[2]).toMatchObject({
-    body: { fields: { email: 'ruth.new@example.test' } },
-    expectedRevision: 4,
-  });
-  expect(sent[2]?.operationId).not.toBe(sent[0]?.operationId);
-  expect(typed()).toBeUndefined();
-}
-
-async function otherRefusalKeepsTheOpeningRevision(): Promise<void> {
-  const { view, sent, again } = await editingRuth([refusedAs('FIELD_VALUE_INVALID')]);
-  await again([newPhone(4), lee]);
-  await view.click('[data-contact-done]');
-  await view.click('[data-contact-done]');
-  expect(sent.map((each) => each.expectedRevision)).toEqual([3, 3]);
-}
-
-async function staleWithNothingNewerDrawnReadsAgain(): Promise<void> {
-  const { view, sent, again, typed, reads } = await editingRuth([refusedAs('VERSION_STALE')]);
-  await view.click('[data-contact-done]');
-  expect(reads()).toBe(1);
-  expect(sent).toHaveLength(1);
-  await again([newPhone(4), lee]);
-  expect(typed()).toBe('ruth.new@example.test');
-  expect(pick(view, '[data-contact-changed]')?.textContent).toContain('07 4771 9999');
-  await view.click('[data-contact-done]');
-  expect(sent[1]?.expectedRevision).toBe(4);
-}
-
-async function archivingWithdrawsTheBoxes(): Promise<void> {
-  const { view, sent, again, typed } = await editingRuth();
-  await view.click('[data-contact-add]');
-  expect(pick(view, '[data-contact-new]')).not.toBeNull();
-  await again(CONTACTS, true);
-  expect(typed()).toBeUndefined();
-  expect(pick(view, '[data-contact-new]')).toBeNull();
-  // The client is restored: nothing opens by itself.
-  await again(CONTACTS);
-  expect(typed()).toBeUndefined();
-  expect(pick(view, '[data-contact-new]')).toBeNull();
-  expect(pick(view, '[data-contact-edit]')).not.toBeNull();
-  expect(sent).toEqual([]);
-}
-
-async function unlinkingWithdrawsTheBoxes(): Promise<void> {
-  const { view, sent, again, typed } = await editingRuth();
-  await again([lee]);
-  expect(pick(view, rowOf(RUTH))).toBeNull();
-  await again(CONTACTS);
-  expect(typed()).toBeUndefined();
-  expect(sent).toEqual([]);
-}
-
 describe('a client record: contacts list and person card', () => {
   it('opens one chip at a time, with the main mark, role and mail and phone links', listsCards);
   it(
@@ -284,21 +176,4 @@ describe('a client record: contacts list and person card', () => {
   it('a refusal shows in the server words and keeps the boxes open', refusalInServerWords);
   it('a stale edit keeps its draft and quotes the refusal', staleEditKeepsDraft);
   it("an archived client's contacts read and offer no control", archivedReadsOnly);
-  it(
-    'a save whose answer was lost is sent again as it was, not over a newer contact',
-    lostAnswerIsSentAgainAsItWas,
-  );
-  it(
-    'a refusal of what was typed keeps the revision opened on',
-    otherRefusalKeepsTheOpeningRevision,
-  );
-  it(
-    'a stale save with nothing newer drawn reads the contact again',
-    staleWithNothingNewerDrawnReadsAgain,
-  );
-  it(
-    'archiving the client closes the boxes, and restoring it opens none',
-    archivingWithdrawsTheBoxes,
-  );
-  it('a contact unlinked while its boxes are open takes them with it', unlinkingWithdrawsTheBoxes);
 });

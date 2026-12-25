@@ -110,6 +110,24 @@ const ChangedElsewhere = ({ card }: { readonly card: ContactCard }): ReactElemen
   </div>
 );
 
+/** The revision Done saves against: the one opened on, until the server calls it stale. */
+function useSavedAgainst(card: ContactCard) {
+  const [against, setAgainst] = useState(card.revision);
+  const [stale, setStale] = useState(false);
+  return {
+    /** For one press of Done: after a stale refusal, over the contact as now shown. */
+    take: (): number => {
+      const revision = stale ? card.revision : against;
+      setAgainst(revision);
+      setStale(false);
+      return revision;
+    },
+    stale: (): void => {
+      setStale(true);
+    },
+  };
+}
+
 function CardEdit(props: {
   readonly card: ContactCard;
   readonly write: ContactWrite;
@@ -122,9 +140,7 @@ function CardEdit(props: {
 }): ReactElement {
   const { card } = props;
   const [opened] = useState(card);
-  const [against, setAgainst] = useState(card.revision);
-  // The server said the contact moved on: the next Done saves over it as then shown.
-  const [stale, setStale] = useState(false);
+  const revision = useSavedAgainst(card);
   const [draft, setDraft] = useState<Draft>(() => draftOf(opened));
   return (
     <div className="contact-card__edit">
@@ -144,12 +160,7 @@ function CardEdit(props: {
           data-contact-done
           disabled={props.write.busy}
           onClick={() => {
-            const revision = stale ? card.revision : against;
-            setAgainst(revision);
-            setStale(false);
-            props.onDone(changedLines(draftOf(opened), draft), revision, () => {
-              setStale(true);
-            });
+            props.onDone(changedLines(draftOf(opened), draft), revision.take(), revision.stale);
           }}
         >
           ✓ Done
