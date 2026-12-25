@@ -3,6 +3,17 @@ import { useRef, useState, type ReactElement } from 'react';
 import { Card } from '@launchastro/ui';
 import { pathTo } from '../routes.ts';
 
+type State = 'ready' | 'sending' | 'sent' | 'malformed' | 'failed';
+
+/** The route's answers to an address it cannot read: misshapen, or too long. Never about a login. */
+const MALFORMED: ReadonlySet<number> = new Set([400, 413]);
+
+const PROBLEMS: Readonly<Partial<Record<State, string>>> = {
+  malformed:
+    'This is not a complete email address. Check it: it should look like name@example.com.',
+  failed: 'We could not accept the request. Try again in a moment.',
+};
+
 export interface ForgotPasswordProps {
   readonly apiOrigin: string;
   readonly fetch: typeof globalThis.fetch;
@@ -10,7 +21,7 @@ export interface ForgotPasswordProps {
 
 function useResetRequest(props: ForgotPasswordProps) {
   const [email, setEmail] = useState('');
-  const [state, setState] = useState<'ready' | 'sending' | 'sent' | 'failed'>('ready');
+  const [state, setState] = useState<State>('ready');
   const busy = useRef(false);
   const request = async (): Promise<void> => {
     if (busy.current) return;
@@ -24,6 +35,10 @@ function useResetRequest(props: ForgotPasswordProps) {
         redirect: 'error',
         body: JSON.stringify({ email: email.trim() }),
       });
+      if (MALFORMED.has(answer.status)) {
+        setState('malformed');
+        return;
+      }
       if (!answer.ok) throw new Error('Request unavailable');
       setEmail('');
       setState('sent');
@@ -69,9 +84,7 @@ export function ForgotPasswordScreen(props: ForgotPasswordProps): ReactElement {
                 onChange={(event) => setEmail(event.target.value)}
               />
             </div>
-            {state === 'failed' ? (
-              <p role="alert">We could not accept the request. Try again in a moment.</p>
-            ) : null}
+            {PROBLEMS[state] === undefined ? null : <p role="alert">{PROBLEMS[state]}</p>}
             <button className="btn btn--primary" type="submit" disabled={state === 'sending'}>
               {state === 'sending' ? 'Requesting…' : 'Send reset link'}
             </button>
