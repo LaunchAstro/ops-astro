@@ -10,7 +10,7 @@ import { DuplicateForm } from './DuplicateForm.tsx';
 import { realClientFacts, type ClientSeams, type DuplicateSource } from './client-seam.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { pathTo } from '../../routes.ts';
-import { BinReceipt, type DeletedTaskReceipt } from './BinReceipt.tsx';
+import { BinReceipt, receiptOf, type DeletedTaskReceipt } from './BinReceipt.tsx';
 
 type Props = ClientSeams & {
   readonly duplicate: DuplicateSource;
@@ -108,14 +108,10 @@ function useDeleteTask(props: Props, onRemoved: () => void) {
       (answer) => {
         hold.settle(answer.kind);
         if (answer.kind !== 'ok') return;
-        const detail = answer.value.detail;
-        if (typeof detail?.['batchId'] !== 'string') return;
+        const bin = receiptOf(answer.value.detail);
+        if (bin === null) return;
         onRemoved();
-        props.onBin({
-          batchId: detail['batchId'],
-          count: typeof detail['deleted'] === 'number' ? detail['deleted'] : 1,
-          until: Date.now() + 8000,
-        });
+        props.onBin(bin);
       },
     );
   };

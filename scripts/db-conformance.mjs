@@ -200,7 +200,7 @@ const shareOf = ({ index, count }) =>
     ? (isolationShards(items, readShardPlan(repoRoot), count)[index - 1] ?? []).filter(
         (item) => !ISOLATION_STEPS.includes(item),
       )
-    : (assignShards(runItems, plan.seconds, count)[index - 1] ?? []);
+    : (assignShards(runItems, plan.seconds, count, plan.together)[index - 1] ?? []);
 const shardItems = shard === undefined ? runItems : shareOf(shard);
 // The nightly run takes every quarantined suite; a merge group leaves out each
 // quarantined suite it does not touch, and runs the rest of its share.

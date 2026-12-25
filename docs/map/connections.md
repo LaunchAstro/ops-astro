@@ -40,22 +40,22 @@ manifest or through an import in its source.
 Each section and the sections its source files import from: relative imports and workspace
 package imports, resolved to files and then to the section that owns each file.
 
-- design → access, chat, checks, conn, crm, docs, engine, live, people, reports, review, runs, tasks, team, wayfinder
-- engine → access, auto, chat, checks, conn, crm, design, docs, hosting, live, people, records, reports, review, runs, sitefix, sitereview, tasks, team, wayfinder
-- access → chat, checks, crm, design, engine, hosting, people, reports, tasks
+- design → access, chat, checks, conn, crm, docs, engine, live, people, portal, reports, review, runs, tasks, team, wayfinder
+- engine → access, auto, chat, checks, conn, crm, design, docs, hosting, live, people, portal, records, review, runs, sitefix, sitereview, tasks, team, wayfinder
+- access → chat, checks, crm, design, engine, hosting, people, portal, reports, tasks
 - checks → access, design, engine, hosting, wayfinder
-- hosting → access, chat, conn, engine, live, people, reports, runs, sitefix, tasks, wayfinder
+- hosting → access, chat, conn, engine, live, m5, people, runs, sitefix, tasks, wayfinder
 - m5 → access, chat, engine, hosting, wayfinder
 - tasks → access, chat, crm, design, engine, live, records, review, runs, team
 - team → access, chat, crm, design, engine, hosting, live, people, runs, tasks
-- wayfinder → access, conn, design, engine, live, reports, sitefix, tasks
+- wayfinder → access, conn, design, engine, live, sitefix, tasks
 - people → access, chat, design, engine, hosting, tasks, team
-- chat → access, design, engine, live, people, reports, runs, sitefix, tasks, team, wayfinder
-- runs → access, chat, checks, conn, design, engine, hosting, reports, sitefix, tasks, team, wayfinder
+- chat → access, design, engine, live, people, runs, sitefix, tasks, team, wayfinder
+- runs → access, chat, checks, conn, design, engine, hosting, sitefix, tasks, team, wayfinder
 - auto → access, engine, hosting
-- sitefix → access, chat, engine, reports, review, runs, wayfinder
+- sitefix → access, chat, engine, review, runs, wayfinder
 - conn → access, chat, design, engine, live, tasks
-- docs → access, design, engine, live, sitefix
+- docs → access, design, engine, live, sitefix, tasks
 - skills → nothing
 - review → access, design, engine, live, sitefix, sitereview
 - sitereview → access, chat, engine, review, sitefix
@@ -63,7 +63,7 @@ package imports, resolved to files and then to the section that owns each file.
 - reports → design, engine, live
 - crm → access, chat, design, engine, live, records, review, sitereview, tasks
 - records → access, crm, engine, tasks
-- portal → nothing
+- portal → access, checks, design, engine
 - live → access, design, engine
 - money → nothing
 - ads → nothing

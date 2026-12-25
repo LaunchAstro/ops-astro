@@ -5,6 +5,14 @@ the repository is, how the parts connect, which parts work, and where new
 code goes. Nothing here needs round files, private notes or the Work Map's
 settings.
 
+| Question                      | Read                                                                                                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| What is there?                | [The section map](docs/map/sections.json), then the parts table in [ARCHITECTURE.md](ARCHITECTURE.md)                                                                    |
+| What works, and is it live?   | The state column in [ARCHITECTURE.md](ARCHITECTURE.md), then [What is deployed](ARCHITECTURE.md#what-is-deployed)                                                        |
+| What connects to what?        | [The connections](docs/map/connections.md)                                                                                                                               |
+| What is left, and its bugs?   | [The status page](docs/map/status.md), as of the Sync it names. Today's list is on GitHub: `gh issue list --label "area: <id>" --limit 200`                              |
+| What is blocked, and by what? | GitHub's blocked-by links: `gh api repos/LaunchAstro/ops-astro/issues/<n>/dependencies/blocked_by`. The [tracker page](docs/agents/issue-tracker.md) explains the labels |
+
 ## What each part is: the section map
 
 [docs/map/sections.json](docs/map/sections.json) puts every tracked path in
@@ -20,10 +28,13 @@ single section.
   section. Fix it in the same pull request: add a glob for the new path to
   the section that owns it, or to `shared`. Files already unowned are
   counted on every run and listed for their own ticket, never failed.
-- This file is the one source for which section owns a path. The Work Map
-  is switching to read it (LaunchAstro/code-factory#39); until then its
-  private settings hold a copy of these paths. Ticket placements, ticket
-  types and bug ratings stay in the Work Map's settings.
+- This file is the one source for which section owns a path. A ticket's
+  section, type and bug grade are its labels on GitHub
+  ([tracker page](docs/agents/issue-tracker.md)).
+- A section with no paths has no code of its own yet. Look for planned pages in
+  the route manifest, `apps/web/src/manifest.ts`, which names the ticket that
+  builds each one. The client portal's own files are few: the questionnaire
+  pages it opens for a client live in `crm`.
 
 The tool is `scripts/repo-map.mjs` with `scripts/repo-map/`, a copy of Code Factory's
 `orchestration/repo-map.mjs` and its `repo-map/` folder at commit `10d585c0` (LaunchAstro/code-factory).
@@ -51,7 +62,8 @@ points up a layer or past a package's `src/index.ts` fails.
 [docs/map/status.md](docs/map/status.md) gives each section's state (built,
 partial or not started), its done and total tickets, its open major and
 minor bugs by ticket number, and how many open bugs have no rating yet, from
-the Work Map Sync named at its top. It is ticket progress, not proof that a
+the Work Map Sync named at its top. "Not started" means no ticket placed in the
+section is done; the section can still hold code. It is ticket progress, not proof that a
 part is deployed or switched on: for that, read
 [ARCHITECTURE.md](ARCHITECTURE.md) and [the local slice](docs/local/README.md),
 which say what is built and what proves it. Security tickets are never listed

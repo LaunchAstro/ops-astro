@@ -32,6 +32,8 @@ const COLUMNS = [
 export interface DeletedTasksProps {
   readonly client: OperationsClient;
   readonly grantKey: string;
+  /** A batch came back from the bin here. */
+  readonly onRestored?: (batchId: string) => void;
 }
 
 export function DeletedTasks(props: DeletedTasksProps): ReactElement {
@@ -55,17 +57,15 @@ function DeletedTasksFor(props: DeletedTasksProps): ReactElement {
       () => client.mutate('task.restore', body, { operationId: hold.id }),
       (settlement) => {
         hold.settle(settlement.kind);
-        if (settlement.kind === 'ok') read.reload();
+        if (settlement.kind !== 'ok') return;
+        props.onRestored?.(row.batchId);
+        read.reload();
       },
     );
   };
   return (
     <div className="stack" data-deleted-tasks>
-      {because === null ? null : (
-        <p className="card__sub" role="alert" data-restore-refused>
-          {because}
-        </p>
-      )}
+      <RestoreRefused because={because} />
       <RecordState
         state={read.state}
         subject="deleted tasks"
@@ -88,6 +88,13 @@ function DeletedTasksFor(props: DeletedTasksProps): ReactElement {
     </div>
   );
 }
+
+const RestoreRefused = (props: { readonly because: string | null }): ReactElement | null =>
+  props.because === null ? null : (
+    <p className="card__sub" role="alert" data-restore-refused>
+      {props.because}
+    </p>
+  );
 
 function rowOf(
   row: TaskBinRow,

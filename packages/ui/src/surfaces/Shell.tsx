@@ -37,6 +37,7 @@ import { Dock, useReadyAfterFirstLayout } from './Dock.tsx';
 import { useDrawerFocus } from './drawer.ts';
 import { inAppAddress } from './gesture.ts';
 import { useMark } from './mark.ts';
+import { useChromeHeight } from './chrome-height.ts';
 import { FreshnessMarker } from '../kit/treatments.tsx';
 import { Chevron, TabRow } from './TabRow.tsx';
 
@@ -62,6 +63,7 @@ export function Shell(props: ShellProps): ReactElement {
   const onToggle = props.nav?.onToggle;
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   const railRef = useRef<HTMLElement | null>(null);
+  const chrome = useChromeHeight();
 
   const sections = props.rail.filter((entry) => entry.kind !== 'back');
   const back = props.rail.find((entry) => entry.kind === 'back');
@@ -202,7 +204,7 @@ export function Shell(props: ShellProps): ReactElement {
       <PageToolbar value={toolbar}>
         <PageTitle value={title}>
           <main className="main" inert={open}>
-            <div className="chrome">
+            <div className="chrome" ref={chrome}>
               {props.strip}
               {props.tabs ? (
                 <TabRow key={props.tabs.id} label={props.tabs.label} tabs={props.tabs.entries} />

@@ -32,7 +32,8 @@ import { ReferencesDoor } from './references/Screen.tsx';
 import { AiPermission } from './AiPermission.tsx';
 import { RoadmapDoor, roadmapOf } from './RoadmapResults.tsx';
 import { QuestionCard } from './question-card.tsx';
-import { useSubmit } from './use-submit.ts';
+import { useSubmit, useSubmitHold } from './use-submit.ts';
+import type { Held as SubmitHold } from '../task/held-operations.ts';
 import { moment, useVoiceSaves, type VoiceSaves } from './use-voice-saves.ts';
 
 type Questionnaire = QuestionnaireGetResult['questionnaire'];
@@ -178,6 +179,7 @@ function Answering(
     readonly asked: number;
     readonly writes: boolean | null;
     readonly reload: () => void;
+    readonly submitHold: SubmitHold;
   },
 ): ReactElement {
   const { questionnaire, client, clientId, storage } = props;
@@ -186,7 +188,7 @@ function Answering(
   const saves = useVoiceSaves({ client, clientId, version, storage, enabled: held === null });
   const answers = drawnAnswers(questionnaire, props.asked, saves);
   const [open, setOpen] = useState<number | null>(null);
-  const sending = useSubmit(client, clientId, answers, saves.saveAll, props.reload);
+  const sending = useSubmit(props, answers, saves.saveAll);
   const go = (index: number | null): void => {
     void saves.flush().then(() => setOpen(index));
   };
@@ -219,6 +221,7 @@ function Answering(
 export function BrandVoiceScreen(props: BrandVoiceProps): ReactElement {
   const { client, clientId } = props;
   const keys = useHeldKeys(client, true);
+  const submitHold = useSubmitHold(`${props.grantKey}:${clientId}`);
   const { state, reload, refresh } = useRead<QuestionnaireGetResult & { readonly asked: number }>({
     grantKey: props.grantKey,
     run: async () => {
@@ -238,6 +241,7 @@ export function BrandVoiceScreen(props: BrandVoiceProps): ReactElement {
           asked={value.asked}
           writes={keys === null ? null : keys.has('questionnaire:write')}
           reload={reload}
+          submitHold={submitHold}
         />
       )}
     </RecordState>

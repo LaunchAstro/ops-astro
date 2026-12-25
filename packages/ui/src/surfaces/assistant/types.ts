@@ -84,7 +84,7 @@ export interface AssistantProposal {
   readonly due?: string;
   readonly estimate?: number;
   readonly state: ProposalCardState;
-  /** The task made or changed, once the server kept it. */
+  /** The task made or changed, once the server kept it, its assignment answered or not. */
   readonly task: { readonly label: string; readonly href: string } | null;
   /** The server's refusal of the last click, quoted as it came. */
   readonly refusal: string | null;

@@ -158,7 +158,7 @@ function OpenCards(
           {holder.body}
         </article>
       )}
-      {props.adding && !props.archived ? (
+      {props.adding ? (
         <AddContact
           clientId={props.clientId}
           lines={typeLines(props.contacts)}
@@ -182,6 +182,7 @@ function ContactsBody(props: ContactsProps): ReactElement {
   const [expanded, setExpanded] = useState(false);
   // Add contact's boxes stay open beside a chosen card, so a typed draft is never dropped.
   const [adding, setAdding] = useState(false);
+  if (props.archived && adding) setAdding(false);
   const visible = expanded ? props.contacts : props.contacts.slice(0, 3);
   return (
     <section className="clbook__contacts" aria-label="Contacts" data-client-contacts>

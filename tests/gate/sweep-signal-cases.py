@@ -22,7 +22,19 @@ def running(pid):
     return result.returncode == 0 and bool(result.stdout.strip()) and not result.stdout.strip().startswith("Z")
 
 
-def wait_for(predicate, seconds=5):
+# How long a case waits for the processes it watches to stop. The blocked Git
+# read and its helper sleep for BLOCKED seconds from the moment they are ready,
+# and a case waits at most twice SETTLE after that (the scanner's exit, then the
+# group's), so a stop it sees is the cancellation's and never their own end;
+# the unrelated process, started before them, sleeps as long. A fixed 5 s
+# failed under the M5 runner's load while passing alone (#3680); the bound is
+# now tied to the blocked work instead.
+BLOCKED = 60
+SETTLE = 20
+assert 2 * SETTLE < BLOCKED
+
+
+def wait_for(predicate, seconds=SETTLE):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
         if predicate():
@@ -54,9 +66,9 @@ class SweepSignalCases(unittest.TestCase):
 import json, os, pathlib, subprocess, sys, time
 args = sys.argv[1:]
 if args[:2] == ["--no-replace-objects", os.environ["BLOCK_GIT_OP"]]:
-    helper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    helper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep({BLOCKED})"])
     pathlib.Path(os.environ["BLOCK_READY"]).write_text(json.dumps([os.getpid(), helper.pid, os.getppid()]))
-    time.sleep(60)
+    time.sleep({BLOCKED})
 os.execv({self.real_git!r}, [{self.real_git!r}, *args])
 ''')
         shim.chmod(0o755)
@@ -73,7 +85,7 @@ os.execv({self.real_git!r}, [{self.real_git!r}, *args])
                    BLOCK_GIT_OP=operation, BLOCK_READY=str(ready))
         for name in ["HUB_GATE_CMD", "HUB_PUBLIC_CONTENT_CMD"]:
             env.pop(name, None)
-        unrelated = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"],
+        unrelated = subprocess.Popen([sys.executable, "-c", f"import time; time.sleep({BLOCKED})"],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                      start_new_session=True)
         command = [self.real_git, "push", "origin", "HEAD:refs/heads/proof"] if push else [
@@ -114,7 +126,7 @@ runpy.run_path(path, run_name="__main__")
                 os.kill(scanner_pid, signum)
             else:
                 ready.with_suffix(".release").touch()
-            proc.wait(timeout=5)
+            proc.wait(timeout=SETTLE)
             stopped = wait_for(lambda: all(not running(pid) for pid in owned))
             unrelated_running = unrelated.poll() is None
         finally:
@@ -124,9 +136,9 @@ runpy.run_path(path, run_name="__main__")
                 os.killpg(owned[0], signal.SIGKILL)
             if proc.poll() is None:
                 proc.kill()
-            stdout, stderr = proc.communicate(timeout=5)
+            stdout, stderr = proc.communicate(timeout=SETTLE)
             unrelated.terminate()
-            unrelated.wait(timeout=5)
+            unrelated.wait(timeout=SETTLE)
             if sys.exc_info()[1] is not None:
                 sys.exc_info()[1].add_note(stdout + stderr)
         self.assertTrue(stopped, f"owned Git process survives {signal.Signals(signum).name}")
