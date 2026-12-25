@@ -165,7 +165,7 @@ function checkedWebsite(
   };
 }
 
-/** Validate before any section writes. The caller owns the client-row lock. */
+/** Validate before any section writes. The caller owns the client-row lock and has refused an archived client under it. */
 export async function prepareWebsiteImport(
   tx: TenantQuery,
   clientId: string,
@@ -176,15 +176,6 @@ export async function prepareWebsiteImport(
   if (!checked.ok) return checked;
   const held = await readWebsiteAnswers(tx, clientId, { lock: true });
   if (held === undefined) return refusing(CLIENT_NOT_FOUND);
-  if (held.archived)
-    return {
-      ok: false,
-      refusal: refuseCommand(
-        'CLIENT_ARCHIVED',
-        ['clientId'],
-        ['This client is archived, so nothing is copied onto it.'],
-      ),
-    };
   if (held.recordId !== null) {
     const copied = await copiedEarlier(tx, clientId, held.recordId);
     return {
