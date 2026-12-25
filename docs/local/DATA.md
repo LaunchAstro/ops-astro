@@ -190,7 +190,7 @@ carries a migration, whatever the migration holds. Before a release window:
    an unknown routine or a changed body still refused.
 6. Ask production the new check's questions, read only, before the window.
 
-[20261225074500](../../migrations/20261225074500_api_roles_storage_routines_live_receiver_check.sql)
+[20261222130500](../../migrations/20261222130500_api_roles_storage_routines_live_receiver_check.sql)
 is the pattern (#3893).
 
 A final reach refusal names the check and the last pending migration. The

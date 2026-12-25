@@ -7,7 +7,7 @@
 import { readMigrations } from '../../packages/core-records/src/tenancy/migrate.ts';
 
 export const STORAGE_ROUTINES_CHECK =
-  '20261225074500_api_roles_storage_routines_live_receiver_check';
+  '20261222130500_api_roles_storage_routines_live_receiver_check';
 
 const [receiver, reach, ...rest] =
   readMigrations('migrations').find(({ version }) => version === STORAGE_ROUTINES_CHECK)

@@ -36,7 +36,7 @@ export const storeReadsReviewed: ReadonlyMap<string, string> = new Map([
   ],
   // Replacement of 20261221045330 (and 20261208220000): the same stored-path and API schema reads.
   [
-    '20261225074500_api_roles_storage_routines_live_receiver_check.sql',
+    '20261222130500_api_roles_storage_routines_live_receiver_check.sql',
     'd2e173eeaa7ab99dc9e3616f5640b90bac6821467a531350386ff58e672edd16',
   ],
 ]);
