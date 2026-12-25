@@ -161,7 +161,6 @@
         "tests/web/stacked-sheet-close-controls.test.tsx",
         "tests/web/style-tokens.test.ts",
         "tests/web/topbar-spans-the-window-over-the-dock.test.tsx",
-        "apps/web/src/client-frame.tsx",
         "apps/web/src/screens/tags/TagPicker.tsx",
         "apps/web/src/views/record-state.tsx",
         "designs/access-2865/README.md",
@@ -233,6 +232,7 @@
       "title": "Core engine",
       "does": "The records engine, the command surface and its handlers, proposals and decisions, and the append-only history behind every change.",
       "paths": [
+        "packages/core-digest/**",
         "packages/core-records/src/records/**",
         "packages/core-records/src/register*.ts",
         "packages/core-records/src/index.ts",
@@ -820,6 +820,15 @@
         "apps/forwarder/**",
         "apps/local-agent/**",
         "scripts/ops/forwarder.mjs",
+        "scripts/ops/backup*",
+        "scripts/ops/drill-*",
+        "scripts/ops/restore-drill.mjs",
+        "scripts/ops/tested-restore.ts",
+        "scripts/ops/carried-archive.mjs",
+        "scripts/ops/archive-seal.mjs",
+        "deploy/production/*backup*",
+        "deploy/staging/*backup*",
+        "tests/ci/drill-*",
         "deploy/m5/**",
         "scripts/local/upgrade-drill.mjs",
         "tests/**/*backup*",
@@ -1646,7 +1655,6 @@
       "title": "Briefs and reports",
       "does": "Each client's brief, weekly and monthly reports, the executive view and telemetry screens.",
       "paths": [
-        "packages/core-digest/**",
         "apps/web/src/screens/executive/**",
         "apps/web/src/screens/Executive.tsx",
         "apps/web/src/screens/Telemetry.tsx"
@@ -1723,7 +1731,13 @@
       "id": "portal",
       "title": "Client portal",
       "does": "Clients see their reports, projects, review items and brand material, and contact or book the agency.",
-      "paths": []
+      "paths": [
+        "apps/web/src/client-frame.tsx",
+        "packages/core-commands/src/reads/session-portal.ts",
+        "packages/core-wire/src/views-session-portal.ts",
+        "tests/reads/session-portal.test.ts",
+        "tests/db/suites/reads/session-portal.test.ts.json"
+      ]
     },
     {
       "id": "live",

@@ -34,15 +34,18 @@ Five transactions, in the order the accepted transaction contract names them.
 | T4       | `handback.ts` | lease released, delegation settled, attempt outcome, reservation's disposition       |
 | T5       | `recovery.ts` | the bounded classifier: `held` → `abandoned`, or `actual` at its calls' spend, once  |
 
-Nothing in this head dispatches. `planned_steps.dispatched_at` carries a check
-constraint keeping it null, the attempt names no provider or model, and
-`pickup` returns its `declaredIncompleteness` in the payload so no caller has
-to discover it.
+Dispatch and observation came later, in transactions of their own. `dispatch.ts`
+(T2c1, migration 0033) rechecks the effect-time facts under its locks, sets the
+attempt's `dispatch_marker` and `planned_steps.dispatched_at`, and commits before
+any effect. The lease holder then applies the effect through the API, and
+`observe.ts` (T2c2, T2d) records it and settles the hold.
 
-At this head an attempt in state `dispatched` is bound to a live lease and
-nothing more. Pickup sets `state = 'dispatched'` and the attempt's `lease_id`
-together (`pickup.ts`, `pickup`). `dispatch_marker` stays false, since no code
-path sets it, and nothing is dispatched outside the database. Migration 0014
+The state name `dispatched` does not mean that mark. Pickup sets
+`state = 'dispatched'` and the attempt's `lease_id` together (`pickup.ts`,
+`pickup`), so an attempt in that state holds a live lease and may not be marked
+yet. `dispatch_marker` says whether it is. `pickup` returns its
+`declaredIncompleteness` in the payload, so no caller has to discover it.
+Migration 0014
 declares `dispatched` as an attempt state and keeps `dispatch_marker` as a
 separate column (`migrations/0014_runtime_attempts.sql`,
 `attempts_state_known`). The name stays. Renaming the state needs a migration

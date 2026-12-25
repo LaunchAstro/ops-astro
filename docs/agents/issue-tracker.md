@@ -26,6 +26,23 @@ Older decision tickets can carry `wayfinder:ticket`. Read their parent and
 resolution before treating them as build work. Source proposals can retain
 `enhancement`; a proposal label does not make an issue ready to build.
 
+Every open ticket also says where it lives and what it is. The Work Map reads
+these labels.
+
+| Fact         | Label                                                      | Rule                                                                        |
+| ------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Section      | `area: <id>`                                               | Exactly one: the section that owns the code, by the section map.            |
+| Also touches | `also: <id>`                                               | One for each other section the same change touches.                         |
+| Type         | `type: feature`, `type: bug`, `type: chore`, `type: other` | Exactly one.                                                                |
+| Bug grade    | `severity:major`, `severity:minor`                         | One on every open bug, except a `sensitive` one, which is graded privately. |
+
+The section ids are in [the section map](../map/sections.json). `area: outside`
+means the work is not in this repository. Write `Section: <id>`, `Type: <type>`
+and, on a bug, `Severity: <grade>` as lines in the ticket. Code Factory's
+[ticket-labels](https://github.com/LaunchAstro/code-factory/blob/main/orchestration/ticket-labels.md)
+creates the ticket with the matching labels. Its `Type:` line takes `feature`,
+`bug` or `other`.
+
 Specs also carry `ready-for-agent`. A query on that label alone is not a
 dispatch queue. Skip `Spec:` issues and check each build ticket's native
 blockers and owner before assigning work.
@@ -77,8 +94,8 @@ Work outside the destination belongs under Out of scope.
 ## Ticket and section declarations
 
 Put one `Section:` line in each issue and PR body, outside code blocks.
-Use the owning [section](https://github.com/LaunchAstro/code-factory/issues/141)
-for each record. Both #3439 and #3441 use `Section: checks`, while #3440
+Use the owning section's id from [the section map](../map/sections.json) for each
+record. Both #3439 and #3441 use `Section: checks`, while #3440
 uses `Section: docs`. Its PR carries both declarations at the top level.
 
 ```text
