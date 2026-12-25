@@ -260,8 +260,9 @@ function once(held: readonly AccessPermission[]): AccessPermission[] {
  * carries. The check is called, not copied, so whose grants a delegation
  * draws on (its person's, a Launch's minting identity, a helper's parent)
  * and which of them count is the check's rule alone. One held to its run
- * (`held_to_run`) keeps only its task's read: every other key the check
- * grants is refused to it at the call, whatever its launch was given.
+ * (`held_to_run`) keeps only its task's read. What else it may send is a list
+ * of commands, not of keys (`ANSWER_RUN_COMMANDS`, `PICKUP_RUN_COMMANDS`): a
+ * pickup's correction to a website is one, though its key is not shown here.
  */
 async function agentsOf(tx: TenantQuery, rows: readonly DelegationRow[]): Promise<AccessAgent[]> {
   const agents: AccessAgent[] = [];

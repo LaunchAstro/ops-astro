@@ -283,8 +283,9 @@ export function AgentPage(props: {
       >
         {agent.heldToRun ? (
           <p data-held-to-run>
-            This agent has started its work. It may only read its task and send its own run’s
-            updates, so it cannot comment on the task or edit it.
+            This agent has started its work, so it is held to that run. At most it may read its
+            task, pick up the approved plan on it, send that run’s updates and ask for a website
+            correction. It cannot comment on the task or edit it.
           </p>
         ) : null}
         <MayDo permissions={agent.permissions} clients={props.clients} />

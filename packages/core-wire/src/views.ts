@@ -922,7 +922,7 @@ export interface AccessAgent {
   readonly purpose: string;
   readonly person: PersonView;
   readonly expiresAt: string;
-  /** Its launch has started: it may only read its task and send its run's own commands. */
+  /** Its launch has started: the server holds it to that run, so no comment on its task and no edit. */
   readonly heldToRun: boolean;
   /** Its delegation's narrowing of its person's grants, on the one record it is for. */
   readonly permissions: readonly AccessPermission[];

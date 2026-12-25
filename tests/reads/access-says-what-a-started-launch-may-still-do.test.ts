@@ -5,7 +5,7 @@
 // `task.comment` and `task.update` allow under its credential. Once it has
 // started, it is said to be held to its run and only its task's read is
 // shown, as those three then answer; so is the pickup it makes. An ordinary
-// delegation reads as before, and the read waits on no lock a command holds.
+// delegation reads as before, and the read waits on no lock a command holds on a launch's task.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -90,13 +90,15 @@ live('Access and a launch', () => {
     const said = async () => await saidOf(w.world.db.app, w.world.business, launched.delegationId);
 
     const waiting = await said();
-    expect(waiting?.heldToRun).toBe(false);
     expect(waiting?.keys).toContain('task:write');
     expect(asked(waiting?.keys)).toEqual(await allowed(task, credential));
 
     expect(codeOf(await take(w, launched.id))).toBe(APPLIED);
-    expect(await allowed(task, credential)).toEqual(['task:read']);
-    expect(await said()).toEqual({ heldToRun: true, keys: ['task:read'] });
+    // The shown keys against the answers first: the fault itself, then the field that says it.
+    const started = await said();
+    expect(asked(started?.keys)).toEqual(await allowed(task, credential));
+    expect(started).toEqual({ heldToRun: true, keys: ['task:read'] });
+    expect(waiting?.heldToRun).toBe(false);
   });
 
   it('only a person who may read Access is told it', async () => {
@@ -121,19 +123,31 @@ live('Access and a launch', () => {
 });
 
 live('Access and a delegation no launch made', () => {
-  it('an ordinary delegation reads as before, while a command holds its task', async () => {
+  it('an ordinary delegation reads as before', async () => {
     const task = await created(w, w.p, 'No launch here');
     const delegationId = await minted(w, w.p, task);
+    expect(await saidOf(w.world.db.app, w.world.business, delegationId)).toEqual({
+      heldToRun: false,
+      keys: ['task:read', 'task:write'],
+    });
+  });
+});
+
+live('Access while a command holds a launched task', () => {
+  // The command check locks the task of a launch; a read that asked it would time out here.
+  it.each(['waiting', 'started'])('reads a %s launch without waiting', async (state) => {
+    const task = await launchedTask(w, `Held while ${state}`);
+    const launched = await launchOf(w, task);
+    if (state === 'started') expect(codeOf(await take(w, launched.id))).toBe(APPLIED);
+    expect((await launchOf(w, task)).state).toBe(state);
     const held = await holdRow(
       w.world.db,
       'select 1 from public.records where id = $1 for update',
       [task],
     );
     try {
-      expect(await saidOf(w.world.db.app, w.world.business, delegationId)).toEqual({
-        heldToRun: false,
-        keys: ['task:read', 'task:write'],
-      });
+      const said = await saidOf(w.world.db.app, w.world.business, launched.delegationId);
+      expect(said?.keys).toContain('task:read');
     } finally {
       await held.letGo();
     }
