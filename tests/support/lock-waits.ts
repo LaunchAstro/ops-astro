@@ -15,8 +15,8 @@ import {
   type TenantQuery,
 } from '../../packages/core-records/src/tenancy/database.ts';
 
-/** The kind of lock a backend waits on: a row (`transactionid`) or an advisory key. */
-export type LockEvent = 'transactionid' | 'tuple' | 'advisory';
+/** The kind of lock a backend waits on: a row (`transactionid`), a table (`relation`) or an advisory key. */
+export type LockEvent = 'transactionid' | 'tuple' | 'advisory' | 'relation';
 
 /**
  * Waits until a backend of this database (not the asker's) waits on a lock of
@@ -41,6 +41,30 @@ export async function waitingOn(
     await delay(10);
   }
   throw new Error(`nothing reached a ${event} lock wait in "${statement}"`);
+}
+
+/** How many deadlocks the server has broken in this database. */
+export async function deadlocksBroken(admin: Pick<AdminConnection, 'execute'>): Promise<number> {
+  await admin.execute('select pg_stat_clear_snapshot()');
+  const rows = await admin.execute<{ readonly n: string }>(
+    `select deadlocks::text as n from pg_stat_database where datname = current_database()`,
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+/** That count once it is past `floor`, or as it stands after five seconds: it is reported late. */
+export async function deadlocksPast(
+  admin: Pick<AdminConnection, 'execute'>,
+  floor: number,
+): Promise<number> {
+  const deadline = Date.now() + 5_000;
+  for (;;) {
+    // oxlint-disable-next-line no-await-in-loop -- polls, one look at a time
+    const now = await deadlocksBroken(admin);
+    if (now > floor || Date.now() > deadline) return now;
+    // oxlint-disable-next-line no-await-in-loop -- polls, one look at a time
+    await delay(50);
+  }
 }
 
 const noop = (): void => undefined;

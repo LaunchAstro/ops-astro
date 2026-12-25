@@ -27,6 +27,10 @@ overrides:
   # fast-uri below 3.1.9 (GHSA-w74x-v6f9-j3xg, -wjr9-j795-jxcr).
   'undici@>=7.0.0 <7.30.1': 7.30.1
   'fast-uri@>=3.0.0 <3.1.9': 3.1.9
+  # commitlint and dependency-cruiser pull semver 7.8.5 (GHSA-rfgr-cjwv-66j6).
+  'semver@>=7.0.0 <7.8.6': 7.8.6
+  # commitlint pulls es-toolkit 1.52.0 (GHSA-mc5p-3gj7-h877).
+  'es-toolkit@>=1.26.0 <1.53.1': 1.53.1
   # The agent stack is held to one copy each (#1715): langchain's own ranges
   # would let a second, newer langgraph and core in once they age.
   '@langchain/langgraph': 1.4.21

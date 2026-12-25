@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { createContext, useContext, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useRef, type ReactNode } from 'react';
 import type { ChatConversationsResult } from '../../../../../packages/core-wire/src/index.ts';
 import { useRead, type UseReadLive } from '../../data/use-read.ts';
 import { hubOf } from '../../data/live.ts';
 import { BOARD } from '../../data/board-live.ts';
 import { conversationsRefusal, readConversations } from '../../data/dock-counts.ts';
 import type { OperationsClient } from '../../operations/client.ts';
+import { ChatDirectory } from './chat-directory.tsx';
+import { ChatMessages, type Listed } from './chat-messages.ts';
 
-type Listed = ChatConversationsResult['conversations'] | 'none' | null;
-type SharedList = UseReadLive<ChatConversationsResult> & { readonly listed: Listed };
+type SharedList = UseReadLive<ChatConversationsResult> & {
+  readonly listed: Listed;
+  readonly messages: ChatMessages;
+};
 const ChatList = createContext<SharedList | null>(null);
 export const useChatList = () => useContext(ChatList);
 
@@ -34,7 +38,17 @@ export function ChatListProvider(props: {
     live: { hub: hubOf(props.client), topic: () => BOARD },
   });
   const listed = useListed(props.client, props.grantKey, read);
-  return <ChatList value={{ ...read, listed }}>{props.children}</ChatList>;
+  const messages = useMemo(
+    () => new ChatMessages(props.client, read.reload),
+    [props.client, props.grantKey, read.reload],
+  );
+  return (
+    <ChatList value={{ ...read, listed, messages }}>
+      <ChatDirectory client={props.client} grantKey={props.grantKey}>
+        {props.children}
+      </ChatDirectory>
+    </ChatList>
+  );
 }
 
 type HeldList = {

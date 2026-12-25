@@ -14,6 +14,15 @@ public baseline; ADRs explain its trade-offs and tickets define executable
 scope. New decisions must be recorded here before a ticket relies on them.
 Private conversation history cannot be an implementation dependency.
 
+## One tracker for Ops Astro, 22 December 2026
+
+Use the [Ops Astro issue tracker](agents/issue-tracker.md) for planning
+and delivery under [Build and release Ops Astro #3439](https://github.com/LaunchAstro/ops-astro/issues/3439).
+This supersedes only the plan location in OD-14. The product decisions
+and OD-06 workflow stand. Preserve earlier references as history.
+Archive the former tracker with a dated notice only after
+[transfer verification #3441](https://github.com/LaunchAstro/ops-astro/issues/3441).
+
 ## Owner decisions, 6 to 10 December 2026
 
 Recorded 10 December 2026 from the owner's own words, given by voice or in
@@ -524,6 +533,13 @@ it has a row.
   each of the plan's codes counts only where its operation declares it
   (`CHATGPT_PLAN_NOTHING_HAPPENED`). There is no retry and no saved pause; a fresh
   attempt is the existing `task.restart`.
+- **The wait before a person can answer.** A stop at an unknown settlement ends
+  the attempt at once, but its hold becomes `liability_unknown` only at the
+  next recovery pass, which the server runs on its own sweep or as requests
+  come in; only a provider drop is classified at the settlement. Until then
+  `budget.record_outcome` and `budget.write_off` are refused
+  `LIABILITY_NOT_UNKNOWN`, the money held whole, and the refusal says the hold
+  is not classified yet and to read the task again after the pass.
 - **The transaction that stops the work writes the outcome**, inside the
   same transaction that retires the work, never later by a worker whose
   authority it retired. The budget stop is #1614's single locked stop

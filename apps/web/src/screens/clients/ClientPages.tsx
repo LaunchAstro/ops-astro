@@ -1,10 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useState, type ReactElement } from 'react';
 import { pathTo } from '../../routes.ts';
+import type { ClientBoardResult } from '../../../../../packages/core-wire/src/index.ts';
+import { hubOf } from '../../data/live.ts';
+import { tabRollupFloor } from '../../data/rollup-floor.ts';
+import { useRead } from '../../data/use-read.ts';
+import type { CallResult } from '../../operations/client.ts';
 import { ClientsBoard, type ClientsBoardProps } from './ClientsBoard.tsx';
 import { LeadsBoard } from './LeadsBoard.tsx';
 
-interface ClientPagesProps extends ClientsBoardProps {
+function boardOrUnavailable(answer: CallResult<ClientBoardResult>): CallResult<ClientBoardResult> {
+  if (!('ok' in answer) || Array.isArray(answer.value.clients)) return answer;
+  return {
+    unavailable: true,
+    because: 'The API answered with something this screen could not read.',
+  };
+}
+
+interface ClientPagesProps extends Omit<ClientsBoardProps, 'board' | 'hidden'> {
   readonly address?: string;
 }
 
@@ -24,16 +37,25 @@ export function ClientPages(props: ClientPagesProps): ReactElement {
  * lands while Leads shows; only the one showing fills the page's title row.
  */
 function PagesOf(props: ClientPagesProps): ReactElement {
+  // Both tabs filter the same answer. Follow it once, after the first successful read.
+  const board = useRead<ClientBoardResult>({
+    grantKey: props.grantKey,
+    run: async () =>
+      boardOrUnavailable(await props.client.read<ClientBoardResult>('client.board', {})),
+    deps: [props.client],
+    live: { hub: hubOf(props.client), topic: () => 'clients', floor: false },
+    rollup: tabRollupFloor(),
+  });
   const tab = tabIn(props.address);
   const [leadsOpened, setLeadsOpened] = useState(tab === 'leads');
   if (tab === 'leads' && !leadsOpened) setLeadsOpened(true);
   return (
     <div className="stack">
       <div hidden={tab !== 'clients'}>
-        <ClientsBoard {...props} hidden={tab !== 'clients'} />
+        <ClientsBoard {...props} board={board} hidden={tab !== 'clients'} />
       </div>
       <div hidden={tab !== 'leads'}>
-        {leadsOpened ? <LeadsBoard {...props} hidden={tab !== 'leads'} /> : null}
+        {leadsOpened ? <LeadsBoard {...props} board={board} hidden={tab !== 'leads'} /> : null}
       </div>
     </div>
   );

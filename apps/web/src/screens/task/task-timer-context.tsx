@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useAnsweredKeys, mayOffer } from '../../data/held-keys.ts';
+import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { TimerNotice } from './task-timer-notice.tsx';
 import { useRereadOn } from './reread-on.ts';
 import { timerCustody } from './task-timer-custody.ts';
@@ -19,7 +20,7 @@ import { TaskTimerSelection } from './task-timer-selection.tsx';
 import { Icon } from '@launchastro/ui';
 import type { OperationsClient } from '../../operations/client.ts';
 import { tabOwnerGeneration } from '../../session/token.ts';
-import { TaskTimer, type TimerTask } from './task-timer.ts';
+import { TaskTimer, type TimerState, type TimerTask } from './task-timer.ts';
 import { Elapsed, TimedTask, type TimerTaskDoor } from './task-timer-clock.tsx';
 
 export { Elapsed, type TimerTaskDoor } from './task-timer-clock.tsx';
@@ -27,6 +28,24 @@ export { Elapsed, type TimerTaskDoor } from './task-timer-clock.tsx';
 const Context = createContext<TaskTimer | null>(null);
 const CanWrite = createContext(true);
 export const useTaskTimer = (): TaskTimer | null => useContext(Context);
+
+function useLiveTimerRefresh(
+  props: Parameters<typeof TaskTimerProvider>[0],
+  timer: TaskTimer,
+  current: () => boolean,
+): void {
+  const refresh = (): void => {
+    const held = timer.snapshot();
+    const taskId = held.attempt?.task.id ?? held.binding?.task.id;
+    const request = taskId === undefined ? timer.recover() : timer.read(taskId, current);
+    // A read cannot settle a held write; failed recovery retains ID-only custody.
+    void request.catch(() => {});
+  };
+  useEffect(() => {
+    if (current() && props.active !== false && timer.snapshot().unavailable) refresh();
+  }, [timer, props.client, props.active]);
+  useLiveRefresh(props.client, props.grantKey, 'account', refresh, props.active === true);
+}
 
 export function TaskTimerProvider(props: {
   readonly client: OperationsClient;
@@ -52,23 +71,13 @@ export function TaskTimerProvider(props: {
   );
   timer.rebind(props.client);
   useEffect(() => {
-    const held = timer.snapshot();
-    if (!held.unavailable) return;
-    const taskId = held.attempt?.task.id ?? held.binding?.task.id;
-    if (taskId !== undefined)
-      void timer
-        .read(taskId, () => owner.active && latest.current === owner)
-        .catch(() => {
-          // A failed recovery read leaves ID-only custody unavailable, never idle.
-        });
-  }, [timer, props.client, owner]);
-  useEffect(() => {
     owner.active = true;
     return () => {
       owner.active = false;
     };
   }, [owner]);
   useTimerDiscovery(timer, props.client, props.active, props.recoverOnLoad);
+  useLiveTimerRefresh(props, timer, () => owner.active && latest.current === owner);
   return (
     <Context.Provider value={props.active === false ? null : timer}>
       <CanWrite.Provider value={canWrite}>{props.children}</CanWrite.Provider>
@@ -170,15 +179,19 @@ export function useTimerRead(client: OperationsClient, key: string) {
   return { run, changed: state.changed };
 }
 
+/** Whether this person may stop their timer: one answer for the page, the strip and the board. */
+export const useMayStopTimer = (state: TimerState): boolean =>
+  useContext(CanWrite) && state.stopDenied !== true;
+
 export function TaskTimerButton(props: {
   readonly task: TimerTask;
   readonly busy: boolean;
 }): ReactElement {
   const { timer, state } = useTimerState();
-  const canWrite = useContext(CanWrite);
+  const mayStop = useMayStopTimer(state);
   const running = state.binding?.task.id === props.task.id;
   const blocked = timer === null || state.attempt !== null || (state.binding !== null && !running);
-  if (running && (!canWrite || state.stopDenied === true))
+  if (running && !mayStop)
     return <span role="status">You no longer have permission to stop this timer.</span>;
   return (
     <button
@@ -202,8 +215,8 @@ export function TaskTimerStrip(props: {
 }): ReactElement {
   const { timer, state } = useTimerState();
   const binding = state.binding;
-  const canWrite = useContext(CanWrite);
-  const cannotStop = binding !== null && (!canWrite || state.stopDenied === true);
+  const mayStop = useMayStopTimer(state);
+  const cannotStop = binding !== null && !mayStop;
   return (
     <div data-task-timer-strip>
       {cannotStop ? (

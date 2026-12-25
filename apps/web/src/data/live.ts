@@ -1,30 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
-// C4: the tab's one live stream (T2f's channel, every topic at once; a browser
-// allows about six connections to an origin). Pages follow topics, counted by
-// reference; whenever the set changes the stream is joined again naming all of
-// them, and the server's `resync` covers the gap. An event re-reads a visible
-// page through the checked read, as do a 30-second floor while the stream is
-// refused or unreachable, becoming visible and coming back online (LIVE-SYNC.md,
-// "The decision"). `closed`, a revocation, re-reads even a hidden page and
-// leaves that topic off the stream until its last follower has gone.
-// A page no topic reaches, an agency-wide rollup, follows `rollup-floor.ts`
-// instead: every 30 s while visible, at once on return, no timer while hidden.
-// C2 rides the same stream: `seat` hands the tab its seat in the presence
-// book, and `presence` says who is on a topic changed; the page re-reads it
-// through that seat (`presence.ts`). A stream joined again is a new seat, and
-// one that is down is no seat.
-// The board (INB-1f) is the `board` topic: every task of the business and the
-// caller's own inbox; its `inbox` signal reaches its pages as `inbox`, so an
-// inbox panel re-reads without the board (C4 notifications live). Its
-// `conversation` signal (C71) reaches them as a change, so the Team panel's
-// list and the Team tab's unread chip re-read.
-// A deployment with no live channel (a hosted function mounts no live route)
-// answers the join `no-channel`: the floor rereads as above, but nothing is
-// down, so the header says how fresh the last read is, not "Reconnecting".
-// There the hub mints a Realtime token instead (#1277, `live-realtime.ts`),
-// whose stream sends the same frames; it ends with `floor` when Realtime is
-// off or lost, and the floor then rereads as for `no-channel`.
+// C4. One stream per tab. Follow the union of page topics and rejoin when it
+// changes. Visible pages re-read on a signal, on return and when back online.
+// A closed topic re-reads even when hidden and stays off the stream until its
+// last follower leaves. Presence belongs to the current stream's seat (C2).
+// A hosted tab without a stream tries Realtime (#1277). Its channels can join
+// independently. Keep the same 30 s fallback for pages missing a channel.
+// No channel is normal on hosted deployments and does not mark the tab down.
 
 import { eitherOf, type LiveClient, type OpenTopics } from './live-realtime.ts';
 
@@ -32,6 +13,7 @@ export type { LiveClient, OpenTopics } from './live-realtime.ts';
 
 export const FLOOR_MS = 30_000;
 const REJOIN_MS = 2_000;
+const NO_GAPS: ReadonlySet<string> = new Set();
 const EVENT =
   /^event: (invalidate|resync|closed|seat|presence|inbox|conversation|floor)\ndata: (.*)$/mu;
 
@@ -108,6 +90,8 @@ class TabStream implements LiveHub {
   #seat: string | null = null;
   #joined: { readonly topics: string; readonly abort: AbortController } | null = null;
   #floor: ReturnType<typeof setInterval> | undefined;
+  // No coverage report yet means every page needs the floor.
+  #uncovered: ReadonlySet<string> | undefined;
   #downSince: number | null = null;
   /** The open stream asked for the floor as it ended (`floor`): nothing is down. */
   #quiet = false;
@@ -177,10 +161,12 @@ class TabStream implements LiveHub {
     }
   }
 
-  readonly #refresh = (): void => {
-    if (this.#visible())
-      for (const topic of this.#followers.keys()) this.#tell(topic, 'changed', true);
-  };
+  #refresh(topics: Iterable<string> = this.#followers.keys()): void {
+    if (!this.#visible()) return;
+    for (const topic of topics) if (!this.#closed.has(topic)) this.#tell(topic, 'changed', true);
+  }
+
+  readonly #refreshAll = (): void => this.#refresh();
 
   readonly #onEvent = (name: string, topic: string): void => {
     if (name === 'floor') {
@@ -208,25 +194,25 @@ class TabStream implements LiveHub {
 
   #listen(on: boolean): void {
     const method = on ? 'addEventListener' : 'removeEventListener';
-    document[method]('visibilitychange', this.#refresh);
-    window[method]('online', this.#refresh);
+    document[method]('visibilitychange', this.#refreshAll);
+    window[method]('online', this.#refreshAll);
   }
 
-  #up(): void {
-    clearInterval(this.#floor);
-    this.#floor = undefined;
-    this.#status(null);
+  /** Poll all pages during a join or outage, then only those still missing a channel. */
+  #poll(pages?: ReadonlySet<string>): void {
+    // The join re-reads every page. Later coverage changes must not reset a running floor.
+    if (pages !== undefined && (this.#uncovered === undefined || pages.size === 0)) {
+      clearInterval(this.#floor);
+      this.#floor = undefined;
+    }
+    this.#uncovered = pages;
+    if (pages?.size === 0) return;
+    this.#floor ??= setInterval(() => this.#refresh(this.#uncovered), FLOOR_MS);
   }
 
-  /** No stream open: the floor rereads until a join opens, even one that stalls; one interval only. */
-  #floorOn(): void {
-    this.#floor ??= setInterval(this.#refresh, FLOOR_MS);
-  }
-
-  /** Refused, unreachable or lost. */
   #down(): void {
     this.#status(this.#downSince ?? this.#now());
-    this.#floorOn();
+    this.#poll();
   }
 
   #wanted(): string[] {
@@ -240,7 +226,8 @@ class TabStream implements LiveHub {
     this.#joined = null;
     this.#reseat(null);
     if (this.#followers.size === 0) {
-      this.#up();
+      this.#poll(NO_GAPS);
+      this.#status(null);
       this.#listen(false);
       return;
     }
@@ -250,22 +237,25 @@ class TabStream implements LiveHub {
   };
 
   async #run(abort: AbortController): Promise<void> {
-    // Every join in flight, the first and each after a topic change too, until #up.
-    this.#floorOn();
+    this.#poll();
+    const onGaps = (pages: ReadonlySet<string>) => {
+      if (!abort.signal.aborted) this.#poll(pages);
+    };
     const topics = this.#wanted();
     const body =
-      topics.length === 0 ? null : await this.#open(topics, abort.signal).catch(() => null);
+      topics.length === 0 ? null : await this.#open(topics, abort.signal, onGaps).catch(() => null);
     if (abort.signal.aborted) return;
     if (body === 'no-channel') this.#status(null);
     else if (body === null) this.#down();
     else {
-      this.#up();
+      if (this.#uncovered === undefined) this.#poll(NO_GAPS);
+      this.#status(null);
       this.#quiet = false;
       this.#synced.clear();
       await readEvents(body, this.#onEvent, abort.signal).catch(() => {});
       if (abort.signal.aborted) return;
       this.#reseat(null);
-      if (this.#quiet) this.#floorOn();
+      if (this.#quiet) this.#poll();
       else this.#down();
     }
     const floor = body === null || body === 'no-channel' || this.#quiet;

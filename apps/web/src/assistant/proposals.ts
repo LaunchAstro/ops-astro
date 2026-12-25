@@ -220,13 +220,13 @@ async function create(
   const settled = settle(
     await view.client.mutate('task.create', write.body, { operationId: write.operationId }),
   );
-  if (settled.kind !== 'ok') return unsettled(settled);
+  // A task an earlier click made stays named, whatever this one was answered.
+  if (settled.kind !== 'ok') return { ...unsettled(settled), task: proposal.task };
   const { detail, recordId, revision } = settled.value;
   const key = detail?.['key'];
   const task = taskLink(proposal.title ?? '', typeof key === 'string' ? key : recordId);
   if (proposal.site !== undefined) return { state: 'made', refusal: null, task };
   const assigning = await assignClicker(view.client, source, { recordId, revision });
-  if (assigning?.state === 'unknown') return { ...assigning, task: null };
   return { state: 'made', refusal: null, task, ...assigning };
 }
 

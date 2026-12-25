@@ -2223,8 +2223,24 @@ disagree. The shared view carries no `adHoc`.
 task, newest first, their running timer on it or null, and `totalMinutes`,
 every person's finished minutes on the task as one number. Another person's
 entries are never sent (RS-VAULT-9: a person sees their own time, never a
-leaderboard); the total is what the burn bar reads. An agent is sent
-`time: null`, and the shared view carries none.
+leaderboard). An agent is sent `time: null`, and the shared view carries none.
+
+`time.rollup` is what the time section and its burn bar draw: `actualMinutes`
+and `estimateMinutes` for the task plus every subtask under it, at every
+level, each counted once. It is one query (`timeFor`, `reads/tasks.ts`) that
+walks down by the board's own readable-task condition. A subtask the reader
+may not read, or one in the bin, ends its branch, so nothing under it is
+counted, as on the board. `estimateMinutes` is null when no task counted has
+an estimate. `totalMinutes` and the task's own `estimateMinutes` stay the
+task's alone. `tests/reads/task-subtask-totals.test.ts` holds this.
+
+The owner's decisions Q76 and Q77 (22 December 2026) make one exception.
+`time.othersWorking` names the other people timing the task now, the reader
+never among them. A staff reader is sent each person's name alone, with no
+start, elapsed time or total. An owner or admin of the business is also sent
+each `startedAt`. Agents, the shared view and anyone outside the business are
+sent none of it. A start or stop invalidates the task's live topic; the message
+carries no time and no person.
 
 The five `time.*` commands take `time:write`, asked of the business, and
 `time.start` and `time.log` then ask `task:read` on the task
@@ -5389,7 +5405,9 @@ operator's #2045 step; these commands do not provision a bucket or scanner.
 `reference.list { clientId }` returns `{ ok: true, clientId, references }` under
 `questionnaire:read` at that client. Each reference has its identifier, filename,
 type, byte count, digest, status, notes, uploader and timestamps. The uploader sees
-its pending uploads and references awaiting removal; teammates see ready files. An outside login sees only its
+its pending uploads and references awaiting removal; teammates see ready files,
+and one who holds `questionnaire:manage` there also sees every reference awaiting
+removal, to retry it. An outside login sees only its
 own uploads. `record.get` includes `referenceCount` for the same readable files,
 or zero when the caller does not hold questionnaire read authority.
 
@@ -5409,8 +5427,9 @@ success. A second transaction rechecks authority, aborts any multipart upload,
 removes the stored object, then deletes the row and records the final receipt.
 A storage failure returns `STORE_REFUSED`; a database rollback or lost process
 cannot restore the reference to ready after deletion. The uploader sees the
-`removing` row and can retry removal. Lists for teammates, signing and handoff
-attachments exclude it. Upload start/parts replay and completion refuse
+`removing` row and can retry removal, as can a teammate who holds
+`questionnaire:manage` at that client, whoever uploaded it. Lists for other
+teammates, signing and handoff attachments exclude it. Upload start/parts replay and completion refuse
 `UPLOAD_NOT_OPEN`, so upload retries cannot make it ready again. A retry after
 a failed final transaction can use the same operation identity; a stored
 refusal needs a new identity. Archived clients cannot have references removed.

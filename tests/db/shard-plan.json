@@ -2,6 +2,7 @@
   "comment": [
     "Read by scripts/db-shards.ts, which splits the database conformance run items across the CI shards.",
     "parts: a suite too long for one shard runs as k items, <path>#i/k, each with SUITE_PART=i/k; the suite registers only the cases inPart gives its part. d06-generated took 5721s across its six parts (median, below), 12 to 18 minutes a part, so it runs in 18; d06-agent took 591s whole, so it runs in 2.",
+    "together: groups of suites kept in one shard, run one after another: the eight staging-reset suites each run a full staging reset and failed together under load when spread across shards side by side (M5 pre-check batch, 22 Dec 2026), passing alone.",
     "seconds: each run item's time in a hosted shard, the median over the green merge groups of 19 October 2026 (runs 39187815599, 39187815006, 39187101958, 39186908423, 39186909362; the 'moved the database counter by N in Ss' lines), every one of the 1630 items then named, the parts of a split suite each timed as run. Only the balance reads them: an item missing here still runs, weighted at the median. Refresh from a recent run when the shards drift apart."
   ],
   "parts": {
@@ -12,6 +13,18 @@
     "tests/tenancy/restricted-calls-prefixes-3.test.ts": 2,
     "tests/tenancy/restricted-calls-prefixes-4.test.ts": 2
   },
+  "together": [
+    [
+      "tests/ci/s0-1-staging-reset.test.ts",
+      "tests/ci/staging-reset-keeps-ended-session-times.test.ts",
+      "tests/ci/staging-reset-agent-signs-in.test.ts",
+      "tests/ci/staging-reset-refuses-unvouched-sign-in.test.ts",
+      "tests/ci/staging-reset-seeds-beside-provider-sign-ins.test.ts",
+      "tests/review/staging-reset-keeps-revoked-session-proof.test.ts",
+      "tests/review/reset-finds-cast-sign-in-past-fifty-provider-pages.test.ts",
+      "tests/ci/staging-migrate-vouches-for-its-writes.test.ts"
+    ]
+  ],
   "seconds": {
     "tests/acceptance/a-credential-cannot-write-another-clients-or-persons-task.test.ts": 4.9,
     "tests/acceptance/audit-per-operation.test.ts": 57.6,

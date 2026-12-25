@@ -137,16 +137,22 @@ function firstEntry(stbl: Uint8Array): { readonly code: string; readonly body: U
   return { code: entry.type, body: entry.body };
 }
 
-/** The commonest sample delta of a time-to-sample table. */
+/**
+ * The sample delta most frames last, of a time-to-sample table: each delta's frames are added up
+ * over all its runs, and the first met wins a tie. A delta of zero gives no rate, so it is left out.
+ */
 function commonestDelta(stbl: Uint8Array): number {
   const stts = child(stbl, 'stts');
   if (stts === undefined) throw new Malformed();
-  let best = { count: 0, delta: 0 };
+  const framesByDelta = new Map<number, number>();
   const count = u32(stts, 4);
   for (let index = 0; index < count; index += 1) {
-    const entry = { count: u32(stts, 8 + index * 8), delta: u32(stts, 12 + index * 8) };
-    if (entry.count > best.count) best = entry;
+    const frames = u32(stts, 8 + index * 8);
+    const delta = u32(stts, 12 + index * 8);
+    if (delta > 0) framesByDelta.set(delta, (framesByDelta.get(delta) ?? 0) + frames);
   }
+  let best = { frames: 0, delta: 0 };
+  for (const [delta, frames] of framesByDelta) if (frames > best.frames) best = { frames, delta };
   if (best.delta === 0) throw new Malformed();
   return best.delta;
 }

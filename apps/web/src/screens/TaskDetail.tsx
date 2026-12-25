@@ -96,6 +96,7 @@ import { useAssignments } from './task/assignment-context.tsx';
 import { PageAssignment } from './task/PageAssignment.tsx';
 import { useRereadOn } from './task/reread-on.ts';
 import { useUnansweredReread } from './task/unanswered-reread.ts';
+import { usePageDuplicate } from './task/client-seam.ts';
 import { useHeld } from './task/held-state.ts';
 import { timerScreen, useTimerRead, useTimerRefresh } from './task/task-timer-context.tsx';
 import { useRef, useState, type FormEvent, type ReactElement, type RefObject } from 'react';
@@ -106,6 +107,7 @@ import type {
   QueueResult,
   TaskReadResult,
 } from '../../../../packages/core-wire/src/index.ts';
+import { useLiveRefresh } from '../data/live-refresh.ts';
 import { useRead, type UseReadResult } from '../data/use-read.ts';
 import type { ReadState } from '../data/authorised-read.ts';
 import { hubOf } from '../data/live.ts';
@@ -172,12 +174,9 @@ export interface TaskDetailProps extends SplitPageOptions {
 }
 
 /**
- * The page, mounted afresh for each task under each grant. Every answer below
- * belongs to the task and grant it was read for, so a route to another task
- * (another client, person or business) starts with nothing drawn: React would
- * otherwise render the new route once over the old read before the read
- * resets, and commit the preceding task's run map, receipts and inspector
- * under it. The key is the route's identity, never anything from an answer.
+ * timerScreen keys the page by task and grant, before any read. A route to
+ * another task, person or business starts empty so React cannot commit the
+ * previous task's run map, receipts or inspector under the new authority.
  */
 export function TaskDetailScreen(props: TaskDetailProps): ReactElement {
   return timerScreen(props, <TaskPage {...props} />);
@@ -195,18 +194,27 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const { state, reload, live, refresh, own } = useRead<TaskReadResult>({
     grantKey: props.grantKey,
     run: timerRead.run,
-    deps: [props.taskKey, props.changes ?? 0],
+    deps: [props.taskKey],
     live: {
       hub,
+      floor: false,
       topic: (read) => ('task' in read ? `task:${read.task.id}` : undefined),
     },
   });
+  useLiveRefresh(
+    client,
+    props.grantKey,
+    'account',
+    refresh,
+    taskDependencyAdmission(state, own) === 'admitted',
+  );
+  // A change made in the dock is this task read again, so an open edit here stays drawn (#3438).
+  useRereadOn(props.changes ?? 0, reload);
   const timerRefresh = useTimerRefresh(timerRead.changed, state.outcome, reload);
   useTaskDependencies(client, props.grantKey, refresh, taskDependencyAdmission(state, own));
   useRereadOn(assignments.state.changed, refresh);
   useUnansweredReread(state, refresh);
   useFreshOnPage(state, hub);
-
   // Drafts outlive ordinary rereads; live and timer rereads also preserve mounted
   // inputs. A different task, grant or denied read still drops the prior authority.
   const identity = `${props.grantKey}\u0000${props.taskKey}`;
@@ -239,11 +247,12 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const [showAllTime, setShowAllTime] = useHeld<boolean>(identity, denied);
   const [showFinished, setShowFinished] = useHeld<boolean>(identity, denied);
   const [stepTitle, setStepTitle] = useHeld<string>(identity, denied);
-  const [keep, setStepUp] = useKeep(held, identity, denied);
+  const [keep, setStepUp, setTopUpStepUp] = useKeep(held, identity, denied);
   // An open time note keeps the page drawn through its save's reread.
   const editing = useKeepTaskRead();
   const view: TaskReadViewProps = {
     split,
+    duplicate: usePageDuplicate(client, denied),
     bin,
     onBin: setBin,
     layoutStore: props.layoutStore,
@@ -286,6 +295,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
     },
     onChanged: reload,
     onStepUp: setStepUp,
+    onTopUpStepUp: setTopUpStepUp,
   };
   const page = (
     <div className="stack">
@@ -477,10 +487,16 @@ function RefreshRow(props: {
   return toolbar === null ? content : createPortal(content, toolbar);
 }
 
-/** The page kept under a reread: by an unsaved draft, or an open step-up prompt (OW-085.4). */
+/**
+ * The page kept under a reread: by an unsaved draft, or an open step-up prompt
+ * (OW-085.4), the Agent pane's or the top-up's (#1465). Each has its own flag:
+ * one closing must not let go of the other.
+ */
 function useKeep(held: Draft | null, identity: string, denied: boolean) {
   const [stepUp, setStepUp] = useHeld<true>(identity, denied);
-  return [held !== null || stepUp !== null, setStepUp] as const;
+  const [topUpStepUp, setTopUpStepUp] = useHeld<true>(identity, denied);
+  const kept = held !== null || stepUp !== null || topUpStepUp !== null;
+  return [kept, setStepUp, setTopUpStepUp] as const;
 }
 
 /** What the task page's writes hand back to the page that draws them. */

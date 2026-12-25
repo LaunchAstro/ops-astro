@@ -147,7 +147,7 @@ function DuplicateSection(props: {
         <DuplicateForm
           task={props.task}
           choices={facts.choices.filter((choice) => choice.id !== facts.current)}
-          send={props.duplicate.send}
+          {...props.duplicate}
           onDuplicated={props.onDone}
           onCancel={() => props.onDone(null)}
         />
@@ -159,8 +159,10 @@ function DuplicateSection(props: {
 export function ClientField(props: ClientFieldProps): ReactElement {
   const real = useMemo(() => realClientFacts(props.client), [props.client]);
   const source = props.clientFacts ?? real;
-  const ownDuplicate = useMemo(() => realDuplicate(props.client), [props.client]);
-  const duplicate = props.duplicate ?? ownDuplicate;
+  const duplicate = useMemo(
+    () => props.duplicate ?? realDuplicate(props.client),
+    [props.duplicate, props.client],
+  );
   const facts = source.useFacts(props.task, props.grantKey);
   const known = 'value' in facts.state ? facts.state.value : null;
   const { busy, because, choose } = useSetParty(props, known?.current ?? null);

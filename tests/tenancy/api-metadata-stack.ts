@@ -121,8 +121,10 @@ export async function metadataStack(): Promise<MetadataStack> {
     sql = postgres(url, { max: 1, idle_timeout: 0, onnotice() {} });
     const reader = sql;
     await reader.unsafe(ENSURE_APPLICATION_ROLE);
-    await reader.unsafe(
-      readFileSync(new URL('../support/realtime-shim.sql', import.meta.url), 'utf8'),
+    docker(
+      ['exec', '-i', pgContainer, ...PSQL, '-d', name],
+      readFileSync(new URL('../support/realtime-shim.sql', import.meta.url), 'utf8') +
+        'grant usage on schema realtime to postgres with grant option; grant all on realtime.messages to postgres with grant option;',
     );
     await reader.unsafe(`
       do $$ begin

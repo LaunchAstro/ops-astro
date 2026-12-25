@@ -10,7 +10,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ISSUER, KEY, run, SANDBOX, standIn, type Route, type Seen } from './preset-stand-in.ts';
+import { ISSUER, KEY, PRODUCTION, run, standIn, type Route, type Seen } from './preset-stand-in.ts';
 
 const PASSWORD = 'discovery-password-canary-41c9';
 const ELSEWHERE = 'https://elsewhere.example.test';
@@ -32,7 +32,7 @@ async function login(route?: Route): Promise<{ code: number; err: string; seen: 
   const stand = standIn(route);
   vi.stubGlobal('fetch', stand.fetch);
   const { code, out, err } = await run(
-    ['login', '--env', 'sandbox', '--email', 'a@example.test'],
+    ['login', '--env', 'production', '--email', 'a@example.test'],
     env,
   );
   return { code, err: `${out}\n${err}`, seen: stand.seen };
@@ -41,17 +41,17 @@ async function login(route?: Route): Promise<{ code: number; err: string; seen: 
 const signInAddress =
   (answer: Response): Route =>
   (url) =>
-    url.origin === SANDBOX && url.pathname === '/api/sign-in' ? answer : undefined;
+    url.origin === PRODUCTION && url.pathname === '/api/sign-in' ? answer : undefined;
 
 describe('login under a preset reads the sign-in address from the app', () => {
   it('the grant goes to the issuer the app named, with its key, and the token is saved', async () => {
     const { code, err, seen } = await login();
     expect(code, err).toBe(0);
-    const grant = seen.find((one) => one.url.startsWith(ISSUER[SANDBOX] ?? '-'));
-    expect(grant?.url).toBe(`${ISSUER[SANDBOX]}/token?grant_type=password`);
-    expect(grant?.headers['apikey']).toBe(KEY[SANDBOX]);
+    const grant = seen.find((one) => one.url.startsWith(ISSUER[PRODUCTION] ?? '-'));
+    expect(grant?.url).toBe(`${ISSUER[PRODUCTION]}/token?grant_type=password`);
+    expect(grant?.headers['apikey']).toBe(KEY[PRODUCTION]);
     expect(seen.filter((one) => one.body.includes(PASSWORD))).toStrictEqual([grant]);
-    expect(existsSync(join(folder, 'token.sandbox'))).toBe(true);
+    expect(existsSync(join(folder, 'token.production'))).toBe(true);
   });
 
   const failures: readonly (readonly [string, () => Response])[] = [
@@ -75,8 +75,8 @@ describe('login under a preset reads the sign-in address from the app', () => {
         async (url, one) => (await answered(url, one)) ?? elsewhere(url, one),
       );
       expect(code).toBe(1);
-      expect(err).toContain(`could not read the sign-in address from ${SANDBOX}`);
-      expect(seen.map((one) => one.url)).toStrictEqual([`${SANDBOX}/api/sign-in`]);
+      expect(err).toContain(`could not read the sign-in address from ${PRODUCTION}`);
+      expect(seen.map((one) => one.url)).toStrictEqual([`${PRODUCTION}/api/sign-in`]);
       expect(seen[0]?.redirect).toBe('manual');
       expect(readdirSync(folder)).toStrictEqual([]);
       expect(err).not.toContain(PASSWORD);

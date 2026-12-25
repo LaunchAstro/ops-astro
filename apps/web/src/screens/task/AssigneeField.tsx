@@ -6,6 +6,7 @@ import type {
   InternalTaskDetail,
   PersonListResult,
 } from '../../../../../packages/core-wire/src/index.ts';
+import { readOpeningPeople } from '../../data/opening-reads.ts';
 import { useRead } from '../../data/use-read.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import type { useTaskAssignment } from './assignment-context.tsx';
@@ -22,7 +23,7 @@ export function AssigneeField(props: {
   const { client, task } = props;
   const people = useRead<PersonListResult>({
     grantKey: props.grantKey,
-    run: () => client.read<PersonListResult>('person.list', {}),
+    run: () => readOpeningPeople(client, props.grantKey),
     deps: [],
   });
   return (

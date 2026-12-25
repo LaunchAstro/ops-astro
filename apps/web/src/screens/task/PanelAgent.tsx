@@ -25,10 +25,12 @@ import type {
   PersonListResult,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { askDrawer, taskAsk } from '../../assistant/asks.ts';
+import { readOpeningPeople } from '../../data/opening-reads.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { AgentSection } from '../../views/agent-pane.tsx';
 import { keepsClosure, type DecisionNote } from '../../views/gate-controls.tsx';
+import type { TaskExecutionRead } from '../../views/task-execution.ts';
 import { useHeld } from './held-state.ts';
 import { BriefField } from './Writing.tsx';
 
@@ -41,6 +43,8 @@ export interface AgentSideProps {
   /** The refused decision, held above the panel's read. */
   readonly note: DecisionNote | null;
   readonly onDecided: (note: DecisionNote | null) => void;
+  /** The host's own execution read, when it has one; else the pane reads it. */
+  readonly execution?: TaskExecutionRead;
 }
 
 /** The task as an ask or the pane names it: its title, or its key while it has none. */
@@ -76,7 +80,7 @@ export function PanelAgent(props: AgentSideProps): ReactElement {
   const { client, task } = props;
   const people = useRead<PersonListResult>({
     grantKey: props.grantKey,
-    run: () => client.read<PersonListResult>('person.list', {}),
+    run: () => readOpeningPeople(client, props.grantKey),
     deps: [],
   });
   return (
@@ -92,6 +96,7 @@ export function PanelAgent(props: AgentSideProps): ReactElement {
           />
         }
         client={client}
+        {...(props.execution === undefined ? {} : { execution: props.execution })}
         grantKey={props.grantKey}
         recordId={task.id}
         title={titleOf(task)}

@@ -8,6 +8,7 @@
 
 import { useCallback, useState, type ReactElement } from 'react';
 import { Empty } from '@launchastro/ui';
+import type { TaskDock } from '../../dock/task-dock.ts';
 import { pathTo } from '../../routes.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import type { Session } from '../../session/token.ts';
@@ -26,19 +27,7 @@ interface DockPanelProps {
 
 export function useDockPanel(props: DockPanelProps): {
   readonly host: TaskPanelState['host'];
-  /** What the dock draws: open while a task or a draft is, its door, and its own close. */
-  readonly panel: {
-    readonly open: boolean;
-    readonly body: ReactElement;
-    readonly door: string;
-    readonly beside: boolean;
-    /** False, closing nothing, while the draft's Create is out. */
-    readonly close: () => boolean;
-    /** A draft filed from the page or a door (DN-02); null signed out. */
-    readonly file: ((page: PageContext) => void) | null;
-    /** The rail's Task tab: the last task opened, or the plain line (#2588). */
-    readonly reopen: (beside: boolean) => void;
-  };
+  readonly panel: TaskDock;
 } {
   const { grantKey, session, storage } = props;
   const person = session === null ? null : `${session.businessKey}:${session.email}`;
@@ -62,6 +51,7 @@ export function useDockPanel(props: DockPanelProps): {
     host: taskPanel.host,
     panel: {
       open: session !== null && (opening !== null || draft !== null || none),
+      taskKey: opening?.taskKey ?? null,
       body: <DockPanel {...props} taskPanel={taskPanel} none={none} />,
       door:
         opening === null

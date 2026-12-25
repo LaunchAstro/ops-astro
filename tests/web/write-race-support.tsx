@@ -46,6 +46,7 @@ export function raceServer(
   const fates: Fate[] = [];
   const register = new Map<string, Answer>();
   const fetch = ((url: string | URL, init?: RequestInit) => {
+    if (String(url).includes('/live?')) return Promise.resolve(new Response(null, { status: 503 }));
     const path = pathOf(String(url));
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
     // Settings > Access reads what the session holds; no extra section is drawn.

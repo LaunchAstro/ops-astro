@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// One contact, with in-place editing. Done sends changed lines at the read
-// revision; a refused or unanswered write leaves the draft open for retry.
+// One contact, with in-place editing. Done sends changed lines at the revision
+// the boxes opened on; a refused or unanswered write leaves the draft open for
+// retry. A contact changed elsewhere meanwhile is shown under the boxes, which
+// keep what was typed (#3815): the server refuses the first Done as stale, and
+// one pressed after that is a choice to save over the contact as shown. Only
+// that refusal moves the revision: a lost answer is sent again as it was
+// (#3356). Archiving the client closes the boxes for good.
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { ContactBoxes, changedLines, type ContactCard, type Draft } from './contact-boxes.tsx';
 import type { ContactWrite } from './contact-write.ts';
@@ -94,14 +99,49 @@ function CardControls(props: {
   );
 }
 
+/** The contact as somebody else has saved it, under the boxes still being typed in. */
+const ChangedElsewhere = ({ card }: { readonly card: ContactCard }): ReactElement => (
+  <div role="status" data-contact-changed>
+    <p className="card__sub">
+      This contact was changed elsewhere while you were editing. What you typed is still here. It
+      now reads:
+    </p>
+    <CardView card={card} />
+  </div>
+);
+
+/** The revision Done saves against: the one opened on, until the server calls it stale. */
+function useSavedAgainst(card: ContactCard) {
+  const [against, setAgainst] = useState(card.revision);
+  const [stale, setStale] = useState(false);
+  return {
+    /** For one press of Done: after a stale refusal, over the contact as now shown. */
+    take: (): number => {
+      const revision = stale ? card.revision : against;
+      setAgainst(revision);
+      setStale(false);
+      return revision;
+    },
+    stale: (): void => {
+      setStale(true);
+    },
+  };
+}
+
 function CardEdit(props: {
   readonly card: ContactCard;
   readonly write: ContactWrite;
-  readonly onDone: (changed: Readonly<Record<string, string | null>>) => void;
+  readonly onDone: (
+    changed: Readonly<Record<string, string | null>>,
+    revision: number,
+    onStale: () => void,
+  ) => void;
   readonly onCancel: () => void;
 }): ReactElement {
   const { card } = props;
-  const [draft, setDraft] = useState<Draft>(() => draftOf(card));
+  const [opened] = useState(card);
+  const revision = useSavedAgainst(card);
+  const [draft, setDraft] = useState<Draft>(() => draftOf(opened));
   return (
     <div className="contact-card__edit">
       <ContactBoxes
@@ -120,7 +160,7 @@ function CardEdit(props: {
           data-contact-done
           disabled={props.write.busy}
           onClick={() => {
-            props.onDone(changedLines(draftOf(card), draft));
+            props.onDone(changedLines(draftOf(opened), draft), revision.take(), revision.stale);
           }}
         >
           ✓ Done
@@ -134,6 +174,7 @@ function CardEdit(props: {
           Cancel
         </button>
       </div>
+      {card.revision === opened.revision ? null : <ChangedElsewhere card={card} />}
     </div>
   );
 }
@@ -146,6 +187,7 @@ function CardBody(props: {
   readonly write: ContactWrite;
   readonly onEditing: (editing: boolean) => void;
   readonly onSaved: () => void;
+  readonly onStale: () => void;
 }): ReactElement {
   const { card, write } = props;
   if (!props.editing) return <CardView card={card} />;
@@ -156,13 +198,18 @@ function CardBody(props: {
       onCancel={() => {
         props.onEditing(false);
       }}
-      onDone={(changed) => {
+      onDone={(changed, revision, onStale) => {
         if (Object.keys(changed).length === 0) {
           props.onEditing(false);
           return;
         }
         const body = { clientRecordId: props.clientId, recordId: card.personId, fields: changed };
-        write.send('record.update', body, props.onSaved, card.revision);
+        write.send('record.update', body, props.onSaved, revision, (refusal) => {
+          if (refusal.code !== 'VERSION_STALE') return;
+          onStale();
+          // Nothing newer is drawn yet: read it, so the next Done is over what is shown.
+          if (card.revision === revision) props.onStale();
+        });
       }}
     />
   );
@@ -179,19 +226,21 @@ export function PersonCard(props: {
 }): ReactElement {
   const { card, clientId, write } = props;
   const [editing, setEditing] = useState(false);
+  if (props.archived && editing) setEditing(false);
   const target = { recordId: clientId, contactRecordId: card.personId };
   return (
     <article className="contact-card" data-contact={card.personId} aria-label={card.name}>
       <CardBody
         clientId={clientId}
         card={card}
-        editing={editing && !props.archived}
+        editing={editing}
         write={write}
         onEditing={setEditing}
         onSaved={() => {
           setEditing(false);
           props.onChanged();
         }}
+        onStale={props.onChanged}
       />
       {editing ? null : props.login}
       {props.archived || editing ? null : (

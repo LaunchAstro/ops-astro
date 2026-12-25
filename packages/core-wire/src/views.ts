@@ -285,6 +285,8 @@ export interface TaskTimeView {
   readonly totalMinutes: number;
   /** Own minutes plus subtasks along readable paths. Older task reads omit this. */
   readonly rollup?: Pick<BoardTask, 'estimateMinutes' | 'actualMinutes'>;
+  /** Who else is timing it now, the Q76/Q77 exception (`time-working.ts`). */
+  readonly othersWorking?: readonly import('./time-working.ts').OtherWorking[];
 }
 
 /** One of the reader's own time entries. `minutes` is null while it runs. */

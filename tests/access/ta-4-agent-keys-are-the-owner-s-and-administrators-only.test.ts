@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// TA-4 presets (ops-astro-roadmap #869): an agent key is for the owner and administrators only
+// TA-4 presets (follow-up #3471): an agent key is for the owner and administrators only
 // (owner decision, 1 October 2026, P4-3). Role presets are not built yet (ARCHITECTURE.md), so the
 // real role grants are the production owner's (scripts/ops/production-bootstrap.ts). No grant can
 // carry `credential:write`: the catalogue has no `credential` key and access.write refuses a

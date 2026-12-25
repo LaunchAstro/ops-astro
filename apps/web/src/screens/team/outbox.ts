@@ -16,7 +16,7 @@
 // mounted, so neither writes its words over the other's.
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { TeamConversations, Unsent } from '@launchastro/ui';
+import type { ChatBinding, TeamConversations, Unsent } from '@launchastro/ui';
 import {
   isRefusal,
   isUnavailable,
@@ -30,6 +30,8 @@ import {
   type JsonSlot,
   type StorageLike,
 } from '../../session/storage-slot.ts';
+import { invalidMessageBody } from './chat-commands.ts';
+import { chatUnsentKey, sessionGeneration } from '../../session/token.ts';
 
 /** How the server answered a send: took it, refused it, or gave no answer. */
 export type Sent = 'taken' | 'refused' | 'unanswered';
@@ -39,16 +41,17 @@ export interface Entry extends Unsent {
   readonly kind: 'direct' | 'group' | 'channel';
 }
 
+type StoredEntry = Omit<Entry, 'mentionRanges'> & { readonly mentionRanges?: unknown };
+
 interface Kept {
   readonly version: 1;
   readonly owner: string;
-  readonly entries: readonly Entry[];
+  readonly entries: readonly StoredEntry[];
 }
 
-const KEY = 'ops-astro.chat-unsent';
 const STATES: ReadonlySet<unknown> = new Set(['sending', 'refused', 'unanswered']);
 
-const isEntry = (value: unknown): value is Entry =>
+const isEntry = (value: unknown): value is StoredEntry =>
   isRecord(value) &&
   isOperationId(value['id']) &&
   typeof value['to'] === 'string' &&
@@ -61,6 +64,27 @@ const isEntry = (value: unknown): value is Entry =>
   (value['kind'] === 'direct' || value['kind'] === 'group' || value['kind'] === 'channel');
 
 const withState = (entry: Entry, state: Entry['state']): Entry => ({ ...entry, state });
+
+function restoreEntry({ mentionRanges, ...entry }: StoredEntry): Entry {
+  const restored = entry.state === 'sending' ? withState(entry, 'unanswered') : entry;
+  if (mentionRanges === undefined) return restored;
+  // A bad range must neither erase pending words nor trigger a guess from the text.
+  const valid = (range: unknown): range is Omit<ChatBinding, 'name'> =>
+    isRecord(range) &&
+    typeof range['id'] === 'string' &&
+    typeof range['start'] === 'number' &&
+    typeof range['end'] === 'number' &&
+    Number.isSafeInteger(range['start']) &&
+    Number.isSafeInteger(range['end']) &&
+    range['start'] >= 0 &&
+    range['start'] < range['end'] &&
+    range['end'] <= entry.body.length;
+  const ranges =
+    Array.isArray(mentionRanges) && mentionRanges.every((range) => valid(range))
+      ? mentionRanges
+      : [];
+  return { ...restored, mentionRanges: ranges };
+}
 
 const isKept = (value: unknown): value is Kept =>
   isRecord(value) &&
@@ -98,12 +122,9 @@ export class ChatOutbox {
   constructor(owner: string, storage: StorageLike | null) {
     this.#owner = owner;
     this.#storage = storage;
-    this.#slot = jsonSlot(storage, KEY, isKept);
+    this.#slot = jsonSlot(storage, chatUnsentKey, isKept);
     const kept = this.#slot.read();
-    this.#entries =
-      kept?.owner === owner
-        ? kept.entries.map((one) => (one.state === 'sending' ? withState(one, 'unanswered') : one))
-        : [];
+    this.#entries = kept?.owner === owner ? kept.entries.map(restoreEntry) : [];
   }
 
   snapshot = (): readonly Entry[] => this.#entries;
@@ -150,9 +171,10 @@ export class ChatOutbox {
 
   #set(entries: readonly Entry[]): void {
     this.#entries = entries;
-    // Once unmounted, the tab's storage is the next sign-in's screen's, or nobody's.
-    if (this.#mounted > 0 && entries.length === 0) this.#slot.remove();
-    else if (this.#mounted > 0) this.#slot.write({ version: 1, owner: this.#owner, entries });
+    // Unmounted or its session ended: the storage is the next sign-in's, or nobody's.
+    const writes = this.#mounted > 0 && this.#owner.endsWith(`:${String(sessionGeneration())}`);
+    if (writes && entries.length === 0) this.#slot.remove();
+    else if (writes) this.#slot.write({ version: 1, owner: this.#owner, entries });
     for (const listener of this.#listeners) listener();
   }
 }
@@ -175,9 +197,12 @@ function useOutbox(
   return [outbox, entries];
 }
 
-/** How a send's answer reads for the outbox. */
-const sentOf = (result: CallResult<unknown>): Sent =>
-  isUnavailable(result) ? 'unanswered' : isRefusal(result) ? 'refused' : 'taken';
+// A different view may have lost the first answer. The entry remembers that across mounts.
+function sentOf(entry: Entry, result: CallResult<unknown>): Sent {
+  if (isUnavailable(result)) return 'unanswered';
+  if (!isRefusal(result)) return 'taken';
+  return entry.state === 'unanswered' && !invalidMessageBody(result) ? 'unanswered' : 'refused';
+}
 
 /** The conversations before the outbox takes their sends. */
 export type Talk = Omit<TeamConversations, 'unsent' | 'onResend' | 'onDiscard'>;
@@ -193,32 +218,16 @@ type Run = (
 function sendThrough(outbox: ChatOutbox, run: Run, entry: Entry): void {
   outbox.sending(entry);
   const options = { operationId: entry.id };
+  const fields = {
+    body: entry.body,
+    ...(entry.mentions === undefined ? {} : { mentions: entry.mentions }),
+    ...(entry.parentId === undefined ? {} : { parentId: entry.parentId }),
+  };
   const sent =
     entry.kind === 'direct'
-      ? run(
-          'chat.send_direct',
-          {
-            teammateId: entry.to,
-            body: entry.body,
-            ...(entry.mentions === undefined ? {} : { mentions: entry.mentions }),
-            ...(entry.parentId === undefined ? {} : { parentId: entry.parentId }),
-          },
-          options,
-        )
-      : run(
-          'chat.send_group',
-          {
-            conversationId: entry.to,
-            body: entry.body,
-            ...(entry.mentions === undefined ? {} : { mentions: entry.mentions }),
-            ...(entry.parentId === undefined ? {} : { parentId: entry.parentId }),
-          },
-          options,
-        );
-  void sent.then((answer) => {
-    outbox.answered(entry.id, sentOf(answer));
-    return answer;
-  });
+      ? run('chat.send_direct', { teammateId: entry.to, ...fields }, options)
+      : run('chat.send_group', { conversationId: entry.to, ...fields }, options);
+  void sent.then((answer) => outbox.answered(entry.id, sentOf(entry, answer)));
 }
 
 /** The conversations with every send going through this sign-in's outbox. */
@@ -268,7 +277,7 @@ export function useChatOutbox(
       kind: Entry['kind'],
       to: string,
       body: string,
-      mentions: readonly string[],
+      bindings: readonly ChatBinding[],
       parentId?: string,
     ) => {
       sendThrough(outbox, run, {
@@ -276,7 +285,8 @@ export function useChatOutbox(
         kind,
         to,
         body,
-        mentions,
+        mentions: [...new Set(bindings.map((token) => token.id))],
+        mentionRanges: bindings.map(({ id, start, end }) => ({ id, start, end })),
         ...(parentId === undefined ? {} : { parentId }),
         state: 'sending',
       });

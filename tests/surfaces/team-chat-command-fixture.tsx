@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { act, useState } from 'react';
+import { act } from 'react';
 import type {
   CallResult,
   CommandOutcome,
@@ -8,6 +8,8 @@ import type {
 } from '../../apps/web/src/operations/client.ts';
 import { TeamScreen } from '../../apps/web/src/screens/Team.tsx';
 import { useChat, type ChatModel } from '../../apps/web/src/screens/team/chat.ts';
+import { ChatScreen } from '../../apps/web/src/screens/Chat.tsx';
+import { ChatListProvider } from '../../apps/web/src/screens/team/chat-list.tsx';
 import { mount } from './mount.tsx';
 import { heldServer } from './team-chat-held-stand-in.ts';
 import { GROUP } from './team-chat-stand-in.ts';
@@ -40,9 +42,8 @@ export function deferred() {
 export async function runner(client = heldServer().client, owner = 'alpha:ana:0') {
   let chat: ChatModel;
   function Host(props: { client: OperationsClient; owner: string }) {
-    const [because, say] = useState<string | null>(null);
-    chat = useChat(props.client, props.owner, say);
-    return <p>{because}</p>;
+    chat = useChat(props.client, props.owner);
+    return <p>{chat.because}</p>;
   }
   const m = await mount(<Host client={client} owner={owner} />);
   await until(() => chat.settled);
@@ -84,6 +85,21 @@ export async function run(
   });
   return result;
 }
+export function chatPage(api: ReturnType<typeof heldServer>, id: string) {
+  const grantKey = 'alpha:ana:0';
+  return (
+    <ChatListProvider client={api.client} grantKey={grantKey}>
+      <ChatScreen
+        client={api.client}
+        grantKey={grantKey}
+        storage={null}
+        address={`/chat?conversation=${id}`}
+        navigate={() => {}}
+      />
+    </ChatListProvider>
+  );
+}
+
 export async function team() {
   const api = heldServer();
   const m = await mount(<TeamScreen client={api.client} grantKey="alpha:ana:0" />);

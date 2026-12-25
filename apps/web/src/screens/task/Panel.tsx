@@ -67,6 +67,8 @@ import { useSubtaskDoor } from './subtask-door.ts';
 import { HandlingTicks } from './Ticks.tsx';
 import { DescriptionField } from './Writing.tsx';
 import { PanelHead } from './PanelHead.tsx';
+import { PanelDeleteRequest } from './PanelDeleteRequest.tsx';
+import { PageWrites } from '../../records/page-writes.ts';
 
 /** What opened the panel: the task, the door pressed, and the conversation tab it was pressed on. */
 export interface PanelOpening {
@@ -102,7 +104,9 @@ type Body = TaskPanelProps & {
 export function TaskPanel(props: TaskPanelProps): ReactElement {
   return (
     <TaskTimerBoundary client={props.client} grantKey={props.grantKey}>
-      <TimerPanel {...props} />
+      <PageWrites>
+        <TimerPanel {...props} />
+      </PageWrites>
     </TaskTimerBoundary>
   );
 }
@@ -159,10 +163,10 @@ function TimerPanel(props: TaskPanelProps): ReactElement {
   );
 }
 
-function PanelBody(
-  props: Body & AgentSideProps & { readonly states: readonly TaskStateView[] },
-): ReactElement {
-  const { client, task } = props;
+type PanelBodyProps = Body & AgentSideProps & { readonly states: readonly TaskStateView[] };
+
+function PanelBody(props: PanelBodyProps): ReactElement {
+  const { task } = props;
   const [perspective, setPerspective] = usePanelPerspective(props.opening);
   const body = useSubtaskDoor(props.opening, task.id, perspective, setPerspective);
   const counts = perspectiveCounts({
@@ -173,6 +177,7 @@ function PanelBody(
   return (
     <div ref={body} className="stack" data-task={task.id} data-revision={task.revision}>
       <PanelHead {...props} />
+      {(task.deleteRequest ?? null) === null ? null : <PanelDeleteRequest {...props} />}
       <Perspectives
         name="panel-perspective"
         before={
@@ -184,29 +189,34 @@ function PanelBody(
         counts={counts}
         selected={perspective}
         onSelect={setPerspective}
-        team={
-          <>
-            <DescriptionField
-              client={client}
-              recordId={task.id}
-              revision={task.revision}
-              value={task.description}
-              onSaved={props.onChanged}
-            />
-            <PanelWork {...props} />
-            <PanelConversation
-              grantKey={props.grantKey}
-              client={client}
-              task={task}
-              held={props.conversation}
-              onChanged={props.onChanged}
-            />
-            <History history={task.history} fold={props.fold} />
-          </>
-        }
+        team={<PanelTeam {...props} />}
         agent={<PanelAgent {...props} />}
       />
     </div>
+  );
+}
+
+function PanelTeam(props: PanelBodyProps): ReactElement {
+  const { client, task } = props;
+  return (
+    <>
+      <DescriptionField
+        client={client}
+        recordId={task.id}
+        revision={task.revision}
+        value={task.description}
+        onSaved={props.onChanged}
+      />
+      <PanelWork {...props} />
+      <PanelConversation
+        grantKey={props.grantKey}
+        client={client}
+        task={task}
+        held={props.conversation}
+        onChanged={props.onChanged}
+      />
+      <History history={task.history} fold={props.fold} />
+    </>
   );
 }
 
@@ -217,7 +227,8 @@ type SideProps = Body & { readonly task: Task };
  * the panel or opening another task logs the time through `time.stop`, never
  * discarding it (MP-4-13, DP-07, D-33). The timer is known from the last read
  * that arrived and from a start or stop once answered (the setter handed
- * back), so neither a reread still out nor one that failed drops the stop.
+ * back), so neither a reread still out nor one that failed drops the stop. A
+ * Start still out is left too: its entry stops once it has answered (#3797).
  */
 function useTimerStop(props: TaskPanelProps, read: TaskReadResult | null): void {
   const admitted = useRef({ key: props.opening.taskKey, id: null as string | null });
@@ -225,18 +236,19 @@ function useTimerStop(props: TaskPanelProps, read: TaskReadResult | null): void 
     admitted.current = { key: props.opening.taskKey, id: null };
   if (read !== null && 'task' in read) admitted.current.id = read.task.id;
   const { timer, state } = useTimerState();
-  const binding = state.binding;
+  const { attempt, binding } = state;
+  const starting = attempt?.command === 'time.start' && attempt.status === 'pending';
+  const timed = binding?.task ?? (starting ? attempt.task : undefined);
   const taskId =
-    binding !== null &&
-    (binding.task.id === admitted.current.id ||
-      [binding.task.id, binding.task.key].includes(props.opening.taskKey))
-      ? binding.task.id
+    timed !== undefined &&
+    (timed.id === admitted.current.id || [timed.id, timed.key].includes(props.opening.taskKey))
+      ? timed.id
       : null;
   // The stop outlives the body: the dock hides a panel before closing it (a
   // narrow window, a phone's one drawn panel), and that close still stops the
   // timer. A stop from a past owner's timer sends nothing.
   useEffect(() => {
-    props.onLeaving?.(taskId === null ? null : () => timer?.stop(taskId));
+    props.onLeaving?.(taskId === null ? null : () => timer?.leave(taskId));
   }, [timer, taskId, props.onLeaving]);
 }
 

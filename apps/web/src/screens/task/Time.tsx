@@ -7,30 +7,43 @@
 // and `time.stop`; the log box sends what was typed as `time.log` and the server parses it; a
 // note edits inline by keyboard through `time.set_note`; an entry deletes through `time.delete`.
 // After each, the page rereads rather than guessing the next state.
+//
+// `time.othersWorking` (owner decisions Q76, Q77) names the other people timing
+// the task now: a staff reader is sent names alone and sees a working marker;
+// an owner or admin is sent each start and sees it count up. The task's live
+// topic rereads the page when someone starts or stops.
 
 import { LATEST_TIME_ENTRIES } from './time-format.ts';
 import { Totals, Fold, CompactTotals } from './TimeSummary.tsx';
 import { Elapsed, TaskTimerButton, useTimerState } from './task-timer-context.tsx';
 import { useState, type ReactElement } from 'react';
-import type { TaskTimeView } from '../../../../../packages/core-wire/src/index.ts';
+import type { TaskTimeView, TimeEntryView } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { useCommand } from '../../records/use-command.ts';
-import { holding, useHeldOperations } from './held-operations.ts';
+import { useHeldLogs } from './held-logs.ts';
+import { useHoldTaskRead } from './held-operations.ts';
 import { TimeEntries } from './TimeEntries.tsx';
 
 function LogBox(props: {
+  readonly taskId: string;
+  readonly entries: readonly TimeEntryView[];
   readonly busy: boolean;
   readonly mint: () => string;
   readonly log: (duration: string, operationId: string, then: (kind: string) => void) => void;
 }): ReactElement {
   const [typed, setTyped] = useState('');
-  const held = useHeldOperations();
+  const [sent, setSent] = useState('');
+  const held = useHeldLogs();
+  // Words not sent yet outlive the reread a stored log or a dock change asks for (#3438).
+  useHoldTaskRead(typed.trim() !== '' && typed.trim() !== sent);
   const send = (): void => {
     const duration = typed.trim();
     if (duration === '' || props.busy) return;
-    const hold = holding(held, 'time.log', duration, props.mint);
+    setSent(duration);
+    const hold = held.hold(props.taskId, duration, props.entries, props.mint);
     props.log(duration, hold.id, (kind) => {
       hold.settle(kind);
+      if (kind !== 'unknown') setSent('');
       if (kind === 'ok') setTyped((now) => (now === typed ? '' : now));
     });
   };
@@ -42,7 +55,10 @@ function LogBox(props: {
         aria-label="Log time"
         placeholder={'eg "1h 30m"'}
         value={typed}
-        onChange={(event) => setTyped(event.target.value)}
+        onChange={(event) => {
+          held.typed(props.taskId, props.entries);
+          setTyped(event.target.value);
+        }}
         onKeyDown={(event) => {
           if (event.key !== 'Enter') return;
           event.preventDefault();
@@ -101,9 +117,11 @@ export function TimeLog(props: TimeLogProps): ReactElement {
         }
         busy={busy}
         taskId={taskId}
+        entries={time.entries}
         mint={() => client.newOperationId()}
         log={log}
       />
+      <OthersWorking others={time.othersWorking} />
       <TimeEntries
         entries={shown}
         busy={busy}
@@ -123,11 +141,37 @@ export function TimeLog(props: TimeLogProps): ReactElement {
   );
 }
 
+/** Who else is timing this task now: a count-up where the answer carries a start. */
+function OthersWorking(props: {
+  readonly others: TaskTimeView['othersWorking'];
+}): ReactElement | null {
+  if (props.others === undefined || props.others.length === 0) return null;
+  return (
+    <ul className="ttime__controls" data-others-working aria-label="Working on this now">
+      {props.others.map((other) => (
+        <li
+          key={other.person.personId}
+          className="ttime__logging"
+          data-other-working={other.person.personId}
+        >
+          <span className="ttime__label">{other.person.name}</span>
+          {other.startedAt === undefined ? (
+            <span data-working-marker>Working now</span>
+          ) : (
+            <Elapsed startedAt={other.startedAt} className="ttime__clock" clock="other" />
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function TimeControls(props: {
   readonly summary?: ReactElement | undefined;
   readonly task: ReturnType<typeof timerTask>;
   readonly busy: boolean;
   readonly taskId: string;
+  readonly entries: readonly TimeEntryView[];
   readonly mint: () => string;
   readonly log: (duration: string, operationId: string, done: (kind: string) => void) => void;
 }): ReactElement {
@@ -145,7 +189,14 @@ function TimeControls(props: {
       </div>
       <div className="ttime__logging" hidden={running !== null}>
         <span className="ttime__label">Log time</span>
-        <LogBox key={taskId} busy={busy} mint={props.mint} log={log} />
+        <LogBox
+          key={taskId}
+          taskId={taskId}
+          entries={props.entries}
+          busy={busy}
+          mint={props.mint}
+          log={log}
+        />
       </div>
       {running === null ? null : (
         <div className="ttime__logging">

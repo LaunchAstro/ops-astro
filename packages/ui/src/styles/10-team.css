@@ -205,6 +205,9 @@ a.tmc__n:hover {
 .tmc__unsent p {
   flex-basis: 100%;
   margin: 0;
+  /* The person's own line breaks, shown and copied as they were typed. */
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .tmc__about {

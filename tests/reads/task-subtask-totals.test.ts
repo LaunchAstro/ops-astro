@@ -159,7 +159,56 @@ it.skipIf(serverUrl === undefined)(
       running: null,
       totalMinutes: 0,
       rollup: { estimateMinutes: 0, actualMinutes: 0 },
+      // The timer runs on the subtask, so no one is timing this task.
+      othersWorking: [],
     });
+  },
+);
+
+it.skipIf(serverUrl === undefined)(
+  'counts archived subtasks, and a binned one ends its branch, as on the board',
+  async () => {
+    const root = await make(alpha, owner, 'binRoot', 'Release');
+    const step = await make(alpha, owner, 'binStep', 'Announce', { parentId: root });
+    const middle = await make(alpha, owner, 'binMiddle', 'Package', { parentId: root });
+    const under = await make(alpha, owner, 'binUnder', 'Sign', { parentId: middle });
+    await estimate(root, 10);
+    await estimate(step, 20);
+    await estimate(middle, 40);
+    await estimate(under, 80);
+    await log(step, '5m');
+    await log(middle, '7m');
+    await log(under, '9m');
+    await command(alpha, owner, {
+      command: 'task.complete',
+      recordId: root,
+      expectedRevision: await revisionOf(root),
+    });
+    const archived = await detail(owner, root);
+    expect(archived.steps.map((each) => each.archived !== null)).toStrictEqual([true, true]);
+    expect(archived.time?.rollup).toStrictEqual({ estimateMinutes: 150, actualMinutes: 21 });
+
+    // The middle task alone goes in the bin; the one under it stays live.
+    await seeded().admin.execute(
+      `update public.records set deleted_at = now(), deleted_by_actor_id = $2,
+              trash_batch_id = gen_random_uuid()
+        where id = $1`,
+      [middle, owner.actorId],
+    );
+    expect((await detail(owner, root)).time?.rollup).toStrictEqual({
+      estimateMinutes: 30,
+      actualMinutes: 5,
+    });
+    const board = await executeRead(seeded().app, alpha, owner.presented, {
+      read: 'task.board',
+      board: null,
+    });
+    if (isCommandRefusal(board) || !('tasks' in board)) throw new Error('task.board refused');
+    expect(board.tasks.some((row) => row.id === middle)).toBe(false);
+    expect(board.tasks.find((row) => row.id === step)).toHaveProperty('parent', root);
+    const left = board.tasks.find((row) => row.id === under);
+    expect(left).toMatchObject({ id: under });
+    expect(left).not.toHaveProperty('parent');
   },
 );
 

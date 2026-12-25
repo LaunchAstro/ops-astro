@@ -76,9 +76,12 @@ const withGh = (
 { printf 'CALL'; printf ' [%s]' "$@"; printf ' token=%s\\n' "\${GH_TOKEN:-}"; } >>"${calls}"
 for a in "$@"; do [ -f "$a" ] && { echo BODY; cat "$a"; } >>"${calls}"; done
 case "$1 $2" in
-"auth token") printf '%s\\n' '${MARKER}' ;;
+"auth token") [ "\${GH_FAIL:-}" = token ] && [ -e "${calls}.once" ] && exit 1; : >"${calls}.once"; printf '%s\\n' '${MARKER}' ;;
 "issue list") printf '%s' "$OPEN_ISSUES" ;;
-"issue create") echo https://github.com/LaunchAstro/ops-astro/issues/9001 ;;
+"issue create") [ "\${GH_FAIL:-}" = create ] && { echo 'HTTP 403: Forbidden' >&2; exit 1; }
+  echo https://github.com/LaunchAstro/ops-astro/issues/9001 ;;
+"issue edit") [ "\${GH_FAIL:-}" = label ] && { echo "could not add label: 'nightly-parts' not found" >&2; exit 1; } ;;
+"issue comment") [ "\${GH_FAIL:-}" = comment ] && { echo 'HTTP 502' >&2; exit 1; } ;;
 esac
 exit 0
 `,
@@ -101,14 +104,18 @@ exit 0
 };
 
 describe('a red suite files one issue', () => {
-  it('opens a labelled issue as the bot login when none is open for the suite', () => {
+  it('opens an issue as the bot login when none is open for the suite, then labels it', () => {
     const other = 'nightly parts: tests/acceptance/d06-agent.test.ts red on main';
     withGh(JSON.stringify([{ number: 5, title: other }]), (calls, out, status) => {
       expect(status, out).toBe(0);
       expect(calls).toContain('CALL [auth] [token] [-h] [github.com] [-u] [nightly-bot]');
       const create = calls.split('\n').find((line) => line.startsWith('CALL [issue] [create]'));
       expect(create).toContain(`[--title] [${title}]`);
-      expect(create).toContain('[--label] [nightly-parts]');
+      // The bot may not apply labels (read-only on the repo), so a label never gates the issue.
+      expect(create).not.toContain('[--label]');
+      expect(calls).toContain(
+        'CALL [issue] [edit] [9001] [-R] [LaunchAstro/ops-astro] [--add-label] [nightly-parts]',
+      );
       expect(create).toContain(`token=${MARKER}`);
       expect(calls).toContain('a case');
       expect(calls).not.toContain('CALL [issue] [comment]');
@@ -123,7 +130,8 @@ describe('a red suite files one issue', () => {
     ];
     withGh(JSON.stringify(open), (calls, out, status) => {
       expect(status, out).toBe(0);
-      expect(calls).toContain('[--label] [nightly-parts]');
+      // Found by its exact title, labelled or not.
+      expect(calls).toContain(`[--search] ["${title}" in:title]`);
       expect(calls).toContain('CALL [issue] [comment] [77]');
       expect(calls).not.toContain('CALL [issue] [create]');
       expect(out).not.toContain(MARKER);
@@ -143,6 +151,54 @@ describe('a red suite files one issue', () => {
   });
 });
 
+// #3665: the bot reads the repo only, so a label never gates the issue, and a
+// report that does not land says so and fails.
+describe('a report that cannot land as planned', () => {
+  it('still files the issue when the label cannot be applied (20-23 Dec 2026)', () => {
+    withGh(
+      '[]',
+      (calls, out, status) => {
+        expect(status, out).toBe(0);
+        expect(calls).toContain('CALL [issue] [create]');
+        expect(out).toContain('opened');
+        expect(out).toContain('label not applied');
+      },
+      { ...BOT, GH_FAIL: 'label' },
+    );
+  });
+
+  // gh with an empty token would post as whoever is signed in on the machine.
+  it('posts as nobody else when the bot token is gone after the first look', () => {
+    withGh(
+      '[]',
+      (calls, out, status) => {
+        expect(status).not.toBe(0);
+        expect(calls).not.toContain('CALL [issue]');
+        expect(out).toContain('NIGHTLY-REPORT FAIL');
+      },
+      { ...BOT, GH_FAIL: 'token' },
+    );
+  });
+
+  it.each(['create', 'comment'])(
+    'fails loudly, and never says it reported, when gh cannot %s',
+    (step) => {
+      const open = step === 'comment' ? JSON.stringify([{ number: 77, title }]) : '[]';
+      withGh(
+        open,
+        (_calls, out, status) => {
+          expect(status).not.toBe(0);
+          expect(out).toContain(
+            'NIGHTLY-REPORT FAIL tests/tenancy/restricted-calls-prefixes.test.ts',
+          );
+          expect(out).not.toMatch(/opened|commented on/u);
+        },
+        { ...BOT, GH_FAIL: step },
+      );
+    },
+  );
+});
+
 // S2324-1: runs the real slot loop against a scratch HOME; the missing clone ends
 // the run right after it takes a slot, before any fetch, database or issue.
 const withSlots = (plant: (slots: string) => void, check: (slots: string, log: string) => void) => {
@@ -152,11 +208,17 @@ const withSlots = (plant: (slots: string) => void, check: (slots: string, log: s
     mkdirSync(slots);
     plant(slots);
     const logs = join(home, 'logs');
+    // A quiet M5, whatever the machine running this test is doing (#3665).
+    const bin = join(home, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'sysctl'), '#!/bin/bash\necho "{ 1.00 1.00 1.00 }"\n', { mode: 0o755 });
+    // The clone is missing and cannot be made (#3750), so the run ends there.
+    writeFileSync(join(bin, 'git'), '#!/bin/bash\nexit 128\n', { mode: 0o755 });
     run([], {
       HOME: home,
+      PATH: `${bin}:${process.env['PATH'] ?? ''}`,
       NIGHTLY_LOGS: logs,
       NIGHTLY_CLONE: join(home, 'no-clone'),
-      NIGHTLY_MAX_LOAD: '100000',
       NIGHTLY_GH_USER: '',
     });
     const [day] = spawnSync('ls', [logs], { encoding: 'utf8' }).stdout.trim().split('\n');

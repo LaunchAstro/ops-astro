@@ -33,7 +33,7 @@ export function mailCipher(encodedKey: string): MailCipher {
     seal(scope, payload) {
       if (Buffer.byteLength(payload) > MAX_BYTES) throw new Error('Mail payload is too large.');
       const nonce = randomBytes(12);
-      const cipher = createCipheriv('aes-256-gcm', key, nonce);
+      const cipher = createCipheriv('aes-256-gcm', key, nonce, { authTagLength: 16 });
       cipher.setAAD(aad(scope));
       const encrypted = Buffer.concat([cipher.update(payload, 'utf8'), cipher.final()]);
       return {
@@ -47,7 +47,9 @@ export function mailCipher(encodedKey: string): MailCipher {
         const bytes = Buffer.from(sealed.ciphertext, 'base64url');
         if (bytes.length < 28 || bytes.toString('base64url') !== sealed.ciphertext)
           throw new Error();
-        const decipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12));
+        const decipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12), {
+          authTagLength: 16,
+        });
         decipher.setAAD(aad(scope));
         decipher.setAuthTag(bytes.subarray(12, 28));
         const payload = Buffer.concat([

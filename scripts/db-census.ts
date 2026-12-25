@@ -129,7 +129,7 @@ if (import.meta.main) {
       `${String(Object.values(counts).reduce((sum, n) => sum + n, 0))} test(s) listed`,
   );
   const results = (splits.length > 0 ? splits : [14, 30]).map((n) => {
-    const census = censusOf(items, assignShards(items, plan.seconds, n), counts);
+    const census = censusOf(items, assignShards(items, plan.seconds, n, plan.together), counts);
     console.log(
       `db-census: ${String(n)} shards hold ${String(census.placed)} of ${String(census.items)} ` +
         `item(s), ${String(census.tests)} test(s); missing ${String(census.missing.length)}, ` +

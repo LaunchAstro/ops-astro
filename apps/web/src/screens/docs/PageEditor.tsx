@@ -45,7 +45,7 @@ export function SendRow(props: {
  * words so far, a refusal's words. A save's answer touches only the opening it was sent from, so
  * a draft cancelled and opened again is a new one, whatever its words (S2527-4).
  */
-export interface Draft {
+interface Draft {
   readonly opened: string;
   readonly pageId: string;
   readonly version: number;
@@ -53,10 +53,12 @@ export interface Draft {
   readonly words: string | null;
 }
 
-/** The screen's draft and its setter, which outlive every re-read of the page. */
+/** The screen keeps the draft and its pending write across page changes. */
 export interface Drafting {
   readonly draft: Draft | null;
   readonly set: Dispatch<SetStateAction<Draft | null>>;
+  readonly busy: boolean;
+  readonly save: (text: string) => Promise<string | undefined>;
 }
 
 /** After a save of `sent`: closed when the draft still says it, else kept on the version made. */
@@ -66,20 +68,15 @@ function afterSave(current: Draft | null, sent: Draft, version: unknown): Draft 
   return typeof version === 'number' ? { ...current, version, words: null } : current;
 }
 
-interface PageEditorProps {
-  readonly draft: Draft;
-  readonly set: Drafting['set'];
-  readonly send: DocsSend;
-  readonly onSaved: () => void;
-}
-
-function usePageSave(props: PageEditorProps) {
-  const { draft, set, send } = props;
-  const { pageId } = draft;
-  const [busy, setBusy] = useState(false);
-  const pending = useRef(false);
-  const save = async (text: string = draft.text): Promise<string | undefined> => {
-    if (pending.current) return undefined;
+export function useDrafting(send: DocsSend, onSaved: () => void): Drafting {
+  const [draft, set] = useState<Draft | null>(null);
+  // Guard both save controls immediately, even before React draws the disabled button.
+  // Cancelling can reopen the same page or start a different one before the answer.
+  const pending = useRef(new Set<string>());
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
+  const save = async (text: string): Promise<string | undefined> => {
+    if (draft === null || pending.current.has(draft.pageId)) return undefined;
+    const { pageId } = draft;
     const checked = canonicaliseRichText(text, 'docs_page');
     if (!checked.ok) {
       set((current) =>
@@ -87,32 +84,34 @@ function usePageSave(props: PageEditorProps) {
       );
       return checked.reason;
     }
-    pending.current = true;
-    setBusy(true);
-    const answer = await send(`save:${pageId}`, 'docs.update_page', {
-      pageId,
-      expectedVersion: draft.version,
-      body: checked.markdown,
-    });
-    pending.current = false;
-    setBusy(false);
-    if (answer.kind === 'done') {
-      set((current) => afterSave(current, draft, answer.detail['version']));
-      props.onSaved();
+    pending.current.add(pageId);
+    setSaving(new Set(pending.current));
+    try {
+      const answer = await send(`save:${pageId}`, 'docs.update_page', {
+        pageId,
+        expectedVersion: draft.version,
+        body: checked.markdown,
+      });
+      if (answer.kind === 'done') {
+        set((current) => afterSave(current, { ...draft, text }, answer.detail['version']));
+        onSaved();
+      }
+      if (answer.kind === 'refused') {
+        const { words } = answer;
+        set((current) => (current?.opened === draft.opened ? { ...current, words } : current));
+        return words;
+      }
+      return undefined;
+    } finally {
+      pending.current.delete(pageId);
+      setSaving(new Set(pending.current));
     }
-    if (answer.kind === 'refused') {
-      const { words } = answer;
-      set((current) => (current?.opened === draft.opened ? { ...current, words } : current));
-      return words;
-    }
-    return undefined;
   };
-  return { busy, save };
+  return { draft, set, busy: draft !== null && saving.has(draft.pageId), save };
 }
 
-export function PageEditor(props: PageEditorProps): ReactElement {
-  const { draft, set } = props;
-  const { busy, save } = usePageSave(props);
+export function PageEditor(props: Drafting & { readonly draft: Draft }): ReactElement {
+  const { draft, set, busy, save } = props;
   return (
     <div className="stack" data-docs-editor="">
       <RichTextEditorLazy
@@ -134,7 +133,7 @@ export function PageEditor(props: PageEditorProps): ReactElement {
         words={draft.words}
         busy={busy}
         label="Save"
-        onSave={() => void save()}
+        onSave={() => void save(draft.text)}
         onCancel={() => set(null)}
       />
     </div>

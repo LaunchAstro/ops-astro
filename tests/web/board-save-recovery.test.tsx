@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 import { expect, it, onTestFinished } from 'vitest';
-import { TASK_STAGES } from '../../packages/core-wire/src/index.ts';
 import { BoardEditServer, ROW, TASK, held, open, retry, submit } from './p05-board-edit-support.ts';
 import { json } from './p05-assignment-http.ts';
 import {
@@ -18,7 +17,9 @@ import {
 const edit = '[data-board-edit-recovery]';
 const assignment = '[data-assignment-recovery]';
 
-it.each(['stage', 'estimate'] as const)(
+// The Stage column left the board (#3408); due date and estimate are the cell
+// editors people still reach, so they carry the saving case.
+it.each(['due', 'estimate'] as const)(
   'keeps recovery off the board while saving %s',
   async (kind) => {
     const world = new BoardEditServer('none');
@@ -49,7 +50,7 @@ it.each(['stage', 'estimate'] as const)(
     await app.tick();
     expect(app.view.find(ROW)).toBe(row);
     expect(app.view.find(ROW + ` td[data-key="${kind}"]`)?.textContent).toBe(
-      kind === 'stage' ? TASK_STAGES.list()[0]!.label : '—',
+      kind === 'due' ? 'Overdue · 12 Oct' : '—',
     );
     expect(world.applications).toHaveLength(1);
   },
@@ -75,7 +76,7 @@ it('keeps recovery off the board while saving an assignment', async () => {
 it('keeps a lost change visible with Retry disabled during its retry', async () => {
   const world = new BoardEditServer('unreached');
   const app = await open(world);
-  await submit(app, 'stage');
+  await submit(app, 'estimate');
   expect(app.view.find(edit)?.textContent).toContain('may already have been applied');
   const reply = deferredAnswer();
   world.deferWrite = reply.promise;

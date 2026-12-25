@@ -15,7 +15,7 @@ import { useRef, type ReactElement } from 'react';
 import { Button, Table } from '@launchastro/ui';
 import type { TaskBinResult, TaskBinRow } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-import { useRead } from '../../data/use-read.ts';
+import { useBoardProjectionRead } from '../../data/board-live.ts';
 import { useCommand } from '../../records/use-command.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { holding, type Held } from '../task/held-operations.ts';
@@ -32,6 +32,8 @@ const COLUMNS = [
 export interface DeletedTasksProps {
   readonly client: OperationsClient;
   readonly grantKey: string;
+  /** A batch came back from the bin here. */
+  readonly onRestored?: (batchId: string) => void;
 }
 
 export function DeletedTasks(props: DeletedTasksProps): ReactElement {
@@ -40,7 +42,7 @@ export function DeletedTasks(props: DeletedTasksProps): ReactElement {
 
 function DeletedTasksFor(props: DeletedTasksProps): ReactElement {
   const { client, grantKey } = props;
-  const read = useRead<TaskBinResult>({
+  const read = useBoardProjectionRead<TaskBinResult>(client, {
     grantKey,
     run: () => client.read<TaskBinResult>('task.bin', {}),
     isEmpty: (value) => value.bin.length === 0,
@@ -55,17 +57,15 @@ function DeletedTasksFor(props: DeletedTasksProps): ReactElement {
       () => client.mutate('task.restore', body, { operationId: hold.id }),
       (settlement) => {
         hold.settle(settlement.kind);
-        if (settlement.kind === 'ok') read.reload();
+        if (settlement.kind !== 'ok') return;
+        props.onRestored?.(row.batchId);
+        read.reload();
       },
     );
   };
   return (
     <div className="stack" data-deleted-tasks>
-      {because === null ? null : (
-        <p className="card__sub" role="alert" data-restore-refused>
-          {because}
-        </p>
-      )}
+      <RestoreRefused because={because} />
       <RecordState
         state={read.state}
         subject="deleted tasks"
@@ -88,6 +88,13 @@ function DeletedTasksFor(props: DeletedTasksProps): ReactElement {
     </div>
   );
 }
+
+const RestoreRefused = (props: { readonly because: string | null }): ReactElement | null =>
+  props.because === null ? null : (
+    <p className="card__sub" role="alert" data-restore-refused>
+      {props.because}
+    </p>
+  );
 
 function rowOf(
   row: TaskBinRow,

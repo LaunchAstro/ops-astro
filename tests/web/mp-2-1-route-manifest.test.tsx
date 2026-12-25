@@ -34,6 +34,7 @@ import {
   mockupAddresses,
   normal,
   open,
+  railSections,
   settle,
 } from './mp-2-1-support.tsx';
 
@@ -87,13 +88,16 @@ describe('MP-2-1 three namespaces', () => {
 
 describe('MP-2-1 one registry', () => {
   it('builds the Hub rail and the section tabs from the manifest', async () => {
+    // A typed address of a section kept off the rail still opens, with its tabs.
     const { view } = await open('/connections/site-health/');
-    // The rail leaves out a section with no designed page (R2, MP-2-10).
-    const hub = SECTIONS.filter((section) => section.namespace === 'agency' && section.navigable);
+    // The rail leaves out a section with no designed page (R2, MP-2-10), and
+    // the sections hidden for now (#3408).
     expect(view.all('.rail a[href]').map((a) => a.getAttribute('href'))).toEqual(
-      hub.map((section) => section.path),
+      railSections().map((section) => section.path),
     );
-    const section = hub.find((each) => each.id === 'connections');
+    const section = SECTIONS.find(
+      (each) => each.namespace === 'agency' && each.navigable && each.id === 'connections',
+    );
     expect(view.all('[data-tabs] a[href]').map((a) => a.getAttribute('href'))).toEqual(
       section?.pages.map((page) => page.path),
     );

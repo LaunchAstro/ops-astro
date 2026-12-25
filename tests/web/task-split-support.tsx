@@ -8,8 +8,33 @@ import { json } from './perspective-support.tsx';
 
 interface ServerOptions {
   readonly clients?: readonly { clientId: string; name: string }[];
+  readonly live?: () => Response;
+  readonly duplicate?: (body: Record<string, unknown>) => Promise<Response>;
   readonly comment?: () => Promise<Response>;
+  /** What `session.capabilities` lists for this person, each `collection:action`; none by default. */
+  readonly grants?: readonly string[];
+  /** The capability read's answer in place of `grants`: an outage, say. */
+  readonly capabilities?: () => Response;
+  readonly execution?: unknown;
+  /** The answer to a write named here by its path's end, `task/restart`. */
+  readonly answers?: Readonly<Record<string, () => Response>>;
 }
+
+const capabilitiesOf = (grants: readonly string[]) => ({
+  ok: true,
+  personId: 'person-ada',
+  businessKey: 'alpha',
+  grants: grants.map((pair) => {
+    const [collection, action] = pair.split(':');
+    return { collection, action };
+  }),
+});
+
+/** What was sent to the path ending in `end`, `task/restart`, in order. */
+export const bodyOf = (
+  sent: readonly { path: string; body: Record<string, unknown> }[],
+  end: string,
+) => sent.filter((one) => one.path.endsWith(`/${end}`)).map((one) => one.body);
 
 export function serving(over: Record<string, unknown> = {}, options: ServerOptions = {}) {
   let absent = false;
@@ -26,10 +51,16 @@ export function serving(over: Record<string, unknown> = {}, options: ServerOptio
       return json({ persons: [] });
     if (path.endsWith('/task/board')) return json({ tasks: [] });
     if (path.endsWith('/task/queue')) return json({ queue: [], alerts: [], outages: [] });
+    if (path.includes('/live?') && options.live) return options.live();
     if (path.includes('/live')) return new Response(null, { status: 503 });
-    if (path.endsWith('/task/execution')) return json({ ok: false });
+    if (path.endsWith('/task/execution')) return json(options.execution ?? { ok: false });
+    if (path.endsWith('/session/capabilities'))
+      return options.capabilities?.() ?? json(capabilitiesOf(options.grants ?? []));
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
     sent.push({ path, body });
+    const answer = Object.entries(options.answers ?? {}).find(([end]) => path.endsWith(`/${end}`));
+    if (answer !== undefined) return answer[1]();
+    if (path.endsWith('/task/duplicate') && options.duplicate) return options.duplicate(body);
     if (path.endsWith('/task/comment') && options.comment !== undefined) return options.comment();
     return json({
       recordId: task().id,
@@ -79,3 +110,44 @@ export const clientMessage = {
   source: 'person',
   edited_at: null,
 };
+
+export function taskEvents() {
+  let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
+  return {
+    live: () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            stream = controller;
+          },
+        }),
+      ),
+    invalidate: () => {
+      if (!stream) throw new Error('No live task subscription');
+      stream.enqueue(new TextEncoder().encode(`event: invalidate\ndata: task:${task().id}\n\n`));
+    },
+  };
+}
+
+export function duplicateRegister(success: () => Response) {
+  const ids = new Set<string>();
+  const destinations: unknown[] = [];
+  const names: string[] = [];
+  const links: unknown[] = [];
+  let lose = true;
+  const duplicate = (body: Record<string, unknown>) => {
+    const id = String(body['operationId']);
+    if (!ids.has(id)) {
+      ids.add(id);
+      destinations.push(body['client']);
+      names.push(...(body['stepNames'] as string[]));
+      links.push(body['recordId']);
+    }
+    if (lose) {
+      lose = false;
+      return Promise.reject(new TypeError('Lost reply'));
+    }
+    return Promise.resolve(success());
+  };
+  return { destinations, names, links, duplicate };
+}

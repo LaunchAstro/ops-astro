@@ -7,8 +7,7 @@
 // nothing (`CUSTODY_NOT_ADMITTED`). The paid chat path (#1508) and owner line
 // 72's subscription sends (#1619) take it.
 //
-// Owner line 72 (ops-astro-roadmap `docs/decisions/execution.md`, 28 September
-// and 13 October 2026): a subscription send is judged again at the handoff, so
+// Owner line 72 (owner decision of 28 September and 13 October 2026): a subscription send is judged again at the handoff, so
 // a client linked to its task, or a client's write on it, landing after the
 // start, never reaches the seat.
 

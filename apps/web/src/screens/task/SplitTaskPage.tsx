@@ -20,9 +20,10 @@ import { TimeLog } from './Time.tsx';
 import { ActivityLog } from './ActivityLog.tsx';
 import { PanelBoardDoor, owningBoardAddress } from './board-door.tsx';
 import { useTaskActions } from './TaskActions.tsx';
+import { SplitForms, SplitWaiting, useSplitReads } from './SplitControls.tsx';
 import { PageWrites } from '../../records/page-writes.ts';
 import type { DeletedTaskReceipt } from './BinReceipt.tsx';
-import { realClientFacts, type ClientFactsSource } from './client-seam.ts';
+import { realClientFacts, type ClientFactsSource, type DuplicateSource } from './client-seam.ts';
 import { pathTo } from '../../routes.ts';
 import type { DockModel } from '../../dock/use-dock.ts';
 
@@ -33,6 +34,7 @@ export interface SplitPageOptions {
   readonly onNewTask?: ((page: PageContext) => void) | undefined;
 }
 export interface SplitPageState {
+  readonly duplicate: DuplicateSource;
   readonly bin: DeletedTaskReceipt | null;
   readonly onBin: (next: DeletedTaskReceipt | null) => void;
 }
@@ -49,12 +51,13 @@ export function SplitTaskPage(
 
 type Props = LoadedProps & SplitPageOptions & SplitPageState;
 type Focus = { readonly id: string; readonly visit: number } | null;
-type ContentProps = Props & {
-  readonly subtasks: RefObject<HTMLDivElement | null>;
-  readonly clientFacts: ClientFactsSource;
-  readonly actions: ReturnType<typeof useTaskActions>;
-  readonly onComment: (id: string) => void;
-};
+type ContentProps = Props &
+  ReturnType<typeof useSplitReads> & {
+    readonly subtasks: RefObject<HTMLDivElement | null>;
+    readonly clientFacts: ClientFactsSource;
+    readonly actions: ReturnType<typeof useTaskActions>;
+    readonly onComment: (id: string) => void;
+  };
 
 function SplitBody(props: Props): ReactElement {
   const { task, client } = props;
@@ -69,6 +72,7 @@ function SplitBody(props: Props): ReactElement {
       ? facts.state.value.choices.find((choice) => choice.id === task.client)?.name
       : undefined;
   const actions = useTaskActions({ ...props, clientFacts, onDuplicated: props.onOpenTask });
+  const reads = useSplitReads(props);
   return (
     <div className="dpage" data-task={task.id} data-revision={task.revision}>
       {title === null ? null : createPortal(task.title ?? task.key, title)}
@@ -82,6 +86,7 @@ function SplitBody(props: Props): ReactElement {
             subtasks={subtasks}
             clientFacts={clientFacts}
             actions={actions}
+            {...reads}
             onComment={(id) => setFocus((previous) => ({ id, visit: (previous?.visit ?? 0) + 1 }))}
           />
         }
@@ -184,6 +189,7 @@ function SplitContent(props: ContentProps): ReactElement {
         {actions.actions}
       </div>
       {actions.notices}
+      {actions.binned ? null : <SplitWaiting {...props} />}
       <TaskPinsNotice />
       <div className="dsplit__fields" inert={actions.binned}>
         <Perspectives
@@ -193,7 +199,12 @@ function SplitContent(props: ContentProps): ReactElement {
           onSelect={props.onPerspective}
           before={<SplitFields {...props} />}
           team={<SplitTeam {...props} />}
-          agent={<PanelAgent {...props} />}
+          agent={
+            <>
+              <PanelAgent {...props} />
+              <SplitForms {...props} />
+            </>
+          }
         />
       </div>
     </div>

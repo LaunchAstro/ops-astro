@@ -83,6 +83,7 @@ describe('CQ-8 runtime structure', () => {
       'recovery/reconcile.ts',
       // T3b: the reconciliation pass's lease-expiry phase.
       'recovery/sweep.ts',
+      'recovery/unclassified.ts',
       // T3c: a person's write-off of an unknown hold.
       'recovery/write-off.ts',
       // #2321: the pass stops a replacement held for a written-off step.

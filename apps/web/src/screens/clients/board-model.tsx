@@ -8,22 +8,22 @@ export const CLIENT_COLUMNS: readonly ColumnSpec<ClientBoardRow>[] = [
   { key: 'name', label: 'Client', share: 34, min: 180, labelWidth: 90, align: 'start' },
   { key: 'contact', label: 'Contact', share: 16, min: 110, labelWidth: 90, align: 'start' },
   {
-    key: 'tags',
-    label: 'Tags',
+    key: 'engagement',
+    label: 'Engagement',
     share: 14,
-    min: 100,
-    labelWidth: 60,
+    min: 140,
+    labelWidth: 110,
     align: 'start',
-    hideBelow: 900,
+    sortValue: (row) => row.type,
   },
   {
-    key: 'services',
-    label: 'Services',
+    key: 'tags',
+    label: 'Tags',
     share: 20,
-    min: 130,
+    min: 140,
     labelWidth: 90,
     align: 'start',
-    hideBelow: 900,
+    sortValue: (row) => (row.tags.length === 0 ? null : row.tags.join(', ')),
   },
   {
     key: 'monthly',
@@ -51,7 +51,7 @@ export function clientFacets(rows: readonly ClientBoardRow[]): readonly Facet<Cl
     ['Client', (row) => [row.name]],
     ['Tag', (row) => row.tags],
     ['Service', (row) => row.services],
-    ['Type', (row) => (row.type === null ? [] : [row.type])],
+    ['Engagement', (row) => (row.type === null ? [] : [row.type])],
     ['Industry', (row) => (row.industry === null ? [] : [row.industry])],
   ];
   return specs.flatMap(([kind, values]) =>
@@ -72,9 +72,9 @@ const dollars = new Intl.NumberFormat('en-AU', {
 });
 const chips = (names: readonly string[]) =>
   names.length === 0
-    ? 'Not set'
+    ? 'none tagged'
     : names.map((name) => (
-        <span className="clientboard__chip" key={name}>
+        <span className="chip chip--soft chip--tag clientboard__chip" key={name}>
           {name}
         </span>
       ));
@@ -92,10 +92,10 @@ export function clientCell(row: ClientBoardRow, key: string): ReactNode {
       );
     case 'contact':
       return row.mainContact ?? 'Not set';
+    case 'engagement':
+      return row.type ?? 'not set';
     case 'tags':
       return <span className="clientboard__chips">{chips(row.tags)}</span>;
-    case 'services':
-      return <span className="clientboard__chips">{chips(row.services)}</span>;
     case 'monthly':
       return row.monthlyValue === null ? 'Not set' : dollars.format(row.monthlyValue);
     case 'open':

@@ -165,7 +165,8 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
       // The grant's kept answers as this read starts: a store retired since ignores what it hears.
       const store = keeper.current();
       // Its answer is kept only if no refusal came between this start and the answer.
-      since.current = store.epoch();
+      const began = store.epoch();
+      since.current = began;
       // A read `land` retired still withdraws on a refusal or outage: what landed read less.
       const late = (result: CallResult<T>): void => {
         const refused = isRefusal(result);
@@ -175,16 +176,15 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
           projection.accept(projection.begin(), result, grantKey);
           return;
         }
+        // A read slower than the floor still answers a screen that has none (#986), unless a
+        // refusal came after it began; the floor's newer read is not retired by it.
+        const overdue = mine && store.epoch() === began;
+        if (overdue && projection.acceptOverdue(generation, result, grantKey)) return;
         if (mine && refused) setBreaks((count) => count + 1);
         // A refusal or outage no projection drew (superseded, or its page left) reaches the
         // grant's kept answers all the same: a refusal empties them and withdraws every mounted
         // kept read, this one too; an outage drops the answer it followed.
-        if (refused)
-          store.keep({ outcome: 'denied', value: null, refusal: result, because: null, grantKey });
-        else if (out) {
-          const because = result.because;
-          store.keep({ outcome: 'unavailable', value: null, refusal: null, because, grantKey });
-        }
+        store.keepBreak(result, grantKey);
       };
       const running = offer(projection, generation, runRef.current, grantKey, late);
       flight.current = running;

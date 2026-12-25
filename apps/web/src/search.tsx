@@ -19,6 +19,7 @@ import {
 } from 'react';
 import type { SearchHit, TaskSearchResult } from '../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from './operations/client.ts';
+import { useBoardProjectionRead } from './data/board-live.ts';
 import { pathTo } from './routes.ts';
 
 /** How long typing rests before the service is asked. */
@@ -195,36 +196,33 @@ function useAnswer(
   query: string,
   setActive: (index: number) => void,
 ): Answer {
-  const asked = useRef(0);
-  const [held, setHeld] = useState<{
-    readonly of: OperationsClient;
-    readonly query: string;
-    readonly answer: Answer;
-  }>({ of: client, query, answer: IDLE });
+  const [rested, setRested] = useState({ client, query: '' });
   useEffect(() => {
-    const ask = ++asked.current;
-    const setAnswer = (answer: Answer): void => {
-      setHeld({ of: client, query, answer });
-    };
-    if (!hasWord(query)) {
-      setAnswer(IDLE);
-      return;
-    }
     const rest = setTimeout(() => {
-      void client.read<TaskSearchResult>('task.search', { query }).then((result) => {
-        // Only the latest question's answer is drawn.
-        if (ask !== asked.current) return result;
-        setActive(0);
-        if ('ok' in result) setAnswer({ kind: 'hits', hits: result.value.hits });
-        else setAnswer({ kind: 'unavailable' in result ? 'unavailable' : 'refused' });
-        return result;
-      });
+      setRested({ client, query });
     }, REST_MS);
     return () => {
       clearTimeout(rest);
     };
-  }, [client, query, setActive]);
-  return held.of === client && held.query === query ? held.answer : IDLE;
+  }, [client, query]);
+  // Typing withdraws old hits immediately; only committed, rested words reach the read.
+  const asking =
+    rested.client === client && rested.query === query && hasWord(query) ? query : null;
+  const { state } = useBoardProjectionRead<TaskSearchResult | null>(client, {
+    grantKey: 'search',
+    deps: [client, asking],
+    run: () =>
+      asking === null
+        ? Promise.resolve({ ok: true as const, value: null })
+        : client.read<TaskSearchResult>('task.search', { query: asking }),
+  });
+  useEffect(() => {
+    if (state.outcome === 'ready' && state.value !== null) setActive(0);
+  }, [state, setActive]);
+  if (asking === null || state.outcome === 'loading') return IDLE;
+  if (state.outcome === 'denied') return { kind: 'refused' };
+  if (state.outcome === 'unavailable') return { kind: 'unavailable' };
+  return state.value === null ? IDLE : { kind: 'hits', hits: state.value.hits };
 }
 
 /** Arrows move the highlight round the hits; Enter opens the highlighted one. */

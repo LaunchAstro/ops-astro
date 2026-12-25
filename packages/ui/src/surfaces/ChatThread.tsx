@@ -2,16 +2,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChatMessages, type ChatTask } from './ChatMessages.tsx';
 import { ChatComposer, type ChatComposerProps } from './ChatComposer.tsx';
+import type { ReplyDrafts } from './chat-editor.ts';
 import type { ReactToMessage } from './ChatReactions.tsx';
-import type { TeamMessage } from '../state/team.ts';
+import type { ReadBoundary, TeamMessage } from '../state/team.ts';
 
-export interface ChatThreadProps extends ChatComposerProps {
+export interface ChatThreadProps extends ChatComposerProps, ReadBoundary {
+  readonly replyDrafts?: ReplyDrafts;
   readonly threadId?: string | null;
   readonly onThread?: (id: string | null) => void;
   readonly conversationId: string;
   readonly me: string;
   readonly messages: readonly TeamMessage[];
-  readonly lastRead: string | null;
   readonly tasks: ReadonlyMap<string, ChatTask>;
   readonly target: string | null;
   readonly canSend: boolean;
@@ -53,14 +54,20 @@ export function replyCounts(messages: readonly TeamMessage[]): ReadonlyMap<strin
 
 function usePanel(rootId: string, target: string | null, count: number) {
   const panel = useRef<HTMLElement>(null);
+  const reached = useRef<string | null>(null);
   useEffect(() => {
     panel.current?.querySelector<HTMLButtonElement>('button')?.focus();
   }, [rootId]);
+  // Once for each linked reply. `count` brings back the look for one not here yet.
   useEffect(() => {
+    if (target === null) reached.current = null;
+    if (target === null || reached.current === target) return;
     const element = [
       ...(panel.current?.querySelectorAll<HTMLElement>('[data-message]') ?? []),
     ].find((el) => el.dataset['message'] === target);
-    element?.scrollIntoView({ block: 'center' });
+    if (element === undefined) return;
+    reached.current = target;
+    element.scrollIntoView({ block: 'center' });
   }, [target, rootId, count]);
   return panel;
 }
@@ -78,6 +85,7 @@ function ThreadComposer({
         <ChatComposer
           {...props}
           key={rootId}
+          reply={props.replyDrafts && { rootId, drafts: props.replyDrafts }}
           name="thread"
           waiting={{
             ...props.waiting,
