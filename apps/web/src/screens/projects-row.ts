@@ -78,6 +78,8 @@ export function rowActions(options: {
   readonly assignment?: AssignmentCustody;
   readonly edits?: BoardEditCustody;
   readonly timer?: TaskTimer | null;
+  /** False where the page and the strip say this person may not stop their timer. */
+  readonly mayStopTimer?: boolean;
   readonly href: (key: string) => string;
   readonly reload: () => void;
   /** Each write's outcome: what the board says about it, or null once one lands. */
@@ -106,17 +108,18 @@ export function rowActions(options: {
       send(row, { command: 'task.update', body: { recordId: row.id, fields: { title } } }),
     ...openers(options),
     // No revision: a time entry is its own record, not a change to the task.
-    ...timerAction(options.timer),
+    ...timerAction(options.timer, options.mayStopTimer !== false),
     ...cellActions(options.people, send, assign),
   };
 }
 
-function timerAction(timer: TaskTimer | null | undefined): RowActions {
+function timerAction(timer: TaskTimer | null | undefined, mayStop: boolean): RowActions {
   if (timer === null || timer === undefined) return {};
   const { attempt, binding } = timer.snapshot();
   if (binding !== null) {
     const timing = { timing: binding.task.id };
-    return attempt === null ? { ...timing, onStopTimer: (row) => timer.stop(row.id) } : timing;
+    const stops = attempt === null && mayStop;
+    return stops ? { ...timing, onStopTimer: (row) => timer.stop(row.id) } : timing;
   }
   if (attempt !== null) return {};
   return { onStartTimer: (row) => timer.start({ id: row.id, key: row.key, title: row.name }) };

@@ -4,7 +4,7 @@ import { ReviewOverview } from './ReviewOverview.tsx';
 import { BoardEditRecoveries, useBoardEditRead } from './board-edit-context.tsx';
 import { useAssignments } from '../task/assignment-context.tsx';
 import { AssignmentRecoveries } from '../task/AssignmentRecovery.tsx';
-import { useTimerState } from '../task/task-timer-context.tsx';
+import { useMayStopTimer, useTimerState } from '../task/task-timer-context.tsx';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { ProjectsBoard, withSubtaskTotals } from '@launchastro/ui';
 import { rowOf, rowActions, STAGES, type BoardPanelHost, type RowOpened } from '../projects-row.ts';
@@ -103,6 +103,7 @@ function ProjectBoardRead(
   const client = props.client;
   const pins = useSharedTaskPins();
   const { timer, state: timerState } = useTimerState();
+  const mayStopTimer = useMayStopTimer(timerState);
   const assignments = useAssignments(client, props.grantKey);
   const groups = useCollapsedGroups(props.grantKey);
   // The row open beside the board and the door it was opened by (MP-5-8).
@@ -269,6 +270,7 @@ function ProjectBoardRead(
                   edits: edits.custody,
                   people: persons,
                   timer,
+                  mayStopTimer,
                   href: (key) => pathTo('agency:task-detail', { key }),
                   reload,
                   onSettled: setRefused,
