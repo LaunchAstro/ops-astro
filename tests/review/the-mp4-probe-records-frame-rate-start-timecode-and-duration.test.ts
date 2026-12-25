@@ -90,6 +90,51 @@ describe('C73 the MP4 probe', () => {
   });
 });
 
+/** The frame rate read from a video whose time-to-sample table holds `runs`. */
+const rateOf = async (runs: NonNullable<Mp4Shape['runs']>) => {
+  const bytes = mp4Of({ codec: 'avc1', timescale: 30_000, delta: 0, frames: 0, runs });
+  return (await probeMp4(readerOf(bytes), bytes.byteLength))?.fps;
+};
+
+describe('the frame rate of a video whose frames do not all last as long', () => {
+  it('is that of the time most frames last, however many runs they are spread over', async () => {
+    const wobbling = [
+      [3, 1001],
+      [2, 1000],
+      [1, 1001],
+      [2, 1000],
+      [1, 1001],
+      [2, 1000],
+    ] as const;
+    expect(await rateOf(wobbling)).toStrictEqual({ num: 30, den: 1 });
+  });
+
+  it('is that of the time met first when two times share the most frames', async () => {
+    const [first, second] = [[2, 1001] as const, [2, 1000] as const];
+    expect(await rateOf([first, second])).toStrictEqual({ num: 30_000, den: 1001 });
+    expect(await rateOf([second, first])).toStrictEqual({ num: 30, den: 1 });
+  });
+
+  it('is not read from a table that is empty, or whose frames mostly last no time', async () => {
+    expect(await rateOf([])).toBeUndefined();
+    expect(await rateOf([[0, 1000]])).toBeUndefined();
+    expect(
+      await rateOf([
+        [3, 0],
+        [2, 1000],
+      ]),
+    ).toBeUndefined();
+  });
+
+  it('is not read from a table that names more runs than it holds', async () => {
+    const bytes = mp4Of({ codec: 'avc1', timescale: 30_000, delta: 1000, frames: 10 });
+    // The table's run count follows its type, version and flags.
+    const table = Buffer.from(bytes.buffer).indexOf('stts');
+    new DataView(bytes.buffer).setUint32(table + 8, 2);
+    expect(await probeMp4(readerOf(bytes), bytes.byteLength)).toBeUndefined();
+  });
+});
+
 const serverUrl = databaseUrlFromEnvironment();
 if (serverUrl === undefined)
   console.warn('C73 probe records: DATABASE_URL is unset, so the database half did not run.');
