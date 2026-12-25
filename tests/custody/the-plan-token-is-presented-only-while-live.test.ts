@@ -82,9 +82,9 @@ it('an unwritten pair is never presented, even after it expires', async () => {
     fs: faultyFs({ step: 'rename', on: 'ready' }),
   });
   expect(await holder.prepare()).toEqual({ ok: false, code: 'SUBSCRIPTION_STORE_FAILED' });
-  expect(holder.present()).toEqual({ ok: false, code: 'SUBSCRIPTION_REFRESH_FAILED' });
+  expect(holder.present()).toEqual({ ok: false, code: 'SUBSCRIPTION_STORE_FAILED' });
   at += 2 * HOUR;
-  expect(holder.present()).toEqual({ ok: false, code: 'SUBSCRIPTION_REFRESH_FAILED' });
+  expect(holder.present()).toEqual({ ok: false, code: 'SUBSCRIPTION_STORE_FAILED' });
 });
 
 it('present() at exactly expiresAt - REFRESH_AHEAD_MS refuses, and one millisecond earlier answers', async () => {
@@ -112,7 +112,7 @@ it('a pending file is never presented, and a locked read of spent drops an earli
   expect(await holder.prepare()).toEqual({ ok: true });
   await seed(other.file, { state: 'spent', subject: 'synthetic-subject-a' });
   expect(await holder.prepare()).toEqual({ ok: false, code: 'SUBSCRIPTION_SIGN_IN_NEEDED' });
-  expect(holder.present()).toEqual({ ok: false, code: 'SUBSCRIPTION_REFRESH_FAILED' });
+  expect(holder.present()).toEqual({ ok: false, code: 'SUBSCRIPTION_SIGN_IN_NEEDED' });
 });
 
 it('present reads nothing: with the file removed and another process holding the lock it answers at once', async () => {
