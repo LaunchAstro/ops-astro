@@ -220,8 +220,7 @@ function OwnedComments(props: CommentsProps): ReactElement {
       parentId,
       ...(draft.mentions.length === 0 ? {} : { mentions: [...draft.mentions] }),
     };
-    // Kept in this box's own draft before it goes, so whatever the answer the words are here
-    // still. A recovered attempt is taken in too, but never over words the box already has.
+    // Kept in the box's draft before it goes; a recovered attempt never replaces words there.
     if (hostDraft.pending === null && (held === null || hostDraft.body === ''))
       props.onDraft({ ...draft.current, stale: null, pending: attempt });
     void custody.post(props.recordId, attempt, held === null && hostDraft.pending !== null);
