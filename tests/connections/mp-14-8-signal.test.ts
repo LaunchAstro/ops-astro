@@ -35,6 +35,7 @@ import { composeApi } from '../../apps/api/server.ts';
 import type { SecuritySignal } from '../../apps/api/alerts/detect.ts';
 import { recordsIn } from '../../apps/api/records-in.ts';
 import { countdownOf } from '../../apps/web/src/screens/connections/signal-view.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 const RECORD_CANARY = `record-canary-${randomUUID()}`;
@@ -579,10 +580,11 @@ describe.skipIf(serverUrl === undefined)('MP-14-8 grants, tripwires and the nigh
     const helper = randomUUID();
     const subject = `mp148-helper-${randomUUID()}`;
     const child = await db.app.withBusiness(business, async (tx) => {
-      await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-        business,
-        helper,
-      ]);
+      await asOwner(
+        tx,
+        `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+        [business, helper],
+      );
       await tx.query(
         `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)
          values ($1, $2, $3, $4, $5)`,

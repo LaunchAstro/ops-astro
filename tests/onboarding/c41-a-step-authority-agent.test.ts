@@ -14,7 +14,7 @@ import { agentPath, PROPOSAL } from '../api/controls-fixture.ts';
 import { issueBody } from '../api/api-2-agent-credential-world.ts';
 import { enrol, grantTo, type Member } from '../commands/fixture.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { detail, useMoveWorld } from './c41-a-move-world.ts';
 import { byPerson, lockHold, pause, type Sent } from './c41-a-lock-hold.ts';
 
@@ -47,7 +47,7 @@ describe.skipIf(serverUrl === undefined)('C41-A agent step result authority afte
     await db.app.withBusiness(business, async (tx) => {
       for (const action of ['read', 'write', 'decide', 'assign', 'comment'] as const) {
         // oxlint-disable-next-line no-await-in-loop -- issueGrant reads the granter's rows
-        const issued = await issueGrant(tx, [], {
+        const issued = await seedGrant(tx, {
           subject: { kind: 'person', id: member.personId },
           scope: { kind: 'business', id: null },
           collection: 'task',

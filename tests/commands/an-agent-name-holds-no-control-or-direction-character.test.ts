@@ -16,6 +16,7 @@ import {
   databaseUrlFromEnvironment,
   type FreshDatabase,
 } from '../support/fresh-database.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const REFUSED: readonly (readonly [string, string])[] = [
   ['a C0 control', 'Reply\u0007drafter'],
@@ -57,7 +58,8 @@ afterAll(async () => {
 /** An agent row written directly, past `agentNameOf`. */
 async function writeAgentNamed(name: string): Promise<void> {
   await db?.app.withBusiness(business, async (tx) => {
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.actors (business_id, id, kind, display_name) values ($1, $2, 'agent', $3)`,
       [business, randomUUID(), name],
     );

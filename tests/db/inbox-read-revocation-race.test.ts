@@ -2,7 +2,8 @@
 
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { issueGrant, revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { raiseInboxItem, readInboxItems } from '../../packages/core-records/src/index.ts';
 import { installTaskSpine } from '../../packages/core-records/src/tasks/install.ts';
 import { connect, type TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
@@ -33,7 +34,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
           const person = await insertPerson(tx, 'Reader');
           const actor = await insertActor(tx, person);
           const task = await createTask(tx, spine, { title: 'Revoked task', parentId: null });
-          const issued = await issueGrant(tx, [], {
+          const issued = await seedGrant(tx, {
             subject: { kind: 'person', id: person },
             scope: { kind: 'record', id: task },
             collection: 'task',

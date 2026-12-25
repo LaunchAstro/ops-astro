@@ -13,7 +13,7 @@ import type {
   EmailTiming,
 } from '../../packages/core-custody/src/index.ts';
 import { writeComment, type InboxReason } from '../../packages/core-records/src/index.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { installTaskSpine } from '../../packages/core-records/src/tasks/install.ts';
 import { connect, type TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
 import { insertActor, insertAgentActor, insertPerson } from '../identity/fixture.ts';
@@ -91,7 +91,7 @@ async function clientPerson(tx: TenantQuery, name: string, task: string): Promis
     'select uuid_7 as client from public.records where business_id = $1 and id = $2',
     [tx.businessId, task],
   );
-  const granted = await issueGrant(tx, [], {
+  const granted = await seedGrant(tx, {
     subject: { kind: 'person', id: person },
     scope: { kind: 'party', id: row?.client ?? '' },
     collection: 'task',

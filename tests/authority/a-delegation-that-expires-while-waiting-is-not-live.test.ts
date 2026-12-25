@@ -20,6 +20,7 @@ import type { TenantQuery } from '../../packages/core-records/src/tenancy/databa
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { holdRow, instantOf, waiterOf, waitPast } from '../support/lock-wait-race.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 let harness: Harness;
 
@@ -113,10 +114,11 @@ it('a child is not minted under a parent that expired while the mint waited on i
   const deadline = await expiryOf(parent.id);
   const helper = randomUUID();
   await harness.world.db.app.withBusiness(harness.world.alpha, async (tx) => {
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      tx.businessId,
-      helper,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [tx.businessId, helper],
+    );
   });
   const held = await holdRow(
     harness.world.db,

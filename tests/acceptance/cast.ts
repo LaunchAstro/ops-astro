@@ -27,6 +27,7 @@ import type { VerifiedSubject } from '../../packages/core-records/src/identity/l
 import type { Assurance } from '../../packages/core-records/src/identity/verified-subject.ts';
 import { signBearer, TEST_ISSUER } from '../support/sign-in.ts';
 import { SECTION_PAIRS } from './cast-section-pairs.ts';
+import { seedActor } from '../support/as-owner.ts';
 
 /**
  * What a seeded person is, and what a seeded agent is.
@@ -280,10 +281,7 @@ export async function enrolAgent(
   const subject = ['agent', randomUUID()].join('-');
   const actorId = randomUUID();
   await db.app.withBusiness(businessId, async (tx) => {
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      businessId,
-      actorId,
-    ]);
+    await seedActor(tx, actorId);
     const loginId = await insertLogin(tx, subject);
     await tx.query(
       `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)

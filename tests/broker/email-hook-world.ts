@@ -11,7 +11,7 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
 import { EMAIL_SUBJECT } from '../../packages/core-connectors/src/index.ts';
 import { sendInboxEmail } from '../../packages/core-custody/src/index.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { MAIL_HOOK_PATH, mountMailHook } from '../../apps/api/mail-hook.ts';
 import { insertActor, insertPerson } from '../identity/fixture.ts';
 import { itemFor, MAIL, w } from './email-world.ts';
@@ -111,7 +111,7 @@ export async function secondPerson(): Promise<string> {
   if (cleo !== '') return cleo;
   cleo = await w.db.app.withBusiness(w.alpha, async (tx) => {
     const person = await insertPerson(tx, 'Cleo');
-    const granted = await issueGrant(tx, [], {
+    const granted = await seedGrant(tx, {
       subject: { kind: 'person', id: person },
       scope: { kind: 'business', id: null },
       collection: 'task',

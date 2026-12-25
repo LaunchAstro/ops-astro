@@ -9,7 +9,7 @@
 // A harness, not a suite: nothing here runs on its own.
 
 import { randomUUID } from 'node:crypto';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import { insertActor, insertPerson } from '../identity/fixture.ts';
 import type { Task } from './role-case-bodies.ts';
@@ -55,7 +55,7 @@ async function clientTask({ world, freshTask, asPerson }: Deps, title: string): 
   await world.db.app.withBusiness(world.alpha, async (tx) => {
     const personId = await insertPerson(tx, 'client person');
     await insertActor(tx, personId);
-    const issued = await issueGrant(tx, [], {
+    const issued = await seedGrant(tx, {
       subject: { kind: 'person', id: personId },
       scope: { kind: 'party', id: client },
       collection: 'task',

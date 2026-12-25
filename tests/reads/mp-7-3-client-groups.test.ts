@@ -15,7 +15,8 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { issueGrant, type Scope } from '../../packages/core-records/src/authority/grants.ts';
+import { type Scope } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { raiseInboxItem } from '../../packages/core-records/src/index.ts';
 import { DELEGATION_HEADER, pathOf } from '../../packages/core-wire/src/surface.ts';
 import { enrol, grantTo, installSpine, type Member } from '../commands/fixture.ts';
@@ -60,7 +61,7 @@ describe.skipIf(serverUrl === undefined)('MP-7-3 client groups over inbox.read',
     );
   const grantCora = async (scope: Scope): Promise<void> =>
     await w.fixture.db.app.withBusiness(w.fixture.business, async (tx) => {
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: cora.personId },
         scope,
         collection: 'task',

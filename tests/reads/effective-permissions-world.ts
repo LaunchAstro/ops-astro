@@ -7,12 +7,12 @@
 import { randomUUID } from 'node:crypto';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import {
-  issueGrant,
   revokeGrant,
   type Action,
   type Scope,
   type Subject,
 } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import {
   mintDelegation,
   type Delegation,
@@ -60,7 +60,7 @@ export async function root(
   scope: Scope,
   by: string,
 ): Promise<string> {
-  const issued = await issueGrant(tx, [], {
+  const issued = await seedGrant(tx, {
     subject,
     scope,
     collection: 'task',

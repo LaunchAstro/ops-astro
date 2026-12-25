@@ -10,7 +10,8 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { issueGrant, type Action } from '../../packages/core-records/src/authority/grants.ts';
+import { type Action } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { codeOf, type Decider } from './agent-fixture.ts';
 import { enrol, type Member } from './fixture.ts';
 import {
@@ -45,7 +46,7 @@ async function boundTo(
   await w.world.db.app.withBusiness(w.world.business, async (tx) => {
     for (const action of actions) {
       // oxlint-disable-next-line no-await-in-loop -- a handful of grants
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject:
           on === 'person'
             ? { kind: 'person', id: member.personId }

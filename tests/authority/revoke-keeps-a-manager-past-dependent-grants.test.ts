@@ -15,6 +15,7 @@ import { otherManagers } from '../../packages/core-records/src/authority/access.
 import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import type { TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
 import { bearer, call, createWorld, personPath, serverUrl } from '../acceptance/world.ts';
+import { asOwner, seedGrant } from '../support/as-owner.ts';
 
 const it = serverUrl === undefined ? vitestIt.skip : vitestIt;
 
@@ -29,7 +30,7 @@ it('revoking a parent access grant cannot remove every manager', async () => {
         [world.ada.personId],
       );
       if (root === undefined) throw new Error('missing control grant');
-      await tx.query('update public.grants set can_delegate = true where id = $1', [root.id]);
+      await asOwner(tx, 'update public.grants set can_delegate = true where id = $1', [root.id]);
       const child = await issueGrant(tx, [{ kind: 'person', id: String(world.ada.personId) }], {
         subject: { kind: 'person', id: String(world.noah.personId) },
         scope: { kind: 'business', id: null },
@@ -78,7 +79,7 @@ it('ending the person whose grant is the parent of the only other manager is ref
         [world.ada.personId],
       );
       if (root === undefined) throw new Error('missing control grant');
-      await tx.query('update public.grants set can_delegate = true where id = $1', [root.id]);
+      await asOwner(tx, 'update public.grants set can_delegate = true where id = $1', [root.id]);
       const child = await issueGrant(tx, [{ kind: 'person', id: String(world.ada.personId) }], {
         subject: { kind: 'person', id: String(world.noah.personId) },
         scope: { kind: 'business', id: null },
@@ -113,7 +114,8 @@ const delegatingRoot = async (tx: TenantQuery, personId: unknown): Promise<{ id:
     [personId],
   );
   if (root === undefined) throw new Error('missing control grant');
-  await tx.query(
+  await asOwner(
+    tx,
     'update public.grants set can_delegate = true, may_permit_delegation = true where id = $1',
     [root.id],
   );
@@ -179,7 +181,7 @@ it.each([
     try {
       const rootId = await world.db.app.withBusiness(world.alpha, async (tx) => {
         const root = await delegatingRoot(tx, world.ada.personId);
-        const noah = await issueGrant(tx, [], {
+        const noah = await seedGrant(tx, {
           subject: { kind: 'person', id: String(world.noah.personId) },
           scope: { kind: 'business', id: null },
           collection: 'access',

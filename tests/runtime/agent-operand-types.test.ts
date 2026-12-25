@@ -19,7 +19,7 @@ import { ADMIN_ACTIONS, ADMIN_COLLECTIONS, enrolAgent, enrolCaller } from '../ac
 import { PROPOSAL } from '../acceptance/role-case-bodies.ts';
 import type { Caller } from '../acceptance/world.ts';
 import { createIdentWorld, type IdentWorld } from '../acceptance/ident-audit-cases.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { WHOLE_BUSINESS } from '../commands/fixture.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
@@ -53,7 +53,7 @@ describe.skipIf(serverUrl === undefined)('agent operands, typed as sent', () => 
       const issued = await world.db.app.withBusiness(
         world.alpha,
         async (tx) =>
-          await issueGrant(tx, [], {
+          await seedGrant(tx, {
             subject: { kind: 'person', id: approver.personId as string },
             scope: WHOLE_BUSINESS,
             collection: 'task',

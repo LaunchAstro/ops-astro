@@ -25,6 +25,7 @@ import {
   useSignInWorld,
   world,
 } from './sign-in-world.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 useSignInWorld('signin1999b');
 
@@ -214,7 +215,8 @@ describe.skipIf(serverUrl === undefined)('sign-in finds the one business', () =>
         personId,
         world.ada.actorId as string,
       );
-      await tx.query(
+      await asOwner(
+        tx,
         `insert into public.grants (business_id, id, subject_kind, subject_id, scope_kind, scope_id,
                                     collection, action, granted_by_actor_id)
          values ($1, $2, 'person', $3, 'party', $4, 'client', 'read', $5)`,

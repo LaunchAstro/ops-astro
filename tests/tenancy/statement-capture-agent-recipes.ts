@@ -12,7 +12,7 @@ import {
   pathOf,
   type CommandName,
 } from '../../packages/core-wire/src/surface.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import type { Harness } from '../acceptance/role-case-harness.ts';
 import type { AgentRecipe } from './statement-capture-cases.ts';
 import { reviewRun } from '../acceptance/review-run-recipe.ts';
@@ -95,7 +95,7 @@ export const AGENT_RECIPES: Partial<Record<CommandName, AgentRecipe>> = {
     // loses the authority it runs on. The revocation is the route.
     const { world } = harness;
     const grantId = await world.db.app.withBusiness(world.alpha, async (tx) => {
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: world.noah.personId as string },
         scope: { kind: 'business', id: null },
         collection: 'task',

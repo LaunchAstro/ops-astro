@@ -15,6 +15,7 @@ import {
 } from '../support/fresh-database.ts';
 import { readPrivacyIncidents } from '../../packages/core-records/src/operations/privacy-incidents.ts';
 import type { TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -35,7 +36,8 @@ async function seed(tx: TenantQuery, oldest: string): Promise<void> {
     tx.businessId,
     personId,
   ]);
-  await tx.query(
+  await asOwner(
+    tx,
     `insert into actors (business_id, id, kind, person_id) values ($1, $2, 'person', $3)`,
     [tx.businessId, actorId, personId],
   );

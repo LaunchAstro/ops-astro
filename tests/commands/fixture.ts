@@ -20,11 +20,8 @@ import {
   installTaskSpine,
   type InstalledTaskSpine,
 } from '../../packages/core-records/src/tasks/install.ts';
-import {
-  issueGrant,
-  type Action,
-  type Scope,
-} from '../../packages/core-records/src/authority/grants.ts';
+import { type Action, type Scope } from '../../packages/core-records/src/authority/grants.ts';
+import { asOwner, seedGrant } from '../support/as-owner.ts';
 import type { VerifiedSubject } from '../../packages/core-records/src/identity/login-resolution.ts';
 import { shareRecord } from '../../packages/core-records/src/authority/shares.ts';
 
@@ -64,7 +61,8 @@ export async function agentOwnedBy(
 ): Promise<string> {
   const id = randomUUID();
   await database.withBusiness(businessId, async (tx) => {
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.actors (business_id, id, kind, person_id, display_name, owner_person_id)
        values ($1, $2, 'agent', null, $3, $4)`,
       [tx.businessId, id, name, ownerPersonId],
@@ -99,7 +97,7 @@ export async function grantTo(
    */
   collection: string = TASK_COLLECTION,
 ): Promise<string> {
-  const issued = await issueGrant(tx, [], {
+  const issued = await seedGrant(tx, {
     subject: { kind: 'person', id: member.personId },
     scope,
     collection,

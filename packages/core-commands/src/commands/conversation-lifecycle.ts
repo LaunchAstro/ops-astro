@@ -178,12 +178,12 @@ export async function workerActor(tx: TenantQuery): Promise<string> {
     [tx.businessId],
   );
   if (found[0] !== undefined) return found[0].id;
-  const id = randomUUID();
-  await tx.query(`insert into actors (business_id, id, kind) values ($1, $2, 'worker')`, [
-    tx.businessId,
-    id,
+  // The one way a worker is made (20261223103000, #3699).
+  const [made] = await tx.query<{ id: string }>(`select public.create_worker_actor($1) as id`, [
+    randomUUID(),
   ]);
-  return id;
+  if (made === undefined) throw new Error('workerActor: the path answered no row');
+  return made.id;
 }
 
 /**

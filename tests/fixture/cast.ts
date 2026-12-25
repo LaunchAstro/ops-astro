@@ -29,6 +29,7 @@ import {
 } from '../identity/fixture.ts';
 import { enrol, grantTo, installSpine, type Member } from '../commands/fixture.ts';
 import { COMMAND_SURFACE } from '../../packages/core-wire/src/index.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 export type Seedable = Pick<EmptyDatabase, 'app' | 'admin'>;
 
@@ -165,10 +166,11 @@ export async function agentOf(db: Seedable, t: Tenant): Promise<VerifiedSubject>
   const subject = `fixture-agent-${randomUUID()}`;
   await db.app.withBusiness(t.id, async (tx) => {
     const actorId = randomUUID();
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      t.id,
-      actorId,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [t.id, actorId],
+    );
     await tx.query(
       `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)
        values ($1, $2, $3, $4, $5)`,

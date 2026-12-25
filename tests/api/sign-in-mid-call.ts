@@ -17,6 +17,7 @@ import { addClient } from '../commands/fixture.ts';
 import { insertActor, insertLogin, insertMapping, insertPerson } from '../identity/fixture.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { api, build, endingsBackdated, OWN_PAGES, post, tokenFor, world } from './sign-in-world.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 /** A promise's resolver until the promise is made. */
 const waitsForNothing = (): void => {};
@@ -39,7 +40,8 @@ export async function clientWithShareLapsing(seconds: number): Promise<string> {
     const personId = await insertPerson(tx, 'client-contact');
     await insertActor(tx, personId);
     await insertMapping(tx, await insertLogin(tx, subject), personId, world.ada.actorId as string);
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.grants (business_id, id, subject_kind, subject_id, scope_kind, scope_id,
                                   collection, action, granted_by_actor_id, expires_at)
        values ($1, $2, 'person', $3, 'party', $4, 'client', 'read', $5,

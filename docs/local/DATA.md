@@ -486,6 +486,74 @@ its one insert as the application's; its search path is `pg_catalog, pg_temp`, P
 nothing answers null. `tests/db/take-lease-path.test.ts` and
 `tests/db/lease-holder-guard.test.ts` prove it.
 
+`record_gate_decision` (migration 20261223062700, #681) is the one way a gate
+decision is written, on the same pattern. The application group holds only
+`select` on `gate_decisions`; `decide` calls the function after its own checks
+under the locks. It takes the signed v3 payload, its digest, its signature and
+the chain hash, and reads every other column from the payload, so the row and
+the payload cannot disagree. It inserts, then judges in one later statement,
+because only the insert waits: the gate is pending, unexpired by the clock and
+on that version, lineage and round; the version and lineage are live and the
+task is not in the trash; the actor is that person's own active actor holding
+live `decide` on the task, or across the business once the gate is escalated;
+and `seq` and `prev` follow the chain's head. A refusal raises and leaves no
+row. It runs only at read committed. It belongs to `ops_astro_decision_path`
+(no login, no bypass, no member), which inserts decisions, reads what the checks
+read, and holds update on `memberships.joined_at` only because the owner stamp
+reads a membership `for share`. `decide` keeps every check it made before.
+`tests/db/gate-decision-path.test.ts` proves it.
+
+`issue_grant` (migration 20261223094500, #3698) is the one way the application
+writes a grant, on the same pattern. The application group holds `select` on
+`grants` and updates only `revoked_at`, which the trigger `grants_revoked_once`
+lets it write once. `issueGrant` calls the function after its own checks. It
+inserts, then judges in one later statement: the giver is a person's own active
+actor, and holds live either the parent the grant is cut from, delegable and
+covering it as `EFFECTIVE` judges; or `access:manage` over the business, for a
+member, over the business or one of its clients; or `share` on a live record, or
+`access:share`, for its `read`; or `access:share` on a live client, for the two
+questionnaire keys of a client's login. A grant with no parent goes to a person
+and is never delegable. One it does not cover answers null and leaves no row. It
+runs only at read committed. It belongs to `ops_astro_grant_path` (no login, no
+bypass, no member), which inserts grants and reads what the checks read. A new
+business's first grants are the owner's to write (`scripts/ops/first-grants.ts`:
+production's bootstrap, the local and staging seed, the upgrade drill).
+`tests/db/grant-path.test.ts` proves it; a test that needs a grant nobody gave
+plants it through `tests/support/as-owner.ts`.
+
+`mint_delegation` and `renew_delegation` (migration 20261223100500, #3697) are the
+only ways the application writes a delegation and moves its expiry, on the same
+pattern. The application group holds `select` on `delegations` and updates only
+`revoked_at`, `revocation_cause` and `settled_at`; the trigger
+`delegations_end_once` lets it write each end once. `mintDelegation` calls the mint
+after its own checks. The mint inserts, then judges in one later statement: the
+minter is the delegating person's own acting identity; no action is one an agent
+never holds; the expiry is ahead and a child's parent still live, by the clock; and
+the person holds every pair the purpose reaches, over the business, as `EFFECTIVE`
+judges. A launch may rest instead on a grant for its own task, or on one its
+launcher's active acting identity holds. It answers `minted`, `already_live` or
+`not_covered`, and the last leaves no row. The heartbeat calls the renewal after it
+renews the lease. The renewal locks the lease, then the delegation, and copies the
+expiry only from that delegation's own live lease, inside a lease's lifetime. Both
+run only at read committed and belong to `ops_astro_delegation_path` (no login, no
+bypass, no member). `tests/db/delegation-path.test.ts` proves it.
+
+`create_person_actor`, `create_agent_actor` and `create_worker_actor` (migration
+20261223103000, #3699) are the only ways the application writes an acting identity,
+one for each kind, on the same pattern. The application group holds `select` on
+`actors` and updates only `display_name`, `active` and `deactivated_at`; it deletes
+none, and the trigger `actors_end_once` keeps an ended identity ended. A person's is
+made when an invitation is accepted, and whoever let them in must be another
+person's active actor holding live `access:manage` over the business, or
+`access:share` over it or at the invitation's client. An agent's is made for an
+active member with an active actor of their own: theirs when it is named, nobody's
+when it holds an agent credential. The business has one worker, and asking again
+answers it. The first two insert, then judge in one later statement, answer null for
+one they do not cover, leave no row, and run only at read committed. All belong to
+`ops_astro_actor_path` (no login, no bypass, no member). A new business's first
+people are the owner's to write (`scripts/ops/first-grants.ts`).
+`tests/db/actor-path.test.ts` proves it.
+
 The map read models' four writers (`map_summary_refresh` and its three
 triggers, WF-1) follow the same pattern (migration 20261006181500): they belong
 to `ops_astro_map_path` (no login, no bypass, not the owner), which reads what

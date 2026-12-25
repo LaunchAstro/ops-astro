@@ -28,6 +28,7 @@ import {
   type CarriageBusiness,
 } from './carriage-fixture.ts';
 import { holdApp, waitersOf } from './carried-exchange-fixture.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -68,7 +69,8 @@ describe.skipIf(serverUrl === undefined)('the carriage guards under concurrent w
   async function fresh(): Promise<{ readonly agent: string; readonly conversationId: string }> {
     return await db.app.withBusiness(alpha.id, async (tx) => {
       const agent = randomUUID();
-      await tx.query(
+      await asOwner(
+        tx,
         `insert into actors (business_id, id, kind, person_id, active) values ($1, $2, 'agent', null, true)`,
         [tx.businessId, agent],
       );

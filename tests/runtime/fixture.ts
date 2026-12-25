@@ -31,6 +31,7 @@ import { executeCommand } from '../../packages/core-commands/src/commands/envelo
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import type { SigningKey } from '../../packages/core-runtime/src/signing.ts';
 import { BEFORE_STEP_PLAN_RECORD } from '../../packages/core-runtime/src/propose.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 /** Isolated, created in the test, never a production key. */
 export const TEST_SIGNING_KEY: SigningKey = {
@@ -66,10 +67,11 @@ export async function buildFixture(database: Database, key: string): Promise<Run
 
   const agentActorId = await database.withBusiness(businessId, async (tx) => {
     const actorId = randomUUID();
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      businessId,
-      actorId,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [businessId, actorId],
+    );
     const loginId = await insertLogin(tx, `agent-${randomUUID()}`);
     await tx.query(
       `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)

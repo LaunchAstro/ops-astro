@@ -20,6 +20,7 @@ import {
   issuerIn,
   type Issuer,
 } from './agent-credential-issuer.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const it = serverUrl === undefined ? vitestIt.skip : vitestIt;
 
@@ -82,7 +83,8 @@ it('an expiry inside 90 days of the database clock is issued when the app clock 
 const insertLiving = async (issuer: Issuer, lives: string): Promise<void> => {
   await world.db.app.withBusiness(world.alpha, async (tx) => {
     const agent = randomUUID();
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'agent', null)`,
       [tx.businessId, agent],
     );

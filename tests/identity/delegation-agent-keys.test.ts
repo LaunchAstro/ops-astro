@@ -24,10 +24,11 @@ import {
   mintChildDelegation,
   mintPickupChild,
 } from '../../packages/core-records/src/authority/delegations.ts';
-import { issueGrant, revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { buildKeysWorld, keysHelpers, type KeysWorld } from './delegation-agent-keys-world.ts';
 import { insertActor, insertMembership, insertPerson } from './fixture.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -228,7 +229,7 @@ describe.skipIf(serverUrl === undefined)(
             ['run', 'write'],
           ] as const) {
             // oxlint-disable-next-line no-await-in-loop -- one transaction, one connection
-            const issued = await issueGrant(tx, [{ kind: 'person', id: person }], {
+            const issued = await seedGrant(tx, {
               subject: { kind: 'person', id: person },
               scope: { kind: 'business', id: null },
               collection,

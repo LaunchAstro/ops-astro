@@ -8,6 +8,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Database, TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 export async function insertBusiness(database: Database, key: string): Promise<string> {
   const businessId = randomUUID();
@@ -37,7 +38,8 @@ export async function insertActor(
   active = true,
 ): Promise<string> {
   const actorId = randomUUID();
-  await tx.query(
+  await asOwner(
+    tx,
     `insert into actors (business_id, id, kind, person_id, active, deactivated_at)
      values ($1, $2, 'person', $3, $4, $5)`,
     [tx.businessId, actorId, personId, active, active ? null : new Date()],
@@ -136,7 +138,8 @@ export async function countRows(tx: TenantQuery, table: string): Promise<number>
 /** An agent actor: an acting identity with no person of its own (0002, actors). */
 export async function insertAgentActor(tx: TenantQuery, active = true): Promise<string> {
   const actorId = randomUUID();
-  await tx.query(
+  await asOwner(
+    tx,
     `insert into actors (business_id, id, kind, person_id, active, deactivated_at)
      values ($1, $2, 'agent', null, $3, $4)`,
     [tx.businessId, actorId, active, active ? null : new Date()],

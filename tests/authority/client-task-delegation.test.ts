@@ -7,6 +7,7 @@ import {
   mintDelegation,
 } from '../../packages/core-records/src/authority/delegations.ts';
 import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { launchPurpose } from '../../packages/core-records/src/authority/launches.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import {
   clientTask,
@@ -16,6 +17,7 @@ import {
   scopeRequest,
   type ClientTaskWorld,
 } from './client-task-scope-world.ts';
+import { seedActor } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 const it = serverUrl === undefined ? vitestIt.skip : vitestIt;
@@ -32,17 +34,15 @@ it.each(['revoked grant', 'ended membership', 'moved client'] as const)(
     const task = await clientTask(w, w.client);
     const delegation = await w.db.app.withBusiness(w.alpha, async (tx) => {
       const agent = randomUUID();
-      await tx.query("insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')", [
-        w.alpha,
-        agent,
-      ]);
+      await seedActor(tx, agent);
       const minted = await mintDelegation(
         tx,
         {
           agentActorId: agent,
           delegatePersonId: member.personId,
           mintedByActorId: member.actorId,
-          purpose: 'client_scope_read',
+          // Only a launch rests on its launcher's reach to one task, and it is named so (#3697).
+          purpose: launchPurpose(task),
           collections: ['task'],
           actions: ['read'],
           purposeScope: { kind: 'record', id: task },

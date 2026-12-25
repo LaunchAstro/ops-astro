@@ -225,7 +225,7 @@ export interface ProposedGrant {
   /** Only a root grant may carry it; a derived one is refused `GRANT_DEEPENS`. */
   readonly mayPermitDelegation?: boolean;
   readonly expiresAt?: Date | null;
-  /** The granter's own row. Null issues a root grant, which only an admin path does. */
+  /** The granter's own row. Null issues a root grant, given under the granter's own key. */
   readonly parentGrantId: string | null;
   readonly grantedByActorId: string;
 }
@@ -234,7 +234,9 @@ export interface ProposedGrant {
  * Issue a grant. A derived one must sit inside a grant its granter actually
  * holds — checked here so the refusal names the rule it broke, and checked
  * again by `EFFECTIVE` on every use, so a row that got in around this function
- * never becomes authority.
+ * never becomes authority. A root one stands on what `grantedByActorId`'s
+ * person holds: `access:manage`, or the share its scope asks
+ * (`public.issue_grant` says which).
  */
 export async function issueGrant(
   tx: TenantQuery,
@@ -250,14 +252,13 @@ export async function issueGrant(
     if (exceeded !== undefined) return exceeded;
   }
 
-  const rows = await tx.query<{ readonly id: string }>(
-    `insert into public.grants
-       (business_id, id, subject_kind, subject_id, scope_kind, scope_id, collection, action,
-        can_delegate, may_permit_delegation, parent_grant_id, granted_by_actor_id, expires_at)
-     values ($1, gen_random_uuid(), $2, $3, $4, $5::uuid, $6, $7, $8, $9, $10::uuid, $11, $12)
-     returning id`,
+  // The one way a grant is written (20261223094500, #3698): the database inserts
+  // the row, then judges the giver's authority again after the insert's waits,
+  // and keeps nothing it does not cover.
+  const [issued] = await tx.query<{ readonly id: string | null }>(
+    `select public.issue_grant($1, $2::uuid, $3, $4::uuid, $5, $6, $7, $8, $9::uuid, $10::uuid,
+                               $11::timestamptz) as id`,
     [
-      tx.businessId,
       proposed.subject.kind,
       proposed.subject.id,
       proposed.scope.kind,
@@ -271,8 +272,10 @@ export async function issueGrant(
       ends,
     ],
   );
-  const issued = rows[0];
-  if (issued === undefined) throw new Error('issueGrant: the insert returned no row');
+  if (issued === undefined) throw new Error('issueGrant: the grant path answered no row');
+  if (issued.id === null) {
+    return refuse('SCOPE_NOT_GRANTED', 'the giver may not give it', 'ask a holder who may');
+  }
   return { ok: true, value: issued.id };
 }
 

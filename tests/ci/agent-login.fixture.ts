@@ -13,7 +13,6 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import {
   connectAsAdmin,
   type AdminConnection,
@@ -31,6 +30,7 @@ import {
   insertPerson,
 } from '../identity/fixture.ts';
 import { POOLER, projectRef } from './production-bootstrap.fixture.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 const TOOL = new URL('../../scripts/ops/agent-login.ts', import.meta.url).pathname;
 export const PRODUCTION: string = projectRef();
@@ -123,7 +123,7 @@ async function people(tx: TenantQuery, operatorSubject: string) {
   const operatorActor = await insertActor(tx, operator);
   await insertMembership(tx, operator);
   await insertMapping(tx, await insertLogin(tx, operatorSubject), operator, operatorActor);
-  const issued = await issueGrant(tx, [{ kind: 'actor', id: operatorActor }], {
+  const issued = await seedGrant(tx, {
     subject: { kind: 'person', id: operator },
     scope: { kind: 'business', id: null },
     collection: 'operations',
