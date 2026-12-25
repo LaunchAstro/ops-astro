@@ -19,6 +19,7 @@ import {
   BUSINESS_KEY,
   createApiFixture,
   post,
+  signInOf,
   tokenFor,
   type Answer,
   type ApiFixture,
@@ -86,7 +87,7 @@ export async function createControls(part: string, keys?: Partial<RuntimeKeys>):
   const tokenOf = async (member: Member): Promise<string> => {
     const known = tokens.get(member.actorId);
     if (known !== undefined) return known;
-    const minted = await tokenFor(member.presented.subject);
+    const minted = await signInOf(member);
     tokens.set(member.actorId, minted);
     return minted;
   };

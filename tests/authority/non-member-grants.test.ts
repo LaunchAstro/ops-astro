@@ -14,7 +14,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pathOf, type CommandName } from '../../packages/core-wire/src/surface.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import { shareRecord } from '../../packages/core-records/src/authority/shares.ts';
 import {
   bearer,
@@ -26,6 +25,7 @@ import {
   type Caller,
   type World,
 } from '../acceptance/world.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 const TITLE = 'Internal title the outsider must not change';
 const CLIENT_NOTE = 'Hello, the draft is ready for your review.';
@@ -47,7 +47,7 @@ describe.skipIf(serverUrl === undefined)('R4 against provisioned comment and wri
 
   const grant = async (to: Caller, recordId: string, action: 'comment' | 'write') =>
     await world.db.app.withBusiness(world.alpha, (tx) =>
-      issueGrant(tx, [{ kind: 'person', id: world.ada.personId as string }], {
+      seedGrant(tx, {
         subject: { kind: 'person', id: to.personId as string },
         scope: { kind: 'record', id: recordId },
         collection: 'task',

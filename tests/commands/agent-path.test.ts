@@ -25,6 +25,7 @@ import { readAuditEvents } from '../../packages/core-commands/src/commands/audit
 import type { BusinessId } from '../../packages/core-records/src/tenancy/database.ts';
 import type { VerifiedSubject } from '../../packages/core-records/src/identity/login-resolution.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -68,10 +69,11 @@ describe.skipIf(serverUrl === undefined)('the agent path', () => {
       // The agent identity the seed installs: an `agent` actor, a login of its
       // own, and a mapping in `actor_logins` and in neither person table.
       agentActorId = randomUUID();
-      await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-        business,
-        agentActorId,
-      ]);
+      await asOwner(
+        tx,
+        `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+        [business, agentActorId],
+      );
       const subject = `agent-${randomUUID()}`;
       const loginId = await insertLogin(tx, subject);
       await tx.query(

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { createFreshDatabase } from '../support/fresh-database.ts';
 import { hold } from '../support/lock-wait-race.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 it('the cleanup trigger upgrades existing agent mappings and permits deactivation while refusing reactivation', async () => {
   const db = await createFreshDatabase({ part: 'actorcleanupupgrade' });
@@ -70,7 +71,8 @@ async function existingMapping(
     [business],
   );
   await db.app.withBusiness(business, async (tx) => {
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.actors (business_id,id,kind,active) values ($1,$2,'agent',true)`,
       [business, actor],
     );

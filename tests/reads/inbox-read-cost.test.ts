@@ -18,7 +18,7 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { raiseInboxItem, type TenantQuery } from '../../packages/core-records/src/index.ts';
 import { countOwed, readInbox } from '../../packages/core-commands/src/reads/inbox.ts';
 import { enrol, type Member } from '../commands/fixture.ts';
@@ -149,7 +149,7 @@ describe.skipIf(serverUrl === undefined)('INB-1 the inbox read cost', () => {
     hana = await enrol(w.fixture.db.app, w.fixture.business, 'Hana History');
     hanaToken = await tokenFor(hana.presented.subject);
     await inAlpha(async (tx) => {
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: hana.personId },
         scope: { kind: 'party', id: clientA },
         collection: 'task',
@@ -244,7 +244,7 @@ describe.skipIf(serverUrl === undefined)('INB-1 the inbox read cost', () => {
   it('another client’s closed item cannot remove a readable inbox entry', async () => {
     const recipient = await enrol(w.fixture.db.app, w.fixture.business, 'Sol bounded reader');
     await inAlpha(async (tx) => {
-      const grant = await issueGrant(tx, [], {
+      const grant = await seedGrant(tx, {
         subject: { kind: 'person', id: recipient.personId },
         scope: { kind: 'party', id: clientA },
         collection: 'task',

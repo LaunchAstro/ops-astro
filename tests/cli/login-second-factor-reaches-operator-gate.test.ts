@@ -113,7 +113,8 @@ async function answer(route: string, body: string): Promise<{ status: number; bo
 
 beforeAll(async () => {
   if (serverUrl === undefined) return;
-  world = await createWorld('sfgate');
+  // Before her authenticator: the cases enrol it.
+  world = await createWorld('sfgate', { adminFactor: false });
   // alpha operates the installation (migration 0045), as provisioning writes it.
   await world.db.admin.execute(
     'insert into ops.operating_business (operating_business) values ($1)',

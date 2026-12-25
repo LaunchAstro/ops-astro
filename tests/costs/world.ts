@@ -23,7 +23,7 @@ import { runInBravo, type Ran } from './bravo.ts';
 import { seedRunCalls, type Call } from './calls.ts';
 
 export type { Ran } from './bravo.ts';
-import { authorised, post, tokenFor, type Answer } from '../api/fixture.ts';
+import { authorised, post, signInOf, type Answer } from '../api/fixture.ts';
 import { createControls, type Controls } from '../api/controls-fixture.ts';
 import {
   createClient,
@@ -264,7 +264,7 @@ export async function createCostWorld(part: string): Promise<CostWorld> {
         controls.api,
         path(business, name),
         { operationId: randomUUID(), ...body },
-        authorised(await tokenFor(who.presented.subject)),
+        authorised(await signInOf(who)),
       );
       answers.push(answer);
       return answer;

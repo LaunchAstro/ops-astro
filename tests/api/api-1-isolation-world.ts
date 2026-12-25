@@ -13,6 +13,7 @@ import { buildCatalogue, type CatalogueRow } from '../../packages/core-wire/src/
 import { authorised, createApiFixture, post, tokenFor, type ApiFixture } from './fixture.ts';
 import { enrol, grantTo, installSpine, WHOLE_BUSINESS, type Member } from '../commands/fixture.ts';
 import { insertBusiness, insertLogin } from '../identity/fixture.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 export type Name = 'client1' | 'client2' | 'bravo' | 'other';
 /** Whose delegated work a task, title, lease or reservation is: the agent's own, or the second Alpha person's. */
@@ -182,10 +183,11 @@ async function seedDelegations(alphaToken: string): Promise<void> {
     helperAgentId = randomUUID();
     for (const id of [actorId, helperAgentId]) {
       // eslint-disable-next-line no-await-in-loop -- one transaction, one connection
-      await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-        fixture.business,
-        id,
-      ]);
+      await asOwner(
+        tx,
+        `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+        [fixture.business, id],
+      );
     }
     await tx.query(
       `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)

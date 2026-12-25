@@ -30,7 +30,7 @@ import {
   factorLoginLiveElsewhere,
   heldPermissions,
   isUuid,
-  judgeStepUp,
+  judgeRecordedStepUp,
   liveFactor,
   lockAccess,
   recordFactorRemoved,
@@ -153,7 +153,7 @@ async function steppedUp(tx: TenantQuery, context: CommandContext): Promise<bool
     'select floor(extract(epoch from now()))::float8 as now',
   );
   const now = clock[0]?.now ?? Number.POSITIVE_INFINITY;
-  return judgeStepUp(context.session, now) === 'fresh';
+  return (await judgeRecordedStepUp(tx, context.session, now)) === 'fresh';
 }
 
 /**

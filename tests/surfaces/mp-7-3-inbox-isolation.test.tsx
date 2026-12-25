@@ -12,7 +12,8 @@ import { randomUUID } from 'node:crypto';
 import type { ReactElement } from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { issueGrant, revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { raiseInboxItem } from '../../packages/core-records/src/index.ts';
 import { DELEGATION_HEADER, pathOf } from '../../packages/core-wire/src/surface.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
@@ -95,7 +96,7 @@ describe.skipIf(serverUrl === undefined)('MP-7-3 the inbox screen over INB-1', (
     );
   const grantRead = async (who: Member, scope: { kind: 'record' | 'party'; id: string }) =>
     await w.fixture.db.app.withBusiness(w.fixture.business, async (tx) => {
-      const issued = await issueGrant(tx, [], {
+      const issued = await seedGrant(tx, {
         subject: { kind: 'person', id: who.personId },
         scope,
         collection: 'task',

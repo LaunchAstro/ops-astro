@@ -15,7 +15,7 @@ import type {
 } from '../../packages/core-commands/src/commands/register-store.ts';
 import { insertLiveCorrection } from '../../packages/core-records/src/site/live-corrections.ts';
 import { pinAsRunner } from '../site/located.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { seedGrant } from '../support/as-owner.ts';
 import { enrol } from '../commands/fixture.ts';
 import type { Database } from '../../packages/core-records/src/tenancy/database.ts';
 import type { VerifiedSubject } from '../../packages/core-records/src/identity/verified-subject.ts';
@@ -108,7 +108,7 @@ export async function seedLiveCorrection(
   return await database.withBusiness(business, async (tx) => {
     const pageUrl = await bindAboutPage(tx, at.partyId, requester.actorId as string);
     // The run:write a request rests on, which its decision reads again.
-    const granted = await issueGrant(tx, [], {
+    const granted = await seedGrant(tx, {
       subject: { kind: 'person', id: requester.personId as string },
       scope: { kind: 'business', id: null },
       collection: 'run',

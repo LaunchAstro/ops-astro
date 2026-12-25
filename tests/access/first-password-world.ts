@@ -24,6 +24,7 @@ import type { Database } from '../../packages/core-records/src/index.ts';
 import { linkIn, MAIL } from './c39-t-world.ts';
 import { addressFor, as, c, codeOf, enrol, invitedLogin, placed, send, w } from './c39-c-world.ts';
 import { one } from './enrolment-accept-world.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 export { MAIL };
 
@@ -152,7 +153,8 @@ export const attemptsOf = async (accepted: Accepted): Promise<readonly string[]>
 export async function workerOf(business: string = w.alpha): Promise<string> {
   const id = randomUUID();
   await w.db.app.withBusiness(business, async (tx) => {
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.actors (business_id, id, kind, person_id, active, deactivated_at)
        values ($1, $2, 'worker', null, true, null)`,
       [tx.businessId, id],

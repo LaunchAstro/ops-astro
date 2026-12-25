@@ -49,7 +49,10 @@ export const shareScope = (clientId: string | null, action: 'share' | 'manage'):
     ? { kind: 'business', id: null }
     : { kind: 'party', id: clientId };
 
-/** What the invitation seats: a team membership, or a client login's two keys at its client. */
+/**
+ * What the invitation seats: a team membership, or a client login's two keys at its client.
+ * `false` when the inviter's key lapsed while the seat waited, so the accept is refused whole.
+ */
 export async function seatAs(
   tx: TenantQuery,
   held: {
@@ -58,7 +61,7 @@ export async function seatAs(
     readonly clientId: string | null;
     readonly inviter: string;
   },
-): Promise<void> {
+): Promise<boolean> {
   const { personId, clientId } = held;
   if (clientId === null) {
     await tx.query(
@@ -66,7 +69,7 @@ export async function seatAs(
        values ($1, gen_random_uuid(), $2, $3, true)`,
       [tx.businessId, personId, held.roleKey],
     );
-    return;
+    return true;
   }
   for (const key of CLIENT_KEYS) {
     // eslint-disable-next-line no-await-in-loop -- two grants, in order, in one transaction
@@ -79,8 +82,9 @@ export async function seatAs(
       parentGrantId: null,
       grantedByActorId: held.inviter,
     });
-    if (!issued.ok) throw new Error(`a client login's grant was refused: ${issued.refusal.code}`);
+    if (!issued.ok) return false;
   }
+  return true;
 }
 
 /**

@@ -17,6 +17,7 @@ import { mailDeliverySettings, startMailDelivery } from '../../apps/api/mail-del
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { sharedKeySetUrl } from '../support/sign-in.ts';
 import { attemptsOf, itemFor, MAIL, noDatabase, useEmailWorld, w } from './email-world.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const it = noDatabase ? vitestIt.skip : vitestIt;
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -26,7 +27,8 @@ useEmailWorld();
 beforeAll(async () => {
   if (noDatabase) return;
   await w.db.app.withBusiness(w.alpha, async (tx) => {
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.actors (business_id, id, kind, person_id, active) values ($1, $2, 'worker', null, true)`,
       [tx.businessId, randomUUID()],
     );
@@ -192,7 +194,8 @@ it("AW-07b server worker: a pass for one business never reads or sends another b
   if (settings.kind !== 'mock') throw new Error(`mail delivery settings: ${settings.kind}`);
   // Bravo has its own active worker and a decision waiting for its own person.
   await w.db.app.withBusiness(w.bravo, async (tx) => {
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.actors (business_id, id, kind, person_id, active) values ($1, $2, 'worker', null, true)`,
       [tx.businessId, randomUUID()],
     );

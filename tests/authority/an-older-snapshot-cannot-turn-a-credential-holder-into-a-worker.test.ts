@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { openSchedules, type Schedules } from '../runtime/schedules-harness.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const noDatabase = process.env['DATABASE_URL'] === undefined;
 
@@ -36,10 +37,11 @@ it.skipIf(noDatabase)(
   async () => {
     const agent = randomUUID();
     await s.db.app.withBusiness(s.business, async (tx) => {
-      await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-        s.business,
-        agent,
-      ]);
+      await asOwner(
+        tx,
+        `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+        [s.business, agent],
+      );
     });
     const sql = postgres(s.db.appUrl, { max: 1, onnotice: () => {} });
     let issued = false;
@@ -52,7 +54,11 @@ it.skipIf(noDatabase)(
             await writer.query(ISSUE, issueParams(agent));
           });
           issued = true;
-          await tx.unsafe(
+          await asOwner(
+            {
+              query: async (text, values) =>
+                (await tx.unsafe(text, [...(values ?? [])] as never[])) as never,
+            },
             `update public.actors set kind = 'worker', display_name = null, owner_person_id = null where id = $1`,
             [agent],
           );

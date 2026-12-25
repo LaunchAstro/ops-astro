@@ -256,7 +256,7 @@ describe.skipIf(serverUrl === undefined)('MP-14-10a mandate commands', () => {
       for (const [name, body] of bodies) {
         const full = name === 'mandate.file' ? { ...body, expiresAt: inDays(1), label: 'x' } : body;
         // eslint-disable-next-line no-await-in-loop -- one sign-in and command at a time
-        const answer = await w.as(w.admin, name, full, 'alpha', signIn);
+        const answer = await w.as(w.holder[signIn], name, full, 'alpha', signIn);
         expect([answer.status, answer.body['code']], `${signIn} ${name}`).toStrictEqual([
           403,
           'STEP_UP_REQUIRED',

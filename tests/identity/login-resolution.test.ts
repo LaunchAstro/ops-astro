@@ -37,6 +37,7 @@ import {
   insertMembership,
   insertPerson,
 } from './fixture.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -231,10 +232,12 @@ describe.skipIf(serverUrl === undefined)('login_resolution: the login', () => {
 
     it('refuses an agent actor that carries a person', async () => {
       await expect(
-        write(
-          alpha,
-          `insert into actors (business_id, id, kind, person_id) values ($1, gen_random_uuid(), 'agent', $2)`,
-          [alpha, ada],
+        db.app.withBusiness(alpha, (tx) =>
+          asOwner(
+            tx,
+            `insert into actors (business_id, id, kind, person_id) values ($1, gen_random_uuid(), 'agent', $2)`,
+            [alpha, ada],
+          ),
         ),
       ).rejects.toThrow(/actors_person_kind_carries_a_person/u);
     });

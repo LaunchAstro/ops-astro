@@ -146,6 +146,12 @@ export const tokenFor = async (
     ],
   });
 
+/** The admin's own sign-in: her authenticator's code given now. */
+export const stepped = (): { readonly aal: 'aal2'; readonly totp: number } => ({
+  aal: 'aal2',
+  totp: now(),
+});
+
 export const sessions = async (
   name: 'list' | 'end-others' | 'sign-out',
   token: string,

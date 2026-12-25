@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#681: a gate decision is written only through public.record_gate_decision, which refuses a decider without live decide on the task, a gate that is not open, a broken chain place, a payload that is not the row's, and a grant revoked while its write waited; the application role holds no insert"
+}

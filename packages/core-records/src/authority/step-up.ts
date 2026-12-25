@@ -78,6 +78,36 @@ export function judgeStepUp(standing: Standing, now: number): 'fresh' | 'stale' 
   return age <= STEP_UP_WINDOW_SECONDS && age >= -CLOCK_SKEW_SECONDS ? 'fresh' : 'stale';
 }
 
+/** A standing and the login it signed in through, whose recorded factors the step-up asks. */
+export interface LoginStanding extends Standing {
+  readonly loginId?: string;
+}
+
+/**
+ * `judgeStepUp`, with the second factor the sign-in carries counted only while
+ * the login has a factor verified and not removed on record (#1435). A factor
+ * removed here whose removal at the provider failed still signs in at aal2;
+ * the record, not the provider, says whether it stands. A standing that names
+ * no login has no record to ask, so its factor does not count.
+ */
+export async function judgeRecordedStepUp(
+  tx: TenantQuery,
+  standing: LoginStanding,
+  now: number,
+): Promise<'fresh' | 'stale'> {
+  if (standing.assurance.level !== 'aal2') return judgeStepUp(standing, now);
+  const rows =
+    standing.loginId === undefined
+      ? []
+      : await tx.query<{ readonly held: boolean }>(
+          `select cardinality(ops.login_verified_factors(l.subject)) > 0 as held
+             from public.logins l where l.business_id = $1 and l.id = $2`,
+          [tx.businessId, standing.loginId],
+        );
+  if (rows[0]?.held === true) return judgeStepUp(standing, now);
+  return judgeStepUp({ ...standing, assurance: { ...standing.assurance, level: 'aal1' } }, now);
+}
+
 function latest(a: number | null, b: number | null): number | null {
   if (a === null) return b;
   if (b === null) return a;
@@ -122,7 +152,7 @@ export async function asksMoneyStepUp(
  */
 export async function refuseStaleMoneyStep(
   tx: TenantQuery,
-  standing: Standing,
+  standing: LoginStanding,
   key: { readonly name?: string; readonly collection: string; readonly action: Action },
   request: { readonly [field: string]: unknown },
 ): Promise<CommandRefusal | undefined> {
@@ -136,7 +166,7 @@ export async function refuseStaleMoneyStep(
     'select floor(extract(epoch from clock_timestamp()))::float8 as now',
   );
   const now = rows[0]?.now ?? Number.POSITIVE_INFINITY;
-  if (judgeStepUp(standing, now) === 'fresh') return undefined;
+  if ((await judgeRecordedStepUp(tx, standing, now)) === 'fresh') return undefined;
   if (standing.roleKey === null)
     return refuseCommand('STEP_UP_REQUIRED', ['sign_in'], SIGN_IN_FIXES);
   return refuseCommand('STEP_UP_REQUIRED', [], STEP_UP_FIXES);

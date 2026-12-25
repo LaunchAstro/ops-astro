@@ -25,6 +25,7 @@ import {
   timing,
   useTimingWorld,
 } from './email-timing-world.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const it = noDatabase ? vitestIt.skip : vitestIt;
 
@@ -90,7 +91,8 @@ const DEACTIVATE =
 async function newWorker(): Promise<string> {
   const actor = randomUUID();
   await w.db.app.withBusiness(w.alpha, async (tx) => {
-    await tx.query(
+    await asOwner(
+      tx,
       "insert into public.actors (business_id, id, kind, person_id) values ($1, $2, 'worker', null)",
       [tx.businessId, actor],
     );

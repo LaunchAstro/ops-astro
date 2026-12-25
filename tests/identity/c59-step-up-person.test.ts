@@ -24,7 +24,7 @@ import {
 } from '../../packages/core-records/src/records/business-settings.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { agentWorld, codeOf, type AgentWorld } from '../commands/agent-fixture.ts';
-import { grantTo, WHOLE_BUSINESS } from '../commands/fixture.ts';
+import { enrol, grantTo, recordFactor, WHOLE_BUSINESS } from '../commands/fixture.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -77,6 +77,8 @@ describe.skipIf(serverUrl === undefined)(
       await world.db.app.withBusiness(world.business, async (tx) => {
         await grantTo(tx, owner, 'read', WHOLE_BUSINESS, true, 'settings');
         await grantTo(tx, owner, 'manage', WHOLE_BUSINESS, true, 'settings');
+        // The switch asks the step-up in the owner's own hands.
+        await recordFactor(tx, owner);
       });
       const picked = await world.pickUp(owner, 'c59 agent work');
       const value = async () =>
@@ -148,17 +150,30 @@ describe.skipIf(serverUrl === undefined)(
 describe.skipIf(serverUrl === undefined)('C59 switching the money step-up on asks nothing', () => {
   it('C59 step-up toggle: switching the money step-up on is not refused STEP_UP_REQUIRED on a stale or factor-less sign-in, so protection can always be turned back on', async () => {
     const keeper = await world.decider('keeper');
+    // Holds the same right and never enrolled a second factor.
+    const bare = await enrol(world.db.app, world.business, 'bare', { secondFactor: false });
     await world.db.app.withBusiness(world.business, async (tx) => {
-      await grantTo(tx, keeper, 'read', WHOLE_BUSINESS, false, 'settings');
-      await grantTo(tx, keeper, 'manage', WHOLE_BUSINESS, false, 'settings');
+      await recordFactor(tx, keeper);
+      for (const member of [keeper, bare]) {
+        // oxlint-disable-next-line no-await-in-loop -- one grant at a time
+        await grantTo(tx, member, 'read', WHOLE_BUSINESS, false, 'settings');
+        // oxlint-disable-next-line no-await-in-loop
+        await grantTo(tx, member, 'manage', WHOLE_BUSINESS, false, 'settings');
+      }
     });
     const now = Math.floor(Date.now() / 1000);
     const factorAt = now - STEP_UP_WINDOW_SECONDS - 3600;
     const signIns = {
-      stale: { level: 'aal2', signedInAt: factorAt, factorAt },
-      'factor-less': { level: 'aal1', signedInAt: now, factorAt: null },
+      stale: {
+        ...keeper.presented,
+        assurance: { level: 'aal2', signedInAt: factorAt, factorAt },
+      },
+      'factor-less': {
+        ...bare.presented,
+        assurance: { level: 'aal1', signedInAt: now, factorAt: null },
+      },
     } as const;
-    for (const [how, assurance] of Object.entries(signIns)) {
+    for (const [how, presented] of Object.entries(signIns)) {
       // Off, from a fresh sign-in, so switching on has something to change.
       // oxlint-disable-next-line no-await-in-loop
       expect(codeOf(await world.asPerson(keeper, setStepUp(false))), how).toBe('not-a-refusal');
@@ -168,7 +183,7 @@ describe.skipIf(serverUrl === undefined)('C59 switching the money step-up on ask
       const on = await executeCommand(
         world.db.app,
         world.business,
-        { ...keeper.presented, assurance },
+        presented,
         'api',
         setStepUp(true),
       );

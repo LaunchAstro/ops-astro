@@ -113,20 +113,24 @@ export const auditedSets = async (recordId: string): Promise<readonly { actor: s
 
 /**
  * A fresh person of `businessId` holding `billing:manage` at `scope` (one
- * grant), signed in with the second factor just now (C59's money step-up).
+ * grant), signed in with the second factor just now (C59's money step-up), or
+ * with `secondFactor` false by the password alone, never having enrolled one.
  * Answers the member and its token.
  */
 export async function billingHolder(
   businessId: string,
   name: string,
   scope: Scope,
+  secondFactor = true,
 ): Promise<{ readonly member: Member; readonly token: string }> {
   const { app } = harness.world.db;
-  const member = await enrol(app, businessId, `${name}_${randomUUID().slice(0, 6)}`);
+  const member = await enrol(app, businessId, `${name}_${randomUUID().slice(0, 6)}`, {
+    secondFactor,
+  });
   await app.withBusiness(businessId, async (tx) => {
     await grantTo(tx, member, 'manage', scope, false, 'billing');
   });
-  return { member, token: await tokenFor(member.presented.subject, { secondFactor: true }) };
+  return { member, token: await tokenFor(member.presented.subject, { secondFactor }) };
 }
 
 /** `scope` at one client: the party scope a client's own grants name. */

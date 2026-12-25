@@ -11,9 +11,9 @@
 import { randomUUID } from 'node:crypto';
 import { enrol, grantTo, installSpine, type Member } from '../commands/fixture.ts';
 import { insertBusiness } from '../identity/fixture.ts';
-import { authorised, ISSUER, post, tokenFor, type Answer } from '../api/fixture.ts';
+import { authorised, post, type Answer } from '../api/fixture.ts';
 import { createControls, type Controls } from '../api/controls-fixture.ts';
-import { signBearer } from '../support/sign-in.ts';
+import { bearer, type SignIn } from './mandates-sign-in.ts';
 import { createClient } from '../../packages/core-records/src/index.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import { pausingAfter } from './fixture.ts';
@@ -41,28 +41,6 @@ export const AUD = (amountMinor: number): { amountMinor: number; currency: strin
 export const detail = (answer: Answer): Record<string, unknown> =>
   (answer.body['detail'] ?? {}) as Record<string, unknown>;
 
-/** A fresh second factor (the default), none, one past the window, or one ahead of the clock past its skew. */
-export type SignIn = 'fresh' | 'no-factor' | 'stale-factor' | 'ahead-factor';
-
-async function bearer(who: Member, signIn: SignIn): Promise<string> {
-  if (signIn === 'fresh') return await tokenFor(who.presented.subject, { secondFactor: true });
-  if (signIn === 'no-factor') return await tokenFor(who.presented.subject);
-  const now = Math.floor(Date.now() / 1000);
-  const at = signIn === 'ahead-factor' ? now + 120 : now - 2 * 60 * 60;
-  return await signBearer({
-    sub: who.presented.subject,
-    aud: 'authenticated',
-    iss: ISSUER,
-    role: 'authenticated',
-    exp: now + 600,
-    aal: 'aal2',
-    amr: [
-      { method: 'password', timestamp: now - 2 * 60 * 60 },
-      { method: 'totp', timestamp: at },
-    ],
-  });
-}
-
 export interface MandatesWorld {
   readonly controls: Controls;
   readonly alpha: string;
@@ -81,6 +59,8 @@ export interface MandatesWorld {
   /** mandate:manage business-wide on a grant of its own, for the revocation race. */
   readonly racer: Member;
   readonly racerGrant: string;
+  /** Who signs in so and holds mandate:manage: the first never enrolled a second factor. */
+  readonly holder: Readonly<Record<'no-factor' | 'stale-factor', Member>>;
   readonly bravoAdmin: Member;
   readonly cls: Readonly<Record<string, string>>;
   /** Live mandates seeded in each business, one per client. */
@@ -120,6 +100,7 @@ export async function buildMandatesWorld(part: string): Promise<MandatesWorld> {
   const writer = await enrol(db.app, alpha, 'writer');
   const clientManager = await enrol(db.app, alpha, 'clientmanager');
   const racer = await enrol(db.app, alpha, 'racer');
+  const factorless = await enrol(db.app, alpha, 'factorless', { secondFactor: false });
 
   const madeClient = async (business: string, name: string, by: Member): Promise<string> =>
     await db.app.withBusiness(business, async (tx) => {
@@ -141,6 +122,7 @@ export async function buildMandatesWorld(part: string): Promise<MandatesWorld> {
     await grantTo(tx, clientManager, 'manage', { kind: 'party', id: clientA }, false, 'mandate');
     await grantTo(tx, clientManager, 'read', { kind: 'party', id: clientA }, false, 'connection');
     racerGrant = await grantTo(tx, racer, 'manage', whole, false, 'mandate');
+    await grantTo(tx, factorless, 'manage', whole, false, 'mandate');
   });
 
   const seedClass = async (
@@ -230,6 +212,7 @@ export async function buildMandatesWorld(part: string): Promise<MandatesWorld> {
     clientManager,
     racer,
     racerGrant,
+    holder: { 'no-factor': factorless, 'stale-factor': admin },
     bravoAdmin,
     cls,
     seeded,

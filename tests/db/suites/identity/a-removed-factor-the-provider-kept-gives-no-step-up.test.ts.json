@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#1435: aal2 counts for the money step-up only while the login has a verified factor on record, so a factor removed here that the provider kept passes no step-up, and a recorded one still does"
+}

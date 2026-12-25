@@ -18,6 +18,7 @@ import type { BusinessId } from '../../packages/core-records/src/tenancy/databas
 import type { VerifiedSubject } from '../../packages/core-records/src/identity/login-resolution.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
 import type { Action } from '../../packages/core-records/src/authority/grants.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 export const codeOf = (result: CommandResult): string =>
   isCommandRefusal(result) ? result.code : 'not-a-refusal';
@@ -86,10 +87,11 @@ export async function agentWorld(part: string, key: string): Promise<AgentWorld>
        values ($1, $2, 'local', 5000000, 'AUD')`,
       [business, randomUUID()],
     );
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      business,
-      agentActorId,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [business, agentActorId],
+    );
     const subject = `agent-${randomUUID()}`;
     const loginId = await insertLogin(tx, subject);
     await tx.query(

@@ -61,7 +61,7 @@ function pausedBefore(
           await run({
             ...tx,
             query: async (sql, parameters) => {
-              if (sql.includes('insert into public.grants') && parameters?.[2] === personId) {
+              if (sql.includes('public.issue_grant(') && parameters?.[1] === personId) {
                 reached.release();
                 await resume.promise;
               }

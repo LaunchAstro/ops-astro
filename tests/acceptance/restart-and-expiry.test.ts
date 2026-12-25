@@ -312,7 +312,7 @@ describe.skipIf(serverUrl === undefined)('restart and session expiry', () => {
     // what failed is the clock. That is the whole reason it is told apart from
     // `AUTH_UNKNOWN_LOGIN`: the caller held a credential this server issued,
     // learns nothing from being told it ran out, and gains a door they can open.
-    const expiredPerson = await tokenFor(world.ada.subject, { expiresIn: -60 });
+    const expiredPerson = await tokenFor(world.ada.subject, { expiresIn: -60, secondFactor: true });
     const expiredAgent = await tokenFor(world.agent.subject, { expiresIn: -60 });
 
     const person = await call(
@@ -351,7 +351,7 @@ describe.skipIf(serverUrl === undefined)('restart and session expiry', () => {
     // Driven through the real `OperationsClient` against the real app, because
     // reading the constant would only prove what the source says. Asserted as
     // observed, so it fails when fixed.
-    const expired = await tokenFor(world.ada.subject, { expiresIn: -60 });
+    const expired = await tokenFor(world.ada.subject, { expiresIn: -60, secondFactor: true });
     const ended: string[] = [];
     const client = new OperationsClient({
       origin: 'http://api.test',
@@ -382,7 +382,7 @@ describe.skipIf(serverUrl === undefined)('restart and session expiry', () => {
     // The same subject, a new `exp`. What must come back is the same person in
     // the same business seeing the same task — a new session over the same
     // state, not a new state.
-    const fresh = await tokenFor(world.ada.subject);
+    const fresh = await tokenFor(world.ada.subject, { secondFactor: true });
     const answer = await call(
       world.api,
       personPath('alpha', '/task/read'),

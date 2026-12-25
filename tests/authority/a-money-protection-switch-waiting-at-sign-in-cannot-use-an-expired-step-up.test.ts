@@ -24,7 +24,14 @@ import {
   installBusinessSettings,
   readBusinessSetting,
 } from '../../packages/core-records/src/records/business-settings.ts';
-import { enrol, grantTo, installSpine, WHOLE_BUSINESS, type Member } from '../commands/fixture.ts';
+import {
+  enrol,
+  grantTo,
+  installSpine,
+  recordFactor,
+  WHOLE_BUSINESS,
+  type Member,
+} from '../commands/fixture.ts';
 import { insertBusiness } from '../identity/fixture.ts';
 import {
   createFreshDatabase,
@@ -48,6 +55,7 @@ describe.skipIf(serverUrl === undefined)('the money step-up across a sign-in loc
     await db.app.withBusiness(business, async (tx) => {
       await installBusinessSettings(tx);
       await grantTo(tx, owner, 'manage', WHOLE_BUSINESS, false, 'settings');
+      await recordFactor(tx, owner);
     });
   }, 120_000);
 

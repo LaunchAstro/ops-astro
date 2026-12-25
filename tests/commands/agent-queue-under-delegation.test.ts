@@ -25,6 +25,7 @@ import { executeAgentCommand } from '../../packages/core-commands/src/commands/a
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -117,10 +118,11 @@ async function secondAgent(): Promise<typeof otherAgent> {
   const subject = `agent-${randomUUID()}`;
   await world.db.app.withBusiness(world.business, async (tx) => {
     const actorId = randomUUID();
-    await tx.query(`insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`, [
-      world.business,
-      actorId,
-    ]);
+    await asOwner(
+      tx,
+      `insert into public.actors (business_id, id, kind) values ($1, $2, 'agent')`,
+      [world.business, actorId],
+    );
     const loginId = await insertLogin(tx, subject);
     await tx.query(
       `insert into public.actor_logins (business_id, id, login_id, actor_id, linked_by_actor_id)

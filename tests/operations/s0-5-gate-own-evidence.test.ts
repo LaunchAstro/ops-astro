@@ -25,6 +25,7 @@ import {
   createWorld,
   personPath,
   serverUrl,
+  tokenFor,
   type Answer,
   type Caller,
   type World,
@@ -42,6 +43,8 @@ const OPERATIONS_PAGE = 'https://ops.example/settings/operations/';
 const USER_NAME = 'ada';
 
 let world: World;
+/** Ada's sign-in now: the password alone until she has a factor, then with its code. */
+let adaToken: string;
 
 const admin = async <T>(sql: string, params: unknown[] = []): Promise<T[]> =>
   (await world.db.admin.execute<T & Record<string, unknown>>(sql, params)) as T[];
@@ -54,13 +57,17 @@ const gateRows = async (): Promise<{ item: string; evidence: string }[]> =>
     )
   ).map(({ item, evidence }) => ({ item, evidence }));
 
-const send = async (item: string, evidence: string, who: Caller = world.ada): Promise<Answer> =>
+const send = async (item: string, evidence: string): Promise<Answer> =>
   await call(
     world.api,
     personPath('alpha', '/operations/record_gate_item'),
     { operationId: randomUUID(), item, evidence },
-    bearer(who.token),
+    bearer(adaToken),
   );
+
+const adaSignsIn = async (withCode: boolean): Promise<void> => {
+  adaToken = await tokenFor(world.ada.subject, { secondFactor: withCode });
+};
 
 /** The restore stamp `days` and an hour old, or none at all. */
 async function stampAged(days: number | null): Promise<void> {
@@ -215,6 +222,7 @@ async function verifiedThroughBravo(): Promise<() => Promise<void>> {
 async function secondFactorElsewhere(): Promise<void> {
   const link = 'https://ops.example/settings';
   const remove = await verifiedThroughBravo();
+  await adaSignsIn(true);
   const [ada] = await admin<{ verified: boolean }>(
     'select second_factor_verified as verified from public.people where business_id = $1 and id = $2',
     [world.alpha, world.ada.personId],
@@ -225,6 +233,7 @@ async function secondFactorElsewhere(): Promise<void> {
   expect({ status: answer.status, code: answer.code }).toStrictEqual({ status: 200, code: 'ok' });
   expect(await gateRows()).toStrictEqual([{ item: 'second-factor', evidence: link }]);
   await remove();
+  await adaSignsIn(false);
   const tries = [['ada, factor removed', async () => await send('second-factor', link)]] as const;
   expect(await refusedNaming('second-factor', tries, 'item')).toStrictEqual([]);
   await reopen('second-factor');
@@ -238,6 +247,7 @@ async function secondFactor(): Promise<void> {
   await verifiedFactor(world.mia);
   expect(await refusedNaming('second-factor', tries, 'item')).toStrictEqual([]);
   await verifiedFactor(world.ada);
+  await adaSignsIn(true);
   const answer = await send('second-factor', link);
   expect({ status: answer.status, code: answer.code }).toStrictEqual({ status: 200, code: 'ok' });
   expect(await gateRows()).toStrictEqual([{ item: 'second-factor', evidence: link }]);
@@ -302,10 +312,14 @@ async function staleAfterTheWait(): Promise<void> {
   expect((await gateRows()).map((row) => row.item)).not.toContain('tested-backups');
 }
 
+/** Ada starts with no second factor: the cases enrol it. */
+async function openWorld(): Promise<void> {
+  world = await createWorld('s05_gate_own_evidence', { adminFactor: false });
+  await adaSignsIn(false);
+}
+
 describe.skipIf(serverUrl === undefined)('S0-5 gate items on their own evidence', () => {
-  beforeAll(async () => {
-    world = await createWorld('s05_gate_own_evidence');
-  }, 180_000);
+  beforeAll(openWorld, 180_000);
 
   afterAll(async () => {
     await world?.close();

@@ -18,7 +18,7 @@ import {
   revokeDelegation,
   type Delegation,
 } from '../../packages/core-records/src/authority/delegations.ts';
-import { issueGrant, revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
 import { installTaskSpine } from '../../packages/core-records/src/tasks/install.ts';
 import { resolveAgentLogin } from '../../packages/core-records/src/identity/agent-login.ts';
 import { resolveLogin } from '../../packages/core-records/src/identity/login-resolution.ts';
@@ -37,6 +37,7 @@ import {
   insertMembership,
   insertPerson,
 } from './fixture.ts';
+import { seedGrant } from '../support/as-owner.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 const COLLECTION = 'task';
@@ -73,7 +74,7 @@ describe.skipIf(serverUrl === undefined)('the agent, its login and its delegatio
       // hold. The write one is the grant I08 revokes.
       for (const action of ['read', 'write'] as const) {
         // oxlint-disable-next-line no-await-in-loop
-        const issued = await issueGrant(tx, [{ kind: 'person', id: adaPerson }], {
+        const issued = await seedGrant(tx, {
           subject: { kind: 'person', id: adaPerson },
           scope: { kind: 'business', id: null },
           collection: COLLECTION,

@@ -31,6 +31,7 @@ import {
 } from './c58-end-access-world.ts';
 import {
   factorFake,
+  factorlessKeeper,
   liveInBravo,
   memberWithFactor,
   moneyStepUp,
@@ -121,7 +122,7 @@ async function staleStepUpRefused(): Promise<void> {
     signedInAt: nowSeconds() - 3700,
     factorAt: nowSeconds() - 3700,
   });
-  const noFactor = await sessionToken(subject, { factorAt: null });
+  const noFactor = await factorlessKeeper();
   const refusedBoth = async () => {
     for (const token of [stale, noFactor]) {
       // oxlint-disable-next-line no-await-in-loop

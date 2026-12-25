@@ -13,14 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
 import { tokenFor } from '../acceptance/cast.ts';
-import {
-  as,
-  harness,
-  outcome,
-  tia,
-  tiaToken,
-  useClientsWorld,
-} from '../authority/c32-clients-world.ts';
+import { as, harness, outcome, tia, useClientsWorld } from '../authority/c32-clients-world.ts';
 import { grantTo, WHOLE_BUSINESS } from '../commands/fixture.ts';
 import { freshClient } from './client-record-world.ts';
 import {
@@ -157,6 +150,7 @@ describe.skipIf(serverUrl === undefined)("a client's Xero contact id, pasted by 
       await grantTo(tx, tia, 'write', atClient(outside.id), false, 'record');
     });
     const tiaStepped = await tokenFor(tia.presented.subject, { secondFactor: true });
+    const bare = await billingHolder(world.alpha, 'bare', atClient(client.id), false);
     const archivedNow = await setXero(archived.id, contactId());
     expect(outcome(archivedNow)).toEqual(ok);
     const archiving = await as('/client/archive', {
@@ -180,7 +174,7 @@ describe.skipIf(serverUrl === undefined)("a client's Xero contact id, pasted by 
       ],
       [
         'no second factor in the window',
-        await setXero(client.id, contactId(), { token: tiaToken }),
+        await setXero(client.id, contactId(), { token: bare.token }),
         403,
       ],
       ['an archived client', await setXero(archived.id, null), 409],

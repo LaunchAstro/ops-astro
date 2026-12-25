@@ -147,7 +147,10 @@ let revisionBefore = '';
 /** Two businesses installed at the prefix before the migration, then the migration and the rest. */
 async function upgraded(): Promise<void> {
   db = await createEmptyDatabase({ part: 'agentrec' });
-  const migrations = readMigrations('migrations');
+  const onDisk = readMigrations('migrations');
+  // The delegation path (20261223100500, #3697) goes in with the prefix: today's mint writes through it.
+  const path = onDisk.filter((m) => m.version.startsWith('20261223100500'));
+  const migrations = onDisk.flatMap((m) => (m.version === MIGRATION ? [...path, m] : [m]));
   const index = migrations.findIndex((m) => m.version === MIGRATION);
   if (index <= 0) throw new Error('the agent record migration is not after an installed prefix');
   await applyMigrations(db.admin, migrations.slice(0, index));
@@ -155,7 +158,7 @@ async function upgraded(): Promise<void> {
   bravo = await install('bravo');
   revisionBefore = (await heldBy(alpha.solo.task)).revision;
   await db.closeSessions();
-  const migrated = await applyMigrations(db.admin, migrations);
+  const migrated = await applyMigrations(db.admin, onDisk);
   expect(migrated.applied[0]).toBe(MIGRATION);
 }
 

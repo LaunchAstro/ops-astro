@@ -181,7 +181,7 @@ function pausedBeforeIssueWrites(url: string): {
             businessId: tx.businessId,
             savepoint: tx.savepoint,
             query: async (text, parameters) => {
-              if (/^\s*insert into public\.actors\b/u.test(text)) {
+              if (/^\s*select public\.create_agent_actor\(/u.test(text)) {
                 reached.open();
                 await go.promise;
               }

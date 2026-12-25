@@ -42,6 +42,8 @@ let bravo: string;
 let ava: Member;
 /** Holds settings:manage in alpha, not spend:decide. */
 let milo: Member;
+/** Holds spend:decide in alpha and never enrolled a second factor. */
+let noa: Member;
 /** Holds spend:decide in bravo. */
 let bea: Member;
 
@@ -94,9 +96,11 @@ beforeAll(async () => {
   }
   ava = await enrol(db.app, alpha, 'ava');
   milo = await enrol(db.app, alpha, 'milo');
+  noa = await enrol(db.app, alpha, 'noa', { secondFactor: false });
   bea = await enrol(db.app, bravo, 'bea');
   await db.app.withBusiness(alpha, async (tx) => {
     await grantTo(tx, ava, 'decide', WHOLE_BUSINESS, false, 'spend');
+    await grantTo(tx, noa, 'decide', WHOLE_BUSINESS, false, 'spend');
     await grantTo(tx, milo, 'manage', WHOLE_BUSINESS, false, 'settings');
   });
   await db.app.withBusiness(bravo, async (tx) => {
@@ -123,7 +127,7 @@ describe.skipIf(serverUrl === undefined)('MP-2-11 recent sign-in on the command 
     expect(await threshold()).toBe(900);
     expect(await setThreshold(ava, at(past), 1200)).toBe('STEP_UP_REQUIRED');
     const noFactor: Assurance = { level: 'aal1', signedInAt: now, factorAt: null };
-    expect(await setThreshold(ava, noFactor, 1200)).toBe('STEP_UP_REQUIRED');
+    expect(await setThreshold(noa, noFactor, 1200)).toBe('STEP_UP_REQUIRED');
     expect(await threshold()).toBe(900);
     await db.app.withBusiness(alpha, async (tx) => {
       const events = (await readAuditEvents(tx)).filter((event) => event.command === THRESHOLD);

@@ -25,6 +25,7 @@ import type { BusinessId } from '../../packages/core-records/src/tenancy/databas
 import { pathOf } from '../../packages/core-wire/src/surface.ts';
 import { enrolCaller } from '../acceptance/cast.ts';
 import { personPath, serverUrl } from '../acceptance/world.ts';
+import { recordFactor, type Member } from '../commands/fixture.ts';
 import { gate } from '../support/lock-waits.ts';
 import { ended, rowOf } from './renewal-rows.ts';
 import { presentedOf, upgrading } from './renewal-step-up.ts';
@@ -204,6 +205,16 @@ describe.skipIf(serverUrl === undefined)('the cookie a step-up replaced moves no
 
     const refused = await setXero(session.token, clientId);
     expect([refused.status, refused.code], refused.text).toEqual([403, 'STEP_UP_REQUIRED']);
+    expect(await idsOf(clientId)).toEqual([]);
+
+    // The stand-in verifies at the provider alone, so the factor goes on record here,
+    // as the verify route writes it. The replaced cookie is then stopped at the door.
+    await world.db.app.withBusiness(
+      world.alpha,
+      async (tx) => await recordFactor(tx, payer as unknown as Member),
+    );
+    const atTheDoor = await setXero(session.token, clientId);
+    expect(atTheDoor.code, atTheDoor.text).toBe('AUTH_SECOND_FACTOR_REQUIRED');
     expect(await idsOf(clientId)).toEqual([]);
 
     const applied = await setXero(stepped, clientId);

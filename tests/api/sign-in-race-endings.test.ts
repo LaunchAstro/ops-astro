@@ -36,6 +36,7 @@ import {
 } from './sign-in-world.ts';
 import { POINTS, racedAt, type Point } from './sign-in-race-points.ts';
 import { racePools, useRacePools } from './sign-in-race-pools.ts';
+import { asOwner } from '../support/as-owner.ts';
 
 useSignInWorld('signinrace1');
 useRacePools();
@@ -100,7 +101,8 @@ async function client(): Promise<Target> {
     const personId = await insertPerson(tx, 'race-client-contact');
     const actorId = await insertActor(tx, personId);
     await insertMapping(tx, await insertLogin(tx, subject), personId, world.ada.actorId as string);
-    await tx.query(
+    await asOwner(
+      tx,
       `insert into public.grants (business_id, id, subject_kind, subject_id, scope_kind, scope_id,
                                   collection, action, granted_by_actor_id)
        values ($1, $2, 'person', $3, 'party', $4, 'client', 'read', $5)`,
@@ -216,7 +218,8 @@ describe.skipIf(serverUrl === undefined)('sign-in race: sign-in against an endin
              values ($1, $2, $3, 'member', true)`,
             [tx.businessId, randomUUID(), target.personId],
           );
-          await tx.query(
+          await asOwner(
+            tx,
             `insert into public.grants (business_id, id, subject_kind, subject_id, scope_kind,
                                         scope_id, collection, action, granted_by_actor_id)
              values ($1, $2, 'person', $3, 'business', null, 'task', 'read', $4)`,

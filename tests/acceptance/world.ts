@@ -103,7 +103,10 @@ export interface World {
   close(): Promise<void>;
 }
 /** How the world's database is made: `keepStatements` as `FreshDatabaseOptions` reads it. */
-export type WorldOptions = Pick<FreshDatabaseOptions, 'keepStatements'>;
+export interface WorldOptions extends Pick<FreshDatabaseOptions, 'keepStatements'> {
+  /** False: the admin has no second factor yet and signs in with the password alone. */
+  readonly adminFactor?: boolean;
+}
 
 /**
  * Build the world.
@@ -112,6 +115,7 @@ export type WorldOptions = Pick<FreshDatabaseOptions, 'keepStatements'>;
  * which proof left it.
  */
 export async function createWorld(part: string, options: WorldOptions = {}): Promise<World> {
+  const { adminFactor = true, ...kept } = options;
   process.env['GATE_SIGNING_KEY_ID'] ??= `test/acceptance@1`;
   process.env['GATE_SIGNING_SECRET'] ??= randomUUID();
   // The broker's public key custody seals to (C31). The world holds no private
@@ -127,7 +131,7 @@ export async function createWorld(part: string, options: WorldOptions = {}): Pro
     '../support/instruction-root',
   );
 
-  const db = await createFreshDatabase({ part, ...options });
+  const db = await createFreshDatabase({ part, ...kept });
   const alpha = (await insertBusiness(db.app, 'alpha')) as BusinessId;
   const bravo = (await insertBusiness(db.app, 'bravo')) as BusinessId;
   // S0-5 (0059): alpha operates the installation, as provisioning sets it.
@@ -149,13 +153,13 @@ export async function createWorld(part: string, options: WorldOptions = {}): Pro
   }
 
   // The admin holds billing, so a money act of theirs needs a sign-in with the
-  // second factor inside C59's window: the cast signs them in with it.
+  // second factor inside C59's window: the cast signs them in with it, on record.
   const ada = await enrolCaller(db, alpha, 'alpha', 'ada', {
     membership: true,
     actions: ADMIN_ACTIONS,
     collections: ADMIN_COLLECTIONS,
     extraPairs: ADMIN_EXTRA_PAIRS,
-    secondFactor: true,
+    secondFactor: adminFactor,
   });
   const mia = await enrolCaller(db, alpha, 'alpha', 'mia', {
     membership: true,
