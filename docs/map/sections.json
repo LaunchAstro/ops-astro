@@ -36,6 +36,7 @@
         "packages/ui/assets/**",
         "packages/ui/src/index.ts",
         "packages/ui/src/surfaces/Shell.tsx",
+        "packages/ui/src/surfaces/chrome-height.ts",
         "packages/ui/src/surfaces/Dock.tsx",
         "packages/ui/src/surfaces/Frame.tsx",
         "packages/ui/src/surfaces/TabRow.tsx",
