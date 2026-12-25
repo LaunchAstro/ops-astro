@@ -9,16 +9,33 @@
 // - the door's refusals while the delegation is live are the worker's to send;
 // - any other code falls back to `TURN_MALFORMED` or `TOOL_REFUSED`, so the
 //   outcome is never undefined.
-// An attempt is computed once: a second compute on it sends nothing.
+// An attempt is computed once: a second compute on it sends nothing and ends
+// `ANSWER_LOST`, so the worker lets the work go for the server's sweep to record.
 
 import { describe, expect, it } from 'vitest';
 import { agentRunner } from '../../apps/worker/agent-runner.ts';
 import type { Answered, Call, Unanswered } from '../../apps/worker/agent-call.ts';
 import type { StepContext } from '../../apps/worker/step-runner.ts';
-import { outcomeOf, RUN_OUTCOMES, type EndCode } from '../../packages/core-wire/src/index.ts';
+import { SYNTHETIC_USAGE } from '../../apps/worker/usage.ts';
+import { createWorker } from '../../apps/worker/worker.ts';
+import {
+  outcomeOf,
+  pathOf,
+  RUN_OUTCOMES,
+  type CommandName,
+  type EndCode,
+} from '../../packages/core-wire/src/index.ts';
 
 const TASK = '00000000-0000-4000-8000-000000000011';
 const ATTEMPT = '00000000-0000-4000-8000-000000000012';
+const WORKER_VERBS: readonly CommandName[] = [
+  'session.capabilities',
+  'task.queue',
+  'task.read',
+  'task.pickup',
+  'task.heartbeat',
+  'task.dispatch',
+];
 
 interface Sent {
   readonly verb: string;
@@ -185,9 +202,10 @@ it('a second compute on the same attempt is refused and sends nothing; another a
   await runner.compute(contextOf(doorRefusing('turn', 'RATE_LIMITED', first)));
 
   const again: Sent[] = [];
-  await expect(
-    runner.compute(contextOf(doorRefusing('turn', 'RATE_LIMITED', again))),
-  ).rejects.toThrow('already computed once');
+  expect(await runner.compute(contextOf(doorRefusing('turn', 'RATE_LIMITED', again)))).toEqual({
+    outcome: 'unknown_provider_outcome',
+    endCode: 'ANSWER_LOST',
+  });
   expect(again).toEqual([]);
 
   const other: Sent[] = [];
@@ -195,4 +213,62 @@ it('a second compute on the same attempt is refused and sends nothing; another a
     contextOf(doorRefusing('turn', 'RATE_LIMITED', other), '00000000-0000-4000-8000-000000000013'),
   );
   expect(end).toEqual(named('RATE_LIMITED'));
+});
+
+/** The worker with the shipped runner on one accepted plan, whose runner finds no API; its calls in `verbs`. */
+function workerWithNoReads(verbs: string[]): ReturnType<typeof createWorker> {
+  const queue = [
+    {
+      taskId: TASK,
+      proposedByActorId: 'agent-1',
+      purpose: 'synthetic_comment',
+      reservationId: 'reservation-1',
+    },
+  ];
+  const answers: Readonly<Record<string, () => Record<string, unknown>>> = {
+    'session.capabilities': () => ({ agentActorId: 'agent-1', purposeScope: { id: TASK } }),
+    'task.queue': () => ({ detail: { queue: queue.splice(0) } }),
+    // A lease already due: every pass that still holds it beats it.
+    'task.pickup': () => ({
+      detail: { leaseId: 'lease-1', fence: 1, attemptId: ATTEMPT, credential: 'work' },
+    }),
+    'task.heartbeat': () => ({ detail: {} }),
+  };
+  return createWorker({
+    transport: (path) => {
+      const verb = WORKER_VERBS.find((one) => path.endsWith(pathOf(one))) ?? path;
+      verbs.push(verb);
+      if (verb === 'task.dispatch') {
+        const refusal = { refused: true, code: 'LAUNCH_NOT_DECIDED', names: [], fixes: [] };
+        return Promise.resolve(Response.json(refusal, { status: 409 }));
+      }
+      const answer = answers[verb];
+      // The runner's own read finds no API, so its first compute throws.
+      if (answer === undefined) return Promise.reject(new Error('no API'));
+      return Promise.resolve(Response.json(answer()));
+    },
+    businessKey: 'alpha',
+    credential: 'agent',
+    delegation: 'delegation-1',
+    reporter: SYNTHETIC_USAGE,
+    runner: agentRunner({ operation: 'model.replay_turn' }),
+  });
+}
+
+it('a pass that threw is not computed again: the next ends it, sends no stop, and lets the lease go', async () => {
+  const verbs: string[] = [];
+  const worker = workerWithNoReads(verbs);
+  await expect(worker.applyOnce(TASK)).rejects.toThrow('no API');
+  expect(verbs).toContain('task.read');
+
+  verbs.length = 0;
+  expect(await worker.applyOnce(TASK)).toEqual({
+    ended: { taskId: TASK, outcome: 'unknown_provider_outcome', endCode: 'ANSWER_LOST' },
+  });
+  expect(verbs).toEqual(['task.heartbeat', 'task.dispatch']);
+
+  verbs.length = 0;
+  expect(await worker.applyOnce(TASK)).toEqual({ idle: { taskId: TASK } });
+  expect(verbs).not.toContain('task.heartbeat');
+  expect(verbs).toContain('task.queue');
 });

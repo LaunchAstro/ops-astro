@@ -132,14 +132,17 @@ function toolsOver(context: StepContext): ReadonlyMap<string, ToolRun> {
  * The runner the worker computes an accepted plan with, the agent's loop in
  * place of the synthetic step. An attempt is computed once: a second compute,
  * after a pass that threw, is refused here, since its turns may already have
- * been sent; the attempt's stop is then the server's (its sweep) to record.
+ * been sent: it sends nothing, `run.end` included, and ends `ANSWER_LOST`,
+ * never success. It does not throw, since the worker keeps work whose pass
+ * threw and goes on beating its lease. Work that ended it lets go, so the
+ * lease runs out and the server's sweep records the attempt's stop.
  */
 export function agentRunner(options: AgentRunnerOptions): StepRunner {
   const started = new Set<string>();
   return {
     compute: async (context): Promise<StepEnd> => {
       if (started.has(context.attemptId)) {
-        throw new Error('this attempt was already computed once; it is not computed again');
+        return { outcome: outcomeOf(LOST.refused), endCode: LOST.refused };
       }
       started.add(context.attemptId);
       const first = await context.call('task.read', { recordId: context.taskId });
