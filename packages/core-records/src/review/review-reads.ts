@@ -14,7 +14,7 @@
 
 import type { TenantQuery } from '../tenancy/database.ts';
 import { COVERED, EFFECTIVE_AT, coveringParameters, type Covering } from '../site/covering.ts';
-import type { CaptureWidth, Review } from './reviews.ts';
+import { stillCovered, type CaptureWidth, type Review } from './reviews.ts';
 import { readPins, type PinView } from './pins.ts';
 import { readCarried, type CarriedPinView } from './carries.ts';
 import { DATABASE_STORAGE } from './storage.ts';
@@ -179,25 +179,6 @@ async function capturesOf(
     byRevision.set(row.revision_id, captures);
   }
   return byRevision;
-}
-
-/**
- * Whether the caller's grant still covers the review at its holder, in a statement of its own.
- * Asked after a read's last part or a lock wait, so a grant revoked or expired meanwhile covers
- * nothing.
- */
-export async function stillCovered(
-  tx: TenantQuery,
-  covering: Covering,
-  reviewId: string,
-): Promise<boolean> {
-  const rows = await tx.query<{ readonly id: string }>(
-    `${EFFECTIVE_AT}
-     select c.id from public.reviews c
-      where c.business_id = $1 and c.id = $6::uuid and ${COVERED}`,
-    [tx.businessId, ...coveringParameters(covering), reviewId],
-  );
-  return rows.length > 0;
 }
 
 export interface ReviewPicture {

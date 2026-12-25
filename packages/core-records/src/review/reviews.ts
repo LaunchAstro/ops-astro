@@ -272,6 +272,25 @@ export async function askCaptures(
 }
 
 /**
+ * Whether the caller's grant still covers the review at its holder, in a statement of its own.
+ * Asked after a read's last part or a lock wait, so a grant revoked or expired meanwhile covers
+ * nothing.
+ */
+export async function stillCovered(
+  tx: TenantQuery,
+  covering: Covering,
+  reviewId: string,
+): Promise<boolean> {
+  const rows = await tx.query<{ readonly id: string }>(
+    `${EFFECTIVE_AT}
+     select c.id from public.reviews c
+      where c.business_id = $1 and c.id = $6::uuid and ${COVERED}`,
+    [tx.businessId, ...coveringParameters(covering), reviewId],
+  );
+  return rows.length > 0;
+}
+
+/**
  * One review the caller's grant covers at its holder, locked for the caller's write, or
  * undefined: absent, in another business, or not covered are one answer. Judged in the locking
  * read and again in a fresh statement once the covering grants are held.
@@ -281,20 +300,14 @@ export async function lockCoveredReview(
   id: string,
   covering: Covering,
 ): Promise<Review | undefined> {
-  const parameters = [tx.businessId, ...coveringParameters(covering), id];
   const [row] = await tx.query<ReviewRow>(
     `${EFFECTIVE_AT}
      select ${REVIEW_COLUMNS} from public.reviews c
       where c.business_id = $1 and c.id = $6 and ${COVERED}
       for update of c`,
-    parameters,
+    [tx.businessId, ...coveringParameters(covering), id],
   );
   if (row === undefined) return undefined;
   await holdCoveringGrants(tx, covering);
-  const still = await tx.query<{ readonly id: string }>(
-    `${EFFECTIVE_AT}
-     select c.id from public.reviews c where c.business_id = $1 and c.id = $6 and ${COVERED}`,
-    parameters,
-  );
-  return still.length === 0 ? undefined : reviewFrom(row);
+  return (await stillCovered(tx, covering, id)) ? reviewFrom(row) : undefined;
 }
