@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path';
 import {
   HANG,
   HOLDER,
+  LOOK,
   RACE,
   SCAN,
   STUCK,
@@ -71,7 +72,11 @@ export type Night = {
   noClone?: 'ok' | 'fail' | 'hang';
   /** The clone's folder under HOME, when it is not the script's default. */
   cloneIn?: string;
+  /** The one folder setting (NIGHTLY_ROOT) under HOME, when it is set. */
+  rootIn?: string;
   gh?: 'ok' | 'fail';
+  /** What the look at Docker finds (#3752): frozen all night, until the scan is over, or from the first part on. */
+  docker?: 'frozen' | 'wakes' | 'freezes';
   env?: Record<string, string>;
 };
 
@@ -132,6 +137,7 @@ const runner = ({ calls, load }: Paths, put: (name: string, body: string) => voi
   put(
     'node',
     `[ "$1" = -e ] && exec "$REAL_NODE" "$@"
+${LOOK(calls)}
 suite=$(sed -E 's/.*\\["([^"]+)".*/\\1/' "$(echo "$@" | sed -E 's/.*--manifest ([^ ]+).*/\\1/')")
 shard=$(echo "$@" | sed -E 's/.*--shard ([^ ]+).*/\\1/')
 case " $* " in *" --list "*) echo "$suite#$shard"; exit 3 ;; esac
@@ -233,6 +239,8 @@ const nightEnv = (opts: Night, at: Places): Record<string, string> => {
     // Ten fake minutes of waiting, not four hours: the script's default is 06:00.
     NIGHTLY_DEADLINE: '02:10',
     GH_MODE: opts.gh ?? 'ok',
+    DOCKER_STATE: opts.docker ?? 'ok',
+    NIGHTLY_ROOT: opts.rootIn ? join(home, opts.rootIn) : '',
     LOAD_AFTER: opts.loadAfterFirstPart ?? '',
     LOCK_AFTER: opts.lockAfterFirstPart ? planted : '',
     FAIL_PART: opts.failPart ?? '',

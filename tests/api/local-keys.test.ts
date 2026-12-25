@@ -57,8 +57,13 @@ function requestWith(token: string): Context['req'] {
 /** A checkout from before S0-6b, in a temporary directory: its auth.env holds the secret. */
 function sandboxCheckout(): { readonly root: string; readonly calls: string; run(): number } {
   const root = mkdtempSync(join(tmpdir(), 'auth-up-'));
-  mkdirSync(join(root, 'scripts/local'), { recursive: true });
-  for (const path of ['scripts/local/auth-up.sh', 'scripts/local/signing-key.mjs']) {
+  for (const dir of ['scripts/local', 'scripts/ops'])
+    mkdirSync(join(root, dir), { recursive: true });
+  for (const path of [
+    'scripts/local/auth-up.sh',
+    'scripts/local/signing-key.mjs',
+    'scripts/ops/docker-ready.mjs',
+  ]) {
     copyFileSync(join(ROOT, path), join(root, path));
   }
   mkdirSync(join(root, '.local'));

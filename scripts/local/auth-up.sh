@@ -47,6 +47,8 @@ NETWORK=ops-astro-local
 
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null || echo false)" = true ]; }
 exists() { docker inspect "$1" >/dev/null 2>&1; }
+# A start under a limit of its own: a frozen Docker is named within a minute (#3752).
+docker_start() { node "${ROOT}/scripts/ops/docker-ready.mjs" --start "$@"; }
 
 # ---------------------------------------------------------------- the network
 # Both containers share a user-defined network so GoTrue reaches Postgres by
@@ -69,12 +71,12 @@ fi
 if [ "${pg_replaced:-no}" = yes ] || ! running "${PG_CONTAINER}"; then
   if [ "${pg_replaced:-no}" = no ] && exists "${PG_CONTAINER}"; then
     echo "auth-up: starting the existing ${PG_CONTAINER}"
-    docker start "${PG_CONTAINER}" >/dev/null
+    docker_start start "${PG_CONTAINER}" >/dev/null
   else
     echo "auth-up: ${PG_CONTAINER} is absent; starting it with the contract's identity"
     pg_new=yes
     docker volume inspect "${PG_VOLUME}" >/dev/null 2>&1 || docker volume create "${PG_VOLUME}" >/dev/null
-    docker run -d \
+    docker_start run -d \
       --name "${PG_CONTAINER}" \
       --network "${NETWORK}" \
       -p "127.0.0.1:${PG_PORT}:5432" \
@@ -216,7 +218,7 @@ else
   # guard. Without a forwarded-address setting (GOTRUE_RATE_LIMIT_HEADER) it
   # counts nothing at all, as here: the API sends GoTrue no forwarded address,
   # so the header would only add a warning to every request.
-  docker run -d \
+  docker_start run -d \
     --name "${AUTH_CONTAINER}" \
     --network "${NETWORK}" \
     --label "ops-astro.signing-key=${KEY_LABEL}" \

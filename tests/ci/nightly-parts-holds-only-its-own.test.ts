@@ -44,7 +44,7 @@ describe('a Postgres that never answers', () => {
 describe('a command that outlives KILL while its output is read', () => {
   it.each([
     ['rev-parse', 2, 'setup failed: no origin/main'],
-    ['docker run', 2, 'setup failed: a Postgres for tests/a.test.ts#1/2'],
+    ['docker run -d', 2, 'setup failed: a Postgres for tests/a.test.ts#1/2'],
     ['docker port', 2, 'setup failed: a Postgres for tests/a.test.ts#1/2'],
     ['--shard 1/2 --list', 1, 'NIGHTLY-PARTS FAIL'],
     ['gh auth token', 3, 'NIGHTLY-REPORT FAIL tests/a.test.ts: no gh login'],

@@ -2,7 +2,8 @@
 // #3750: on 24 December 2026 the last history scan step froze behind a macOS
 // privacy prompt and scripts/ops/nightly-parts.sh kept the M5's heavy lock. No
 // step may hold the night, its lock or its slot past its own limit.
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -137,7 +138,7 @@ describe('the folder it works from', () => {
   it.each(GUARDED)('refuses a clone in %s, before it takes the lock', (folder) => {
     withNight({ cloneIn: `${folder}/ops-astro` }, ({ status, log, calls, home }) => {
       expect(status, log).toBe(2);
-      expect(log).toContain('setup failed: the clone is in a folder macOS guards');
+      expect(log).toContain('setup failed: in a folder macOS guards: clone;');
       expect(log).not.toContain('shared heavy lock');
       expect(calls).not.toContain('GIT ');
       free(home);
@@ -149,6 +150,35 @@ describe('the folder it works from', () => {
       expect(status, log).toBe(0);
       expect(log).toMatch(/heavy lock .* held by a holder not read/u);
       expect(log).toContain('NIGHTLY-PARTS DEFERRED');
+    });
+  });
+});
+
+describe('the one setting for its folders', () => {
+  // #3752: one setting for the clone and the checkouts, which its containers mount.
+  it('puts the clone and the checkouts under the one setting', () => {
+    const env = { NIGHTLY_ROOT: join(tmpdir(), `nightly-root-${String(process.pid)}`) };
+    try {
+      withNight({ noClone: 'ok', env }, ({ status, log, calls, home, argv }) => {
+        expect(status, log).toBe(0);
+        expect(existsSync(join(env.NIGHTLY_ROOT, 'clone'))).toBe(true);
+        expect(lines(calls, 'LOOK')[0]).toContain(`LOOK ${env.NIGHTLY_ROOT}/checkouts/`);
+        expect(argv.filter((line) => line.includes(join(home, 'trials')))).toEqual([]);
+        expect(argv.filter((line) => line.includes(join(home, CLONE)))).toEqual([]);
+      });
+    } finally {
+      rmSync(env.NIGHTLY_ROOT, { recursive: true, force: true });
+    }
+  });
+
+  it.each(GUARDED)('names both folders and stops when the one setting is in %s', (folder) => {
+    withNight({ rootIn: `${folder}/runs` }, ({ status, log, calls, home }) => {
+      expect(status, log).toBe(2);
+      expect(log).toContain(`GUARDED FOLDER ${join(home, folder, 'runs/clone')}`);
+      expect(log).toContain(`GUARDED FOLDER ${join(home, folder, 'runs/checkouts')}`);
+      expect(log).toContain('setup failed: in a folder macOS guards: clone, checkouts;');
+      expect(calls).not.toContain('GIT ');
+      free(home);
     });
   });
 });

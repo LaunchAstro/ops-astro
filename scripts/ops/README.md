@@ -44,6 +44,25 @@ deploy that carries the own-site migration (`20261018020000_own_business_site`).
    site runner's `CapturePool.agencyPages` exactly that address: no trailing
    slash, since `/about/` answers 308 and the capture refuses redirects.
 
+## Is Docker starting containers?
+
+`node scripts/ops/docker-ready.mjs [folder...]` answers within a minute (#3752).
+Run it before a test runner starts, with the runner's checkout and every folder
+its containers mount, and again when a check that needs a container is red. It
+starts one plain container, then one with those folders mounted read-only, each
+under `OA_DOCKER_LIMIT` (25 s). Exit 0: Docker starts containers. Exit 75:
+`DOCKER FROZEN`, so no red test means anything yet; look first for an unanswered
+macOS prompt on the Mac's screen. Exit 69: Docker refused, with its reason.
+
+It also prints `GUARDED FOLDER` for each folder under Desktop, Documents or
+Downloads, links into them included, and goes on.
+
+`node scripts/ops/docker-ready.mjs --start run -d ...` is one container start
+under that limit. Past it, the start is ended only if Docker no longer starts a
+plain container, or after `OA_DOCKER_FETCH_LIMIT` (600 s), so a slow image
+download is not called a freeze. `db:up`, `auth:up` and the nightly parts start
+their containers this way.
+
 ## The nightly parts run on the M5
 
 `nightly-parts.sh` first scans the whole history at its pinned main revision,
@@ -82,6 +101,14 @@ its whole history, no checked-out files, about 90 MB. A missing clone is made
 at the start of the night. A clone under Desktop, Documents or Downloads is
 refused: macOS can stop a program there behind a privacy prompt until someone
 clicks. The night's worktree is in `~/trials` and is removed at the end.
+`NIGHTLY_ROOT` is one setting for both: with it, the clone is `clone` and the
+worktrees are in `checkouts` under that folder, refused in the same three places.
+
+Before the history scan the night looks whether Docker starts containers, with
+its worktree as the mounted folder (#3752). If not, it reports that at once as
+the suite `setup`, still runs the scan, looks again, and then runs the parts or
+exits 2. After a red part it looks once more: if Docker has stopped starting
+containers, the part is logged `NIGHTLY-PART NOT COUNTED` and never reported red.
 
 A red suite opens one `nightly parts: <suite> red on main` issue, or comments
 on the open one with that exact title, as the plist's `NIGHTLY_GH_USER`. The
