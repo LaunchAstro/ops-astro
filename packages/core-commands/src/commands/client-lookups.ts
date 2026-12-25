@@ -7,9 +7,7 @@
 // and a fabricated id are asked alike and both answer NOT_FOUND or
 // SCOPE_NOT_GRANTED as the caller's grants decide, never naming the other.
 
-import type { Scope, TenantQuery } from '../../../core-records/src/index.ts';
-
-type Lookup = readonly [string, (tx: TenantQuery, id: string) => Promise<Scope | undefined>];
+import type { Lookup } from './review-lookups.ts';
 
 const atClient = (field: string): Lookup => [
   field,
