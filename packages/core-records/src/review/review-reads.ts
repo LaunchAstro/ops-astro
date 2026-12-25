@@ -17,11 +17,11 @@ import { COVERED, EFFECTIVE_AT, coveringParameters, type Covering } from '../sit
 import {
   REVIEW_COLUMNS,
   reviewFrom,
-  stillCovered,
   type CaptureWidth,
   type Review,
   type ReviewRow,
 } from './reviews.ts';
+import { stillCovered } from './still-covered.ts';
 import { readPins, type PinView } from './pins.ts';
 import { readCarried, type CarriedPinView } from './carries.ts';
 import { DATABASE_STORAGE } from './storage.ts';

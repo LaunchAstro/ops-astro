@@ -12,13 +12,8 @@
 
 import type { TenantQuery } from '../tenancy/database.ts';
 import type { Covering } from '../site/covering.ts';
-import {
-  addRevision,
-  lockCoveredReview,
-  stillCovered,
-  type Review,
-  type ReviewWriter,
-} from './reviews.ts';
+import { addRevision, lockCoveredReview, type Review, type ReviewWriter } from './reviews.ts';
+import { stillCovered } from './still-covered.ts';
 import type { ObjectTransfers, StoredPart } from './storage.ts';
 import { admitCompleted, HostileStoreAnswer, type Admission } from './upload-contract.ts';
 import {

@@ -22,6 +22,7 @@ import {
   holdCoveringGrants,
   type Covering,
 } from '../site/covering.ts';
+import { stillCovered } from './still-covered.ts';
 
 export const REVIEW_COLLECTION = 'review';
 /** The two widths a revision is captured at: a laptop and a phone. */
@@ -269,25 +270,6 @@ export async function askCaptures(
   );
   if (asked.length === 0) return { code: 'CAPTURE_ALREADY_ASKED' };
   return { review, captureIds: asked.map((row) => row.id) };
-}
-
-/**
- * Whether the caller's grant still covers the review at its holder, in a statement of its own.
- * Asked after a read's last part or a lock wait, so a grant revoked or expired meanwhile covers
- * nothing.
- */
-export async function stillCovered(
-  tx: TenantQuery,
-  covering: Covering,
-  reviewId: string,
-): Promise<boolean> {
-  const rows = await tx.query<{ readonly id: string }>(
-    `${EFFECTIVE_AT}
-     select c.id from public.reviews c
-      where c.business_id = $1 and c.id = $6::uuid and ${COVERED}`,
-    [tx.businessId, ...coveringParameters(covering), reviewId],
-  );
-  return rows.length > 0;
 }
 
 /**

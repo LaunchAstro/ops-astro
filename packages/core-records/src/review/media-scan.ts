@@ -10,7 +10,8 @@
 
 import type { TenantQuery } from '../tenancy/database.ts';
 import type { Covering } from '../site/covering.ts';
-import { lockCoveredReview, stillCovered } from './reviews.ts';
+import { lockCoveredReview } from './reviews.ts';
+import { stillCovered } from './still-covered.ts';
 import type { ObjectTransfers, SignedTransfer } from './storage.ts';
 import { mediaRefusal, type MediaRefusal } from './media.ts';
 import { MOST_RANGE_BYTES, rangeReader } from './upload-contract.ts';
