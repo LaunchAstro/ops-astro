@@ -166,7 +166,7 @@ describe.skipIf(serverUrl === undefined)('a worker proposal keeps its identity',
     expect(await gatesOfOnlyLineage(taskId)).toStrictEqual([recovered.proposed.gateId]);
   });
 
-  it('a try refused for a quota after the answer was lost keeps the committed proposal: the next pass recovers its gate (#3824)', async () => {
+  it('a try refused for a quota after the answer was lost keeps the committed proposal: the next pass recovers its gate', async () => {
     const { taskId, credential } = await delegatedTask();
     const sent: string[] = [];
     const losing = losingFirstPropose(sent);
