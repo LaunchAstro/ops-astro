@@ -13,9 +13,9 @@ import {
 } from '../../packages/core-records/src/tenancy/migrate.ts';
 import { syntheticMigration } from '../support/prefix-harness.ts';
 import {
+  FIRST_STORAGE_ROUTINES_CHECK,
   INDIRECT_REACH_CHECK,
   RECEIVER_CHECK,
-  STORAGE_ROUTINES_CHECK,
 } from '../support/storage-routines-check.ts';
 import { definerPlants } from './hosted-receiver-mutations.ts';
 
@@ -26,21 +26,25 @@ const STORAGE_UPDATE = readFileSync(
 );
 
 /**
- * Deploys all that came before the reviewed check and returns what it applied.
- * Then Supabase updates Storage, and the checks the project holds refuse any
- * next migration, until their reviewed replacement comes with it.
+ * Deploys all that came before the reviewed checks and returns what it applied.
+ * Then Supabase updates Storage, and the two checks the project holds refuse
+ * any next migration, each until its own reviewed replacement comes with it.
  */
 export async function proveStorageUpdate(
   admin: AdminConnection,
   asPlatform: (sql: string) => void,
   migrations: readonly Migration[],
 ): Promise<readonly string[]> {
-  const before = migrations.filter(({ version }) => version < STORAGE_ROUTINES_CHECK);
+  const before = migrations.filter(({ version }) => version < FIRST_STORAGE_ROUTINES_CHECK);
   const { applied } = await applyMigrations(admin, before);
   asPlatform(STORAGE_UPDATE);
   const next = syntheticMigration('20991231000000_next_release', 'select 1;');
   await expect(applyMigrations(admin, [...before, next])).rejects.toThrow(
     /20261208220000_api_roles_indirect_reach_check, .* refused: an API role may reach public through a security definer routine/u,
+  );
+  const first = migrations.filter(({ version }) => version === FIRST_STORAGE_ROUTINES_CHECK);
+  await expect(applyMigrations(admin, [...before, ...first, next])).rejects.toThrow(
+    /20261221045330_api_roles_outside_public_policies_live_receiver_check, .* refused: .*outside its receive-only profile/u,
   );
   return applied;
 }

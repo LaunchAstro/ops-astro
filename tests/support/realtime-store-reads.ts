@@ -34,10 +34,15 @@ export const storeReadsReviewed: ReadonlyMap<string, string> = new Map([
     '20261221045329_live_receiver_role.sql',
     '279ea01a296b4bfffeaca29ab88ee20a8ccbb0b1dc61bc050dd551a88f390a45',
   ],
-  // Replacement of 20261221045330 (and 20261208220000): the same stored-path and API schema reads.
+  // Replacement of 20261208220000: proconfig is read to pin the Storage definers' search_path, never written.
+  [
+    '20261222130400_api_roles_storage_routines_indirect_reach_check.sql',
+    'd1f9b8709557c717dda2e201dd6d78a30cbd4e0804b29a136f68d4da12a7ea4a',
+  ],
+  // Replacement of 20261221045330: the same stored-path and API schema reads.
   [
     '20261222130500_api_roles_storage_routines_live_receiver_check.sql',
-    'd2e173eeaa7ab99dc9e3616f5640b90bac6821467a531350386ff58e672edd16',
+    '5ee8564585d3a09b743f9ae7787c6064078985ae5570721bcbbd7a85768a3248',
   ],
 ]);
 /** Whether this migration's content matches its reviewed version. */

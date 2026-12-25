@@ -18,7 +18,7 @@ const signatures = [
   },
   {
     name: '20261222130500_api_roles_storage_routines_live_receiver_check.sql',
-    sha256: 'd2e173eeaa7ab99dc9e3616f5640b90bac6821467a531350386ff58e672edd16',
+    sha256: '5ee8564585d3a09b743f9ae7787c6064078985ae5570721bcbbd7a85768a3248',
     signature: 'realtime . send ( jsonb , text , text , boolean )',
     references: 1,
   },

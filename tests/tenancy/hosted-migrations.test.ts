@@ -18,7 +18,7 @@ import type { Docker } from '../support/hosted-service-helpers.ts';
 // @ts-expect-error -- shared Docker resource tracker is JavaScript
 import { leakRun } from '../support/docker-leak.mjs';
 
-import { RECEIVER_CHECK, STORAGE_ROUTINES_CHECK } from '../support/storage-routines-check.ts';
+import { FIRST_STORAGE_ROUTINES_CHECK, RECEIVER_CHECK } from '../support/storage-routines-check.ts';
 import { plants, routinePlants, cataloguePlants } from './hosted-receiver-mutations.ts';
 import { judgesStorageDefiners, proveStorageUpdate } from './hosted-storage-update.ts';
 
@@ -235,7 +235,7 @@ async function proveUpgrade(
     .filter(({ version }) => version > DEPLOYED)
     .map(({ version }) => version);
   expect(pending).toContain('20261221045329_live_receiver_role');
-  const before = pending.filter((version) => version < STORAGE_ROUTINES_CHECK);
+  const before = pending.filter((version) => version < FIRST_STORAGE_ROUTINES_CHECK);
   expect(await proveStorageUpdate(admin, asPlatform, migrations)).toEqual(before);
   expect((await applyMigrations(admin, migrations)).applied).toEqual(pending.slice(before.length));
   expect((await applyMigrations(admin, migrations)).applied).toEqual([]);
