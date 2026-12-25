@@ -96,15 +96,16 @@ test('the handoff refuses a reader that returns a file from another client', asy
   expect(JSON.stringify(answer)).not.toContain('CANARY-handoff');
 });
 
-/** An unsettled removal: withheld from the caller's list, count, signing, handoff and completion. */
+/** An unsettled removal: listed for the uploader and the owner, withheld everywhere else. */
 async function expectWithheldWhileRemoving(
   file: Awaited<ReturnType<typeof submittedFile>>,
 ): Promise<void> {
   expect((await as('/reference/list', { clientId: file.clientId }, tiaToken)).body).toMatchObject({
     references: [{ referenceId: file.referenceId, status: 'removing' }],
   });
+  // The owner, who may remove it, still finds it to retry; nobody can read its bytes.
   expect((await as('/reference/list', { clientId: file.clientId })).body).toMatchObject({
-    references: [],
+    references: [{ referenceId: file.referenceId, status: 'removing' }],
   });
   expect((await getRecord(file.clientId)).body).toHaveProperty('referenceCount', 0);
   expect((await as('/reference/sign_read', { referenceId: file.referenceId })).code).toBe(
