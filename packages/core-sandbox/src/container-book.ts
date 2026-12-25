@@ -22,7 +22,7 @@
 
 import { CONTAINER_ID } from './proxy-request.ts';
 import { fault, refuse, type SandboxResult } from './refusal.ts';
-import { hasExactKeys, isJsonObject, type Json, parseStrictJson } from './strict-json.ts';
+import { hasExactKeys, type Json, parseStrictJson } from './strict-json.ts';
 
 export type Recorded = {
   readonly id: string;
@@ -125,7 +125,7 @@ const isTimeOrNull = (value: Json | undefined): value is number | null =>
   value === null || isTime(value);
 
 function readRecorded(value: Json | undefined): Recorded | null {
-  if (!hasExactKeys(value, KEYS) || !isJsonObject(value)) return null;
+  if (!hasExactKeys(value, KEYS)) return null;
   const { id, createdAt, deadline, wall, waitAt, attachAt, closedAt } = value;
   const fits =
     typeof id === 'string' &&
@@ -147,7 +147,7 @@ export function readContainerBook(bytes: Uint8Array): SandboxResult<{ book: Cont
 
 /** The book a parsed record holds, read as `readContainerBook` reads its bytes. */
 export function containerBookOf(value: Json): SandboxResult<{ book: ContainerBook }> {
-  if (!hasExactKeys(value, ['container']) || !isJsonObject(value)) return fault('container record');
+  if (!hasExactKeys(value, ['container'])) return fault('container record');
   const held = value['container'];
   if (held === null) return { ok: true, book: EMPTY_CONTAINERS };
   const container = readRecorded(held);

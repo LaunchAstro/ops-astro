@@ -28,7 +28,7 @@
 import type { CreateShape } from './create-body.ts';
 import { type PinList, SITE_ID, type SiteEntry, siteEntry } from './pin-list.ts';
 import { fault, refuse, type SandboxResult } from './refusal.ts';
-import { hasExactKeys, isJsonObject, type Json, parseStrictJson } from './strict-json.ts';
+import { hasExactKeys, type Json, parseStrictJson } from './strict-json.ts';
 
 export type CandidateRun = { readonly statusCode: number | null; readonly inTime: boolean };
 export type Candidate = {
@@ -220,7 +220,7 @@ const isCount = (value: Json | undefined, max: number): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= max;
 
 function readRun(value: Json): CandidateRun | null {
-  if (!hasExactKeys(value, ['statusCode', 'inTime']) || !isJsonObject(value)) return null;
+  if (!hasExactKeys(value, ['statusCode', 'inTime'])) return null;
   const { statusCode, inTime } = value;
   if (typeof inTime !== 'boolean') return null;
   if (statusCode === null) return inTime ? null : { statusCode, inTime };
@@ -229,7 +229,7 @@ function readRun(value: Json): CandidateRun | null {
 
 function readCandidate(value: Json): Candidate | null {
   const keys = ['site', 'entry', 'id', 'createsLeft', 'runs'];
-  if (!hasExactKeys(value, keys) || !isJsonObject(value)) return null;
+  if (!hasExactKeys(value, keys)) return null;
   const { site, id, createsLeft } = value;
   const entry = siteEntry(value['entry']);
   const listed = value['runs'];
@@ -250,8 +250,7 @@ function readCandidate(value: Json): Candidate | null {
 }
 
 function readAccepted(value: Json): AcceptedPin | null {
-  if (!hasExactKeys(value, ['site', 'id', 'lockfile', 'attempt']) || !isJsonObject(value))
-    return null;
+  if (!hasExactKeys(value, ['site', 'id', 'lockfile', 'attempt'])) return null;
   const { site, id, lockfile, attempt } = value;
   const fits =
     typeof site === 'string' &&
@@ -272,8 +271,7 @@ export function readBook(bytes: Uint8Array): SandboxResult<{ book: CandidateBook
 
 /** The book a parsed record holds, read as `readBook` reads its bytes. */
 export function bookOf(value: Json): SandboxResult<{ book: CandidateBook }> {
-  if (!hasExactKeys(value, ['candidates', 'accepted']) || !isJsonObject(value))
-    return fault('candidate record');
+  if (!hasExactKeys(value, ['candidates', 'accepted'])) return fault('candidate record');
   const { candidates: listed, accepted: pins } = value;
   if (!Array.isArray(listed) || !Array.isArray(pins)) return fault('candidate record');
   const candidates = listed.map((held) => readCandidate(held));

@@ -14,7 +14,7 @@ import { type SiteEntry, SITE_ID } from './pin-list.ts';
 import type { Refused, SandboxResult, Why } from './refusal.ts';
 import type { SiteRecord } from './site-record.ts';
 import { SEGMENT } from './input-tree.ts';
-import { hasExactKeys, isJsonObject, parseStrictJson } from './strict-json.ts';
+import { hasExactKeys, parseStrictJson } from './strict-json.ts';
 
 export type BuildRequest = {
   readonly site: string;
@@ -50,7 +50,7 @@ export function readBuildRequest(
   const read = parseStrictJson(bytes);
   if (!read.ok) return refusal(read.why);
   const value = read.value;
-  if (!hasExactKeys(value, KEYS) || !isJsonObject(value)) return refusal('request key');
+  if (!hasExactKeys(value, KEYS)) return refusal('request key');
   const { site, baseRevision, path, content } = value;
   if (
     typeof site !== 'string' ||

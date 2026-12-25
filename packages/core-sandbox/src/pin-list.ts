@@ -61,7 +61,7 @@ function envList(value: Json | undefined, opening: readonly string[]): string[] 
 }
 
 function baseEntry(value: Json | undefined): BaseEntry | null {
-  if (!hasExactKeys(value, ['image', 'env']) || !isJsonObject(value)) return null;
+  if (!hasExactKeys(value, ['image', 'env'])) return null;
   const { image: id } = value;
   const env = envList(value['env'], S2_OPENING);
   return isImage(id) && env !== null ? { image: id, env } : null;
@@ -70,7 +70,7 @@ function baseEntry(value: Json | undefined): BaseEntry | null {
 /** One site entry as the pin list holds it, or null (also the candidate record's entry). */
 export function siteEntry(value: Json | undefined): SiteEntry | null {
   const keys = ['lockfile', 'image', 'attempt', 'commit', 'env'];
-  if (!hasExactKeys(value, keys) || !isJsonObject(value)) return null;
+  if (!hasExactKeys(value, keys)) return null;
   const { lockfile, image: id, attempt, commit } = value;
   const env = envList(value['env'], S1_OPENING);
   if (typeof id !== 'string' || typeof commit !== 'string' || typeof attempt !== 'number')
@@ -109,14 +109,12 @@ export function readPinList(bytes: Uint8Array): SandboxResult<{ pins: PinList }>
   const read = parseStrictJson(bytes);
   if (!read.ok) return read;
   const value = read.value;
-  if (!hasExactKeys(value, ['probe', 'base', 'sites']) || !isJsonObject(value))
-    return fault('pin list');
+  if (!hasExactKeys(value, ['probe', 'base', 'sites'])) return fault('pin list');
   const probe = value['probe'];
   const base = entries(value['base'], (key) => PLATFORMS.has(key), baseEntry);
   const sites = entries(value['sites'], (key) => SITE_ID.test(key), siteEntry);
   if (
     !hasExactKeys(probe, ['image']) ||
-    !isJsonObject(probe) ||
     !isImage(probe['image']) ||
     base === null ||
     base.size === 0 ||

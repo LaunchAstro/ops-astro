@@ -11,7 +11,7 @@
 // pin list that holds it is read elsewhere.
 
 import { refuse, type SandboxResult } from './refusal.ts';
-import type { Json } from './strict-json.ts';
+import { isJsonObject, type Json } from './strict-json.ts';
 
 export type Crossing = 'memory' | 'wall' | 'output';
 type BuiltClass = 'site.build' | 'site.prepare';
@@ -90,18 +90,14 @@ export function fixedCreateBody(shape: CreateShape, image: string): Json {
   };
 }
 
-type JsonObject = { readonly [key: string]: Json };
-const isObject = (value: Json): value is JsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 /** Structural equality: same type, same keys (any order), same list order, same scalars. */
 export function sameJson(a: Json, b: Json): boolean {
   if (Array.isArray(a) || Array.isArray(b)) {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
     return a.every((item: Json, index) => sameJson(item, b[index] as Json));
   }
-  if (isObject(a) || isObject(b)) {
-    if (!isObject(a) || !isObject(b)) return false;
+  if (isJsonObject(a) || isJsonObject(b)) {
+    if (!isJsonObject(a) || !isJsonObject(b)) return false;
     const keys = Object.keys(a);
     if (keys.length !== Object.keys(b).length) return false;
     return keys.every((key) => Object.hasOwn(b, key) && sameJson(a[key] as Json, b[key] as Json));
@@ -113,7 +109,7 @@ export function matchCreateBody(
   body: Json,
   shapes: readonly CreateShape[],
 ): SandboxResult<{ shape: CreateShape; image: string }> {
-  if (!isObject(body)) return refuse('create body');
+  if (!isJsonObject(body)) return refuse('create body');
   const image = body['Image'];
   if (typeof image !== 'string' || !IMAGE_ID.test(image)) return refuse('image slot');
   const shape = shapes.find((candidate) => sameJson(body, fixedCreateBody(candidate, image)));
