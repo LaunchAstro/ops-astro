@@ -24,6 +24,16 @@ export const storeReadsReviewed: ReadonlyMap<string, string> = new Map([
     '20261214065303_api_roles_outside_public_policies_live_domains_check.sql',
     'b94fc1ba8da55c49b7865188627b17c2b877e4c1efd900878c6892d37e4cc26c',
   ],
+  // Replacement of 20261214065303: reads stored paths/API schema declarations for reachability.
+  [
+    '20261221045330_api_roles_outside_public_policies_live_receiver_check.sql',
+    'df0272791b1dd03d31d109becfe9255366e7ef2edc18cfd6f2eebff0642da1d2',
+  ],
+  // Receiver helper proconfig is read to pin its fixed search_path, never written.
+  [
+    '20261221045329_live_receiver_role.sql',
+    '279ea01a296b4bfffeaca29ab88ee20a8ccbb0b1dc61bc050dd551a88f390a45',
+  ],
 ]);
 /** Whether this migration's content matches its reviewed version. */
 export const reviewed = (name: string, sql: string): boolean =>

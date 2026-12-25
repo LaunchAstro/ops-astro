@@ -5,14 +5,15 @@
 // Vercel's Build Output API layout, built once. Asked of the real
 // `scripts/ops/release.ts` over a stamped web build: the output passes
 // `S0-6 functions in Sydney`; every `/api` answer is sent private and
-// no-store and every other path is a static file, so no page response is made
-// from records (`S0-6 no edge caching`, its second half); its digest is the
+// no-store and documents serve immutable build bytes with runtime policy,
+// never records (`S0-6 no edge caching`, its second half); its digest is the
 // same for the same input and moves with one byte; no environment value is
 // baked in; and the function in it is the entry, bundled and working.
 
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -50,10 +51,11 @@ const readJson = (path: string): Record<string, unknown> =>
 
 /** The release step as a process, with `environment` as its whole environment. */
 function releaseProcess(dist: string, out: string, environment: Record<string, string>) {
-  return spawnSync(process.execPath, ['scripts/ops/release.ts', '--dist', dist, '--out', out], {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'] ?? '', ...environment },
-  });
+  return spawnSync(
+    process.execPath,
+    ['scripts/ops/release.ts', '--dist', dist, '--out', out, '--checkout', STAMP],
+    { encoding: 'utf8', env: { PATH: process.env['PATH'] ?? '', ...environment } },
+  );
 }
 
 /** Calls the bundled function's GET in a process of its own. */
@@ -77,7 +79,7 @@ let out = '';
 describe('S0-6 the release step writes one build output', () => {
   beforeAll(async () => {
     out = join(scratch, 'out');
-    await release({ dist: webBuild('dist'), out });
+    await release({ dist: webBuild('dist'), out, checkout: STAMP });
   }, 120_000);
 
   outputCase();
@@ -88,21 +90,24 @@ describe('S0-6 the release step writes one build output', () => {
 });
 
 function outputCase() {
-  it('one Node function in syd1, /api private and no-store, every page static', () => {
+  it('Node functions in syd1, /api private and no-store, immutable pages with runtime policy', () => {
     expect(buildOutputProblems(out)).toStrictEqual([]);
-    expect(readdirSync(join(out, 'functions'))).toStrictEqual(['api.func']);
+    expect(readdirSync(join(out, 'functions'))).toStrictEqual(['api.func', 'page.func']);
     const routes = readJson(join(out, 'config.json'))['routes'] as Record<string, unknown>[];
     expect(routes[0]).toMatchObject({
       src: '^/api(?:/.*)?$',
       headers: { 'cache-control': 'private, no-store' },
       continue: true,
     });
-    // Every destination is the API function or a static file the web build wrote.
+    // Both document routes share the page function; API routing still wins first.
     const destinations = routes.flatMap((route) =>
       route['dest'] === undefined ? [] : [route['dest']],
     );
-    expect(destinations).toStrictEqual(['/api', '/index.html']);
-    expect(readFileSync(join(out, 'static/index.html'), 'utf8')).toContain('<!doctype html>');
+    expect(destinations).toStrictEqual(['/api', '/page', '/page']);
+    expect(existsSync(join(out, 'static/index.html'))).toBe(false);
+    expect(readFileSync(join(out, 'functions/page.func/index.html'), 'utf8')).toContain(
+      '<!doctype html>',
+    );
   });
 }
 
@@ -112,14 +117,42 @@ function digestCase() {
     expect(record['build']).toBe(STAMP);
     expect(record['digest']).toBe(outputDigest(out));
     const again = join(scratch, 'again');
-    await release({ dist: webBuild('dist-again'), out: again });
+    await release({ dist: webBuild('dist-again'), out: again, checkout: STAMP });
     expect(readJson(join(again, 'build.json'))['digest']).toBe(record['digest']);
     writeFileSync(join(again, 'static/assets/a.js'), 'console.log(2);');
     expect(outputDigest(again)).not.toBe(record['digest']);
-    await expect(release({ dist: webBuild('unstamped', null), out: again })).rejects.toThrow(
-      'not stamped',
-    );
+    await expect(
+      release({ dist: webBuild('unstamped', null), out: again, checkout: STAMP }),
+    ).rejects.toThrow('not stamped');
   }, 120_000);
+
+  // #1353: the API is bundled from the checkout, so a web build of another
+  // commit, or a checkout with changes, must not be released under the stamp.
+  it('refuses a web build of another commit than the checkout, and a checkout with changes', async () => {
+    const mixed = join(scratch, 'mixed');
+    await expect(
+      release({
+        dist: webBuild('dist-older', '0123456789ab'),
+        out: mixed,
+        checkout: 'fedcba987654',
+      }),
+    ).rejects.toThrow('the web build is 0123456789ab but the API is fedcba987654');
+    await expect(
+      release({ dist: webBuild('dist-dirty', STAMP), out: mixed, checkout: `${STAMP}-dirty` }),
+    ).rejects.toThrow('uncommitted changes');
+    await expect(
+      release({
+        dist: webBuild('dist-both-dirty', `${STAMP}-dirty`),
+        out: mixed,
+        checkout: `${STAMP}-dirty`,
+      }),
+    ).rejects.toThrow('uncommitted changes');
+    // A web build marked `-dirty` at the checkout's commit is taken, as before.
+    await expect(
+      release({ dist: webBuild('dist-web-dirty', `${STAMP}-dirty`), out: mixed, checkout: STAMP }),
+    ).resolves.toMatchObject({ build: `${STAMP}-dirty` });
+    // On main each of these bundles the API before it resolves: a Vite build apiece.
+  }, 240_000);
 }
 
 function environmentCase() {

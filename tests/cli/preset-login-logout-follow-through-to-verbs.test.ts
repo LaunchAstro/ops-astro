@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// `login --env P` and `logout --env P` carry through to the verbs, for each
-// preset, with files under the default names and under custom ones. The
-// issued token goes to P only, and the other preset has no bearer; a pickup
-// credential saved for P goes to P only; logout removes P's bearer and
-// delegation, and leaves the other preset's files byte for byte.
+// `login --env P` and `logout --env P` carry through to the verbs, with files
+// under the default names and under custom ones. The issued token goes to P
+// only, and a hand-set origin has no bearer; a pickup credential saved for P
+// goes to P only; logout removes P's bearer and delegation, and leaves the
+// plain files a hand-set origin reads byte for byte.
 //
 // The default names are used in a folder of the test's own: the checkout's
 // `.local/` may hold a real sign-in, which a test must never overwrite or remove.
@@ -14,10 +14,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DELEGATION_HEADER } from '../../packages/core-wire/src/index.ts';
-import { PRODUCTION, run, SANDBOX, standIn, type Seen } from './preset-stand-in.ts';
+import { HAND_SET, PRODUCTION, run, standIn, type Seen } from './preset-stand-in.ts';
 import { holds } from './verb-lines.ts';
-
-const ORIGIN: Readonly<Record<string, string>> = { sandbox: SANDBOX, production: PRODUCTION };
 
 let folder: string;
 let seen: Seen[];
@@ -42,9 +40,9 @@ const NAMES = [
 const READ = ['task', 'get', 'T-1'];
 const WRITE = ['task', 'create', '--title', 'Synthetic task'];
 
-// eslint-disable-next-line max-lines-per-function -- one journey per preset, read top to bottom
-describe.each(['sandbox', 'production'])('under %s', (preset) => {
-  const other = preset === 'sandbox' ? 'production' : 'sandbox';
+// eslint-disable-next-line max-lines-per-function -- one journey, read top to bottom
+describe('under production', () => {
+  const preset = 'production';
 
   // eslint-disable-next-line max-lines-per-function -- login, the verbs and logout, in order
   it.each(NAMES)('$name: login, the verbs and logout keep to the preset', async (names) => {
@@ -61,7 +59,7 @@ describe.each(['sandbox', 'production'])('under %s', (preset) => {
     expect([
       existsSync(`${token}.${preset}`),
       existsSync(token),
-      existsSync(`${token}.${other}`),
+      existsSync(`${token}.sandbox`),
     ]).toStrictEqual([true, false, false]);
     const issued = readFileSync(`${token}.${preset}`, 'utf8').trim();
 
@@ -70,11 +68,11 @@ describe.each(['sandbox', 'production'])('under %s', (preset) => {
       // eslint-disable-next-line no-await-in-loop -- one verb at a time
       const sent = await run([...line, '--env', preset], env);
       expect(sent.code, line.join(' ')).toBe(0);
-      expect(seen.map((one) => new URL(one.url).origin)).toStrictEqual([ORIGIN[preset]]);
+      expect(seen.map((one) => new URL(one.url).origin)).toStrictEqual([PRODUCTION]);
       expect(seen[0]?.headers['authorization'] === `Bearer ${issued}`).toBe(true);
       seen.length = 0;
       // eslint-disable-next-line no-await-in-loop -- one verb at a time
-      const elsewhere = await run([...line, '--env', other], env);
+      const elsewhere = await run([...line, '--api', HAND_SET], env);
       expect(elsewhere.code, line.join(' ')).toBe(2);
       expect(elsewhere.err).toContain('no bearer');
       expect(seen).toStrictEqual([]);
@@ -82,17 +80,17 @@ describe.each(['sandbox', 'production'])('under %s', (preset) => {
 
     const pickup = `${preset}-pickup-canary`;
     writeFileSync(`${delegation}.${preset}`, `${pickup}\n`, { mode: 0o600 });
-    writeFileSync(`${token}.${other}`, `${other}-bearer-canary\n`, { mode: 0o600 });
-    writeFileSync(`${delegation}.${other}`, `${other}-pickup-canary\n`, { mode: 0o600 });
-    const kept = [readFileSync(`${token}.${other}`), readFileSync(`${delegation}.${other}`)];
+    writeFileSync(token, 'hand-set-bearer-canary\n', { mode: 0o600 });
+    writeFileSync(delegation, 'hand-set-pickup-canary\n', { mode: 0o600 });
+    const kept = [readFileSync(token), readFileSync(delegation)];
 
     seen.length = 0;
     const agent = await run([...READ, '--env', preset, '--agent'], env);
     expect(agent.code).toBe(0);
-    expect(seen.map((one) => new URL(one.url).origin)).toStrictEqual([ORIGIN[preset]]);
+    expect(seen.map((one) => new URL(one.url).origin)).toStrictEqual([PRODUCTION]);
     expect(seen[0]?.headers[DELEGATION_HEADER] === pickup).toBe(true);
-    expect(holds(`${other}-bearer-canary`, JSON.stringify(seen))).toBe(false);
-    expect(holds(`${other}-pickup-canary`, JSON.stringify(seen))).toBe(false);
+    expect(holds('hand-set-bearer-canary', JSON.stringify(seen))).toBe(false);
+    expect(holds('hand-set-pickup-canary', JSON.stringify(seen))).toBe(false);
 
     expect((await run(['logout', '--env', preset], env)).code).toBe(0);
     expect([existsSync(`${token}.${preset}`), existsSync(`${delegation}.${preset}`)]).toStrictEqual(
@@ -105,7 +103,7 @@ describe.each(['sandbox', 'production'])('under %s', (preset) => {
       expect(after.code, line.join(' ')).toBe(2);
       expect(seen).toStrictEqual([]);
     }
-    const now = [readFileSync(`${token}.${other}`), readFileSync(`${delegation}.${other}`)];
+    const now = [readFileSync(token), readFileSync(delegation)];
     expect(now.map((bytes, at) => bytes.equals(kept[at] as Buffer))).toStrictEqual([true, true]);
   });
 });

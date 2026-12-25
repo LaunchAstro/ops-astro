@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Who is working on a task: staff get names only, owners and admins of the business get start times, external clients, other clients and other businesses get nothing."
+}

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "group read snapshots skip a reply to a pre-rejoin root, and a receipt for a reply hidden by root trash leaves a later tied post unread"
+}

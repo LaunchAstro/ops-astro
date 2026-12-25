@@ -6,7 +6,7 @@ import { Avatar } from '../kit/marks.tsx';
 import { Button } from '../kit/controls.tsx';
 import { Icon } from '../primitives/Icon.tsx';
 import { ChatComposer } from './ChatComposer.tsx';
-import { ChatMessages } from './ChatMessages.tsx';
+import { ChatMessages, useOpeningBoundary } from './ChatMessages.tsx';
 import { ChatThread, replyCounts, useThread, type ChatThreadProps } from './ChatThread.tsx';
 import { Toast } from './ChatDialog.tsx';
 
@@ -16,7 +16,7 @@ export interface ChatPageProps extends ChatThreadProps {
   readonly startedBy?: string | null;
   readonly createdAt?: string | null;
   readonly onDescription?: (() => void) | null;
-  readonly onRead: () => void;
+  readonly onRead: () => void | Promise<boolean>;
   readonly onPeople: (() => void) | null;
   readonly copyLink: (id: string) => Promise<void>;
 }
@@ -24,26 +24,9 @@ export interface ChatPageProps extends ChatThreadProps {
 const recipient = (props: ChatPageProps) =>
   props.kind === 'direct' ? props.people.find((one) => one.personId !== props.me) : undefined;
 
-function ChatHeader(props: ChatPageProps): ReactElement {
-  const titleHost = usePageTitle();
-  const toolsHost = usePageToolbar();
-  const person = recipient(props);
-  const title = (
-    <span className="chead__name">
-      {props.kind === 'direct' ? (
-        <Avatar name={props.name} personId={person?.personId} decorative />
-      ) : props.kind === 'channel' ? (
-        '#'
-      ) : (
-        <Icon name="lock" />
-      )}
-      {props.name}
-      {person?.away === null || person?.away === undefined ? null : (
-        <span className="chip chip--soft">Away</span>
-      )}
-    </span>
-  );
-  const people = (
+function ChatMembers(props: ChatPageProps) {
+  if (props.people.length === 0 && props.onPeople === null) return null;
+  return (
     <Button
       variant="ghost"
       onClick={props.onPeople ?? undefined}
@@ -58,6 +41,30 @@ function ChatHeader(props: ChatPageProps): ReactElement {
       {props.people.length} members
     </Button>
   );
+}
+
+function ChatHeader(props: ChatPageProps): ReactElement {
+  const titleHost = usePageTitle();
+  const toolsHost = usePageToolbar();
+  const person = recipient(props);
+  const title = (
+    <span className="chead__name">
+      {props.kind === 'direct' ? (
+        <Avatar name={props.name} personId={person?.personId} decorative />
+      ) : props.kind === 'channel' ? (
+        '#'
+      ) : (
+        <Icon name="lock" />
+      )}
+      <span className="chead__text" title={props.name}>
+        {props.name}
+      </span>
+      {person?.away === null || person?.away === undefined ? null : (
+        <span className="chip chip--soft">Away</span>
+      )}
+    </span>
+  );
+  const people = <ChatMembers {...props} />;
   if (titleHost !== null && toolsHost !== null)
     return (
       <>
@@ -192,18 +199,14 @@ function MainComposer(props: ChatPageProps): ReactElement {
   );
 }
 
-function MainFeed({
-  props,
-  onReply,
-  onCopy,
-}: {
-  readonly props: ChatPageProps;
-  readonly onReply: (id: string) => void;
-  readonly onCopy: (id: string) => void;
-}) {
+function MainFeed(
+  props: ChatPageProps & {
+    readonly onReply: (id: string) => void;
+    readonly onCopy: (id: string) => void;
+  },
+) {
   const { feed, onScroll } = useFeed(props);
-  const [unread] = useState(props.lastRead);
-  const roots = props.messages.filter((one) => !one.parentId);
+  const opening = useOpeningBoundary(props);
   return (
     <div
       className="feed"
@@ -218,30 +221,53 @@ function MainFeed({
       <ChatMessages
         {...props}
         name={props.kind === 'direct' ? props.name : `#${props.name}`}
-        lastRead={unread}
-        messages={roots}
+        {...opening}
+        messages={props.messages.filter((one) => !one.parentId)}
         replyCounts={replyCounts(props.messages)}
-        onReply={onReply}
-        onCopy={onCopy}
       />
     </div>
   );
 }
 
+function useReadEvents(props: ChatPageProps) {
+  // A pointer can focus the feed, finish marking and then click before the list returns.
+  const tail = JSON.stringify([props.messages.at(-1)?.id, props.messages.at(-1)?.at]);
+  const focused = useRef<{ tail: string } | null>(null);
+  const focus = (): void => {
+    const attempt = { tail };
+    focused.current = attempt;
+    void props.onRead()?.then((marked) => {
+      if (!marked && focused.current === attempt) focused.current = null;
+      return marked;
+    });
+  };
+  const reset = (): void => {
+    focused.current = null;
+  };
+  const click = (): void => {
+    if (focused.current?.tail !== tail) void props.onRead();
+    reset();
+  };
+  return { focus, click, reset };
+}
+
 export function ChatPage(props: ChatPageProps): ReactElement {
   const thread = useThread(props);
+  const { focus, click, reset } = useReadEvents(props);
   const { notice, copy } = useCopy(props.copyLink);
   return (
     <section
       ref={thread.host}
       className={`chat-page${thread.root === undefined ? '' : ' chat-page--thread'}`}
       aria-label={`Conversation: ${props.name}`}
-      onFocusCapture={props.onRead}
+      onFocusCapture={focus}
+      onPointerDownCapture={reset}
+      onBlurCapture={reset}
     >
       <ChatHeader {...props} />
       <div className="chat-body">
         <div className="chat-main">
-          <MainFeed props={props} onReply={thread.open} onCopy={copy} />
+          <MainFeed {...props} onRead={click} onReply={thread.open} onCopy={copy} />
           <MainComposer {...props} />
         </div>
         {thread.root === undefined ? null : (

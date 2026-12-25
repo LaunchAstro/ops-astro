@@ -8,6 +8,8 @@ import { json } from './perspective-support.tsx';
 
 interface ServerOptions {
   readonly clients?: readonly { clientId: string; name: string }[];
+  readonly live?: () => Response;
+  readonly duplicate?: (body: Record<string, unknown>) => Promise<Response>;
   readonly comment?: () => Promise<Response>;
 }
 
@@ -26,10 +28,12 @@ export function serving(over: Record<string, unknown> = {}, options: ServerOptio
       return json({ persons: [] });
     if (path.endsWith('/task/board')) return json({ tasks: [] });
     if (path.endsWith('/task/queue')) return json({ queue: [], alerts: [], outages: [] });
+    if (path.includes('/live?') && options.live) return options.live();
     if (path.includes('/live')) return new Response(null, { status: 503 });
     if (path.endsWith('/task/execution')) return json({ ok: false });
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
     sent.push({ path, body });
+    if (path.endsWith('/task/duplicate') && options.duplicate) return options.duplicate(body);
     if (path.endsWith('/task/comment') && options.comment !== undefined) return options.comment();
     return json({
       recordId: task().id,
@@ -79,3 +83,44 @@ export const clientMessage = {
   source: 'person',
   edited_at: null,
 };
+
+export function taskEvents() {
+  let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
+  return {
+    live: () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            stream = controller;
+          },
+        }),
+      ),
+    invalidate: () => {
+      if (!stream) throw new Error('No live task subscription');
+      stream.enqueue(new TextEncoder().encode(`event: invalidate\ndata: task:${task().id}\n\n`));
+    },
+  };
+}
+
+export function duplicateRegister(success: () => Response) {
+  const ids = new Set<string>();
+  const destinations: unknown[] = [];
+  const names: string[] = [];
+  const links: unknown[] = [];
+  let lose = true;
+  const duplicate = (body: Record<string, unknown>) => {
+    const id = String(body['operationId']);
+    if (!ids.has(id)) {
+      ids.add(id);
+      destinations.push(body['client']);
+      names.push(...(body['stepNames'] as string[]));
+      links.push(body['recordId']);
+    }
+    if (lose) {
+      lose = false;
+      return Promise.reject(new TypeError('Lost reply'));
+    }
+    return Promise.resolve(success());
+  };
+  return { destinations, names, links, duplicate };
+}

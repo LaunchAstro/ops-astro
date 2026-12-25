@@ -5,7 +5,7 @@
 // owner moved both to tags, 17 December 2026): the record view draws no
 // Services section and no service control, asks no `service.list`, and a save
 // of the facts sends neither the services nor the package, so what is stored
-// stays as it is. The services card itself is `client-services-card.test.tsx`.
+// stays as it is. The list and panel are checked in `client-services-card.test.tsx`.
 // A server stand-in answers; every name is made up.
 
 import { describe, expect, it } from 'vitest';

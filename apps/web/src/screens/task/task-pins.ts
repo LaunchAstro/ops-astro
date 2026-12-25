@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { readOpeningPreferences } from '../../data/opening-reads.ts';
 import { ownerOf, useDesk } from '../../data/owned.ts';
 import { savedSince, savePreference } from '../../data/preference-saves.ts';
 import type { OperationsClient } from '../../operations/client.ts';
@@ -89,7 +90,7 @@ export function useTaskPins(client: OperationsClient, grantKey: string): TaskPin
     if (!owns()) return;
     const tag = desk.read();
     put({ loading: true });
-    void client.read<unknown>('preference.read', {}).then((answer) => {
+    void readOpeningPreferences(client, grantKey).then((answer) => {
       if (!owns() || !desk.draws(tag)) return answer;
       const result = settle(answer);
       if (result.kind !== 'ok') {

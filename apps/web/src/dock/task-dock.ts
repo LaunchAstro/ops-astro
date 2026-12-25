@@ -26,6 +26,7 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { DockPanel, DockTab } from '@launchastro/ui';
 import { PANEL_RANK, type PanelId } from '../panels.ts';
+import { matchRoute } from '../routes.ts';
 import { close, openByGesture } from './open-set.ts';
 import type { DockModel } from './use-dock.ts';
 import { doorContext, type PageContext } from '../screens/task/task-prefill.ts';
@@ -34,6 +35,8 @@ import { doorContext, type PageContext } from '../screens/task/task-prefill.ts';
 export interface TaskDock {
   /** A task or a new-task draft is open. */
   readonly open: boolean;
+  /** Only an existing task has a key. Drafts and the empty Task tab link to the board. */
+  readonly taskKey: string | null;
   readonly body: ReactNode;
   /** The open task's own page, or the board for a draft. */
   readonly door: string;
@@ -82,7 +85,7 @@ export function useTaskDock(dock: DockModel, task: TaskDock | null, agency: bool
       document.removeEventListener('click', onClick);
     };
   }, [file]);
-  useClosedOnOwnPage(open, task?.door ?? null, closeTask);
+  useClosedByOwnDoor(open, task?.taskKey ?? null, closeTask);
   // A layout effect: the task panel's own close runs in the commit the dock
   // drops the panel in, before the page paints.
   useLayoutEffect(() => {
@@ -105,24 +108,48 @@ export function useTaskDock(dock: DockModel, task: TaskDock | null, agency: bool
 }
 
 /**
- * The task's own full page is open: the panel would show the same task again
- * beside it, so it closes.
+ * The task's full page opened from the panel's own door (#3408): the panel
+ * would show the same task again beside it, so it closes, as does a panel
+ * restored by a reload onto that page. Nothing else closes it: a panel opened
+ * from the task's own page stays open (#3627).
  */
-function useClosedOnOwnPage(
+function useClosedByOwnDoor(
   open: boolean,
-  door: string | null,
+  taskKey: string | null,
   closeTask: (() => boolean) | undefined,
 ): void {
-  const here = typeof window === 'undefined' ? '' : window.location.pathname;
+  // A panel kept across a reload onto its own task's page closes once (#3434).
+  const restored = useRef(open);
   useEffect(() => {
-    if (open && door !== null && samePath(door, here)) closeTask?.();
-  }, [open, door, here, closeTask]);
+    if (!restored.current) return;
+    restored.current = false;
+    if (taskKey !== null && onOwnPage(taskKey)) closeTask?.();
+  }, [taskKey, closeTask]);
+  useEffect(() => {
+    // Only an existing task has a full page; a draft's door is the board (#3434).
+    if (!open || taskKey === null) return;
+    const onClick = (event: MouseEvent): void => {
+      const pressed = (event.target as Element | null)?.closest(OWN_DOOR);
+      // The dock's door holds back the browser's own follow only when the app
+      // opens the page itself, so a new tab or window leaves the panel be.
+      if (pressed === null || pressed === undefined || !event.defaultPrevented) return;
+      if (onOwnPage(taskKey)) closeTask?.();
+    };
+    document.addEventListener('click', onClick);
+    return () => {
+      document.removeEventListener('click', onClick);
+    };
+  }, [open, taskKey, closeTask]);
 }
 
-const rank = (id: string): number => PANEL_RANK.indexOf(id as PanelId);
+const OWN_DOOR = '[data-panel-id="task"] [data-act="door"]';
 
-const bare = (path: string): string => (path.split(/[?#]/u)[0] ?? '').replace(/\/+$/u, '');
-const samePath = (a: string, b: string): boolean => bare(a) !== '' && bare(a) === bare(b);
+const onOwnPage = (taskKey: string): boolean => {
+  const page = matchRoute(window.location.pathname);
+  return page?.id === 'agency:task-detail' && page.params.key === taskKey;
+};
+
+const rank = (id: string): number => PANEL_RANK.indexOf(id as PanelId);
 
 /** The rail's tabs, with the Task tab always in its rank (#2588); lit while the task panel is in the dock. */
 export function withTaskTab(

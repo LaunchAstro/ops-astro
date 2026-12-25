@@ -89,10 +89,13 @@
   font-size: 14px;
   font-weight: 500;
 }
+.clientboard .cbd__tbl td[data-key='engagement'] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .clientboard__chips {
   display: flex;
-  flex-wrap: nowrap;
-  overflow: hidden;
+  flex-wrap: wrap;
   gap: 4px;
 }
 .clientboard__chip {
@@ -102,7 +105,9 @@
   color: var(--text-2);
   font-size: 11px;
   line-height: 1.55;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   background: var(--surface);
 }
 .clientboard__empty {

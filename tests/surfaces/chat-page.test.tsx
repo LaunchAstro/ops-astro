@@ -104,7 +104,9 @@ it('only a picked intact mention sends the person id, and removing it clears the
   await m.type('textarea', '@Remy');
   await m.click('[role="option"]');
   await m.click('button[type="submit"]');
-  expect(p.onSend).toHaveBeenLastCalledWith('@Remy Hale', ['p-remy']);
+  expect(p.onSend).toHaveBeenLastCalledWith('@Remy Hale', [
+    { id: 'p-remy', name: 'Remy Hale', start: 0, end: 10 },
+  ]);
   await m.type('textarea', '@Cath');
   await m.click('[role="option"]');
   await m.type('textarea', 'No mention remains');

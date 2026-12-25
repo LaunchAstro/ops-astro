@@ -18,6 +18,7 @@
 // key saved while it was unanswered keeps the saved value (#541).
 
 import { useEffect, useRef, useState } from 'react';
+import { readOpeningPreferences } from '../data/opening-reads.ts';
 import { useDesk } from '../data/owned.ts';
 import { savedSince, savePreference } from '../data/preference-saves.ts';
 import type { OperationsClient } from '../operations/client.ts';
@@ -87,7 +88,7 @@ export function useLayoutStore(
   useEffect(() => {
     if (session === null) return;
     const tag = desk.read();
-    void client.read<{ readonly preferences?: unknown }>('preference.read', {}).then((answer) => {
+    void readOpeningPreferences(client, owner).then((answer) => {
       if (!desk.draws(tag) || !('value' in answer)) return answer;
       const kept = Object.entries(latest.current).filter(([key]) => savedSince(key, tag));
       const layout = { ...layoutIn(answer.value.preferences), ...Object.fromEntries(kept) };

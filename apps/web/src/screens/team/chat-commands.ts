@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useCallback, useEffect, useRef } from 'react';
-import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
+import {
+  isRefusal,
+  isUnavailable,
+  type OperationsClient,
+  type WireRefusal,
+} from '../../operations/client.ts';
 import { nudgeTeamUnread } from '../../data/dock-counts.ts';
 import { describeFailure } from '../../records/submit.ts';
+import type { BeginNotice } from './chat-notice.ts';
 import type { ChatCommand } from './commands.ts';
 
 type Body = Readonly<Record<string, unknown>>;
@@ -80,7 +86,7 @@ export function useChatCommands(
   client: OperationsClient,
   grantKey: string,
   refresh: (() => void) | undefined,
-  say: (because: string | null) => void,
+  begin: BeginNotice,
   membershipOf?: MembershipOf,
 ): ChatRun {
   const intents = useRef(tableFor(grantKey));
@@ -99,9 +105,11 @@ export function useChatCommands(
       const { key, attempt } = intentFor(table, client, name, body, options, joinedAt);
       if (attempt.pending !== undefined) return attempt.pending;
       attempts.set(key, attempt);
-      current.latest += 1;
-      const sequence = current.latest;
-      say(null);
+      const say = begin(
+        name === 'chat.mark_read' && typeof id === 'string'
+          ? { conversationId: id, joinedAt }
+          : 'action',
+      );
       const pending = client
         .mutate(name, body, { ...options, operationId: attempt.operationId })
         .then((answer) => {
@@ -110,7 +118,7 @@ export function useChatCommands(
           if (!attempt.unanswered && attempts.get(key) === attempt) attempts.delete(key);
           if (delivery.current !== current || !current.active) return result;
           const failed = describeFailure(result);
-          if (sequence === current.latest) say(failed);
+          say(failed);
           if (failed === null) {
             refresh?.();
             nudgeTeamUnread(client);
@@ -120,14 +128,14 @@ export function useChatCommands(
       attempt.pending = pending;
       return pending;
     },
-    [attempts, client, current, membershipOf, refresh, say, table],
+    [attempts, begin, client, current, membershipOf, refresh, table],
   );
 }
 
 function useDelivery(client: OperationsClient, grantKey: string) {
-  const delivery = useRef({ client, grantKey, active: true, latest: 0 });
+  const delivery = useRef({ client, grantKey, active: true });
   if (delivery.current.client !== client || delivery.current.grantKey !== grantKey) {
-    delivery.current = { client, grantKey, active: true, latest: 0 };
+    delivery.current = { client, grantKey, active: true };
   }
   const current = delivery.current;
   useEffect(() => {
@@ -139,14 +147,18 @@ function useDelivery(client: OperationsClient, grantKey: string) {
   return delivery;
 }
 
-/** Access refusals can withhold a committed success; an invalid message body cannot have sent. */
+/** A refusal can hide a committed send unless it confirms the body was invalid. */
+export function invalidMessageBody(answer: WireRefusal): boolean {
+  return (
+    answer.code === 'FIELD_VALUE_INVALID' && answer.names.length === 1 && answer.names[0] === 'body'
+  );
+}
+
 function answerOf(name: ChatCommand, attempt: Attempt, answer: Awaited<ReturnType<ChatRun>>) {
   const invalidMessage =
     (name === 'chat.send_direct' || name === 'chat.send_group') &&
     isRefusal(answer) &&
-    answer.code === 'FIELD_VALUE_INVALID' &&
-    answer.names.length === 1 &&
-    answer.names[0] === 'body';
+    invalidMessageBody(answer);
   const result =
     attempt.unanswered && isRefusal(answer) && !invalidMessage
       ? { unavailable: true as const, because: describeFailure(answer) ?? '' }

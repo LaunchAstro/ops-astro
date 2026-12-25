@@ -57,13 +57,17 @@ It keeps its credential files in that checkout's `.local/`, as below.
 
 | Preset       | App origin                    |
 | ------------ | ----------------------------- |
-| `sandbox`    | `https://app.opsastro.com`    |
 | `production` | `https://ops.agencyastro.com` |
 
+opsastro.com is retired. The old `sandbox` preset (`https://app.opsastro.com`)
+was a staging site, never production, and was retired on 22 December 2026.
+`--env sandbox` or `OPS_ASTRO_ENV=sandbox` is refused with exit 2, naming
+`--env production`, before anything is read or sent.
+
 ```sh
-ops-astro login --env sandbox --email ada@alpha.local    # prompts for the password
-ops-astro task.board --env sandbox --business alpha --json '{"board":null}'
-ops-astro logout --env sandbox
+ops-astro login --env production --email ada@alpha.local    # prompts for the password
+ops-astro task.board --env production --business alpha --json '{"board":null}'
+ops-astro logout --env production
 ```
 
 - The API and the visual operations' pages are the preset's origin.
@@ -72,14 +76,14 @@ ops-astro logout --env sandbox
   the publishable key it names. A redirect is never followed. Nothing about
   the sign-in service is saved; a preset holds its origin and nothing else.
 - Each preset has its own credential files: the usual names with `.<preset>`
-  added (`.local/cli-token.sandbox`, or `$OPS_ASTRO_TOKEN_FILE.sandbox`; the
-  same for the delegation file). A sandbox bearer is never read for a
-  production call, and `logout --env sandbox` leaves production signed in.
+  added (`.local/cli-token.production`, or `$OPS_ASTRO_TOKEN_FILE.production`;
+  the same for the delegation file). The plain files are never read for a
+  production call.
 - Under a preset the bearer and the delegation come from that preset's files
   only. When its bearer file is missing the command exits 2 with `no bearer`,
-  naming `login --env <preset>`; the plain file and the other preset's are
-  never read in its place. A stale bearer is sent once, to its own origin,
-  and the refusal is final (exit 1).
+  naming `login --env <preset>`; the plain file is never read in its place.
+  A stale bearer is sent once, to its own origin, and the refusal is final
+  (exit 1).
 - A preset replaces the hand-set addresses and credentials. `--env` or
   `OPS_ASTRO_ENV` beside `--api`, `--gotrue`, `--web`, `OPS_ASTRO_API_URL`,
   `OPS_ASTRO_GOTRUE_URL`, `OPS_ASTRO_WEB_URL`, `SUPABASE_PUBLISHABLE_KEY`,
@@ -96,8 +100,8 @@ ops-astro logout --env sandbox
 
 Without a preset, nothing ties a bearer to an origin. The command line never
 decodes a token, and the plain files record no origin, so a production bearer
-in `OPS_ASTRO_TOKEN` with `OPS_ASTRO_API_URL` set to the sandbox goes to the
-sandbox, and the other way round. The person who sets both owns the pairing.
+in `OPS_ASTRO_TOKEN` with `OPS_ASTRO_API_URL` set to another origin goes to
+that origin, and the other way round. The person who sets both owns the pairing.
 Each setting is read in this order, and the preset files are never read:
 
 | Setting    | Read in this order                                                                   |
@@ -227,7 +231,7 @@ sends any request. It prints
 | `--json <object>`    |                             | The operation's body as a JSON object. Default `{}`.                                                         |
 | `--body-file <path>` |                             | The body read from a file. Use one of `--json` and `--body-file`, not both.                                  |
 | `--business <key>`   | `OPS_ASTRO_BUSINESS`        | The business key in the path. The server decides whether the login belongs to it.                            |
-| `--env <preset>`     | `OPS_ASTRO_ENV`             | A hosted app: `sandbox` or `production` ("Hosted presets"). Not with `--api`, `--gotrue` or `--web`.         |
+| `--env <preset>`     | `OPS_ASTRO_ENV`             | The hosted app: `production` ("Hosted presets"). Not with `--api`, `--gotrue` or `--web`.                    |
 | `--api <url>`        | `OPS_ASTRO_API_URL`         | The API origin. Default `http://127.0.0.1:8790`.                                                             |
 |                      | `OPS_ASTRO_TOKEN`           | The bearer. When unset, the file `login` wrote is used. Refused beside a preset.                             |
 |                      | `OPS_ASTRO_TOKEN_FILE`      | Where `login` saves the bearer. Default `.local/cli-token` (owner-only, ignored by Git).                     |
@@ -435,8 +439,8 @@ pnpm cli map list
 ```
 
 - Connection flags (`--business`, `--agent`, `--env`, `--api`), environment
-  and exit codes are an operation's, in either form, `--env sandbox` or
-  `--env=sandbox`. A flag no verb names is refused with exit 2, never dropped,
+  and exit codes are an operation's, in either form, `--env production` or
+  `--env=production`. A flag no verb names is refused with exit 2, never dropped,
   so a misspelt `--envv production` can't leave the line on `OPS_ASTRO_ENV`. A verb flag's value is
   taken as given, even one that starts with `--`: in
   `--description --env=production` it is the description, never the preset.

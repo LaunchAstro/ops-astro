@@ -45,7 +45,9 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readlinkSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -90,13 +92,22 @@ const listed = (...args) =>
 const tracked = listed('ls-files');
 const candidates = listed('ls-files', '--others', '--exclude-standard');
 
-// A tracked path can be staged for deletion, and a symlink is a path, not
-// content: gitleaks does not follow one without --follow-symlinks, and its
-// target is scanned on its own account if it is in the list.
-const files = [...new Set([...tracked, ...candidates])].toSorted().filter((path) => {
-  const absolute = join(root, path);
-  return existsSync(absolute) && lstatSync(absolute).isFile();
-});
+// A tracked path can be staged for deletion. A symlink is published as its
+// target text (Git stores that as a blob), so it is scanned as that text, a
+// dangling one too (#1405); gitleaks never follows it, and its target is
+// scanned on its own account if it is in the list.
+const kindOf = (absolute) => {
+  try {
+    const found = lstatSync(absolute);
+    if (found.isFile()) return 'file';
+    return found.isSymbolicLink() ? 'link' : null;
+  } catch {
+    return null;
+  }
+};
+const files = [...new Set([...tracked, ...candidates])]
+  .toSorted()
+  .filter((path) => kindOf(join(root, path)) !== null);
 
 if (files.length === 0) {
   fail('the file list is empty. git listed nothing, so nothing would be scanned.');
@@ -108,6 +119,10 @@ try {
   for (const path of files) {
     const target = join(mirror, path);
     mkdirSync(dirname(target), { recursive: true });
+    if (kindOf(join(root, path)) === 'link') {
+      writeFileSync(target, readlinkSync(join(root, path)));
+      continue;
+    }
     try {
       linkSync(join(root, path), target);
     } catch {

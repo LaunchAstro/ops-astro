@@ -1,0 +1,21 @@
+[
+  "realtime.apply_rls(jsonb,integer)",
+  "realtime.authorize(text,text,text,text,text,text[],text[])",
+  "realtime.broadcast_changes(text,text,text,text,text,record,record,text)",
+  "realtime.build_prepared_statement_sql(text,regclass,realtime.wal_column[])",
+  "realtime.cast(text,regtype)",
+  "realtime.check_equality_op(realtime.equality_op,regtype,text,text)",
+  "realtime.check_equality_op(realtime.equality_op,regtype,text,text,boolean)",
+  "realtime.filters_hash(realtime.user_defined_filter[])",
+  "realtime.is_visible_through_filters(realtime.wal_column[],realtime.user_defined_filter[])",
+  "realtime.list_changes(name,name,integer,integer)",
+  "realtime.list_changes_sync(name,name,integer,integer)",
+  "realtime.quote_wal2json(regclass)",
+  "realtime.send(jsonb,text,text,boolean)",
+  "realtime.send_binary(bytea,text,text,boolean)",
+  "realtime.settled_changes(name,integer,text[])",
+  "realtime.subscription_check_filters()",
+  "realtime.to_regrole(text)",
+  "realtime.topic()",
+  "realtime.wal2json_escape_identifier(text)"
+]

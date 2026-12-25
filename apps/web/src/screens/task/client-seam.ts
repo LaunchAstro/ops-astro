@@ -12,6 +12,8 @@
 // panel another (`TaskPanel`'s `duplicate`); a made-up one draws the design
 // system's one Mock corner label (`SourceRegion`, MP-1-6) on the form.
 
+import { useMemo, useSyncExternalStore } from 'react';
+import { holding, type Held } from './held-operations.ts';
 import {
   isUnavailable,
   type CallResult,
@@ -69,7 +71,14 @@ export interface DuplicateRequest {
  */
 export type DuplicateSender = (request: DuplicateRequest) => Promise<CallResult<CommandOutcome>>;
 
+export interface DuplicateDelivery {
+  readonly pending: boolean;
+  readonly receipt: string | null;
+  readonly remember: (key: string | null) => void;
+}
+
 export interface DuplicateSource {
+  readonly delivery?: DuplicateDelivery;
   readonly provenance: SourceProvenance;
   readonly send: DuplicateSender;
 }
@@ -141,7 +150,7 @@ export function realClientFacts(client: OperationsClient): ClientFactsSource {
  * the task it made; a changed request is a new attempt.
  */
 export function realDuplicate(client: OperationsClient): DuplicateSource {
-  const held: Record<string, string | undefined> = {};
+  const held: Held = {};
   return {
     provenance: 'real',
     send: async (request) => {
@@ -152,11 +161,52 @@ export function realDuplicate(client: OperationsClient): DuplicateSource {
         stepNames: request.stepNames,
         confirmCarried: request.confirmCarried,
       };
-      const sent = JSON.stringify(body);
-      const operationId = (held[sent] ??= client.newOperationId());
-      const result = await client.mutate('task.duplicate', body, { operationId });
-      if (!isUnavailable(result)) held[sent] = undefined;
+      const attempt = holding(held, 'task.duplicate', body, () => client.newOperationId());
+      const result = await client.mutate('task.duplicate', body, { operationId: attempt.id });
+      attempt.settle(isUnavailable(result) ? 'unknown' : 'answered');
       return result;
     },
+  };
+}
+
+// A synchronous gate covers two submissions before React can disable either form.
+// Each retired page keeps its own listeners and can never notify its successor.
+function pageDuplicate(client: OperationsClient) {
+  const source = realDuplicate(client);
+  const listeners = new Set<() => void>();
+  let state: { pending: boolean; receipt: string | null } = { pending: false, receipt: null };
+  const update = (pending: boolean, receipt: string | null): void => {
+    state = { pending, receipt };
+    for (const notify of listeners) notify();
+  };
+  const send: DuplicateSender = async (request) => {
+    if (state.pending || state.receipt !== null)
+      return { unavailable: true, because: 'Check the previous copy first.' };
+    update(true, null);
+    try {
+      return await source.send(request);
+    } finally {
+      update(false, null);
+    }
+  };
+  return {
+    send,
+    remember: (key: string | null) => update(false, key),
+    snapshot: () => state,
+    subscribe: (notify: () => void) => {
+      listeners.add(notify);
+      return () => listeners.delete(notify);
+    },
+  };
+}
+
+/** TaskPage is keyed by task and grant. A denied read also retires the sender. */
+export function usePageDuplicate(client: OperationsClient, denied: boolean): DuplicateSource {
+  const owner = useMemo(() => pageDuplicate(client), [client, denied]);
+  const state = useSyncExternalStore(owner.subscribe, owner.snapshot);
+  return {
+    provenance: 'real',
+    send: owner.send,
+    delivery: { ...state, remember: owner.remember },
   };
 }

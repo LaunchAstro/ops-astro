@@ -128,6 +128,8 @@ class AssignmentServer {
     const shell = shellRead(path);
     if (shell !== null) return shell;
     switch (path) {
+      case '/time/running':
+        return json({ ok: true, running: null });
       case '/person/list':
         return this.#vocabularyDenied
           ? refused('SCOPE_NOT_GRANTED')

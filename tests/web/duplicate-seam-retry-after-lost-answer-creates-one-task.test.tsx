@@ -70,9 +70,11 @@ it('retrying a duplicate after its committed response is lost creates only one t
   const target = randomUUID();
   await addClient(world.db.app, world.alpha, target, world.writer);
   const task = await read(source.recordId);
+  const requests: Record<string, unknown>[] = [];
   const operationIds: unknown[] = [];
   const wire = transport(async (_input, init) => {
     const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    requests.push(body);
     operationIds.push(body['operationId']);
     const result = await command({ ...body, command: 'task.duplicate' });
     if (isCommandRefusal(result)) throw new Error(`proof setup: ${result.code}`);
@@ -104,6 +106,8 @@ it('retrying a duplicate after its committed response is lost creates only one t
   await view.click('[data-duplicate="create"]');
   await wire.flush();
   expect(operationIds).toHaveLength(2);
+  expect(operationIds[0]).toBeTypeOf('string');
+  expect(requests[1]).toStrictEqual(requests[0]);
   expect(opens).toHaveLength(1);
   const copies = await world.db.admin.execute<{ n: string }>(
     'select count(*)::text as n from public.record_links where business_id = $1 and link_type = $2 and to_record_id = $3',

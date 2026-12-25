@@ -10,8 +10,8 @@
 // The mockup's values come from `tests/visual/look/dock.mockup.json` (look.ts
 // --measure at 7066bad) and, where no person can open a panel in the mockup
 // (its strip is off screen at 900 and below, D9) or the state takes a
-// shift-click, from the mockup inventory's measured captures (ops-astro-roadmap
-// `.local/mockup-inventory-2026-09-26/captures/DOCK/`, numbers copied below).
+// shift-click, from the mockup inventory's measured captures (local only, taken
+// 26 September 2026 and never committed; numbers copied below).
 // The pinned values are re-measured from the mockup itself locally
 // (`MOCKUP_DIR=<clone> node tests/visual/look.ts --measure --screen dock`);
 // evidence is kept under the roadmap's
