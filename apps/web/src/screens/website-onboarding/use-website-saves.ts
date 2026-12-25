@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Website edits pause for 650 ms, then save in order. Pending edits retain their operation ids
-// in this tab. A failed save stays queued and prevents submit. A departed page sends nothing
-// further and never restores storage that sign-out cleared.
+// in this tab. A failed save stays queued and prevents submit. A lost answer keeps its id, so
+// Try again replays it; a refusal is an answer, so its id goes and Try again is a new save (the
+// server answers a known id with the refusal it stored). A departed page sends nothing further
+// and never restores storage that sign-out cleared; at sign-out the waiting saves are handed over
+// (`registerPendingWrites`), as the brand voice form does.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
@@ -10,6 +13,7 @@ import type {
   VoiceAnswers,
 } from '../../../../../packages/core-records/src/voice/rules.ts';
 import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
+import { registerPendingWrites } from '../../session/pending-writes.ts';
 import { sessionGeneration, tabOwnerGeneration } from '../../session/token.ts';
 import { websiteDrafts, type PendingAnswer } from './drafts.ts';
 
@@ -98,7 +102,13 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
         );
         if (!current() || epoch.current !== generation) return false;
         if (queue.get(code)?.operationId !== held.operationId) continue;
-        const lost = isRefusal(result) || isUnavailable(result);
+        const refused = isRefusal(result);
+        const lost = refused || isUnavailable(result);
+        if (refused) {
+          const fresh = client.newOperationId();
+          attempted.add(fresh);
+          queue.set(code, { answer: held.answer, operationId: fresh });
+        }
         if (!lost) {
           setConfirmed((now) => ({ ...now, [code]: held.answer }));
           queue.delete(code);
@@ -121,6 +131,29 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
       if (flight.current === running) flight.current = null;
     }
   }, [client, clientId, version, queue, refresh, current]);
+  useEffect(
+    () =>
+      registerPendingWrites(client, () => {
+        if (!current() || queue.size === 0) return;
+        const held = [...queue];
+        const before = flight.current;
+        clearTimeout(timer.current);
+        epoch.current += 1;
+        return async (signal) => {
+          await before?.catch(() => false);
+          for (const [code, { answer, operationId }] of held) {
+            if (signal.aborted) return;
+            // oxlint-disable-next-line no-await-in-loop -- one save at a time, in the queue's order
+            await client.mutate(
+              'questionnaire.answer',
+              { clientId, version, form: 'website_onboarding', questionCode: code, value: answer },
+              { operationId },
+            );
+          }
+        };
+      }),
+    [client, clientId, version, queue, current],
+  );
   const edit = useCallback(
     (code: string, answer: VoiceAnswer): void => {
       if (!current()) return;
