@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The commits whose messages the range check does not hand to commitlint: a
-// closed list in commit-message-exemptions.json, each a full SHA with its
+// The commits the range check treats apart. First, those whose messages it does
+// not hand to commitlint: a closed list in commit-message-exemptions.json, each a full SHA with its
 // reason (owner ruling ORCH47, 1 Oct 2026). Provenance still applies to them.
 // A short, upper-case or reasonless entry is refused, so the list cannot widen
 // by prefix or by accident.
@@ -28,3 +28,37 @@ export function parseExemptions(text) {
 
 export const readExemptions = () =>
   parseExemptions(readFileSync(new URL('commit-message-exemptions.json', import.meta.url), 'utf8'));
+
+// The status page's own commits. A script writes that page after a Work Map
+// Sync, so no model can be named as its author. The script signs its commit off
+// as its own account, and that sign-off counts only when every part below
+// holds. Nothing is waived: the message is still judged like any other.
+// GitHub is the committer only of commits it made for the signed-in account.
+// Anyone can type that line, so the signature beside it is what proves it: it
+// is only looked for here, and GitHub's main ruleset verifies it.
+// The account is known by its GitHub user number, which a rename cannot change.
+const STATUS_AUTHOR = /^author .* <280853961\+[\w-]+@users\.noreply\.github\.com> \d+ [+-]\d{4}$/mu;
+const STATUS_COMMITTER = /^committer GitHub <noreply@github\.com> \d+ [+-]\d{4}$/mu;
+const STATUS_SIGN_OFF = /^\s*signed-off-by\s*:.*<280853961\+[\w-]+@users\.noreply\.github\.com>/imu;
+const STATUS_CHANGE = /^:100644 100644 [0-9a-f]+ [0-9a-f]+ M\tdocs\/map\/status\.md$/u;
+const STATUS_SUBJECT = 'docs(map): refresh the status page from a Work Map Sync';
+
+/** Whether the message carries the status job's own sign-off. */
+export const hasStatusJobSignOff = (message) => STATUS_SIGN_OFF.test(message);
+
+/** Whether `sha` is the status job's signed commit, changing the status page and nothing else. */
+export function isStatusPageCommit(git, sha) {
+  const raw = git(['cat-file', 'commit', sha]);
+  const split = raw.indexOf('\n\n');
+  const headers = raw.slice(0, split);
+  return (
+    STATUS_AUTHOR.test(headers) &&
+    STATUS_COMMITTER.test(headers) &&
+    /^gpgsig /mu.test(headers) &&
+    headers.match(/^parent /gmu)?.length === 1 &&
+    raw.slice(split + 2).split('\n')[0] === STATUS_SUBJECT &&
+    STATUS_CHANGE.test(
+      git(['diff-tree', '-r', '--raw', '--no-renames', '--no-commit-id', sha]).trim(),
+    )
+  );
+}

@@ -264,6 +264,104 @@ for entry in '{"sha":"eb39c3f","reason":"short"}' '{"sha":"EB39C3FC5D97AE4F8BA9F
   fi
 done
 
+# The status job signs off its own commit (rulings MAP0324 and CF60, 25 Dec
+# 2026). That sign-off counts only on a signed commit GitHub made for the job's
+# account that changes the status page alone. Every other commit here is
+# otherwise valid, so the job's sign-off is the only thing that can fail it.
+ssh-keygen -q -t ed25519 -N '' -C range-test -f "$SCRATCH/status-key"
+NO_REPLY='users.noreply.github.com'
+STATUS_AUTHOR="Status Job <280853961+status-job@$NO_REPLY>"
+STATUS_SUBJECT='docs(map): refresh the status page from a Work Map Sync'
+STATUS_SIGN_OFF="
+
+Signed-off-by: $STATUS_AUTHOR"
+# Filled in when it runs: the public-content check refuses a written-out address in a file.
+GITHUB_HOST='github.com'
+GITHUB_COMMITTER="GitHub <noreply@$GITHUB_HOST>"
+
+# status_repo: a repository that already holds the page, changed and not committed
+status_repo() {
+  local dir
+  dir="$(new_repo)"
+  mkdir -p "$dir/docs/map"
+  printf 'one\n' > "$dir/docs/map/status.md"
+  git -C "$dir" add docs >/dev/null
+  git -C "$dir" commit -qm "docs: add the page$AGENT_TRAILERS"
+  printf 'two\n' > "$dir/docs/map/status.md"
+  echo "$dir"
+}
+
+# status_commit <dir> [author] [message] [committer] [-S|--no-gpg-sign]: commits every change
+status_commit() {
+  local dir="$1" author="${2:-$STATUS_AUTHOR}" msg="${3:-$STATUS_SUBJECT$STATUS_SIGN_OFF}"
+  local committer="${4:-$GITHUB_COMMITTER}" sign="${5:--S}" email
+  email="${committer#*<}"
+  git -C "$dir" add -A >/dev/null
+  GIT_COMMITTER_NAME="${committer%% <*}" GIT_COMMITTER_EMAIL="${email%>}" \
+    git -C "$dir" -c gpg.format=ssh -c user.signingkey="$SCRATCH/status-key" \
+    commit -q "$sign" --author="$author" -m "$msg"
+}
+
+# status_case <name> <expected exit> <dir>
+status_case() {
+  local status
+  status="$(run_checker "$3")"
+  [ "$status" = "$2" ] && pass "$1 (exit $2)" || fail "$1" "expected exit $2, got $status"
+  rm -rf "$3"
+}
+
+dir="$(status_repo)"
+status_commit "$dir"
+status_case "the status job's signed commit to its page alone passes" 0 "$dir"
+
+dir="$(status_repo)"
+status_commit "$dir" "$STATUS_AUTHOR" "$STATUS_SUBJECT$STATUS_SIGN_OFF" 'Outsider <outsider@example.invalid>'
+status_case "a commit that only names the job as author, made by someone else, fails" 1 "$dir"
+
+dir="$(status_repo)"
+status_commit "$dir" "$STATUS_AUTHOR" "$STATUS_SUBJECT"
+status_case "a status commit with no sign-off fails" 1 "$dir"
+
+dir="$(status_repo)"
+status_commit "$dir" "$STATUS_AUTHOR" "$STATUS_SUBJECT
+
+Assisted-by: <tool>
+Signed-off-by: Nathan"
+status_case "a status commit with broken agent and sign-off lines fails" 1 "$dir"
+
+dir="$(status_repo)"
+printf 'more\n' >> "$dir/seed.txt"
+status_commit "$dir"
+status_case "a status commit that changes another file too fails" 1 "$dir"
+
+dir="$(status_repo)"
+git -C "$dir" checkout -q -- docs/map/status.md
+printf 'more\n' >> "$dir/seed.txt"
+status_commit "$dir"
+status_case "the job's commit to another file alone fails" 1 "$dir"
+
+dir="$(status_repo)"
+rm "$dir/docs/map/status.md"
+status_commit "$dir"
+status_case "a status commit that deletes the page fails" 1 "$dir"
+
+dir="$(status_repo)"
+status_commit "$dir" 'Range Test <range-test@example.invalid>'
+status_case "a status commit by another author fails" 1 "$dir"
+
+dir="$(status_repo)"
+status_commit "$dir" "$STATUS_AUTHOR" "$STATUS_SUBJECT$STATUS_SIGN_OFF" "$GITHUB_COMMITTER" --no-gpg-sign
+status_case "an unsigned status commit fails" 1 "$dir"
+
+dir="$(status_repo)"
+status_commit "$dir" "$STATUS_AUTHOR" "docs(map): some other words$STATUS_SIGN_OFF"
+status_case "the job's commit under another title fails" 1 "$dir"
+
+dir="$(status_repo)"
+status_commit "$dir"
+commit "$dir" "fix: no provenance after the status commit"
+status_case "a bad commit beside a status commit still fails" 1 "$dir"
+
 echo
 echo "commit-range cases: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ]

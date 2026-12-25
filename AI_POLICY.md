@@ -23,7 +23,10 @@ A human-only commit carries the human's own `Signed-off-by` certification.
 No agent writes a `Signed-off-by` line. Every project commit also requires a
 cryptographic signature. The intended DCO app exemption for signed
 organisation-member commits does not exempt those commits from the repository's
-provenance checks.
+provenance checks. One script signs off its own commit, because no model
+writes it: the job that refreshes `docs/map/status.md`. The commit check accepts
+that sign-off only on a commit GitHub made and signed for the job's account that
+changes that page and nothing else (`scripts/commit-exemptions.mjs`).
 
 ## Review and handoff
 
