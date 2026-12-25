@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
+import { tokenFor } from '../acceptance/cast.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
 import { as, harness, tia, tiaToken, useClientsWorld } from '../authority/c32-clients-world.ts';
+import { enrol } from '../commands/fixture.ts';
 import { clientPerson, grantAtClient } from './brand-voice-world.ts';
 import { READY_AT, fill, submit } from './brand-voice-submit-world.ts';
 import { getRecord } from './client-record-world.ts';
@@ -233,6 +235,7 @@ test('a pending multipart removal cannot resume or complete, and a cleanup retry
 
 test("an owner finds a removal that stopped part way on another person's upload and finishes it", async () => {
   const clientId = await referenceClient();
+  await grantAtClient(tia, clientId, 'questionnaire', 'read');
   const upload = await start(clientId);
   send(upload.detail);
   expect((await scannedComplete(upload.referenceId)).status).toBe(200);
@@ -252,6 +255,17 @@ test("an owner finds a removal that stopped part way on another person's upload 
   const listed = { references: [{ referenceId: upload.referenceId, status: 'removing' }] };
   expect((await as('/reference/list', { clientId })).body).toMatchObject(listed);
   expect((await as('/reference/list', { clientId }, tiaToken)).body).toMatchObject(listed);
+  // Reading another client finds nothing here; reading this one shows no removal under way.
+  const teammate = await enrol(harness.world.db.app, harness.world.alpha, 'removal-teammate');
+  const teammateToken = await tokenFor(teammate.presented.subject);
+  await grantAtClient(teammate, await referenceClient(), 'questionnaire', 'read');
+  const outside = await as('/reference/list', { clientId }, teammateToken);
+  expect(outside.code).toBe('NOT_FOUND');
+  expect(outside.text).not.toContain(upload.referenceId);
+  await grantAtClient(teammate, clientId, 'questionnaire', 'read');
+  const reading = await as('/reference/list', { clientId }, teammateToken);
+  expect(reading.status).toBe(200);
+  expect(reading.body).toHaveProperty('references', []);
   expect((await getRecord(clientId)).body).toHaveProperty('referenceCount', 0);
   expect((await as('/reference/sign_read', { referenceId: upload.referenceId })).code).toBe(
     'REFERENCE_NOT_READY',

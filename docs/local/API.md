@@ -5397,7 +5397,9 @@ operator's #2045 step; these commands do not provision a bucket or scanner.
 `reference.list { clientId }` returns `{ ok: true, clientId, references }` under
 `questionnaire:read` at that client. Each reference has its identifier, filename,
 type, byte count, digest, status, notes, uploader and timestamps. The uploader sees
-its pending uploads and references awaiting removal; teammates see ready files. An outside login sees only its
+its pending uploads and references awaiting removal; teammates see ready files,
+and one who holds `questionnaire:manage` there also sees every reference awaiting
+removal, to retry it. An outside login sees only its
 own uploads. `record.get` includes `referenceCount` for the same readable files,
 or zero when the caller does not hold questionnaire read authority.
 
@@ -5417,8 +5419,9 @@ success. A second transaction rechecks authority, aborts any multipart upload,
 removes the stored object, then deletes the row and records the final receipt.
 A storage failure returns `STORE_REFUSED`; a database rollback or lost process
 cannot restore the reference to ready after deletion. The uploader sees the
-`removing` row and can retry removal. Lists for teammates, signing and handoff
-attachments exclude it. Upload start/parts replay and completion refuse
+`removing` row and can retry removal, as can a teammate who holds
+`questionnaire:manage` at that client, whoever uploaded it. Lists for other
+teammates, signing and handoff attachments exclude it. Upload start/parts replay and completion refuse
 `UPLOAD_NOT_OPEN`, so upload retries cannot make it ready again. A retry after
 a failed final transaction can use the same operation identity; a stored
 refusal needs a new identity. Archived clients cannot have references removed.
