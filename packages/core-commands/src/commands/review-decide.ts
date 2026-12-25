@@ -33,8 +33,8 @@ import { applied, refused, type HandlerOutcome, type Refused } from './outcome.t
 import { singleOperatorStands } from './live-correction-decide.ts';
 import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
 
-const DIGEST_LIMIT = 200;
-const REVIEW_LIMIT = 20_000;
+export const DIGEST_LIMIT = 200;
+export const REVIEW_LIMIT = 20_000;
 const VERDICTS: ReadonlySet<string> = new Set(['approve', 'changes_requested']);
 
 const NOT_VISIBLE = refuseCommand('NOT_FOUND', [], ['Name a review you can see.']);
@@ -73,7 +73,7 @@ const gateAt = (context: CommandContext): Covering => ({
   action: 'decide',
 });
 
-const isText = (value: unknown, limit: number): value is string =>
+export const isText = (value: unknown, limit: number): value is string =>
   typeof value === 'string' && value !== '' && value.length <= limit;
 
 /**
