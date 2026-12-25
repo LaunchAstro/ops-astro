@@ -13,6 +13,7 @@ export {
   type CredentialKeysDecision,
   type DelegationCredentialKeys,
 } from './credential-keys.ts';
+export { handedAuditMac, runnerUnderKeys } from './key-uses.ts';
 export {
   AGENT_NEVER_HOLDS,
   agentMayHold,

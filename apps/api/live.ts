@@ -20,7 +20,7 @@
 // every board of its business, since every task's rank derives from it.
 
 import { randomUUID } from 'node:crypto';
-import { isLiveDomain } from '../../packages/core-wire/src/live-topics.ts';
+import { isLiveDomain } from '../../packages/core-wire/src/index.ts';
 import type { Listener } from '../../packages/core-records/src/index.ts';
 import {
   connectedOn,

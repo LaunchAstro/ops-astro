@@ -34,35 +34,12 @@ import { recordAuthenticationAttempt } from './authentication-attempts.ts';
 import { admitQuota, type QuotaRefusal } from './quota.ts';
 import { sessionRefusal } from './session-refusal.ts';
 import { sessionEndedHeld } from './sessions.ts';
-import { NO_ASSURANCE, type Assurance, type VerifiedSubject } from './verified-subject.ts';
+import type { Session } from './session.ts';
+import { NO_ASSURANCE, type VerifiedSubject } from './verified-subject.ts';
 
+export type { Session } from './session.ts';
 export type { VerifiedSubject } from './verified-subject.ts';
 export { NO_MEMBERSHIP_FIXES };
-
-/** What a resolved call runs as. The business is the server's value, not the caller's. */
-export interface Session {
-  readonly businessId: string;
-  readonly loginId: string;
-  readonly personId: string;
-  readonly actorId: string;
-  /**
-   * The membership's role key, or null for an external party: a mapped person with no membership
-   * whose whole standing is the record- or party-scoped grants they hold (minimum contract 8.1,
-   * R4). Null rather than a word, so no role a preset names can be mistaken for one.
-   */
-  readonly roleKey: string | null;
-  /**
-   * How strongly the provider says this call signed in (C59): the level, and
-   * the times of the first sign-in and of the second factor. The money
-   * step-up reads it (`authority/step-up.ts`); nothing else grants on it.
-   */
-  readonly assurance: Assurance;
-  /** Agent credential calls only (API-2): its ticked `collection:action` keys, which every
-   *  grant check also asks within (`subjectsOf`); `actorId` is the agent, `personId` its person. */
-  readonly credentialScope?: readonly string[];
-  /** The verified token a person's session was resolved from (C58), for `sessionEndedSince`. */
-  readonly presented?: VerifiedSubject;
-}
 
 /**
  * Whether a sign-in without the second factor is refused for a person who has

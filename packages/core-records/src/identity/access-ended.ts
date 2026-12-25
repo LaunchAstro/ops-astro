@@ -5,7 +5,7 @@
 import type { TenantQuery } from '../tenancy/database.ts';
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import type { IdentityRefusalCode } from './refusals.ts';
-import type { Session } from './login-resolution.ts';
+import type { Session } from './session.ts';
 
 export type Refusal = CommandRefusal<IdentityRefusalCode>;
 

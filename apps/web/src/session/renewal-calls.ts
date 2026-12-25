@@ -10,8 +10,7 @@
 import { PREFIX, SESSION_HEADER } from '../../../../packages/core-wire/src/index.ts';
 import type { WireRefusal } from '../operations/results.ts';
 import { ACCESS_ENDED, SESSION_ENDED } from '../operations/session-endings.ts';
-import { refusalOf, send, STEP_TIMING } from './sign-in-route.ts';
-import type { ApiRoute } from './sign-in.ts';
+import { refusalOf, send, STEP_TIMING, type ApiRoute } from './sign-in-route.ts';
 
 /**
  * A trade that asks the API for a renewable cookie (`POST /api/session` with

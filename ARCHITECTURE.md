@@ -17,6 +17,7 @@ review of the integrated head has been recorded, so nothing here is accepted.
 | Commands and reads          | `packages/core-commands`   | The person and agent envelopes, every command handler and the read dispatch, with tests.                                                                                                                                                                                               |
 | Wire contract               | `packages/core-wire`       | The command surface: every command and read, its path and prefix, with tests.                                                                                                                                                                                                          |
 | Payload digest              | `packages/core-digest`     | The canonical payload and its hash, shared by the server and the command line, with tests.                                                                                                                                                                                             |
+| Reference contract          | `packages/core-reference`  | The reference export file and import request, their shapes and schemas, shared by the server and the command line.                                                                                                                                                                     |
 | Runtime and agent execution | `packages/core-runtime`    | Propose, decide, pick up, hand back and the recovery classifier, with tests. Nothing dispatches and nothing acts.                                                                                                                                                                      |
 | Agent loop                  | `packages/core-agent`      | The agent on the pinned LangChain stack (#1623): `createAgent` over LangGraph, `MemorySaver` only, its one model the broker's turn with no retry, call limits that raise, and no tracing, inherited or explicit. The only package that imports the stack. With tests.                  |
 | Records engine              | `packages/core-records`    | Tenancy, identity, authority, fixed-slot records, the task type and the refusal register, with tests.                                                                                                                                                                                  |
@@ -41,8 +42,8 @@ points up a layer or past an index (`.dependency-cruiser.cjs`).
 ```text
 apps/api ─► core-commands ─► core-runtime ─► core-records (and core-wire, core-digest)
 apps/web ─► core-wire ─(types)─► core-records
-apps/cli ─► core-wire, core-digest
-core-commands ─► core-wire, core-digest
+apps/cli ─► core-wire, core-digest, core-reference
+core-commands ─► core-wire, core-digest, core-reference
 core-connectors ─► core-digest
 core-agent ─► core-wire
 core-sandbox (a leaf: imports no other package)

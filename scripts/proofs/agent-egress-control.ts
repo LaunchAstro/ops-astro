@@ -9,12 +9,7 @@
 
 import { Socket } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
-import {
-  countersAt,
-  egressProbes,
-  type Counters,
-  type Probe,
-} from '../../tests/harness/egress-probes.ts';
+import { countersAt, egressProbes, type Counters, type Probe } from './egress-probes.ts';
 
 const captured = Socket.prototype.connect;
 const counters = process.argv[2] ?? '';

@@ -71,6 +71,13 @@ export interface EmailTiming {
   readonly standing?: (tx: TenantQuery) => Promise<boolean>;
 }
 
+export type DeliveryPass =
+  | { readonly ok: true; readonly emails: number }
+  | { readonly ok: false; readonly code: 'WORKER_REQUIRED' };
+
+/** A pass's timing: fixed, or read again before each send (a sender check grown stale is re-run). */
+export type PassTiming = EmailTiming | (() => Promise<EmailTiming>);
+
 /** The sender's standing under the send's own transaction; unset answers yes. */
 const standing = async (tx: TenantQuery, timing: EmailTiming): Promise<boolean> =>
   timing.standing === undefined || (await timing.standing(tx));

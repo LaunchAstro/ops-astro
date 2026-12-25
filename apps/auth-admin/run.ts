@@ -13,7 +13,7 @@ import {
   settleLoginProvisions,
   type LoginProvider,
 } from '../../packages/core-commands/src/index.ts';
-import type { LoginPasswordSet } from '../../packages/core-custody/src/broker-login-password.ts';
+import type { LoginPasswordSet } from '../../packages/core-custody/src/index.ts';
 import {
   ADMIN_REFUSED,
   ADMIN_UNAVAILABLE,

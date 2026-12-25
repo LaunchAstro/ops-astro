@@ -5,7 +5,7 @@
 // sign-ins at those addresses still waiting for `auth:seed` to vouch for them.
 // Each reads or writes digests only, never a sign-in's row.
 import { ADMITTED, UNVOUCHED } from './made-up-install.ts';
-import type { OwnerQuery } from './made-up-only.ts';
+import type { OwnerQuery } from './owner-query.ts';
 
 async function exists(admin: OwnerQuery, table: string): Promise<boolean> {
   const [row] = await admin.execute<{ present: boolean }>(

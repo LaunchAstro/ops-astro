@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { recordEgress } from './egress-attempts.ts';
 import { confinement, type Listener } from './egress-confinement.ts';
-import { countersAt, egressProbes, type Outcome } from './egress-probes.ts';
+import { countersAt, egressProbes, type Outcome } from '../../scripts/proofs/egress-probes.ts';
 
 // Taken before the agent stack is imported, as a tool holding it from then would.
 const captured = Socket.prototype.connect;

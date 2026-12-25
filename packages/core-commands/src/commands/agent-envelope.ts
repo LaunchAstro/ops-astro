@@ -55,8 +55,7 @@
 // collapse the identity model exists to prevent, and it would put the
 // delegating person's identity on the agent's audit rows.
 
-import { admitQuota, resolveAgentLogin } from '../../../core-records/src/index.ts';
-import { lockAccess } from '../../../core-records/src/authority/access.ts';
+import { admitQuota, lockAccess, resolveAgentLogin } from '../../../core-records/src/index.ts';
 import type {
   BusinessId,
   Database,

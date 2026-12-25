@@ -6,9 +6,12 @@
 // address already.
 
 import { renewPasswordLink } from '../../../core-custody/src/index.ts';
-import type { TenantQuery } from '../../../core-records/src/index.ts';
-import { BY_HAND, CONTACT_LINK } from '../../../core-records/src/people/contacts.ts';
-import { NOT_A_MEMBER } from '../../../core-records/src/people/contact-locks.ts';
+import {
+  BY_HAND,
+  CONTACT_LINK,
+  NOT_A_MEMBER,
+  type TenantQuery,
+} from '../../../core-records/src/index.ts';
 
 /** The client's row, locked; whether it is archived. Undefined when this business has none. */
 /** Whether this business has the client, read unlocked, ahead of any lock the act takes. */

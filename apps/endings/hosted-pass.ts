@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { AdminConnection } from '../../packages/core-records/src/index.ts';
-import { addressReleaseOwed } from '../../packages/core-commands/src/commands/ended-address-release.ts';
+import { addressReleaseOwed } from '../../packages/core-commands/src/index.ts';
 import type { AuthAdminClient } from '../api/auth-admin-client.ts';
 import type { AdminJob } from '../auth-admin/protocol.ts';
 import type { PassCount } from './pass.ts';

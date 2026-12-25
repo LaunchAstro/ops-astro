@@ -33,6 +33,7 @@ export * from './staff-profiles.ts';
 export { INSTALLATION_LEGAL_PREFIX, SIGN_IN_PATHS } from './paths.ts';
 // The key a map's structural writes serialise on, which the envelope asks about.
 export { WAYFINDER_MAP_LOCK } from './surface-wayfinder.ts';
+export { isLiveDomain } from './live-topics.ts';
 // A currency's minor digits, the ISO 4217 table the server and the browser share.
 export { minorDigits } from './currency.ts';
 // What a task's page link may hold, for the server's check and the web's door.
@@ -231,13 +232,7 @@ export type {
   SecretView,
 } from './connection-views.ts';
 // Grants, tripwires and the night round on the same page (MP-14-8).
-export type {
-  ConnectionSignalResult,
-  GrantView,
-  NightStepView,
-  RosterView,
-  TripwireView,
-} from './signal-views.ts';
+export type * from './signal-views.ts';
 // AW-04: a plan version as a planning reply offers it in the chat
 export type { PlanOffer, PlanOfferStep } from './plan-offer.ts';
 export type { DeleteRequestCommandName } from './surface-bin-names.ts';

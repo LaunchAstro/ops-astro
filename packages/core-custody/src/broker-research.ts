@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Custody, CustodyOutcome } from './custody.ts';
-import { eligibleRoutes, type ModelRoute } from '../../core-connectors/src/data-class.ts';
 import {
+  eligibleRoutes,
   researchOperation,
   RESEARCH_PRICE,
+  type ModelRoute,
   type ResearchOperation,
-} from '../../core-connectors/src/research.ts';
+} from '../../core-connectors/src/index.ts';
 import type { WebResult } from './brave-answer.ts';
 
 export interface ResearchRequest {

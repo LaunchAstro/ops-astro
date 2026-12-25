@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { act, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { Shell } from '@launchastro/ui';
+import { Shell } from '../../packages/ui/src/index.ts';
 import { ChatScreen } from '../../apps/web/src/screens/Chat.tsx';
 import { ChatListProvider } from '../../apps/web/src/screens/team/chat-list.tsx';
 import { ChatRail } from '../../apps/web/src/screens/team/chat-rail.tsx';

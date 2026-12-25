@@ -19,7 +19,7 @@
 // trade, typed the same way, is here, beside the rewrite it keeps in order.
 
 import { signIn, type SignInRequest } from './password-grant.ts';
-import { refusalOf, send, STEP_TIMING } from './sign-in-route.ts';
+import { refusalOf, send, STEP_TIMING, type ApiRoute } from './sign-in-route.ts';
 import { askedBy, giveBack, type RenewAsk } from './renewal-calls.ts';
 import { PREFIX, SESSION_HEADER, SESSION_PATH } from '../../../../packages/core-wire/src/index.ts';
 
@@ -30,15 +30,10 @@ export {
   askBusiness,
   giveCode,
   STEP_TIMING,
+  type ApiRoute,
   type BusinessAnswer,
   type CodeAnswer,
 } from './sign-in-route.ts';
-
-/** Where the API is served from: empty for the page's own origin. */
-export interface ApiRoute {
-  readonly apiOrigin: string;
-  readonly fetch: typeof globalThis.fetch;
-}
 
 /** Sign-outs still on their way to the API, and a count of sign-ins and outs. */
 const signingOut = new Set<Promise<unknown>>();

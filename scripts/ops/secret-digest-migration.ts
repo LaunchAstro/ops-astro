@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { CredentialKeysDecision } from '../../packages/core-records/src/authority/credential-keys.ts';
-import { wrapHistoricalSecretDigest } from '../../packages/core-records/src/authority/historical-secret-digest.ts';
+import { wrapHistoricalSecretDigest } from '../../packages/core-commands/src/authority/historical-secret-digest.ts';
 import type { AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
 
 type Execute = AdminConnection['execute'];

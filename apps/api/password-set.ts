@@ -30,8 +30,8 @@ import {
   setPasswordByToken,
   type PasswordReset,
   type PasswordResetCode,
+  type ResetDependencies,
 } from '../../packages/core-commands/src/index.ts';
-import type { ResetDependencies } from '../../packages/core-commands/src/commands/account-password.ts';
 import type { BusinessId, Database } from '../../packages/core-records/src/index.ts';
 
 export const PASSWORD_SET_PATH = '/api/password/set';

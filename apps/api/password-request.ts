@@ -2,7 +2,7 @@
 import type { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { BusinessId, Database } from '../../packages/core-records/src/index.ts';
-import { requestPasswordReset } from '../../packages/core-custody/src/password-reset-request.ts';
+import { requestPasswordReset } from '../../packages/core-custody/src/index.ts';
 
 async function emailOf(request: Request): Promise<string | undefined> {
   try {

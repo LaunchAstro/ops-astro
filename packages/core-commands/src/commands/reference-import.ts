@@ -6,7 +6,7 @@ import {
   type ReferenceExportFile,
   type ReferenceImportDetail,
   type ReferenceImportUpload,
-} from '../../../core-wire/src/reference-import.ts';
+} from '../../../core-reference/src/index.ts';
 import {
   completeReferenceUpload,
   lockOwnedReference,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, it } from 'vitest';
-import { isUnread, readReceipt, unreadOf } from '@launchastro/ui';
+import { isUnread, readReceipt, unreadOf } from '../../packages/ui/src/index.ts';
 import type { ChatConversationView, ChatMessageView } from '../../packages/core-wire/src/index.ts';
 import { keepHistory, readable, type Kept } from '../../apps/web/src/screens/team/chat-history.ts';
 import { DIRECT, said } from '../surfaces/team-chat-stand-in.ts';

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { connect } from '../../packages/core-records/src/tenancy/database.ts';
+import { connect } from '../../packages/core-records/src/index.ts';
 import { createGoTrueLogins } from '../api/auth/logins.ts';
 import { createAuthAdminHandler } from './handler.ts';
 import { providerPassword } from './password.ts';

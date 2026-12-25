@@ -40,7 +40,7 @@ import type { MailSettings } from './broker-email.ts';
 import type { Broker } from './broker-types.ts';
 import { lapsed, readClocks, roomFor, type DeliverRefusal, type Reading } from './email-class.ts';
 import { isLoopbackMock } from './email-mock-custody.ts';
-import type { DeliveryPass, PassTiming } from './email-worker.ts';
+import type { DeliveryPass, PassTiming } from './email-timing.ts';
 import {
   LIVE,
   OWED,

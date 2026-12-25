@@ -237,6 +237,7 @@ const RUNTIME = 'packages/core-runtime/src';
 const COMMANDS = 'packages/core-commands/src';
 const WIRE = 'packages/core-wire/src';
 const DIGEST = 'packages/core-digest/src';
+const REFERENCE = 'packages/core-reference/src';
 const LAYERED = {
   [`${RECORDS}/index.ts`]: "export { grant } from './authority/grants.ts';\n",
   [`${RECORDS}/authority/grants.ts`]: 'export const grant = 1;\n',
@@ -253,6 +254,7 @@ const LAYERED = {
     "import type { grant } from '../../core-records/src/index.ts';\nexport const pathOf: typeof grant = 1;\n",
   [`${DIGEST}/index.ts`]: "export { digest } from './digest.ts';\n",
   [`${DIGEST}/digest.ts`]: 'export const digest = 1;\n',
+  [`${REFERENCE}/index.ts`]: 'export const run = 1;\n',
   'apps/api/app.ts':
     "import { run } from '../../packages/core-commands/src/index.ts';\nexport const a = run;\n",
   'apps/web/src/client.ts':
@@ -300,6 +302,24 @@ for (const [name, file, from, rule] of [
     `${DIGEST}/uses.ts`,
     '../../core-records/src/index.ts',
     'layer-digest-imports-no-package',
+  ],
+  [
+    'a records file importing the reference contract',
+    `${RECORDS}/authority/uses.ts`,
+    '../../../core-reference/src/index.ts',
+    'layer-records-is-the-bottom',
+  ],
+  [
+    'the reference contract importing records',
+    `${REFERENCE}/uses.ts`,
+    '../../core-records/src/index.ts',
+    'layer-reference-is-a-leaf',
+  ],
+  [
+    'the web importing the reference contract',
+    'apps/web/src/uses.ts',
+    '../../../packages/core-reference/src/index.ts',
+    'web-loads-no-reference-schemas',
   ],
 ]) {
   test(`CQ-4 deps cruise cases: ${name} fails by its named rule`, () => {
