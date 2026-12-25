@@ -204,7 +204,7 @@ function approvalCells(f: IdentWorld['foreign']): [CommandName, ReturnType<typeo
 
 /** Every gate item recorded in alpha, the operator, so the mode may move to real (S0-5). */
 async function gateReady(w: IdentWorld, caller: Caller): Promise<void> {
-  const links = await gateEvidence(w.h.world.db.admin, w.h.world.alpha, caller.personId as string);
+  const links = await gateEvidence(w.h.world.db, w.h.world.alpha, caller);
   for (const item of GATE_ITEMS) {
     const body = gateRecordBody(item, links);
     // eslint-disable-next-line no-await-in-loop
@@ -1177,7 +1177,7 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
         // The mode moves to real only once every gate item is done (S0-5), and
         // tested backups is recorded on a restore drill stamped as passed.
         if (op === 'operations.record_gate_item') {
-          await gateEvidence(w.h.world.db.admin, w.h.world.alpha, caller.personId as string);
+          await gateEvidence(w.h.world.db, w.h.world.alpha, caller);
         }
         if (op === 'operations.change_installation_mode') await gateReady(w, caller);
         const body =
