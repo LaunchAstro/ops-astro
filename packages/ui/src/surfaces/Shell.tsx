@@ -78,7 +78,9 @@ export function Shell(props: ShellProps): ReactElement {
   const trap = useDrawerFocus(open, onToggle, railRef, toggleRef);
 
   // The dock's doors hear the click first; a link nobody took is then
-  // followed in the app rather than reloading the page.
+  // followed in the app rather than reloading the page. A link followed from
+  // the open drawer shuts it, the address unchanged too: the page already
+  // open, as a Chat room in `railExtra` can be, changes no address to close on.
   const onClick = (event: MouseEvent<HTMLDivElement>): void => {
     props.onClick?.(event);
     if (props.onNavigate === undefined) return;
@@ -86,6 +88,7 @@ export function Shell(props: ShellProps): ReactElement {
     if (href === null) return;
     event.preventDefault();
     props.onNavigate(href);
+    if (open && railRef.current?.contains(event.target as Node) === true) onToggle?.(false);
   };
 
   const style = {

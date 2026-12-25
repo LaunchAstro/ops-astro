@@ -55,7 +55,7 @@ package imports, resolved to files and then to the section that owns each file.
 - auto → access, engine, hosting
 - sitefix → access, chat, engine, reports, review, runs, wayfinder
 - conn → access, chat, design, engine, live, tasks
-- docs → access, design, engine, live, sitefix
+- docs → access, design, engine, live, sitefix, tasks
 - skills → nothing
 - review → access, design, engine, live, sitefix, sitereview
 - sitereview → access, chat, engine, review, sitefix

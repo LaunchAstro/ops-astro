@@ -17,23 +17,25 @@ import { LATEST_TIME_ENTRIES } from './time-format.ts';
 import { Totals, Fold, CompactTotals } from './TimeSummary.tsx';
 import { Elapsed, TaskTimerButton, useTimerState } from './task-timer-context.tsx';
 import { useState, type ReactElement } from 'react';
-import type { TaskTimeView } from '../../../../../packages/core-wire/src/index.ts';
+import type { TaskTimeView, TimeEntryView } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { useCommand } from '../../records/use-command.ts';
-import { holding, useHeldOperations } from './held-operations.ts';
+import { useHeldLogs } from './held-logs.ts';
 import { TimeEntries } from './TimeEntries.tsx';
 
 function LogBox(props: {
+  readonly taskId: string;
+  readonly entries: readonly TimeEntryView[];
   readonly busy: boolean;
   readonly mint: () => string;
   readonly log: (duration: string, operationId: string, then: (kind: string) => void) => void;
 }): ReactElement {
   const [typed, setTyped] = useState('');
-  const held = useHeldOperations();
+  const held = useHeldLogs();
   const send = (): void => {
     const duration = typed.trim();
     if (duration === '' || props.busy) return;
-    const hold = holding(held, 'time.log', duration, props.mint);
+    const hold = held.hold(props.taskId, duration, props.entries, props.mint);
     props.log(duration, hold.id, (kind) => {
       hold.settle(kind);
       if (kind === 'ok') setTyped((now) => (now === typed ? '' : now));
@@ -47,7 +49,10 @@ function LogBox(props: {
         aria-label="Log time"
         placeholder={'eg "1h 30m"'}
         value={typed}
-        onChange={(event) => setTyped(event.target.value)}
+        onChange={(event) => {
+          held.typed(props.taskId, props.entries);
+          setTyped(event.target.value);
+        }}
         onKeyDown={(event) => {
           if (event.key !== 'Enter') return;
           event.preventDefault();
@@ -109,6 +114,7 @@ export function TimeLog(props: TimeLogProps): ReactElement {
         }
         busy={busy}
         taskId={taskId}
+        entries={time.entries}
         mint={() => client.newOperationId()}
         log={log}
       />
@@ -162,6 +168,7 @@ function TimeControls(props: {
   readonly task: ReturnType<typeof timerTask>;
   readonly busy: boolean;
   readonly taskId: string;
+  readonly entries: readonly TimeEntryView[];
   readonly mint: () => string;
   readonly log: (duration: string, operationId: string, done: (kind: string) => void) => void;
 }): ReactElement {
@@ -179,7 +186,14 @@ function TimeControls(props: {
       </div>
       <div className="ttime__logging" hidden={running !== null}>
         <span className="ttime__label">Log time</span>
-        <LogBox key={taskId} busy={busy} mint={props.mint} log={log} />
+        <LogBox
+          key={taskId}
+          taskId={taskId}
+          entries={props.entries}
+          busy={busy}
+          mint={props.mint}
+          log={log}
+        />
       </div>
       {running === null ? null : (
         <div className="ttime__logging">

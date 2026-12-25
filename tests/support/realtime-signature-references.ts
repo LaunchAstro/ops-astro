@@ -6,13 +6,13 @@ import { createHash } from 'node:crypto';
 const signatures = [
   {
     name: '20261221045329_live_receiver_role.sql',
-    sha256: '05fdf879082dd32401ee9aead5f3a342029e8ec48abb8f5cc0645e977d6a2401',
+    sha256: '279ea01a296b4bfffeaca29ab88ee20a8ccbb0b1dc61bc050dd551a88f390a45',
     signature: 'realtime . send ( jsonb , text , text , boolean )',
     references: 3,
   },
   {
     name: '20261221045330_api_roles_outside_public_policies_live_receiver_check.sql',
-    sha256: '69c987ee368fb4c4c0ed39e5a3888856ed692fd6ab9344a24ed67640253567b2',
+    sha256: 'df0272791b1dd03d31d109becfe9255366e7ef2edc18cfd6f2eebff0642da1d2',
     signature: 'realtime . send ( jsonb , text , text , boolean )',
     references: 1,
   },

@@ -99,4 +99,6 @@ export interface LoadedProps {
   readonly onDiscard: () => void;
   readonly onChanged: () => void;
   readonly onStepUp: (open: true | null) => void;
+  /** The top-up's step-up prompt, open or closed: it holds the reread too, on its own (#1465). */
+  readonly onTopUpStepUp: (open: true | null) => void;
 }

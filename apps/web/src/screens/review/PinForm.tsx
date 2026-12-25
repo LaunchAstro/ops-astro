@@ -2,11 +2,13 @@
 //
 // A new pin on the spot marked on the revision under review (C35, #2105): its words, sent
 // as `review.pin_comment` with the spot as a media fragment on that width's capture. Client
-// review is switched off (DECISIONS 43), so every pin is the team's. One attempt id per pin the person means, kept until that attempt is
-// answered, so a retry after a lost answer pins once. The server's refusal is shown in its
-// own words.
+// review is switched off (DECISIONS 43), so every pin is the team's. One attempt id per pin the
+// person means, kept until that attempt is answered, so a retry after a lost answer pins once.
+// The server's refusal is shown in its own words. An answer settles the draft, its words and
+// its marked spot together, only while the draft is still the pin it sent; a draft changed in
+// the meantime, other words or another spot, stays whole for its own send.
 
-import { useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Button, FormLayout, TextField } from '@launchastro/ui';
 import { isUnavailable, type OperationsClient } from '../../operations/client.ts';
 import { useCommand } from '../../records/use-command.ts';
@@ -22,9 +24,23 @@ export interface PinFormProps {
   readonly revisionId: string;
   readonly width: number;
   readonly spot: Spot;
-  /** Told the spot it pinned, which may no longer be the one marked. */
-  readonly onPinned: (spot: Spot) => void;
+  /**
+   * Told a pin went in, and whether that settled the draft on screen: true when the words and
+   * spot shown were still the ones sent, so the marked spot goes with the words.
+   */
+  readonly onPinned: (settled: boolean) => void;
   readonly onCancel: () => void;
+}
+
+/** The pin a draft would send: its revision, width, spot and trimmed words. */
+function pinOf(props: PinFormProps, words: string) {
+  return {
+    revisionId: props.revisionId,
+    width: props.width,
+    selector: [{ type: 'FragmentSelector', conformsTo: MEDIA_FRAGMENTS, value: xywh(props.spot) }],
+    body: words,
+    audience: AUDIENCE,
+  };
 }
 
 /** The pin's words and its send: one attempt id per meant pin. */
@@ -33,20 +49,23 @@ function usePin(props: PinFormProps) {
   const { busy, because, run } = useCommand();
   // Each meant pin's attempt id, kept until that attempt is answered.
   const held = useRef(new Map<string, string>());
+  // The pin the draft on screen would send now: the one thing an answer is compared with.
+  const showing = useRef('');
+  showing.current = JSON.stringify(pinOf(props, body.trim()));
+  // A form taken away (cancelled, or the spot moved to another width) shows no draft, so an
+  // answer it outlived settles nothing: the spot marked by then is another form's.
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
   const submit = (): void => {
     const words = body.trim();
     if (words === '' || busy) return;
-    const command = {
-      revisionId: props.revisionId,
-      width: props.width,
-      selector: [
-        { type: 'FragmentSelector', conformsTo: MEDIA_FRAGMENTS, value: xywh(props.spot) },
-      ],
-      body: words,
-      audience: AUDIENCE,
-    };
+    const command = pinOf(props, words);
     const intent = JSON.stringify(command);
-    const { spot } = props;
     const operationId = held.current.get(intent) ?? props.client.newOperationId();
     held.current.set(intent, operationId);
     run(
@@ -57,8 +76,9 @@ function usePin(props: PinFormProps) {
       },
       (settlement) => {
         if (settlement.kind !== 'ok') return;
-        setBody((now) => (now.trim() === words ? '' : now));
-        props.onPinned(spot);
+        const settled = shown.current && showing.current === intent;
+        if (settled) setBody('');
+        props.onPinned(settled);
       },
     );
   };
