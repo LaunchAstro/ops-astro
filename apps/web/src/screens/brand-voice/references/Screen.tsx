@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Banner, DoorCard } from '@launchastro/ui';
 import { useHeldKeys } from '../../../data/held-keys.ts';
+import { useLiveRefresh } from '../../../data/live-refresh.ts';
 import { useRead, type UseReadResult } from '../../../data/use-read.ts';
 import type { OperationsClient } from '../../../operations/client.ts';
 import { pathTo } from '../../../routes.ts';
@@ -182,7 +183,10 @@ export function ReferencesScreen(props: ReferencesScreenProps): ReactElement {
   );
 }
 
-/** The record keeps its own authorised read and offers no write controls. */
+/**
+ * The record keeps its own authorised read and offers no write controls. It reads again with the
+ * questionnaire beside it and on the fallback: a file change alone sends no signal yet (#3356).
+ */
 export function ReferencesSection(
   props: Omit<ReferencesScreenProps, 'storage'>,
 ): ReactElement | null {
@@ -190,11 +194,12 @@ export function ReferencesSection(
     () => referencesApi(props.client, props.clientId),
     [props.client, props.clientId],
   );
-  const { state, reload } = useRead<ReferenceListResult>({
+  const { state, reload, refresh } = useRead<ReferenceListResult>({
     grantKey: props.grantKey,
     run: api.list,
     deps: [props.client, props.clientId],
   });
+  useLiveRefresh(props.client, props.grantKey, `questionnaire:${props.clientId}`, refresh);
   if (state.outcome === 'denied' || (state.outcome === 'loading' && state.previous === null))
     return null;
   return (

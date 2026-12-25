@@ -6,6 +6,7 @@
 // Services section and no service control, asks no `service.list`, and a save
 // of the facts sends neither the services nor the package, so what is stored
 // stays as it is. The list and panel are checked in `client-services-card.test.tsx`.
+// Last, the card's open tasks when one changes elsewhere (#3356).
 // A server stand-in answers; every name is made up.
 
 import { describe, expect, it } from 'vitest';
@@ -13,6 +14,15 @@ import { ClientsScreen } from '../../apps/web/src/screens/Clients.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
 import { json } from './mp-2-1-support.tsx';
+import { realtimeOn } from '../support/hosted-stand-in.ts';
+import {
+  MERIDIAN,
+  openCard,
+  recordAt,
+  standIn as cardStandIn,
+  todo,
+  TODOS,
+} from './client-card-world.tsx';
 
 const CLIENT = { clientId: '7a3c1f0e-0000-4000-8000-000000000002', name: 'Meridian Dental' };
 const SEO = { recordId: '7a3c1f0e-0000-4000-8000-0000000005e0', name: 'SEO' };
@@ -123,5 +133,38 @@ describe('a client record and its services', () => {
         expect.objectContaining({ recordId: CLIENT.clientId, fields: { abn: '12100000691' } }),
       ],
     ]);
+  });
+});
+
+const wordsOf = (page: Mounted, selector: string): string | undefined =>
+  page.host.querySelector(selector)?.textContent?.replaceAll(/\s+/gu, ' ').trim();
+
+describe("a client card's open tasks when one changes elsewhere", () => {
+  it('a task changed elsewhere moves the open count and Next up, never blank between', async () => {
+    const realtime = realtimeOn();
+    const cards: Mounted[] = [];
+    try {
+      let todos: readonly unknown[] = TODOS;
+      const stand = cardStandIn(
+        { record: () => recordAt(3, MERIDIAN), todos: () => todos },
+        realtime.fake,
+      );
+      const page = await openCard(stand, cards);
+      await stand.joined();
+      expect(wordsOf(page, '[data-open-count]')).toBe('3');
+      const drawn: (string | undefined)[] = [];
+      const watch = new MutationObserver(() => drawn.push(wordsOf(page, '[data-open-count]')));
+      watch.observe(page.host, { childList: true, subtree: true, characterData: true });
+      todos = [...TODOS, todo('T-20', 'Call the printer', '2026-12-14')];
+      await stand.changed('board');
+      await settle();
+      watch.disconnect();
+      expect(wordsOf(page, '[data-open-count]')).toBe('4');
+      expect(wordsOf(page, '.clcard__nextv')).toContain('Call the printer');
+      expect(drawn).not.toContain(undefined);
+      await page.unmount();
+    } finally {
+      realtime.stop();
+    }
   });
 });
