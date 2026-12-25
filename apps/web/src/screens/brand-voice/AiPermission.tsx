@@ -24,6 +24,18 @@ interface Intent {
   readonly operationId: string;
 }
 
+/** True while the control is on screen; an answer after that is not shown. */
+function useMounted(): { readonly current: boolean } {
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  return live;
+}
+
 function useChoice(
   props: Props & {
     readonly value: Permission;
@@ -41,15 +53,9 @@ function useChoice(
   };
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
-  const live = useRef(true);
+  const live = useMounted();
   const owner = useRef(client);
   owner.current = client;
-  useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-    };
-  }, []);
   const send = async (intent: Intent): Promise<void> => {
     if (inFlight.current || !value.canChange || props.readOnly) return;
     inFlight.current = true;
