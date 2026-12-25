@@ -6,10 +6,9 @@
 // `OK` and a 204 has no body. Any reply that breaks these rules is
 // `internal`, which leaves the launcher unavailable until a new probe passes.
 
+import { CONTAINER_ID } from './proxy-request.ts';
 import { fault, type SandboxResult } from './refusal.ts';
 import { isJsonObject, type Json, type JsonObject, parseStrictJson } from './strict-json.ts';
-
-const ID = /^[0-9a-f]{64}$/u;
 
 const isCount = (value: Json | undefined): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -34,7 +33,7 @@ export function readCreatedId(body: Uint8Array): SandboxResult<{ id: string }> {
   const read = readObject(body);
   if (!read.ok) return read;
   const id = read.value['Id'];
-  return typeof id === 'string' && ID.test(id) ? { ok: true, id } : fault('reply body');
+  return typeof id === 'string' && CONTAINER_ID.test(id) ? { ok: true, id } : fault('reply body');
 }
 
 export function readWaitStatus(body: Uint8Array): SandboxResult<{ statusCode: number }> {
@@ -59,7 +58,7 @@ export function readContainerIds(body: Uint8Array): SandboxResult<{ ids: readonl
   const ids: string[] = [];
   for (const entry of parsed.value as readonly Json[]) {
     const id = isJsonObject(entry) ? entry['Id'] : undefined;
-    if (typeof id !== 'string' || !ID.test(id)) return fault('reply body');
+    if (typeof id !== 'string' || !CONTAINER_ID.test(id)) return fault('reply body');
     ids.push(id);
   }
   return { ok: true, ids };

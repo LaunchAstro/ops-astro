@@ -10,7 +10,7 @@
 // extensions; the content is a string of at most 64 KiB of UTF-8. Whether
 // the path is a regular file at `baseRevision` is judged from the tree (I2).
 
-import { type SiteEntry, SITE_ID } from './pin-list.ts';
+import { COMMIT, type SiteEntry, SITE_ID } from './pin-list.ts';
 import type { Refused, SandboxResult, Why } from './refusal.ts';
 import type { SiteRecord } from './site-record.ts';
 import { SEGMENT } from './input-tree.ts';
@@ -26,7 +26,6 @@ export type BuildRequest = {
 export type SiteOf = (id: string) => { record: SiteRecord; entry: SiteEntry } | null;
 
 const KEYS = ['site', 'baseRevision', 'path', 'content'];
-const REVISION = /^[0-9a-f]{40}$/u;
 const MAX_CONTENT = 64 * 1024;
 
 const refusal = (why: Why): Refused => ({ ok: false, reason: 'input refused', why });
@@ -56,7 +55,7 @@ export function readBuildRequest(
     typeof site !== 'string' ||
     !SITE_ID.test(site) ||
     typeof baseRevision !== 'string' ||
-    !REVISION.test(baseRevision)
+    !COMMIT.test(baseRevision)
   )
     return refusal('request value');
   const known = siteOf(site);

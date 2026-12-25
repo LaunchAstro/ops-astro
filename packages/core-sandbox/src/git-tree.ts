@@ -20,6 +20,7 @@
 
 import { createHash } from 'node:crypto';
 import { checkTree, MAX_BYTES, MAX_ENTRIES, type TreeEntry } from './input-tree.ts';
+import { COMMIT } from './pin-list.ts';
 import type { Refused, SandboxResult, Why } from './refusal.ts';
 
 /** The broker's read: the raw bytes of one git object, at most `maxBytes` of them. */
@@ -30,7 +31,6 @@ const OBJECT_CAP = 6_000_000;
 const MAX_NAME = 255;
 const MAX_PATH = 4096;
 const OID_BYTES = 20;
-const REVISION = /^[0-9a-f]{40}$/u;
 /** Git's raw modes for a regular file, an executable and a directory, spelt as I3 reads them. */
 const MODES: ReadonlyMap<string, string> = new Map([
   ['100644', '100644'],
@@ -65,7 +65,7 @@ async function readObject(
 function commitTree(commit: Uint8Array): string | null {
   const head = Buffer.from(commit.subarray(0, 46)).toString('latin1');
   const oid = head.slice(5, 45);
-  return head.startsWith('tree ') && head.endsWith('\n') && REVISION.test(oid) ? oid : null;
+  return head.startsWith('tree ') && head.endsWith('\n') && COMMIT.test(oid) ? oid : null;
 }
 
 /** One tree object's entries into `walk`; the subtrees to read next, or the clause refused. */
@@ -120,7 +120,7 @@ export async function assembleTree(
 ): Promise<
   SandboxResult<{ files: ReadonlyMap<string, Uint8Array>; entries: readonly TreeEntry[] }>
 > {
-  if (!REVISION.test(baseRevision)) return refusal('request value');
+  if (!COMMIT.test(baseRevision)) return refusal('request value');
   const commit = await readObject(read, baseRevision, 'commit', OBJECT_CAP);
   if (typeof commit === 'string') return refusal(commit);
   const root = commitTree(commit);

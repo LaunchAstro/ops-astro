@@ -14,6 +14,7 @@
 // name once and none of them npm configuration. A file that breaks any of
 // this is `internal`: the proxy admits no create from it.
 
+import { IMAGE_ID } from './create-body.ts';
 import { fault, type SandboxResult } from './refusal.ts';
 import { basePair, S1_OPENING, S2_OPENING } from './run-env.ts';
 import { hasExactKeys, isJsonObject, type Json, parseStrictJson } from './strict-json.ts';
@@ -32,15 +33,15 @@ export type PinList = {
   readonly sites: ReadonlyMap<string, SiteEntry>;
 };
 
-const IMAGE = /^sha256:[0-9a-f]{64}$/u;
-const COMMIT = /^[0-9a-f]{40}$/u;
+/** A full git object id: a commit, or the tree a commit names. */
+export const COMMIT: RegExp = /^[0-9a-f]{40}$/u;
 /** A site id: lowercase letters and digits, inner hyphens, at most 63. */
 export const SITE_ID: RegExp = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
 const PLATFORMS: ReadonlySet<string> = new Set(['linux/arm64', 'linux/amd64']);
 const MAX_ATTEMPT = 2 ** 31 - 1;
 
 const isImage = (value: Json | undefined): value is string =>
-  typeof value === 'string' && IMAGE.test(value);
+  typeof value === 'string' && IMAGE_ID.test(value);
 
 /**
  * An `Env` list that opens with its class's fixed B3 pairs, in order, followed

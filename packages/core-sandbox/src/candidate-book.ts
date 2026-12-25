@@ -25,7 +25,7 @@
 // The record is read back as text, so `readBook` is a closed reader: exact
 // keys, the pin list's own entry grammar, and the counts that check allows.
 
-import type { CreateShape } from './create-body.ts';
+import { type CreateShape, IMAGE_ID } from './create-body.ts';
 import { type PinList, SITE_ID, type SiteEntry, siteEntry } from './pin-list.ts';
 import { fault, refuse, type SandboxResult } from './refusal.ts';
 import { hasExactKeys, type Json, parseStrictJson } from './strict-json.ts';
@@ -54,7 +54,6 @@ type Sites = ReadonlyMap<string, SiteEntry>;
 
 /** The reproducibility check's creates: a load admits its candidate for exactly this many. */
 export const F2_CREATES = 3;
-const IMAGE = /^sha256:[0-9a-f]{64}$/u;
 const MAX_ATTEMPT = 2 ** 31 - 1;
 
 export const EMPTY_BOOK: CandidateBook = { candidates: [], accepted: [] };
@@ -76,7 +75,7 @@ export function admitCandidateLoad(
   id: string,
 ): SandboxResult<{ book: CandidateBook }> {
   const entry = sites.get(site);
-  if (entry === undefined || entry.image !== '' || !IMAGE.test(id)) return refuse('candidate');
+  if (entry === undefined || entry.image !== '' || !IMAGE_ID.test(id)) return refuse('candidate');
   const taken = book.candidates.some(
     (held) =>
       (held.site === site && held.entry.attempt >= entry.attempt) ||
@@ -241,7 +240,7 @@ function readCandidate(value: Json): Candidate | null {
     entry === null ||
     entry.image !== '' ||
     typeof id !== 'string' ||
-    !IMAGE.test(id) ||
+    !IMAGE_ID.test(id) ||
     !isCount(createsLeft, F2_CREATES - runs.length) ||
     runs.some((run) => run === null)
   )
@@ -256,9 +255,9 @@ function readAccepted(value: Json): AcceptedPin | null {
     typeof site === 'string' &&
     SITE_ID.test(site) &&
     typeof id === 'string' &&
-    IMAGE.test(id) &&
+    IMAGE_ID.test(id) &&
     typeof lockfile === 'string' &&
-    IMAGE.test(lockfile) &&
+    IMAGE_ID.test(lockfile) &&
     isCount(attempt, MAX_ATTEMPT) &&
     attempt >= 1;
   return fits ? { site, id, lockfile, attempt } : null;

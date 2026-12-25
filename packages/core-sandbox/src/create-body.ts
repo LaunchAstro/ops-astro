@@ -26,7 +26,8 @@ export type CreateShape =
       readonly env: readonly string[];
     };
 
-const IMAGE_ID = /^sha256:[0-9a-f]{64}$/u;
+/** A full image id; a lockfile digest is spelt the same way. */
+export const IMAGE_ID: RegExp = /^sha256:[0-9a-f]{64}$/u;
 const GIB = 1024 * 1024 * 1024;
 
 const tmpfs = (work: number, tmp: number) => ({
