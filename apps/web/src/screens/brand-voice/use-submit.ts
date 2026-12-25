@@ -34,18 +34,31 @@ function unsavedWords(codes: readonly string[]): string {
 }
 
 /**
+ * The ids of submits not yet answered, for one person at one client. Held above the form's read,
+ * so a read that fails and takes the form off the page never takes them (#3926).
+ */
+export function useSubmitHold(owner: string): Held {
+  const hold = useRef<{ readonly owner: string; readonly ids: Held }>({ owner, ids: {} });
+  if (hold.current.owner !== owner) hold.current = { owner, ids: {} };
+  return hold.current.ids;
+}
+
+/**
  * Saves every answer this tab holds, then submits; one that will not save stops it, by name. A
  * submit whose answer was lost keeps its operation id while the answers are the same, so pressing
  * again is one submission; one that lands reads the questionnaire again.
  */
 export function useSubmit(
-  client: OperationsClient,
-  clientId: string,
+  form: {
+    readonly client: OperationsClient;
+    readonly clientId: string;
+    readonly reload: () => void;
+    readonly submitHold: Held;
+  },
   answers: VoiceAnswers,
   saveAll: VoiceSaves['saveAll'],
-  reload: () => void,
 ): Submitting {
-  const held = useRef<Held>({});
+  const { client, clientId, reload, submitHold } = form;
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const run = async (): Promise<void> => {
@@ -60,7 +73,7 @@ export function useSubmit(
     const words = Object.entries(answers)
       .map(([code, { main, followup, note }]) => [code, main, followup, note])
       .toSorted((a, b) => String(a[0]).localeCompare(String(b[0])));
-    const hold = holding(held.current, 'questionnaire.submit', [clientId, words], () =>
+    const hold = holding(submitHold, 'questionnaire.submit', [clientId, words], () =>
       client.newOperationId(),
     );
     const sent = settle(
