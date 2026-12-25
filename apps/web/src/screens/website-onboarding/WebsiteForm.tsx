@@ -2,15 +2,16 @@
 //
 // The website questionnaire's section navigation and answer form.
 
-import { useMemo, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Banner } from '@launchastro/ui';
 import { WEBSITE_V1 } from '../../../../../packages/core-records/src/voice/website-definition.ts';
 import type { VoiceAnswers } from '../../../../../packages/core-records/src/voice/rules.ts';
 import type { OperationsClient } from '../../operations/client.ts';
+import { moment, type Landed } from '../brand-voice/use-voice-saves.ts';
 import type { WebsiteData } from './model.ts';
 import { WebsiteOverview } from './overview.tsx';
 import { WebsiteSectionPage } from './section-page.tsx';
-import { useWebsiteSaves } from './use-website-saves.ts';
+import { useWebsiteSaves, type WebsiteSaves } from './use-website-saves.ts';
 import { useWebsiteOwner } from './use-website-owner.ts';
 import { useWebsiteActions } from './use-website-actions.ts';
 import { matchingSources, websiteSources } from './accepted-sources.ts';
@@ -23,6 +24,38 @@ export interface WebsiteFormProps {
   readonly questionnaire: WebsiteData;
   readonly writes: boolean | null;
   readonly reload: () => void;
+  /** When this read was asked for, on the tab's own count (`moment`); left out, before any save. */
+  readonly asked?: number;
+  /** The open section, held above the read; left out, the form holds its own. */
+  readonly open?: number | null;
+  readonly onOpen?: (index: number | null) => void;
+}
+
+/**
+ * The answers as drawn: what was read, under what this page saved since that read was asked for,
+ * under what is typed and waiting. A later read shows a colleague's later answer; typing stays.
+ */
+function useDrawnAnswers(read: VoiceAnswers, asked: number, saves: WebsiteSaves): VoiceAnswers {
+  const landed = useRef(new Map<string, Landed>());
+  for (const [code, answer] of Object.entries(saves.confirmed)) {
+    if (landed.current.get(code)?.answer !== answer) {
+      landed.current.set(code, { answer, at: moment() });
+    }
+  }
+  const since = [...landed.current].filter(([, { at }]) => at > asked);
+  return {
+    ...read,
+    ...Object.fromEntries(since.map(([code, { answer }]) => [code, answer])),
+    ...saves.drafts,
+  };
+}
+
+/** A section drawn again after a failed read sends the answers that waited through it. */
+function useResume(section: number | null, flush: () => Promise<boolean>): void {
+  const first = useRef({ section, flush });
+  useEffect(() => {
+    if (first.current.section !== null) void first.current.flush();
+  }, []);
 }
 function HeldBanner(props: WebsiteFormProps): ReactElement | null {
   if (props.writes === null) return null;
@@ -60,7 +93,6 @@ function WebsiteAnswering(props: WebsiteFormProps): ReactElement {
     storage: props.storage,
     enabled: writable,
   });
-  const [edits, setEdits] = useState<VoiceAnswers>({});
   const sources = useMemo(
     () =>
       websiteSources(
@@ -73,8 +105,10 @@ function WebsiteAnswering(props: WebsiteFormProps): ReactElement {
     [props.storage, client, props.grantKey, clientId, questionnaire.version],
   );
   const [accepted, setAccepted] = useState(sources.read);
-  const answers = { ...questionnaire.answers, ...saves.confirmed, ...saves.drafts, ...edits };
-  const [open, setOpen] = useState<number | null>(null);
+  const answers = useDrawnAnswers(questionnaire.answers, props.asked ?? 0, saves);
+  const [own, setOwn] = useState<number | null>(null);
+  const { open = own, onOpen: setOpen = setOwn } = props;
+  useResume(open, saves.flush);
   const actions = useWebsiteActions({
     client,
     clientId,
@@ -121,7 +155,6 @@ function WebsiteAnswering(props: WebsiteFormProps): ReactElement {
           onAnswer={(code, answer, from) => {
             if (!writable || !current()) return;
             setAccepted(sources.change(code, answer, from));
-            setEdits((now) => ({ ...now, [code]: answer }));
             saves.edit(code, answer);
           }}
         />
