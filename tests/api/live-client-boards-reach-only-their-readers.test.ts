@@ -14,6 +14,7 @@ import { executeCommand } from '../../packages/core-commands/src/commands/envelo
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import type { BusinessId } from '../../packages/core-records/src/index.ts';
+import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
 import { enrol, grantTo, installSpine, WHOLE_BUSINESS, type Member } from '../commands/fixture.ts';
 import { detailOf } from '../commands/docs-tree.ts';
 import { insertBusiness } from '../identity/fixture.ts';
@@ -206,5 +207,65 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Clients and Leads l
       );
     }
     expect(await shown(alpha, owner)).not.toContain(id);
+  });
+
+  it("two businesses, both ways: neither hears nor is shown the other one's new lead", async () => {
+    const ours = await lead('Example Nursery');
+    const oursTold = await told();
+    await clearSignals(db.admin);
+    const theirs = await lead('Example Joinery', bravo, foreign);
+    const theirsTold = await told();
+    expect(oursTold).toEqual(
+      [topicOf(alpha, 'client', ours), topicOf(alpha, 'clients')].toSorted(),
+    );
+    expect(theirsTold).toEqual(
+      [topicOf(bravo, 'client', theirs), topicOf(bravo, 'clients')].toSorted(),
+    );
+    expect(await heardBy(oursTold)).toMatchObject({ owner: true, foreign: false });
+    expect(await heardBy(theirsTold)).toEqual({
+      owner: false,
+      oneClient: false,
+      nobody: false,
+      foreign: true,
+    });
+    expect(await shown(alpha, owner)).not.toContain(theirs);
+    expect(await shown(bravo, foreign)).toEqual([theirs]);
+    // Asking at the other business's address gets no token there either.
+    expect(await hears(bravo, owner, theirsTold)).toBe(false);
+    expect(await hears(alpha, foreign, oursTold)).toBe(false);
+  });
+
+  it('access taken away: the next token hears only what is left, then nothing', async () => {
+    const leaving = await enrol(db.app, alpha, 'leaving');
+    const grants = await db.app.withBusiness(alpha, async (tx) => ({
+      book: await grantTo(tx, leaving, 'read', WHOLE_BUSINESS, false, 'record'),
+      one: await grantTo(tx, leaving, 'read', { kind: 'party', id: mine }, false, 'record'),
+    }));
+    const own = [topicOf(alpha, 'client', mine)];
+    const others = [topicOf(alpha, 'client', sibling), topicOf(alpha, 'clients')];
+    expect(await hears(alpha, leaving, others)).toBe(true);
+    expect(await shown(alpha, leaving)).toContain(sibling);
+
+    const takeAway = async (grant: string) => {
+      await clearSignals(db.admin);
+      await db.app.withBusiness(alpha, async (tx) => {
+        expect(await revokeGrant(tx, grant)).not.toBeNull();
+      });
+      // The page is told its access moved, so it asks for a new token at once.
+      expect(await signals(db.admin)).toContainEqual(
+        expect.objectContaining({
+          topic: topicOf(alpha, 'person', leaving.personId),
+          event: 'access',
+        }),
+      );
+    };
+    await takeAway(grants.book);
+    expect(await hears(alpha, leaving, others)).toBe(false);
+    expect(await hears(alpha, leaving, own)).toBe(true);
+    expect(await shown(alpha, leaving)).toEqual([mine]);
+
+    await takeAway(grants.one);
+    expect(await hears(alpha, leaving, [...own, ...others])).toBe(false);
+    expect(await shown(alpha, leaving)).toEqual([]);
   });
 });
