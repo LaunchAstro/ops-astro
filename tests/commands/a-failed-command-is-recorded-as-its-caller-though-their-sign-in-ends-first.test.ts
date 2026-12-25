@@ -86,12 +86,15 @@ const send = async (database: Database, who: Member, body: object): Promise<Comm
 const insertsPreference = (text: string): boolean =>
   text.includes('insert into public.person_preferences');
 
+/** The rows as a plain array: the driver's own list type is never strictly equal to one. */
 const eventsOf = async (operationId: string) =>
-  await db.admin.execute<{ actor: string; command: string; outcome: string; zero: boolean }>(
-    `select actor_id::text as actor, command, outcome,
-            payload_digest = repeat('0', 64) as zero
-       from public.audit_events where business_id = $1 and operation_id = $2`,
-    [alpha, operationId],
+  Array.from(
+    await db.admin.execute<{ actor: string; command: string; outcome: string; zero: boolean }>(
+      `select actor_id::text as actor, command, outcome,
+              payload_digest = repeat('0', 64) as zero
+         from public.audit_events where business_id = $1 and operation_id = $2`,
+      [alpha, operationId],
+    ),
   );
 
 const keptBy = async ({ personId }: Member): Promise<number> =>
