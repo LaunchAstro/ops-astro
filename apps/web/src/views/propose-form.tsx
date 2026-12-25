@@ -9,6 +9,9 @@ import { StyledSelect, minorDigits, minorOf } from '@launchastro/ui';
 import type { OperationsClient } from '../operations/client.ts';
 import type { TaskEnvelope } from '../../../../packages/core-wire/src/index.ts';
 import { useCommand, type Settlement } from '../records/use-command.ts';
+import { useMoneyCommand } from '../records/use-money-command.ts';
+import { useStepUpHold } from './step-up-hold.ts';
+import { StepUpPrompt } from './step-up-prompt.tsx';
 import { money } from './proposal-record.tsx';
 
 /** One minor unit of the currency, a number field's step: 0.01 AUD, 0.001 KWD, 1 JPY. */
@@ -324,21 +327,29 @@ export function TopUp(props: {
   readonly note: TopUpNote | null;
   readonly onNote: (note: TopUpNote | null) => void;
   readonly onChanged: () => void;
+  /** Told as the step-up prompt opens and closes, so the page holds its reread meanwhile. */
+  readonly onStepUp?: ((open: true | null) => void) | undefined;
 }): ReactElement {
   const { envelope, note } = props;
-  const command = useCommand();
+  // A money write (C59): a refusal asking for a fresh sign-in opens the code prompt, and
+  // a good code sends the same top-up once more, through the new sign-in's client (#1465).
+  const command = useMoneyCommand(props.client);
+  const hold = useStepUpHold({ onStepUp: props.onStepUp, note: null }, command);
   const [amount, setAmount] = useState('');
   const submit = (): void => {
     const minor = minorOf(plainDecimal(amount), envelope.currency);
     if (command.locked || minor === null || minor <= 0) return;
+    const held = hold(false);
     command.run(
-      () =>
-        props.client.mutate('budget.top_up', {
+      (to) =>
+        to.mutate('budget.top_up', {
           recordId: props.recordId,
           amountMinor: minor,
           fromMaximumMinor: envelope.maximumMinor,
         }),
       (settlement) => {
+        // Before the reread: an open prompt keeps the page drawn under it.
+        held(settlement);
         // Held above the read: the reread below unmounts this control.
         if (settlement.kind !== 'ok') props.onNote({ kind: 'refusal', said: settlement.because });
         else if (settlement.value.detail?.['state'] === 'awaiting_second_approver') {
@@ -396,6 +407,7 @@ export function TopUp(props: {
           {command.busy ? 'Approving…' : 'Approve top-up'}
         </button>
       </div>
+      {command.stepUp === null ? null : <StepUpPrompt ask={command.stepUp} />}
     </div>
   );
 }
