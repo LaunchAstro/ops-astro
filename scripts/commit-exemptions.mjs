@@ -6,6 +6,7 @@
 // A short, upper-case or reasonless entry is refused, so the list cannot widen
 // by prefix or by accident.
 import { readFileSync } from 'node:fs';
+import { messageTrailers } from './provenance.mjs';
 
 const FULL_SHA = /^[0-9a-f]{40}$/u;
 
@@ -44,7 +45,7 @@ const STATUS_CHANGE = /^:100644 100644 [0-9a-f]+ [0-9a-f]+ M\tdocs\/map\/status\
 const STATUS_SUBJECT = 'docs(map): refresh the status page from a Work Map Sync';
 
 /** Whether the message carries the status job's own sign-off. */
-export const hasStatusJobSignOff = (message) => STATUS_SIGN_OFF.test(message);
+export const hasStatusJobSignOff = (message) => STATUS_SIGN_OFF.test(messageTrailers(message));
 
 /** Whether `sha` is the status job's signed commit, changing the status page and nothing else. */
 export function isStatusPageCommit(git, sha) {
@@ -58,7 +59,15 @@ export function isStatusPageCommit(git, sha) {
     headers.match(/^parent /gmu)?.length === 1 &&
     raw.slice(split + 2).split('\n')[0] === STATUS_SUBJECT &&
     STATUS_CHANGE.test(
-      git(['diff-tree', '-r', '--raw', '--no-renames', '--no-commit-id', sha]).trim(),
+      git([
+        'diff-tree',
+        '-r',
+        '--raw',
+        '--no-renames',
+        '--ignore-submodules=none',
+        '--no-commit-id',
+        sha,
+      ]).trim(),
     )
   );
 }

@@ -291,12 +291,13 @@ status_repo() {
   echo "$dir"
 }
 
-# status_commit <dir> [author] [message] [committer] [-S|--no-gpg-sign]: commits every change
+# status_commit <dir> [author] [message] [committer] [-S|--no-gpg-sign]: commits every change,
+# or with STAGED set only what is staged
 status_commit() {
   local dir="$1" author="${2:-$STATUS_AUTHOR}" msg="${3:-$STATUS_SUBJECT$STATUS_SIGN_OFF}"
   local committer="${4:-$GITHUB_COMMITTER}" sign="${5:--S}" email
   email="${committer#*<}"
-  git -C "$dir" add -A >/dev/null
+  [ -n "${STAGED:-}" ] || git -C "$dir" add -A >/dev/null
   GIT_COMMITTER_NAME="${committer%% <*}" GIT_COMMITTER_EMAIL="${email%>}" \
     git -C "$dir" -c gpg.format=ssh -c user.signingkey="$SCRATCH/status-key" \
     commit -q "$sign" --author="$author" -m "$msg"
@@ -339,6 +340,24 @@ git -C "$dir" checkout -q -- docs/map/status.md
 printf 'more\n' >> "$dir/seed.txt"
 status_commit "$dir"
 status_case "the job's commit to another file alone fails" 1 "$dir"
+
+dir="$(status_repo)"
+git -C "$dir" checkout -q -- docs/map/status.md
+printf 'more\n' >> "$dir/seed.txt"
+status_commit "$dir" 'Range Test <range-test@example.invalid>' "fix: another change
+
+Signed-off-by: Status Job
+ <280853961+status-job@$NO_REPLY>"
+status_case "the job's sign-off written over two lines on another commit fails" 1 "$dir"
+
+dir="$(status_repo)"
+printf '[submodule "part"]\n\tpath = part\n\turl = ./part\n\tignore = all\n' > "$dir/.gitmodules"
+git -C "$dir" add .gitmodules >/dev/null
+git -C "$dir" commit -qm "chore: name a submodule$AGENT_TRAILERS"
+git -C "$dir" add docs >/dev/null
+git -C "$dir" update-index --add --cacheinfo "160000,$(git -C "$dir" rev-parse HEAD),part"
+STAGED=1 status_commit "$dir"
+status_case "a status commit that adds a submodule too fails" 1 "$dir"
 
 dir="$(status_repo)"
 rm "$dir/docs/map/status.md"
