@@ -39,9 +39,12 @@ export const SERVER_HIT_LIMIT = 500;
 /** The words of a query that reach the index; the rest are dropped. */
 const WORD_LIMIT = 8;
 
-/** The words of a query, letters and digits only. */
+/** A word: letters and digits only. */
+const WORD = /[\p{L}\p{N}]+/gu;
+
+/** The words of a query. */
 export function wordsOf(query: string): readonly string[] {
-  return (query.match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, WORD_LIMIT);
+  return (query.match(WORD) ?? []).slice(0, WORD_LIMIT);
 }
 
 /** Every one of `words`, each as a prefix. */
@@ -67,10 +70,14 @@ export function tsqueryOf(query: string): string {
   const asked: string[] = [];
   let left = WORD_LIMIT;
   for (const [piece] of query.matchAll(PIECE)) {
-    const words = wordsOf(piece).slice(0, left);
-    if (words.length === 0) break;
+    const words = [...piece.matchAll(WORD)].slice(0, left);
+    const last = words.at(-1);
+    if (last === undefined) break;
     left -= words.length;
-    asked.push(words[0] === piece ? all(words) : `('${piece}':* | (${all(words)}))`);
+    const byWords = all(words.map(([word]) => word));
+    // Cut after its last word within the limit; as a beginning it still matches.
+    const whole = piece.slice(0, last.index + last[0].length);
+    asked.push(last[0] === piece ? byWords : `('${whole}':* | (${byWords}))`);
   }
   const byPiece = asked.join(' & ');
   return byPiece === byWord ? byWord : `(${byWord}) | (${byPiece})`;

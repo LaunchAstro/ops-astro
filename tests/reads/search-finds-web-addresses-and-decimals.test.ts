@@ -22,7 +22,7 @@ import { tsqueryOf } from '../../packages/core-commands/src/reads/search.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
-describe('#3826 the query the index is asked', () => {
+describe('the query the index is asked', () => {
   it('is the words alone when no sign joins them', () => {
     expect(tsqueryOf('fix the footer')).toBe('fix:* & the:* & footer:*');
     expect(tsqueryOf('footer & | ! :* ()')).toBe('footer:*');
@@ -46,64 +46,72 @@ describe('#3826 the query the index is asked', () => {
     const asked = tsqueryOf('a.b.c.d.e.f.g.h.i.j k');
     expect(asked).not.toContain('i:*');
     expect(asked).not.toContain('k:*');
+    // Inside the quotes too: the piece ends at its eighth word.
+    expect(asked).toContain("('a.b.c.d.e.f.g.h':* |");
+    const worst = tsqueryOf(Array.from({ length: 100 }, () => 'a').join('-'));
+    expect(worst.match(/a/gu)).toHaveLength(24);
   });
 });
 
-describe.skipIf(serverUrl === undefined)('#3826 task.search over the index', () => {
-  let db: FreshDatabase;
-  let alpha: string;
-  /** Reads every task. */
-  let mia: Member;
-  /** Reads the decimal's task and nothing else. */
-  let ann: Member;
-  const ids = new Map<string, string>();
+let db: FreshDatabase;
+let alpha: string;
+/** Reads every task. */
+let mia: Member;
+/** Reads the decimal's task and nothing else. */
+let ann: Member;
+const ids = new Map<string, string>();
 
-  const TITLES = {
-    bare: 'Fix example.com footer',
-    www: 'Move www.example.com to the new host',
-    page: 'Rewrite https://shop.example.net/about/team?tab=2 today',
-    decimal: 'Raise line height to 1.5 on mobile',
-    email: 'Answer pat@example.org about hosting',
-    todo: 'To do list for launch',
-    plain: 'Quarterly invoice',
-  } as const;
+const LONG = 'https://docs.example.edu/one/two/three/four/five/six/seven/eight';
+const TITLES = {
+  bare: 'Fix example.com footer',
+  www: 'Move www.example.com to the new host',
+  page: 'Rewrite https://shop.example.net/about/team?tab=2 today',
+  decimal: 'Raise line height to 1.5 on mobile',
+  email: 'Answer pat@example.org about hosting',
+  todo: 'To do list for launch',
+  plain: 'Quarterly invoice',
+  long: `Read ${LONG} again`,
+} as const;
 
-  const found = async (who: Member, query: string): Promise<readonly string[]> => {
-    const result = await executeRead(db.app, alpha, who.presented, {
-      read: 'task.search',
-      query,
-    } as ReadRequest);
-    if (isCommandRefusal(result) || !('hits' in result)) throw new Error(JSON.stringify(result));
-    return result.hits.map((hit) => hit.title ?? '').toSorted();
-  };
+const found = async (who: Member, query: string): Promise<readonly string[]> => {
+  const result = await executeRead(db.app, alpha, who.presented, {
+    read: 'task.search',
+    query,
+  } as ReadRequest);
+  if (isCommandRefusal(result) || !('hits' in result)) throw new Error(JSON.stringify(result));
+  return result.hits.map((hit) => hit.title ?? '').toSorted();
+};
 
-  beforeAll(async () => {
-    db = await createFreshDatabase({ part: 's3826' });
-    alpha = await insertBusiness(db.app, 'alpha');
-    await installSpine(db.app, alpha);
-    mia = await enrol(db.app, alpha, 'mia');
-    ann = await enrol(db.app, alpha, 'ann');
-    await db.app.withBusiness(alpha, async (tx) => {
-      await grantTo(tx, mia, 'read');
-      await grantTo(tx, mia, 'write');
-    });
-    for (const title of Object.values(TITLES)) {
-      // oxlint-disable-next-line no-await-in-loop
-      const made = await executeCommand(db.app, alpha, mia.presented, 'api', {
-        command: 'task.create',
-        operationId: randomUUID(),
-        fields: { title },
-      } as never);
-      if (isCommandRefusal(made) || made.recordId === null) throw new Error(JSON.stringify(made));
-      ids.set(title, made.recordId);
-    }
-    await db.app.withBusiness(alpha, async (tx) => {
-      await grantTo(tx, ann, 'read', { kind: 'record', id: ids.get(TITLES.decimal) ?? '' });
-    });
+// One database for every case below; nothing runs without a server.
+beforeAll(async () => {
+  if (serverUrl === undefined) return;
+  db = await createFreshDatabase({ part: 's3826' });
+  alpha = await insertBusiness(db.app, 'alpha');
+  await installSpine(db.app, alpha);
+  mia = await enrol(db.app, alpha, 'mia');
+  ann = await enrol(db.app, alpha, 'ann');
+  await db.app.withBusiness(alpha, async (tx) => {
+    await grantTo(tx, mia, 'read');
+    await grantTo(tx, mia, 'write');
   });
+  for (const title of Object.values(TITLES)) {
+    // oxlint-disable-next-line no-await-in-loop
+    const made = await executeCommand(db.app, alpha, mia.presented, 'api', {
+      command: 'task.create',
+      operationId: randomUUID(),
+      fields: { title },
+    } as never);
+    if (isCommandRefusal(made) || made.recordId === null) throw new Error(JSON.stringify(made));
+    ids.set(title, made.recordId);
+  }
+  await db.app.withBusiness(alpha, async (tx) => {
+    await grantTo(tx, ann, 'read', { kind: 'record', id: ids.get(TITLES.decimal) ?? '' });
+  });
+});
 
-  afterAll(async () => await db?.drop());
+afterAll(async () => await db?.drop());
 
+describe.skipIf(serverUrl === undefined)('task.search finds a joined piece', () => {
   it.each([
     ['example.com', TITLES.bare],
     ['www.example.com', TITLES.www],
@@ -129,7 +137,9 @@ describe.skipIf(serverUrl === undefined)('#3826 task.search over the index', () 
   it('keeps what the words alone found, where the index drops the small ones', async () => {
     expect(await found(mia, 'to-do list')).toStrictEqual([TITLES.todo]);
   });
+});
 
+describe.skipIf(serverUrl === undefined)('task.search keeps its bounds', () => {
   it('reads signs as text, never as operators', async () => {
     for (const query of [
       'example.com | invoice',
@@ -144,6 +154,10 @@ describe.skipIf(serverUrl === undefined)('#3826 task.search over the index', () 
       expect(await found(mia, query), query).toStrictEqual([]);
     }
     expect(await found(mia, '"example.com":*')).toStrictEqual([TITLES.bare]);
+  });
+
+  it('finds a long address by its beginning, past the eight words', async () => {
+    expect(await found(mia, LONG)).toStrictEqual([TITLES.long]);
   });
 
   it('finds for a reader only what they may read', async () => {
