@@ -8,7 +8,7 @@
 // local stacks use are refused even if the kernel hands one out.
 
 import { spawn } from 'node:child_process';
-import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, closeSync, mkdtempSync, openSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -66,11 +66,19 @@ export interface ServedApi {
 /**
  * The production server entry, on its own port, against the world's database.
  * `port` fixes it, so a restart comes back where the web server proxies to
- * (T4b1's journey); a fixed port that is denied or taken is refused.
+ * (T4b1's journey); a fixed port that is denied or taken is refused. `settings`
+ * go over the ones below (the questionnaire practice run's mail and sign-in),
+ * and `log` names a file for what the server says.
  */
 export async function serveApi(
   world: World,
-  options: { readonly port?: number; readonly keys?: string; readonly recovery?: string } = {},
+  options: {
+    readonly port?: number;
+    readonly keys?: string;
+    readonly recovery?: string;
+    readonly settings?: Readonly<Record<string, string>>;
+    readonly log?: string;
+  } = {},
 ): Promise<ServedApi> {
   const port = options.port ?? (await freePort());
   if (DENIED_PORTS.has(port) || (await health(`http://127.0.0.1:${String(port)}`))) {
@@ -83,6 +91,7 @@ export async function serveApi(
   admin.pathname = `/${world.db.name}`;
   // A restart keeps its keys: a delegation minted before it must still verify.
   const keys = options.keys ?? mkdtempSync(join(tmpdir(), 'cli-process-keys-'));
+  const log = options.log === undefined ? undefined : openSync(options.log, 'a', 0o600);
   const child = spawn(process.execPath, ['apps/api/server.ts'], {
     cwd: ROOT,
     env: {
@@ -96,9 +105,11 @@ export async function serveApi(
       GATE_SIGNING_SECRET: process.env['GATE_SIGNING_SECRET'] ?? '',
       DELEGATION_CREDENTIAL_KEY_FILE: join(keys, 'delegation-keys.json'),
       RECOVERY_BUSINESS_KEYS: options.recovery ?? 'none',
+      ...options.settings,
     },
-    stdio: 'ignore',
+    stdio: log === undefined ? 'ignore' : ['ignore', log, log],
   });
+  if (log !== undefined) closeSync(log);
   recordPid('apps/api/server.ts', child.pid);
   let exited = false;
   child.once('exit', () => {
