@@ -16,6 +16,8 @@ const SAID: Readonly<Record<Unsent['state'], string>> = {
   refused: 'Not sent: refused.',
   unanswered: 'Not sent: no answer yet.',
 };
+/** Where nothing can be sent again, nothing will settle a send that got no answer. */
+const UNSETTLED = 'No answer came back. It may have been sent.';
 
 function needsChat(waiting: Waiting, one: Unsent): boolean {
   return (
@@ -66,7 +68,9 @@ export function UnsentList(props: {
       {unsent.map((one) => (
         <li key={one.id} data-unsent={one.state}>
           <p data-unsent-words>{one.body}</p>
-          <span className="tmc__why">{SAID[one.state]}</span>
+          <span className="tmc__why">
+            {!resend && one.state === 'unanswered' ? UNSETTLED : SAID[one.state]}
+          </span>
           {resend && one.state === 'unanswered' ? (
             <button
               type="button"

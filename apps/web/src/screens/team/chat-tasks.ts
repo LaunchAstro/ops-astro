@@ -54,17 +54,9 @@ function taskIn(client: OperationsClient, grantKey: string, key: string): Promis
   return read;
 }
 
-export function useChatTasks(
-  client: OperationsClient,
-  grantKey: string,
-  messages: readonly TeamMessage[],
-): ReadonlyMap<string, ChatTask> {
-  const [resolved, setResolved] = useState({
-    client,
-    grantKey,
-    tasks: new Map<string, ChatTask>(),
-  });
-  const keys = [
+/** The task keys the messages name, in order, in one string so an effect can compare them. */
+const keysIn = (messages: readonly TeamMessage[]): string =>
+  [
     ...new Set(
       messages.flatMap((message) =>
         [
@@ -75,10 +67,45 @@ export function useChatTasks(
   ]
     .toSorted()
     .join(' ');
+
+/** Reads each key and shows its answer, asking a failed one again until stopped. */
+function follow(
+  read: (key: string) => Promise<Answer>,
+  keys: readonly string[],
+  show: (key: string, task: ChatTask | null) => void,
+): () => void {
+  let current = true;
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const ask = async (key: string, failures: number): Promise<void> => {
+    const answer = await read(key);
+    if (!current) return;
+    if (answer !== 'failed') return show(key, answer);
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      void ask(key, failures + 1);
+    }, waitAfter(failures));
+    timers.add(timer);
+  };
+  for (const key of keys) void ask(key, 0);
+  return () => {
+    current = false;
+    for (const timer of timers) clearTimeout(timer);
+  };
+}
+
+export function useChatTasks(
+  client: OperationsClient,
+  grantKey: string,
+  messages: readonly TeamMessage[],
+): ReadonlyMap<string, ChatTask> {
+  const [resolved, setResolved] = useState({
+    client,
+    grantKey,
+    tasks: new Map<string, ChatTask>(),
+  });
+  const keys = keysIn(messages);
   useEffect(() => {
-    let current = true;
     if (keys === '') return;
-    const timers = new Set<ReturnType<typeof setTimeout>>();
     const show = (key: string, task: ChatTask | null) =>
       setResolved((was) => {
         const same = was.client === client && was.grantKey === grantKey;
@@ -88,21 +115,7 @@ export function useChatTasks(
         else tasks.set(key, task);
         return { client, grantKey, tasks };
       });
-    const ask = async (key: string, failures: number): Promise<void> => {
-      const answer = await taskIn(client, grantKey, key);
-      if (!current) return;
-      if (answer !== 'failed') return show(key, answer);
-      const timer = setTimeout(() => {
-        timers.delete(timer);
-        void ask(key, failures + 1);
-      }, waitAfter(failures));
-      timers.add(timer);
-    };
-    for (const key of keys.split(' ')) void ask(key, 0);
-    return () => {
-      current = false;
-      for (const timer of timers) clearTimeout(timer);
-    };
+    return follow((key) => taskIn(client, grantKey, key), keys.split(' '), show);
   }, [client, grantKey, keys]);
   const visible = new Map<string, ChatTask>();
   if (resolved.client === client && resolved.grantKey === grantKey)

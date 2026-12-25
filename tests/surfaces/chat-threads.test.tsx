@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ChatPage, type ChatPageProps } from '../../packages/ui/src/index.ts';
@@ -155,6 +157,8 @@ it('keeps unsent words to copy or discard after leaving, replies included, and s
     'Root words',
     'Reply words',
   ]);
+  // It may have landed, and nothing here can settle it any more.
+  expect(m.find('[data-unsent="unanswered"]')?.textContent).toContain('It may have been sent.');
   expect(m.find('[data-unsent-resend]')).toBeNull();
   expect(m.find('[data-unsent-edit]')).toBeNull();
   expect(m.find('textarea')).toBeNull();
@@ -162,4 +166,25 @@ it('keeps unsent words to copy or discard after leaving, replies included, and s
   expect(onDiscard).toHaveBeenCalledExactlyOnceWith('reply-send');
   expect(onResend).not.toHaveBeenCalled();
   expect(onSend).not.toHaveBeenCalled();
+});
+
+it('leaves the Enter that finishes an input method’s word to the input method, in Safari too', async () => {
+  const onSend = vi.fn();
+  const m = await mount(<ChatPage {...page({ onSend })} />);
+  await m.type('textarea', '日本');
+  const enter = async (keyCode: number) =>
+    await act(() => {
+      m.find('textarea')?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', keyCode, bubbles: true, cancelable: true }),
+      );
+    });
+  await enter(229);
+  expect(onSend).not.toHaveBeenCalled();
+  await enter(13);
+  expect(onSend).toHaveBeenCalledExactlyOnceWith('日本', []);
+});
+
+it('keeps the line breaks of unsent words, which leaving makes the only copy', () => {
+  const css = readFileSync(join(process.cwd(), 'packages/ui/src/styles/10-team.css'), 'utf8');
+  expect(css).toMatch(/\.tmc__unsent p\s*\{[^}]*white-space: pre-wrap;/u);
 });

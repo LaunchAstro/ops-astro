@@ -111,16 +111,17 @@ it('keeps resolved chips during another read, caches refusals and asks again aft
 
 const pass = async (ms: number) => await act(() => vi.advanceTimersByTimeAsync(ms));
 
-describe('#3811 a task name follows the server', () => {
+const named = [{ ...said, body: '#T-48' }];
+const refused = { refused: true, code: 'NOT_FOUND', names: [], fixes: [] } as const;
+
+describe('a failed task read', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
-  const messages = [{ ...said, body: '#T-48' }];
-  const refused = { refused: true, code: 'NOT_FOUND', names: [], fixes: [] } as const;
 
   it('draws the name by itself once the server is back', async () => {
     const { client } = chips();
     const read = vi.spyOn(client, 'read').mockRejectedValueOnce(new Error('offline'));
-    const m = await mount(<Probe client={client} messages={messages} />);
+    const m = await mount(<Probe client={client} messages={named} />);
     await pass(0);
     expect(m.all('.tchip')).toHaveLength(0);
     await pass(5_000);
@@ -132,7 +133,7 @@ describe('#3811 a task name follows the server', () => {
   it('tries an outage again at a slowing pace, and not once Chat is closed', async () => {
     const { client } = chips();
     const read = vi.spyOn(client, 'read').mockRejectedValue(new Error('offline'));
-    const m = await mount(<Probe client={client} messages={messages} />);
+    const m = await mount(<Probe client={client} messages={named} />);
     await pass(5 * 60_000);
     expect(read.mock.calls.length).toBeGreaterThan(4);
     expect(read.mock.calls.length).toBeLessThan(10);
@@ -141,11 +142,16 @@ describe('#3811 a task name follows the server', () => {
     await pass(5 * 60_000);
     expect(read).toHaveBeenCalledTimes(asked);
   });
+});
+
+describe('an answered task read', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
 
   it('never asks again by itself for a task the person may not see', async () => {
     const { client } = chips();
     const read = vi.spyOn(client, 'read').mockResolvedValue(refused);
-    const m = await mount(<Probe client={client} messages={messages} />);
+    const m = await mount(<Probe client={client} messages={named} />);
     await pass(10 * 60_000);
     expect(m.all('.tchip')).toHaveLength(0);
     expect(m.text()).toContain('#T-48');
@@ -154,13 +160,13 @@ describe('#3811 a task name follows the server', () => {
 
   it('reads an old answer again at the next look, and drops a name no longer theirs', async () => {
     const { client } = chips();
-    const m = await mount(<Probe client={client} messages={messages} />);
+    const m = await mount(<Probe client={client} messages={named} />);
     await pass(0);
     expect(m.all('.tchip')).toHaveLength(1);
     await pass(6 * 60_000);
     vi.spyOn(client, 'read').mockResolvedValue(refused);
     await m.render(
-      <Probe client={client} messages={[...messages, { ...said, id: 'more', body: '#T-49' }]} />,
+      <Probe client={client} messages={[...named, { ...said, id: 'more', body: '#T-49' }]} />,
     );
     await pass(0);
     expect(m.all('.tchip')).toHaveLength(0);
@@ -169,19 +175,18 @@ describe('#3811 a task name follows the server', () => {
 
 it('isolates resolved chips by client and grant even when the message key is unchanged', async () => {
   const first = chips();
-  const messages = [{ ...said, body: '#T-48' }];
-  const m = await mount(<Probe client={first.client} messages={messages} />);
+  const m = await mount(<Probe client={first.client} messages={named} />);
   await vi.waitFor(() => expect(m.all('.tchip')).toHaveLength(1));
   const denied = { refused: true, code: 'NOT_FOUND', names: [], fixes: [] } as const;
   const grant = vi.spyOn(first.client, 'read').mockResolvedValue(denied);
-  await m.render(<Probe client={first.client} grantKey="alpha:other" messages={messages} />);
+  await m.render(<Probe client={first.client} grantKey="alpha:other" messages={named} />);
   expect(m.all('.tchip')).toHaveLength(0);
   expect(grant).toHaveBeenCalledTimes(1);
-  await m.render(<Probe client={first.client} messages={messages} />);
+  await m.render(<Probe client={first.client} messages={named} />);
   expect(m.all('.tchip')).toHaveLength(1);
   const next = chips();
   vi.spyOn(next.client, 'read').mockResolvedValue(denied);
-  await m.render(<Probe client={next.client} messages={messages} />);
+  await m.render(<Probe client={next.client} messages={named} />);
   expect(m.all('.tchip')).toHaveLength(0);
   expect(m.text()).toContain('#T-48');
 });
