@@ -3,6 +3,7 @@
 // The practice run's sign-in service (`questionnaire-practice-stack.ts`): the pinned GoTrue the
 // app signs in with, in a container of its own, and what takes a run's parts down again.
 
+import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -21,25 +22,53 @@ export interface SignIn {
   readonly password: string;
 }
 
-/** What has been started, taken down newest first; a part that will not go is named. */
+/** The longest one part may take to go before the next is tried. */
+const STOP_WITHIN_MS = 45_000;
+
+/**
+ * What this run makes, taken down newest first. A part that will not go, or not in time, is named
+ * and the rest still go. Once the run is stopping nothing more may start: a part added then is
+ * stopped at once, and adding it throws.
+ */
 export class Started {
   readonly #parts: { readonly name: string; readonly stop: () => Promise<void> | void }[] = [];
+  readonly #within: number;
+  #stopping = false;
+
+  constructor(within: number = STOP_WITHIN_MS) {
+    this.#within = within;
+  }
 
   add(name: string, stop: () => Promise<void> | void): void {
+    if (this.#stopping) {
+      void this.#end(stop).catch(() => null);
+      throw new Error(`the run is stopping: ${name}`);
+    }
     this.#parts.push({ name, stop });
   }
 
   async stop(): Promise<readonly string[]> {
+    this.#stopping = true;
     const left: string[] = [];
     for (let part = this.#parts.pop(); part !== undefined; part = this.#parts.pop()) {
       try {
         // eslint-disable-next-line no-await-in-loop -- one at a time, newest first
-        await part.stop();
+        await this.#end(part.stop);
       } catch (error) {
         left.push(`${part.name}: ${String(error)}`);
       }
     }
     return left;
+  }
+
+  async #end(stop: () => Promise<void> | void): Promise<void> {
+    const late = new AbortController();
+    const limit = pause(this.#within, 'late', { signal: late.signal }).catch(() => 'stopped');
+    try {
+      if ((await Promise.race([stop(), limit])) === 'late') throw new Error('it took too long');
+    } finally {
+      late.abort();
+    }
   }
 }
 
@@ -49,17 +78,41 @@ const docker = (...args: readonly string[]): string => {
   return done.out.trim();
 };
 
-/** The id Docker prints for what it made: the one line of 64 hex characters. */
-function idIn(out: string): string {
-  const id = /^[0-9a-f]{64}$/mu.exec(out)?.[0];
-  if (id === undefined) throw new Error('docker gave no id');
-  return id;
+/** The containers or networks of exactly this name, by id. */
+function namedSo(kind: 'container' | 'network', name: string): readonly string[] {
+  const list =
+    kind === 'container'
+      ? ['ps', '-aq', '--no-trunc', '--filter', `name=^/${name}$`]
+      : ['network', 'ls', '-q', '--no-trunc', '--filter', `name=^${name}$`];
+  return docker(...list)
+    .split('\n')
+    .filter((id) => id !== '');
 }
 
-/** Remove a container this run made, by its id, and see that it went. */
-export function removeContainer(id: string): void {
-  docker('rm', '-f', '-v', id);
-  if (run(DOCKER, ['inspect', '--type', 'container', id]).ok) throw new Error(`still there: ${id}`);
+/**
+ * Remove what this run made under `name`, one that never started included, and see that it went.
+ * The name is this run's alone: it holds a random part, and nothing had it when the run began.
+ */
+export function removeNamed(kind: 'container' | 'network', name: string): void {
+  for (const id of namedSo(kind, name)) {
+    if (kind === 'container') docker('rm', '-f', '-v', id);
+    else docker('network', 'rm', id);
+  }
+  if (namedSo(kind, name).length > 0) throw new Error(`still there: ${name}`);
+}
+
+/** End one process this run started: asked first, then made to. */
+export async function endProcess(child: ChildProcess, group = false, asked = 20): Promise<void> {
+  const { pid } = child;
+  const gone = (): boolean => child.exitCode !== null || child.signalCode !== null;
+  if (pid === undefined || gone()) return;
+  process.kill(group ? -pid : pid, 'SIGTERM');
+  try {
+    await until(gone, 'it stops when asked', asked);
+  } catch {
+    process.kill(group ? -pid : pid, 'SIGKILL');
+    await until(gone, 'it stops when made to', 10);
+  }
 }
 
 /**
@@ -140,17 +193,24 @@ function settingsFor(
 }
 
 /** A network the service reaches the database's container on, and a database of its own there. */
-function besideDatabase(
-  name: string,
-  postgres: string,
-  password: string,
-  started: Started,
-): string {
-  const network = idIn(docker('network', 'create', `${name}-net`));
-  started.add('network', () => void docker('network', 'rm', network));
-  docker('network', 'connect', network, postgres);
-  started.add('network link', () => void docker('network', 'disconnect', '-f', network, postgres));
-  const psql = ['exec', '-e', `PGPASSWORD=${password}`, postgres, 'psql', '-v', 'ON_ERROR_STOP=1'];
+function besideDatabase(name: string, password: string, started: Started): string {
+  const network = `${name}-net`;
+  // Each is noted before it is made, so one that fails half way is still removed.
+  started.add('network', () => {
+    run(DOCKER, ['network', 'disconnect', '-f', network, `${name}-pg`]);
+    removeNamed('network', network);
+  });
+  docker('network', 'create', network);
+  docker('network', 'connect', network, `${name}-pg`);
+  const psql = [
+    'exec',
+    '-e',
+    `PGPASSWORD=${password}`,
+    `${name}-pg`,
+    'psql',
+    '-v',
+    'ON_ERROR_STOP=1',
+  ];
   docker(...psql, '-q', '-U', 'postgres', '-d', 'journey', '-c', 'create database sign_in');
   docker(...psql, '-q', '-U', 'postgres', '-d', 'sign_in', '-c', 'create schema auth');
   return network;
@@ -166,14 +226,13 @@ async function adminKey(key: JsonWebKey): Promise<string> {
 /** The pinned sign-in service in its own container, on a database of its own beside the app's. */
 export async function startSignIn(options: {
   readonly name: string;
-  readonly postgres: string;
   readonly password: string;
   readonly port: string;
   readonly web: string;
   readonly started: Started;
 }): Promise<SignInService> {
-  const { name, postgres, password, started } = options;
-  const network = besideDatabase(name, postgres, password, started);
+  const { name, password, started } = options;
+  const network = besideDatabase(name, password, started);
   const issuer = `http://127.0.0.1:${options.port}`;
   const keys = (await generateSigningKeys()) as readonly JsonWebKey[];
   const settings = settingsFor(
@@ -182,23 +241,21 @@ export async function startSignIn(options: {
     options.web,
     keys,
   );
-  const container = idIn(
-    docker(
-      'run',
-      '--pull',
-      'never',
-      '-d',
-      '--name',
-      `${name}-auth`,
-      '--network',
-      network,
-      '-p',
-      `127.0.0.1:${options.port}:9999`,
-      ...Object.entries(settings).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
-      AUTH_IMAGE,
-    ),
+  started.add('sign-in container', () => removeNamed('container', `${name}-auth`));
+  docker(
+    'run',
+    '--pull',
+    'never',
+    '-d',
+    '--name',
+    `${name}-auth`,
+    '--network',
+    network,
+    '-p',
+    `127.0.0.1:${options.port}:9999`,
+    ...Object.entries(settings).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
+    AUTH_IMAGE,
   );
-  started.add('sign-in container', () => removeContainer(container));
   await until(async () => await answersOk(`${issuer}/health`), 'the sign-in service answers', 60);
   const key = await adminKey(keys[0] as JsonWebKey);
   return {

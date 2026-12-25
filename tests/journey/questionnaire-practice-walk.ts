@@ -21,13 +21,8 @@ import {
   type Form,
   type Walk,
 } from './questionnaire-practice-form.ts';
-import {
-  giveLogin,
-  readOnCard,
-  readPreview,
-  refusedElsewhere,
-  signIn,
-} from './questionnaire-practice-pages.ts';
+import { giveLogin, readOnCard, readPreview, signIn } from './questionnaire-practice-pages.ts';
+import { refusedElsewhere } from './questionnaire-practice-separation.ts';
 import type { SignIn } from './questionnaire-practice-sign-in.ts';
 import type { PrivateCopy } from './questionnaire-practice-stack.ts';
 import { holdSecret } from './redact.ts';
@@ -156,9 +151,9 @@ export async function walkQuestionnaire(
   await walk.step(
     "The client is refused on another client's pages and on staff pages",
     page,
-    async () => await refusedElsewhere(page, copy, voice),
+    async () => await refusedElsewhere({ page, team, copy, form: voice }),
   );
-  await walk.step('Nothing left this machine', page, async () => {
+  await walk.step('The browsers and the mail stayed on this machine', page, async () => {
     const mailed = copy.mail.received.length;
     must(mailed === 2, `${String(mailed)} messages reached the mock mail, not two`);
     must(outside.length === 0, `the browsers asked for ${[...new Set(outside)].join(', ')}`);

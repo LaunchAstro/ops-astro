@@ -7,7 +7,7 @@
 // when that is set, and only those PIDs are ever signalled. The ports other
 // local stacks use are refused even if the kernel hands one out.
 
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { appendFileSync, closeSync, mkdtempSync, openSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -68,7 +68,8 @@ export interface ServedApi {
  * `port` fixes it, so a restart comes back where the web server proxies to
  * (T4b1's journey); a fixed port that is denied or taken is refused. `settings`
  * go over the ones below (the questionnaire practice run's mail and sign-in),
- * and `log` names a file for what the server says.
+ * `log` names a file for what the server says, and `spawned` hears the process
+ * before it answers, so a caller stopped meanwhile can still end it.
  */
 export async function serveApi(
   world: World,
@@ -78,6 +79,7 @@ export async function serveApi(
     readonly recovery?: string;
     readonly settings?: Readonly<Record<string, string>>;
     readonly log?: string;
+    readonly spawned?: (child: ChildProcess) => void;
   } = {},
 ): Promise<ServedApi> {
   const port = options.port ?? (await freePort());
@@ -111,6 +113,7 @@ export async function serveApi(
   });
   if (log !== undefined) closeSync(log);
   recordPid('apps/api/server.ts', child.pid);
+  options.spawned?.(child);
   let exited = false;
   child.once('exit', () => {
     exited = true;

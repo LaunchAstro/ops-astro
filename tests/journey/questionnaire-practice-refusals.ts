@@ -48,6 +48,8 @@ const NEVER_SET = [
   'MODEL_BROKER_ROUTES',
   'MEDIA_STORE',
   'TRACE_EXPORT',
+  // Node would send this run's own requests, its made-up key among them, through a proxy.
+  'NODE_USE_ENV_PROXY',
   'VERCEL',
   'VERCEL_ENV',
   'VERCEL_TOKEN',
@@ -63,9 +65,8 @@ function onThisMachine(value: string): boolean {
   return HERE.has(url.hostname) && !/[?&]host(?:addr)?=/iu.test(url.search);
 }
 
-/** Docker on this machine: its default, or a socket file. */
-const dockerIsHere = (value: string): boolean =>
-  value.startsWith('unix://') || (value.startsWith('tcp://') && onThisMachine(value));
+/** Docker on this machine: a socket file here. An address may be a tunnel to another machine. */
+export const dockerIsHere = (host: string): boolean => host.startsWith('unix:///');
 
 /** Every setting that stops the run, each by name. */
 export function wrongPlace(
@@ -86,4 +87,19 @@ export function wrongPlace(
       ? []
       : ['DOCKER_HOST names a Docker that is not on this machine']),
   ];
+}
+
+/** Where the page goes, or why it may not: a value left out, or a folder that is there already. */
+export function evidenceFolder(
+  args: readonly string[],
+  otherwise: string,
+  exists: (path: string) => boolean,
+): { readonly folder: string } | { readonly refusal: string } {
+  const at = args.indexOf('--evidence');
+  if (at === -1) return { folder: otherwise };
+  const named = args[at + 1] ?? '';
+  if (named === '' || named.startsWith('--')) return { refusal: '--evidence names no folder' };
+  return exists(named)
+    ? { refusal: 'the --evidence folder is there already; name a new one' }
+    : { folder: named };
 }

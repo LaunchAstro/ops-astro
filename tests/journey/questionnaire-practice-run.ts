@@ -9,16 +9,17 @@
 // (`questionnaire-practice-refusals.ts`), and without the pinned images, which it never pulls.
 // Everything it starts listens on 127.0.0.1. It leaves a page of steps with pictures in
 // `.local/practice-run/<time>/index.html`, and exits 0 when every step passed, 1 when one did
-// not, 2 when it refused to start.
+// not, 2 when it refused to start. Ctrl-C or a closed terminal removes what it made too.
 
 import { randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Page } from 'playwright';
 import { localEnvironment } from '../../apps/api/server.ts';
 import { launchChromium } from '../support/chromium.ts';
 import { run as runCommand } from '../../scripts/local/journey-stack.ts';
-import { wrongPlace } from './questionnaire-practice-refusals.ts';
+import type { Ports } from './questionnaire-practice-stack.ts';
+import { evidenceFolder, wrongPlace } from './questionnaire-practice-refusals.ts';
 import { sparePort, Started } from './questionnaire-practice-sign-in.ts';
 import { passed, plain, writeReport, type Step } from './questionnaire-practice-report.ts';
 
@@ -49,10 +50,8 @@ const WAITS: readonly Step[] = [
 
 const args = process.argv.slice(2).filter((arg) => arg !== '--');
 const stamp = new Date().toISOString().replaceAll(/[:.]/gu, '-');
-const named = args.indexOf('--evidence');
-const evidence = resolve(
-  named === -1 ? join(ROOT, '.local', 'practice-run', stamp) : (args[named + 1] ?? ''),
-);
+const asked = evidenceFolder(args, join(ROOT, '.local', 'practice-run', stamp), existsSync);
+const evidence = 'folder' in asked ? resolve(asked.folder) : '';
 
 function say(line: string): void {
   console.log(`practice run: ${plain(line)}`);
@@ -97,15 +96,22 @@ function stepsInto(steps: Step[]) {
   return { step, picture, keep };
 }
 
-/** One stop, whoever asks first: a person's Ctrl-C half way, or the end of the run. */
+/**
+ * One stop, whoever asks first: a person's Ctrl-C, however often, a closed terminal, or the end
+ * of the run.
+ */
 function stopOnce(started: Started): () => Promise<readonly string[]> {
   let stopping: Promise<readonly string[]> | undefined;
   const stop = async (): Promise<readonly string[]> => await (stopping ??= started.stop());
+  // A closed terminal takes no more words; that must not end the clean-up.
+  process.stdout.on('error', () => null);
+  process.stderr.on('error', () => null);
   for (const [signal, code] of [
+    ['SIGHUP', 129],
     ['SIGINT', 130],
     ['SIGTERM', 143],
   ] as const) {
-    process.once(signal, () => {
+    process.on(signal, () => {
       say('stopping: removing what this run made');
       void stop().then((left) => {
         for (const part of left) say(`not removed: ${part}`);
@@ -121,18 +127,25 @@ function finish(steps: Step[], head: string): number {
   steps.push(...WAITS);
   for (const each of WAITS) say(`${'waits'.padEnd(11)} ${each.name}`);
   const page = writeReport(evidence, steps, head);
-  say(`${passed(steps) ? 'PASS' : 'FAIL'}: ${page}`);
+  const count = (status: Step['status']): string =>
+    String(steps.filter((step) => step.status === status).length);
+  say(
+    `${passed(steps) ? 'PASS' : 'FAIL'}: ${count('pass')} passed, ${count('fail')} failed, ${count('not reached')} not reached, ${count('waits')} waiting on other changes: ${page}`,
+  );
   return passed(steps) ? 0 : 1;
 }
 
-async function main(): Promise<number> {
-  const wrong = wrongPlace(localEnvironment());
-  for (const refusal of wrong) say(`refused: ${refusal}`);
-  if (wrong.length > 0) return 2;
-
+/** Every reason not to start, in order: what is asked, the settings, Docker, then this machine. */
+async function refusals(name: string, ports: Ports): Promise<readonly string[]> {
+  const wrong = [...('refusal' in asked ? [asked.refusal] : []), ...wrongPlace(localEnvironment())];
+  if (wrong.length > 0) return wrong;
   // Loaded only now: nothing of the copy is read before the settings have been judged.
-  const { refusalsFor, startPrivateCopy } = await import('./questionnaire-practice-stack.ts');
-  const { walkQuestionnaire } = await import('./questionnaire-practice-walk.ts');
+  const { dockerElsewhere, refusalsFor } = await import('./questionnaire-practice-stack.ts');
+  const elsewhere = dockerElsewhere();
+  return elsewhere === undefined ? await refusalsFor(ports, name) : [elsewhere];
+}
+
+async function main(): Promise<number> {
   const name = `questionnaire-practice-${randomUUID().slice(0, 8)}`;
   const ports = {
     pg: await sparePort(),
@@ -140,9 +153,11 @@ async function main(): Promise<number> {
     api: await sparePort(),
     web: await sparePort(),
   };
-  const refusals = await refusalsFor(ports, name);
-  for (const refusal of refusals) say(`refused: ${refusal}`);
-  if (refusals.length > 0) return 2;
+  const refused = await refusals(name, ports);
+  for (const refusal of refused) say(`refused: ${refusal}`);
+  if (refused.length > 0) return 2;
+  const { startPrivateCopy } = await import('./questionnaire-practice-stack.ts');
+  const { walkQuestionnaire } = await import('./questionnaire-practice-walk.ts');
 
   mkdirSync(evidence, { recursive: true });
   const steps: Step[] = [];
@@ -155,7 +170,13 @@ async function main(): Promise<number> {
     say('building the private copy (a few minutes the first time)');
     const copy = await startPrivateCopy({ name, ports, evidence, started });
     keep('A private copy is built on this machine', 'pass', `everything on 127.0.0.1, ${name}`);
-    const browser = await launchChromium({ headless: !args.includes('--headed') });
+    const browser = await launchChromium({
+      headless: !args.includes('--headed'),
+      // Playwright's own handlers end the process before the rest is removed.
+      handleSIGINT: false,
+      handleSIGTERM: false,
+      handleSIGHUP: false,
+    });
     started.add('browser', async () => await browser.close());
     await walkQuestionnaire(browser, copy, { step, picture });
   } catch (error) {

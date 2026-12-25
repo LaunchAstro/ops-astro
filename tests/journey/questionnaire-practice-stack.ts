@@ -30,13 +30,15 @@ import { insertLogin, insertMapping } from '../identity/fixture.ts';
 import {
   answersOk,
   AUTH_IMAGE,
-  removeContainer,
+  endProcess,
+  removeNamed,
   startSignIn,
   until,
   type SignIn,
   type SignInService,
   type Started,
 } from './questionnaire-practice-sign-in.ts';
+import { dockerIsHere } from './questionnaire-practice-refusals.ts';
 import { holdSecret } from './redact.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -58,6 +60,19 @@ export interface Ports {
   readonly auth: string;
   readonly api: string;
   readonly web: string;
+}
+
+/**
+ * Docker's own answer to where it runs: `DOCKER_HOST`, `DOCKER_CONTEXT` or the context chosen in
+ * its settings. Kept for the rest of the run, so a context changed meanwhile moves nothing.
+ */
+export function dockerElsewhere(): string | undefined {
+  const asked = run(DOCKER, ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}']);
+  const host = asked.out.trim();
+  if (!asked.ok) return 'Docker does not say which machine it runs on';
+  if (!dockerIsHere(host)) return 'Docker is set to a machine other than this one';
+  process.env['DOCKER_HOST'] = host;
+  return undefined;
 }
 
 /** Every reason not to start: the journey's own, and the sign-in image not on this machine. */
@@ -86,16 +101,11 @@ async function startWeb(web: string, api: string, started: Started): Promise<voi
     stdio: 'ignore',
     detached: true,
   });
-  const group = child.pid;
-  if (group === undefined) throw new Error('the web app did not start');
   let gone = false;
   child.once('exit', () => {
     gone = true;
   });
-  started.add('web app', async () => {
-    if (!gone) process.kill(-group, 'SIGTERM');
-    await until(() => gone, 'the web app stops', 15);
-  });
+  started.add('web app', async () => await endProcess(child, true));
   await until(
     async () => {
       if (gone) throw new Error('the web app stopped as it started');
@@ -158,12 +168,13 @@ async function fill(world: World, signIn: SignInService) {
 }
 
 /** `node apps/endings/main.ts --once`: the loop's one pass, over this copy alone. */
-async function endingsPass(env: Readonly<Record<string, string>>): Promise<void> {
+async function endingsPass(env: Readonly<Record<string, string>>, started: Started): Promise<void> {
   const child = spawn(process.execPath, ['apps/endings/main.ts', '--once'], {
     cwd: ROOT,
     env: { PATH: process.env['PATH'] ?? '', ...env },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
+  started.add('endings pass', async () => await endProcess(child));
   let said = '';
   child.stderr.on('data', (chunk: Buffer) => {
     said += chunk.toString('utf8');
@@ -180,6 +191,7 @@ function apiSettings(options: {
   readonly web: string;
   readonly mail: string;
   readonly signIn: SignInService;
+  readonly database: string;
 }): Readonly<Record<string, string>> {
   const { signIn } = options;
   const credentialsFile = join(options.folder, 'password-credentials.json');
@@ -187,6 +199,8 @@ function apiSettings(options: {
   const credentials = [{ ...held, header: 'authorization', value: signIn.key }];
   writeFileSync(credentialsFile, JSON.stringify(credentials), { mode: 0o600 });
   return {
+    // Named, so the checkout's own local files cannot name another database to listen on.
+    DATABASE_LISTEN_URL: options.database,
     GOTRUE_URL: signIn.issuer,
     SUPABASE_KEY_SET_URL: '',
     MAIL_DELIVERY: 'mock',
@@ -198,28 +212,19 @@ function apiSettings(options: {
   };
 }
 
-/** The app's database in its container; answers the container's id. */
+/** The app's database in its container; answers its owner's address. */
 async function startDatabase(
   name: string,
   port: string,
   password: string,
   started: Started,
-): Promise<{ readonly id: string; readonly admin: string }> {
+): Promise<string> {
+  const container = `${name}-pg`;
   const admin = `postgres://postgres:${password}@127.0.0.1:${port}/journey`;
-  let id = '';
-  const created = (container: string): void => {
-    id = container;
-    started.add('database container', () => removeContainer(container));
-  };
-  const database = await startPostgres({
-    container: `${name}-pg`,
-    password,
-    port,
-    admin,
-    created,
-  });
-  if (!database.ok || id === '') throw new Error(`the database: ${database.detail}`);
-  return { id, admin };
+  started.add('database container', () => removeNamed('container', container));
+  const database = await startPostgres({ container, password, port, admin });
+  if (!database.ok) throw new Error(`the database: ${database.detail}`);
+  return admin;
 }
 
 /** What the endings loop needs to make a login: this copy's database and sign-in service. */
@@ -252,9 +257,9 @@ export async function startPrivateCopy(options: {
     rmSync(folder, { recursive: true, force: true });
   });
   const password = holdSecret(randomBytes(18).toString('hex'));
-  const { id: postgres, admin } = await startDatabase(name, ports.pg, password, started);
+  const admin = await startDatabase(name, ports.pg, password, started);
   const { auth: port } = ports;
-  const signIn = await startSignIn({ name, postgres, password, web, started, port });
+  const signIn = await startSignIn({ name, password, web, started, port });
   const mail = await startFakeEmailProvider();
   started.add('mock mail', async () => await mail.close());
 
@@ -272,15 +277,17 @@ export async function startPrivateCopy(options: {
     keys: folder,
     recovery: 'alpha,bravo',
     log: join(options.evidence, 'api.log'),
-    settings: apiSettings({ folder, web, mail: mail.origin, signIn }),
+    settings: apiSettings({ folder, web, mail: mail.origin, signIn, database: world.db.appUrl }),
+    spawned: (child) => {
+      started.add('API', async () => await endProcess(child));
+    },
   });
-  started.add('API', async () => await api.stop());
   await startWeb(web, api.origin, started);
 
   return {
     web,
     mail,
     ...filled,
-    makeLogins: async () => await endingsPass(loginSettings(world, admin, signIn)),
+    makeLogins: async () => await endingsPass(loginSettings(world, admin, signIn), started),
   };
 }

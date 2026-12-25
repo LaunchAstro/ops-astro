@@ -159,9 +159,10 @@ export async function loseAnswers(
   const [kept, never] = typedAtFirst(form, section);
   if (kept === undefined || never === undefined) throw new Error('no two typed questions to lose');
   const lost = [kept, never];
+  let saved = 0;
   const cut = async (route: Route): Promise<void> => {
     const code = bodyOf(route.request())['questionCode'];
-    if (code === kept.question.code) await route.fetch();
+    if (code === kept.question.code && (await route.fetch()).ok()) saved += 1;
     if (lost.some((each) => each.question.code === code)) await route.abort();
     else await route.fallback();
   };
@@ -181,6 +182,7 @@ export async function loseAnswers(
     await answerCard(page, form.definition, answers, each);
   }
   await held('when the answer was lost');
+  must(saved > 0, `${kept.question.code} was not saved before its reply was lost`);
   await walk.picture(page);
   await readBy(page, form, async () => await page.reload());
   await page.locator(form.ready).waitFor();

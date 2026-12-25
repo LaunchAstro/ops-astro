@@ -4,8 +4,17 @@
 // that names production or real mail, its made-up client's answers are ones the server takes and
 // enough to submit both forms, a lost word is found, and its page carries no link's token.
 
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -21,6 +30,7 @@ import {
   websitePlan,
 } from './questionnaire-made-up-answers.ts';
 import { wrongPlace } from './questionnaire-practice-refusals.ts';
+import { endProcess, Started } from './questionnaire-practice-sign-in.ts';
 import { pageOf, passed, type Step } from './questionnaire-practice-report.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -32,10 +42,13 @@ afterAll(() => {
 });
 
 /** The command as a person starts it, with a Docker that can start nothing. */
-function command(settings: Readonly<Record<string, string>>): { code: number | null; out: string } {
+function command(
+  settings: Readonly<Record<string, string>>,
+  folder: readonly string[] = [evidence],
+): { code: number | null; out: string } {
   const run = spawnSync(
     process.execPath,
-    ['tests/journey/questionnaire-practice-run.ts', '--evidence', evidence],
+    ['tests/journey/questionnaire-practice-run.ts', '--evidence', ...folder],
     {
       cwd: ROOT,
       encoding: 'utf8',
@@ -70,6 +83,8 @@ describe('the practice run refuses the wrong place before it starts anything', (
     ['OPS_ENVIRONMENT', 'staging'],
     ['DOCKER_HOST', 'ssh://someone@example.test'],
     ['DOCKER_HOST', 'tcp://elsewhere.example.test:2375'],
+    ['DOCKER_HOST', 'tcp://127.0.0.1:2375'],
+    ['NODE_USE_ENV_PROXY', '1'],
     ['MAIL_DELIVERY', 'on'],
   ])('refuses %s set to %s', (name, value) => {
     const refusals = wrongPlace({ [name]: value });
@@ -88,6 +103,73 @@ describe('the practice run refuses the wrong place before it starts anything', (
         DOCKER_HOST: 'unix:///var/run/docker.sock',
       }),
     ).toStrictEqual([]);
+  });
+});
+
+describe('the practice run refuses another Docker, and a folder it would write over', () => {
+  it('stops at a Docker whose own settings name another machine, having asked it nothing else', () => {
+    const asked = join(scratch, 'asked');
+    const docker = join(scratch, 'docker');
+    writeFileSync(docker, `#!/bin/sh\necho "$@" >> '${asked}'\necho ssh://someone@example.test\n`);
+    chmodSync(docker, 0o700);
+    const run = command({ DOCKER: docker });
+    expect(run.code).toBe(2);
+    expect(run.out).toContain('Docker is set to a machine other than this one');
+    expect(readFileSync(asked, 'utf8').trim().split('\n')).toStrictEqual([
+      'context inspect --format {{.Endpoints.docker.Host}}',
+    ]);
+    expect(existsSync(evidence)).toBe(false);
+  }, 30_000);
+
+  it('stops at an evidence folder left out, or there already, and writes nothing in it', () => {
+    const there = join(scratch, 'there');
+    mkdirSync(there);
+    expect(command({}, [])).toMatchObject({
+      code: 2,
+      out: expect.stringContaining('--evidence names no folder'),
+    });
+    expect(command({}, [there])).toMatchObject({
+      code: 2,
+      out: expect.stringContaining('is there already'),
+    });
+    expect(readdirSync(there)).toStrictEqual([]);
+  }, 30_000);
+});
+
+describe('taking the private copy down', () => {
+  it('goes newest first, names a part that fails or hangs, and still stops the rest', async () => {
+    const went: string[] = [];
+    const started = new Started(50);
+    started.add('first', () => void went.push('first'));
+    started.add('hangs', async () => await new Promise<void>(() => {}));
+    started.add('fails', () => {
+      throw new Error('will not go');
+    });
+    started.add('last', () => void went.push('last'));
+    const left = await started.stop();
+    expect(went).toStrictEqual(['last', 'first']);
+    expect(left).toStrictEqual(['fails: Error: will not go', 'hangs: Error: it took too long']);
+  });
+
+  it('stops at once a part that starts while the run is stopping, and lets no more start', async () => {
+    const went: string[] = [];
+    const started = new Started();
+    await started.stop();
+    expect(() => {
+      started.add('late', () => void went.push('late'));
+    }).toThrow('the run is stopping');
+    expect(went).toStrictEqual(['late']);
+  });
+
+  it('makes a process go that will not when asked', async () => {
+    const script =
+      "process.on('SIGTERM', () => {}); console.log('up'); setInterval(() => {}, 1000)";
+    const child = spawn(process.execPath, ['-e', script], { stdio: ['ignore', 'pipe', 'ignore'] });
+    await new Promise((up) => {
+      child.stdout.once('data', up);
+    });
+    await endProcess(child, false, 0.5);
+    expect(child.signalCode).toBe('SIGKILL');
   });
 });
 
