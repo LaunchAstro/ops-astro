@@ -603,7 +603,15 @@
         "tests/api/the-hosted-reset-carries-the-provider-time.test.ts",
         "tests/operations/scan-login-manager.ts",
         "tests/web/mp-3-1-isolation-world.tsx",
-        "tests/web/verified-json-write-boundary.test.ts"
+        "tests/web/verified-json-write-boundary.test.ts",
+        "packages/core-custody/src/broker-login-password.ts",
+        "packages/core-custody/src/broker-password-link.ts",
+        "packages/core-custody/src/password-link-owed.ts",
+        "packages/core-custody/src/password-link-renewal.ts",
+        "packages/core-custody/src/password-link-rows.ts",
+        "packages/core-custody/src/password-reset-login.ts",
+        "packages/core-custody/src/password-reset-request.ts",
+        "packages/core-custody/src/reset-mail-authority.ts"
       ]
     },
     {
@@ -760,7 +768,14 @@
         "scripts/ci/test-summary/**",
         "scripts/vitest-progress.mjs",
         "scripts/repo-map/**",
-        "tests/ci/repo-map-*cases.mjs"
+        "tests/ci/repo-map-*cases.mjs",
+        "scripts/local/upgrade-drill.mjs",
+        "scripts/local/upgrade-drill-errors.ts",
+        "scripts/local/upgrade-drill-changes.mjs",
+        "scripts/local/upgrade-drill-seed.mjs",
+        "scripts/ops/nightly-parts.sh",
+        "scripts/db-conformance.mjs",
+        "tests/db/shard-plan.json"
       ]
     },
     {
@@ -823,14 +838,10 @@
         "apps/local-agent/**",
         "scripts/ops/forwarder.mjs",
         "deploy/m5/**",
-        "scripts/local/upgrade-drill.mjs",
         "tests/**/*backup*",
         "tests/**/*restore*",
         "tests/**/*production-unit*",
-        "scripts/m5/**",
-        "scripts/local/upgrade-drill-errors.ts",
-        "scripts/local/upgrade-drill-changes.mjs",
-        "scripts/local/upgrade-drill-seed.mjs"
+        "scripts/m5/**"
       ]
     },
     {
@@ -1053,6 +1064,7 @@
         "tests/web/writing-support.tsx",
         "tests/web/p05-assignment-own-agent-held.test.tsx",
         "tests/api/timing-list-signals-reach-only-its-business-owners-and-admins.test.ts",
+        "tests/api/time-entry-live-signals-reach-only-their-readers.test.ts",
         "tests/web/the-timing-list-counts-up-for-owners-and-shows-staff-nothing.test.tsx",
         "tests/web/due-tone-and-comment-door.test.tsx",
         "tests/web/my-time-week.test.ts"
