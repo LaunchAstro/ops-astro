@@ -7,7 +7,7 @@ import { writeRecordData } from '../records/data-write.ts';
 import { checkVoiceAnswer } from './check.ts';
 import { questionnaireRelease } from './releases.ts';
 import type { VoiceAnswer, VoiceAnswers } from './rules.ts';
-import { keepChange, type VoiceChangeBy } from './voice-records.ts';
+import { keepChanges, type VoiceChangeBy } from './voice-records.ts';
 import { WEBSITE_ONBOARDING_FORM, type WebsiteDefinition } from './website-definition.ts';
 import { makeWebsiteRecord, readWebsiteAnswers } from './website-store.ts';
 
@@ -217,10 +217,7 @@ export async function writeWebsiteImport(
     ]);
     if (written === undefined) throw new Error('website import: the new record was not written');
     revision = written.revision;
-    for (const code of written.changed) {
-      // oxlint-disable-next-line no-await-in-loop -- each field change belongs to this transaction
-      await keepChange(tx, record, code, plan.answers[code], revision, by);
-    }
+    await keepChanges(tx, record, written.changed, plan.answers, revision, by);
   }
   if (plan.submission !== null) {
     // Bind the instant as text: the driver's timestamp serializer truncates it to milliseconds.

@@ -22,7 +22,7 @@ import { hasVoiceAnswer, type VoiceAnswer } from './rules.ts';
 import {
   answersIn,
   clientOf,
-  keepChange,
+  keepChanges,
   makeVoiceRecord,
   voiceRecordOf,
   type VoiceRecord,
@@ -209,10 +209,7 @@ async function writeRoadmap(
     JSON.stringify(write),
   ]);
   if (written === undefined) throw new Error('importVoiceSections: the record was not written');
-  for (const code of written.changed) {
-    // oxlint-disable-next-line no-await-in-loop -- one change row per answer, in one transaction
-    await keepChange(tx, record, code, write[code], written.revision, copy);
-  }
+  await keepChanges(tx, record, written.changed, write, written.revision, copy);
   return { recordId: record.recordId, revision: written.revision };
 }
 

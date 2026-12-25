@@ -34,7 +34,7 @@ import {
   readVoiceAnswers,
   type VoiceUnmapped,
 } from './answers-store.ts';
-import { makeVoiceRecord } from './voice-records.ts';
+import { keepChanges, makeVoiceRecord } from './voice-records.ts';
 
 const ARCHIVED = refuseCommand(
   'CLIENT_ARCHIVED',
@@ -129,32 +129,6 @@ async function installUnmappedField(tx: TenantQuery): Promise<void> {
   );
 }
 
-/** Each written field's change, from nothing, by whom and under which operation. */
-async function keepChanges(
-  tx: TenantQuery,
-  recordId: string,
-  written: Readonly<Record<string, unknown>>,
-  keys: readonly string[],
-  revision: number,
-  copy: VoiceImport,
-): Promise<void> {
-  await tx.query(
-    `insert into public.record_field_changes
-       (business_id, record_id, field_key, old_value, new_value, revision, actor_id, operation_id)
-     select $1, $2::uuid, k.key, null, $3::text::jsonb -> k.key, $5, $6, $7
-       from unnest($4::text[]) as k (key)`,
-    [
-      tx.businessId,
-      recordId,
-      JSON.stringify(written),
-      keys,
-      revision,
-      copy.actorId,
-      copy.operationId,
-    ],
-  );
-}
-
 /**
  * Whether an earlier `questionnaire.import` copied brand voice answers onto these records: a
  * field change kept under an operation registered for this command, by the actor who made the
@@ -207,7 +181,7 @@ export async function importVoiceSpace(tx: TenantQuery, copy: VoiceImport): Prom
     JSON.stringify(fields),
   ]);
   if (written === undefined) throw new Error('importVoiceSpace: the new record was not written');
-  await keepChanges(tx, record.recordId, fields, written.changed, written.revision, copy);
+  await keepChanges(tx, record, written.changed, fields, written.revision, copy);
   if (copy.submittedAt !== null) {
     await tx.query(
       `insert into public.questionnaire_submissions

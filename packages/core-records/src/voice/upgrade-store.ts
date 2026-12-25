@@ -31,7 +31,7 @@ import {
 import {
   answersIn,
   clientOf,
-  keepChange,
+  keepChanges,
   makeVoiceRecord,
   voiceRecordOf,
   type VoiceChangeBy,
@@ -91,10 +91,7 @@ async function writeCarried(
     JSON.stringify(answers),
   ]);
   if (written === undefined) throw new Error('upgradeVoiceAnswers: the new record was not written');
-  for (const code of codes) {
-    // oxlint-disable-next-line no-await-in-loop -- one history row after another, in order
-    await keepChange(tx, record, code, answers[code], written.revision, by);
-  }
+  await keepChanges(tx, record, codes, answers, written.revision, by);
   return written.revision;
 }
 

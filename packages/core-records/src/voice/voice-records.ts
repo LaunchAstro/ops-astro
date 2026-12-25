@@ -216,3 +216,40 @@ export async function keepChange(
     ],
   );
 }
+
+/**
+ * Many changed answers' old and new values in one statement, each as `keepChange` keeps one: by
+ * whom, under which operation, at which revision. The old value is the record's as it was read.
+ */
+export async function keepChanges(
+  tx: TenantQuery,
+  record: VoiceRecord,
+  codes: readonly string[],
+  values: Readonly<Record<string, unknown>>,
+  revision: number,
+  by: VoiceChangeBy,
+): Promise<void> {
+  if (codes.length === 0) return;
+  // An answer held as nothing is left out, so its old value is no value rather than a json null.
+  const before = Object.fromEntries(
+    codes
+      .filter((code) => Object.hasOwn(record.data, code) && record.data[code] !== null)
+      .map((code) => [code, record.data[code]]),
+  );
+  await tx.query(
+    `insert into public.record_field_changes
+       (business_id, record_id, field_key, old_value, new_value, revision, actor_id, operation_id)
+     select $1, $2::uuid, k.key, $3::text::jsonb -> k.key, $4::text::jsonb -> k.key, $6, $7, $8
+       from unnest($5::text[]) as k (key)`,
+    [
+      tx.businessId,
+      record.recordId,
+      JSON.stringify(before),
+      JSON.stringify(values),
+      codes,
+      revision,
+      by.actorId,
+      by.operationId,
+    ],
+  );
+}
