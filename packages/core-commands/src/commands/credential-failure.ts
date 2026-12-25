@@ -12,7 +12,8 @@ import {
 import { declarationOf } from '../../../core-wire/src/index.ts';
 import { writeAuditEvent } from './audit.ts';
 import { lapsedSince } from './credential-not-live.ts';
-import { describeFault, failedDigest } from './envelope.ts';
+import { describeFault } from './describe-fault.ts';
+import { failedDigest } from './envelope.ts';
 import { hasIdentity, type UncheckedRequest } from './requests.ts';
 
 /** Thrown inside the transaction so an answer over the export limit applies nothing. */
