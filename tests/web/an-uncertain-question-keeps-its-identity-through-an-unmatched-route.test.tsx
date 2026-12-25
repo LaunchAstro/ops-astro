@@ -21,6 +21,7 @@ import type { RouteId } from '../../apps/web/src/routes.ts';
 import { grantKeyOf, SessionStore, type Session } from '../../apps/web/src/session/token.ts';
 import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
 import { press } from '../surfaces/mp-7-11-drawer-fixtures.tsx';
+import { MIA as SIGNING_IN, go as goTo, open, signIn } from './session-end-support.tsx';
 
 const MIA: Session = {
   portal: null,
@@ -198,4 +199,34 @@ it('the drawer remembers its route only under its own key', async () => {
   expect(seen, 'unmatched under the same key: the last route').toBe('agency:projects-board');
   await act(() => move({ route: null, key: 'alpha:ned:2' }));
   expect(seen, 'another key remembers nothing').toBeNull();
+});
+
+const AGENT_TAB = '.dock__tab[data-panel="ai"]';
+const DRAWER = '[data-assistant="input"]';
+
+/** Sign in from the sign-in page, in the App that drew it, back to the address held there. */
+async function signedInTo(address: string) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1920 });
+  const code = 'AUTH_SESSION_EXPIRED';
+  const held = JSON.stringify({ address, businessKey: 'alpha', code });
+  const { view } = await open('/sign-in', { 'ops-astro.return-to': held });
+  expect(view.find('#signin-email'), 'setup: the sign-in page').not.toBeNull();
+  await signIn(view, SIGNING_IN.email, 'alpha');
+  expect(view.find('#signin-email'), 'signed in').toBeNull();
+  return view;
+}
+
+it('signing in from the sign-in page to a page of the app draws it with the drawer', async () => {
+  const view = await signedInTo('/projects/');
+  await view.click(AGENT_TAB);
+  expect(view.find(DRAWER)).not.toBeNull();
+});
+
+it('signing in from the sign-in page to an unmatched address draws no drawer until a page is opened', async () => {
+  const view = await signedInTo(ELSEWHERE);
+  expect(view.find('[data-outcome="not-found"]')).not.toBeNull();
+  await view.click(AGENT_TAB);
+  expect(view.find(DRAWER), 'nothing to ask about here').toBeNull();
+  await goTo('/projects/');
+  expect(view.find(DRAWER), 'the drawer asked for, on a page').not.toBeNull();
 });

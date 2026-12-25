@@ -123,6 +123,7 @@ export function App(props: AppProps): ReactElement {
   const held = useFrameKeys(client, team !== null, bare);
   const frame = frameOf(bare, session, props.clientAccess, held);
   const { match, at, refused, rail, tabs, identity, face } = frame;
+  const agentRoute = useLastRoute(match?.id ?? null, grantKey);
   const taskDock = useDockPanel({ client, grantKey, session: team, storage: props.storage });
   const agency = face === 'agency';
   const docked = useDockShell(client, team, props.storage, props, taskDock.panel, agency);
@@ -225,9 +226,8 @@ export function App(props: AppProps): ReactElement {
   // The Agent drawer (MP-7-11): a dock panel with no address, carrying this
   // page's standing scope only. Keyed on grantKey, so a change of business,
   // person or session drops every tab and a late reply has nowhere to land.
-  // On an address no route matches it stays mounted under the same key, held to resends only
-  // (#3100), so a question whose answer was lost keeps its identity; nothing is stored.
-  const agentRoute = useLastRoute(match?.id ?? null, grantKey);
+  // On an address no route matches it stays mounted on `agentRoute` (above the early returns: it
+  // is a hook), held to resends only (#3100), so a lost question keeps its identity, unstored.
   const agent =
     dockScreen === null || agentRoute === null ? null : (
       <AssistantView
