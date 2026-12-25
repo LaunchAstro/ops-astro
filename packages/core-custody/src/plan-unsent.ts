@@ -4,7 +4,11 @@
 // refusal, and the broker releases it unsent and ends the attempt `cancelled` in that code
 // (`broker-stop.ts`). A token file open to other users is a store failure to the task.
 
-import type { PlanRefusal } from './plan-token.ts';
+export type PlanRefusal =
+  | 'SUBSCRIPTION_SIGN_IN_NEEDED'
+  | 'SUBSCRIPTION_REFRESH_FAILED'
+  | 'SUBSCRIPTION_STORE_FAILED'
+  | 'SUBSCRIPTION_TOKEN_FILE_OPEN';
 
 export type UnsentPlan = Exclude<PlanRefusal, 'SUBSCRIPTION_TOKEN_FILE_OPEN'>;
 

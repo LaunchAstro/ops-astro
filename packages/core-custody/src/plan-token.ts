@@ -24,16 +24,12 @@ import {
 } from './token-file.ts';
 import { withTokenLock, type HeldLock } from './token-lock.ts';
 import { issuerCopy, refreshOnce, type RefreshResult } from './token-refresh.ts';
-import { unsentOf, type UnsentPlan } from './plan-unsent.ts';
+import { unsentOf, type PlanRefusal, type UnsentPlan } from './plan-unsent.ts';
 
 export const REFRESH_AHEAD_MS: number = 5 * 60_000;
 export const PREPARE_HORIZON_MS = 60_000;
 export const PREPARE_BOUND_MS = 30_000;
-export type PlanRefusal =
-  | 'SUBSCRIPTION_SIGN_IN_NEEDED'
-  | 'SUBSCRIPTION_REFRESH_FAILED'
-  | 'SUBSCRIPTION_STORE_FAILED'
-  | 'SUBSCRIPTION_TOKEN_FILE_OPEN';
+export type { PlanRefusal };
 export type TokenAnswer =
   | { readonly ok: true; readonly accessToken: string }
   | { readonly ok: false; readonly code: UnsentPlan };
