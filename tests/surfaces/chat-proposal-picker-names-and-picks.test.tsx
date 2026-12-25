@@ -153,7 +153,7 @@ describe('chat proposal picker card', () => {
     expect(writes()).toStrictEqual([update(SIX[0]?.id ?? '', 10)]);
   });
 
-  it('paging away clears the choice, so Apply is never live for a task not on show (#3828)', async () => {
+  it('paging away clears the choice, so Apply is never live for a task not on show', async () => {
     const six = targets(true, ...SIX.map((each, at) => [at + 1, each.id, at + 10] as const));
     const { page, ask, click, writes } = await drawer({ replies: [editing(six)], tasks: READS });
     track(page);
