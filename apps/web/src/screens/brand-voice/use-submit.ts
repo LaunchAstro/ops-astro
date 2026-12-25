@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// Submitting the brand voice questionnaire (#3814): only what is on the page goes in, so a
+// submit waits for every answer to be saved and stops, saying which, when one is not.
+
+import { useRef, useState } from 'react';
+import { VOICE_V5 } from '../../../../../packages/core-records/src/voice/definition.ts';
+import {
+  voiceQuestion,
+  type VoiceAnswers,
+} from '../../../../../packages/core-records/src/voice/rules.ts';
+import type { OperationsClient } from '../../operations/client.ts';
+import { settle } from '../../records/use-command.ts';
+import { holding, type Held } from '../task/held-operations.ts';
+import { sectionTitle } from './labels.ts';
+import type { VoiceSaves } from './use-voice-saves.ts';
+
+interface Submitting {
+  readonly busy: boolean;
+  readonly failure: string | null;
+  readonly submit: () => void;
+}
+
+/** The questions whose answers did not save, by their words and section. */
+function unsavedWords(codes: readonly string[]): string {
+  const named = codes.map((code) => {
+    const section = VOICE_V5.sections.find((each) => each.questionCodes.includes(code));
+    const prompt = voiceQuestion(VOICE_V5, code)?.prompt ?? code;
+    return section === undefined ? `“${prompt}”` : `“${prompt}” in ${sectionTitle(section.title)}`;
+  });
+  return named.length === 1
+    ? `This answer is not saved: ${named.join('')}. Open it, press Try again, then submit.`
+    : `These answers are not saved: ${named.join('; ')}. Open each, press Try again, then submit.`;
+}
+
+/**
+ * Saves every answer this tab holds, then submits; one that will not save stops it, by name. A
+ * submit whose answer was lost keeps its operation id while the answers are the same, so pressing
+ * again is one submission; one that lands reads the questionnaire again.
+ */
+export function useSubmit(
+  client: OperationsClient,
+  clientId: string,
+  answers: VoiceAnswers,
+  saveAll: VoiceSaves['saveAll'],
+  reload: () => void,
+): Submitting {
+  const held = useRef<Held>({});
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const run = async (): Promise<void> => {
+    setBusy(true);
+    setFailure(null);
+    const unsaved = await saveAll();
+    if (unsaved === null || unsaved.length > 0) {
+      setBusy(false);
+      setFailure(unsaved === null ? null : unsavedWords(unsaved));
+      return;
+    }
+    const words = Object.entries(answers)
+      .map(([code, { main, followup, note }]) => [code, main, followup, note])
+      .toSorted((a, b) => String(a[0]).localeCompare(String(b[0])));
+    const hold = holding(held.current, 'questionnaire.submit', [clientId, words], () =>
+      client.newOperationId(),
+    );
+    const sent = settle(
+      await client.mutate('questionnaire.submit', { clientId }, { operationId: hold.id }),
+    );
+    hold.settle(sent.kind);
+    setBusy(false);
+    setFailure(sent.kind === 'ok' ? null : sent.because);
+    if (sent.kind === 'ok') reload();
+  };
+  return { busy, failure, submit: () => void run() };
+}
