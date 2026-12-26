@@ -16,6 +16,7 @@ manifest or through an import in its source.
 - `apps/automations` → `apps/api`, `packages/core-records`
 - `apps/cli` → `apps/web`, `packages/core-digest`, `packages/core-wire`
 - `apps/endings` → `apps/api`, `apps/auth-admin`, `packages/core-commands`, `packages/core-records`
+- `apps/file-scanner` → `apps/api`, `apps/media-gate`, `packages/core-custody`, `packages/core-records`
 - `apps/forwarder` → `apps/api`, `packages/core-records`
 - `apps/local-agent` → `packages/core-connectors`, `packages/core-custody`
 - `apps/mail` → `apps/api`, `packages/core-connectors`, `packages/core-custody`, `packages/core-records`

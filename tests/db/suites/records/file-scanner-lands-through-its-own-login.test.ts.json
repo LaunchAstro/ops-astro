@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4004: the scanner's process, over its own login of one group, lands a clean file once with its tag and engine, lands nothing under a lapsed claim, and puts off what it could not read whole."
+}
