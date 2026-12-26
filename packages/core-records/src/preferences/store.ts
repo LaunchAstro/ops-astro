@@ -37,6 +37,10 @@ const isColumnWidths = (value: unknown): boolean =>
   Object.keys(value).length <= COLUMNS_MAX &&
   Object.entries(value).every(([id, width]) => id.length <= COLUMN_ID_MAX && isLength(width));
 
+/** A calendar day, `YYYY-MM-DD`, as the person's own browser counts it. */
+const isDay = (value: unknown): boolean =>
+  typeof value === 'string' && /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/u.test(value);
+
 /** The to-do list's sort (MP-7-1, CS-7.24): one column and its direction, nothing more. */
 const isTodoSort = (value: unknown): boolean => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
@@ -62,7 +66,8 @@ export type PreferenceKey =
   | 'subtasks.showFinished'
   | 'history.showTrail'
   | 'tasks.pinned'
-  | 'agent.jobList';
+  | 'agent.jobList'
+  | 'twoFactor.putAwayOn';
 
 export const PREFERENCE_KEYS: { readonly [K in PreferenceKey]: (value: unknown) => boolean } = {
   /** Light, Dark or System; the default, System, is the absence of a row. */
@@ -93,6 +98,8 @@ export const PREFERENCE_KEYS: { readonly [K in PreferenceKey]: (value: unknown) 
   'history.showTrail': (value) => typeof value === 'boolean',
   /** Up to 128 unique canonical UUIDs; [] clears the person's pins. */
   'tasks.pinned': isTaskPins,
+  /** The day the person put the two-factor bar away; it is back the next day. */
+  'twoFactor.putAwayOn': isDay,
 };
 
 export function isPreferenceKey(key: string): key is PreferenceKey {

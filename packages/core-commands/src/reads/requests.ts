@@ -69,6 +69,7 @@ import type {
   MapReadResult,
 } from '../../../core-wire/src/index.ts';
 import type { TaskExecution } from './execution.ts';
+import type { OwnPreferencesResult } from './own-preferences.ts';
 import type { ReadSpan, Receipt } from '../../../core-runtime/src/index.ts';
 import type { BoardPage, Leveled, Paging } from './detail.ts';
 
@@ -262,7 +263,7 @@ export type ReadResult =
   | ConversationListResult
   | SessionPersonResult
   | SessionPortalResult
-  | { readonly ok: true; readonly preferences: Readonly<Record<string, unknown>> }
+  | OwnPreferencesResult
   | TimeRunningResult
   | AgentMineResult
   | AccessReadResult

@@ -27,6 +27,7 @@ import { isRefusal, type CallResult, type IssuedFactor } from '../../operations/
 import { describeFailure } from '../../records/submit.ts';
 import { SignInAgainContext, StepUpContext } from '../../records/use-money-command.ts';
 import { CodeField } from '../../views/step-up-prompt.tsx';
+import { useAskedCard, type AskedCard } from './authenticator-card.ts';
 import {
   Buttons,
   RemoveForm,
@@ -248,13 +249,14 @@ function Actions(props: {
   );
 }
 
-export function AuthenticatorSetup(props: Owner): ReactElement {
+export function AuthenticatorSetup(props: Owner & AskedCard): ReactElement {
+  useAskedCard(props.asked);
   const signedIn = useContext(StepUpContext) !== null;
   const { stage, settling, setStage, start, cancel, done, removed } = useEnrol(props);
   const restart = useRestart(props.client, start);
   const at = stage.at;
   return (
-    <section className="sb__sect" data-factor="panel">
+    <section className="sb__sect" data-factor="panel" tabIndex={-1} aria-label="Authenticator app">
       <Card
         title="Authenticator app"
         sub="Money changes ask for a six-digit code from an app on your phone."

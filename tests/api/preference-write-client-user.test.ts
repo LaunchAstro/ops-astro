@@ -79,6 +79,9 @@ function ownRows(): void {
     expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     const seen = await call('preference.read', {}, cleo.token);
     expect(seen.status).toBe(200);
+    expect(seen.body, 'a client is never asked for a second factor').not.toHaveProperty(
+      'secondFactor',
+    );
     expect(seen.body['preferences']).toStrictEqual({
       appearance: 'dark',
       'tips.dismissed': { [tipKey(TIP.page, TIP.tip)]: 1 },

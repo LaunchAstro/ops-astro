@@ -2,6 +2,7 @@
 import { Shell, type ShellProps } from '@launchastro/ui';
 import type { OperationsClient } from '../../operations/client.ts';
 import { buildStamp } from '../../app-state.ts';
+import { TwoFactorBar } from '../../two-factor-bar.tsx';
 import { ChatListProvider } from './chat-list.tsx';
 import { ChatRail } from './chat-rail.tsx';
 
@@ -24,7 +25,14 @@ export function ChatShell({ reader, ...shell }: ChatShellProps) {
             navigate={(href) => shell.onNavigate?.(href)}
           />
         }
-      />
+      >
+        <TwoFactorBar
+          client={reader.client}
+          grantKey={reader.grantKey}
+          navigate={(href) => shell.onNavigate?.(href)}
+        />
+        {shell.children}
+      </Shell>
     </ChatListProvider>
   );
 }
