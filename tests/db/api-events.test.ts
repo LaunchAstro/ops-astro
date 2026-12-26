@@ -6,7 +6,7 @@
 // `ops.api_events` (migration 0047) in its own environment's database, and the
 // worker's forwarder counts, alerts, forwards and clears. Asked of the migrated
 // acceptance world:
-// - the application group may insert the four columns and nothing else: no
+// - the application group may insert the six columns and nothing else: no
 //   select, update or delete, and the time is the database's own;
 // - the forwarder is a role no one logs in as, owning nothing, granted select
 //   and delete on the table alone;
@@ -30,7 +30,14 @@ const KEY_B = randomBytes(32);
 let world: World;
 let app: Client;
 
-type Row = { kind: string; scope: string; weight: number; event: unknown; at: Date };
+type Row = {
+  kind: string;
+  scope: string;
+  weight: number;
+  event: unknown;
+  records: unknown;
+  at: Date;
+};
 const rows = async (): Promise<Row[]> => [
   ...(await world.db.admin.execute<Row>('select * from ops.api_events order by id')),
 ];
@@ -76,10 +83,12 @@ const FORWARDER_HOLDS = [
 ];
 
 function roleCases() {
-  it('lets the application group insert the four columns, and refuses it every read, change and removal', async () => {
+  it('lets the application group insert the six columns, and refuses it every read, change and removal', async () => {
     await clear();
     const insert = `insert into ops.api_events (kind, scope, weight) values ('secret-scan-failed', '', 1)`;
     expect(await attempt(app, insert)).toBe('ok');
+    const read = `insert into ops.api_events (kind, scope, weight, what, records) values ('export', '', 1, 'task', '{7}')`;
+    expect(await attempt(app, read)).toBe('ok');
     for (const text of [
       'select * from ops.api_events',
       'select count(*) from ops.api_events',
@@ -163,7 +172,14 @@ function sharedScopeCases() {
     const two = outboxAlerts(KEY_A);
     for (const [index, { alerts }] of [one, two, one, two, one].entries()) {
       alerts.observe({ kind: 'sign-in-failed', business: 'alpha', person: 'mia' });
-      alerts.observe({ kind: 'export', business: 'alpha', who: 'mia', items: index + 1 });
+      alerts.observe({
+        kind: 'export',
+        business: 'alpha',
+        who: 'mia',
+        what: 'questionnaire-answers',
+        records: ['one-client'],
+        items: index + 1,
+      });
     }
     await Promise.all([one.alerts.settled(), two.alerts.settled()]);
     await Promise.all([one.close(), two.close()]);
@@ -173,6 +189,8 @@ function sharedScopeCases() {
     expect(new Set(signIns.map((row) => row.scope)).size).toBe(1);
     const exports = stored.filter((row) => row.kind === 'export');
     expect(exports.map((row) => row.weight).toSorted()).toStrictEqual([1, 2, 3, 4, 5]);
+    // One record is one mark, whichever instance wrote it.
+    expect(new Set(exports.map((row) => String(row.records))).size).toBe(1);
   });
 }
 

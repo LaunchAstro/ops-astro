@@ -169,7 +169,7 @@ it('repeated agent cross-business refusals raise a burst alert', async () => {
   expect(events.map((event) => event.tags['alert'])).toEqual(['cross-scope-burst']);
 });
 
-it('an agent queue download contributes to the volume alert', async () => {
+it('an agent’s reads contribute to the volume alert', async () => {
   const events: SinkEvent[] = [];
   const alerts = createAlerts({
     where: 'staging',
@@ -179,15 +179,6 @@ it('an agent queue download contributes to the volume alert', async () => {
       return Promise.resolve();
     },
   });
-  const queue = Array.from({ length: 5000 }, (_, index) => ({
-    reservationId: `reservation-${index}`,
-    taskId: `task-${index}`,
-    runId: `run-${index}`,
-    versionId: `version-${index}`,
-    lineageId: `lineage-${index}`,
-    purpose: 'approved work',
-    heldMinor: 0,
-  }));
   const unused = (() => Promise.resolve({ code: 'ok' })) as unknown as CommandExecutor;
   const api = createApi({
     database: {} as Database,
@@ -195,23 +186,27 @@ it('an agent queue download contributes to the volume alert', async () => {
     resolveBusiness: () => Promise.resolve('business-id'),
     executeRead: unused as unknown as ReadExecutor,
     executeCommand: unused,
-    executeAgentCommand: (() =>
+    // Each under the delegation for the client it names.
+    executeAgentCommand: ((_db, _business, _presented, _delegation, request) =>
       Promise.resolve({
-        command: 'task.queue',
+        command: 'questionnaire.get',
         recordId: null,
         revision: null,
-        detail: { queue },
+        detail: { questionnaire: { clientId: request['clientId'], answers: {} } },
       })) as AgentExecutor,
     observe: alerts.observe,
   });
-  const response = await api.fetch(
-    new Request(`http://api.test${PREFIX.agent}alpha${pathOf('task.queue')}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: AGENT_BEARER },
-      body: '{}',
-    }),
-  );
-  expect(response.status).toBe(200);
+  for (const clientId of ['client-one', 'client-two', 'client-three']) {
+    // oxlint-disable-next-line no-await-in-loop -- one read after another, as one agent takes them
+    const response = await api.fetch(
+      new Request(`http://api.test${PREFIX.agent}alpha${pathOf('questionnaire.get')}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: AGENT_BEARER },
+        body: JSON.stringify({ clientId }),
+      }),
+    );
+    expect(response.status).toBe(200);
+  }
   await alerts.settled();
   expect(events.map((event) => event.tags['alert'])).toEqual(['export-volume']);
 });

@@ -5309,8 +5309,8 @@ client, a tripwire or a night round step naming it), never a fleet row nor a
 grant on a trashed task, a map or a map's ticket, and a roster of only the
 agents holding a grant it can see. The night round is the
 latest round among the steps the caller can see. Every count is derived from
-the rows beside it, and every row handed out counts toward the export-volume
-signal.
+the rows beside it. How many rows were handed out is told to the read volume
+signal, whose kind for such lists has no line (`apps/api/alerts/read-kinds.ts`).
 
 A grant is a delegation, live while it stands as a call through it would: a
 child whose parent ended first is taken back or ran out by what ended the

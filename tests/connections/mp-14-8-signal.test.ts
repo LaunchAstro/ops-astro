@@ -809,6 +809,8 @@ describe.skipIf(serverUrl === undefined)('MP-14-8 grants, tripwires and the nigh
         kind: 'export',
         business: 'alpha',
         who: `${admin.presented.provider}${cp(0)}${admin.presented.subject}`,
+        what: 'other-list',
+        records: [],
         items,
       },
     ]);

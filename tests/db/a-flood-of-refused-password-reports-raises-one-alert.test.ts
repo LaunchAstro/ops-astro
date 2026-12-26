@@ -266,11 +266,11 @@ function rightCases() {
       'ops_astro_app at',
       'ops_astro_app kind',
       // The backup reads every table whole (0045).
-      'ops_astro_backup at',
-      'ops_astro_backup kind',
-      'ops_astro_backup seq',
+      ...['at', 'kind', 'scope', 'seq'].map((column) => `ops_astro_backup ${column}`),
       'ops_astro_forwarder at',
       'ops_astro_forwarder kind',
+      // Whose quiet time an alert started, as a digest (20261226010000).
+      'ops_astro_forwarder scope',
       // A member of the application role (20261214064900), so it reads what that reads.
       'ops_astro_mail at',
       'ops_astro_mail kind',

@@ -92,7 +92,7 @@ export {
   type LiveAsk,
   type TaskAdmission,
 } from './reads/live-realtime.ts';
-export { isReadName } from './reads/catalogue.ts';
+export { isReadName, type ReadName } from './reads/catalogue.ts';
 export {
   HEALTH_STALE_SECONDS,
   readServiceHealth,
