@@ -15,17 +15,12 @@
 
 import { pendingReferenceRefusal } from './references.ts';
 import { refuseCommand, type CommandRefusal } from '../register.ts';
+import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { readVoiceAnswers } from './answers-store.ts';
 import type { VoiceDefinition } from './definition.ts';
 import { BRAND_VOICE_FORM, questionnaireRelease } from './releases.ts';
 import { voiceReadiness, type VoiceAnswers } from './rules.ts';
-
-const NOT_FOUND = refuseCommand(
-  'NOT_FOUND',
-  ['clientId'],
-  ['No client of this business has that id.'],
-);
 
 const ARCHIVED = refuseCommand(
   'CLIENT_ARCHIVED',
@@ -66,7 +61,7 @@ export type VoiceSubmitted =
       readonly recordId: string;
       readonly version: string;
     }
-  | { readonly ok: false; readonly refusal: CommandRefusal };
+  | Refused;
 
 /**
  * The client's answers submitted: the client locked, readiness checked against the release the
@@ -77,15 +72,15 @@ export async function submitVoiceQuestionnaire(
   submit: VoiceSubmit,
 ): Promise<VoiceSubmitted> {
   const held = await readVoiceAnswers(tx, submit.clientId, { lock: true });
-  if (held === undefined) return { ok: false, refusal: NOT_FOUND };
-  if (held.archived) return { ok: false, refusal: ARCHIVED };
+  if (held === undefined) return refusing(CLIENT_NOT_FOUND);
+  if (held.archived) return refusing(ARCHIVED);
   const pending = await pendingReferenceRefusal(tx, submit.clientId, submit.actorId);
-  if (pending !== undefined) return { ok: false, refusal: pending };
+  if (pending !== undefined) return refusing(pending);
   const release = questionnaireRelease(BRAND_VOICE_FORM, held.version);
   const readiness = voiceReadiness(release?.definition ?? UNRELEASED, held.answers);
   if (!readiness.ready || held.recordId === null || held.revision === null) {
     const { remaining, required, total } = readiness;
-    return { ok: false, refusal: notReady(remaining, required, total) };
+    return refusing(notReady(remaining, required, total));
   }
   const [row] = await tx.query<{ readonly id: string }>(
     `insert into public.questionnaire_submissions
@@ -119,9 +114,13 @@ export interface VoiceSubmissionRead {
   readonly answers?: VoiceAnswers;
 }
 
-/** A client's submissions, newest first, each with its snapshot when `withAnswers`. */
-export async function listVoiceSubmissions(
+/** The form a submission is stored as (`questionnaire_submissions.form`). */
+type SubmissionForm = 'brand_voice' | 'website_onboarding';
+
+/** A client's submissions of one form, newest first, each with its snapshot when `withAnswers`. */
+export async function listSubmissions(
   tx: TenantQuery,
+  form: SubmissionForm,
   clientId: string,
   withAnswers: boolean,
 ): Promise<readonly VoiceSubmissionRead[]> {
@@ -140,9 +139,9 @@ export async function listVoiceSubmissions(
             to_char(s.copied_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as copied_at,
             case when $3 then s.answers end as answers
        from public.questionnaire_submissions s
-      where s.business_id = $1 and s.client_id = $2::uuid and s.form = 'brand_voice'
+      where s.business_id = $1 and s.client_id = $2::uuid and s.form = $4
       order by s.submitted_at desc, s.id desc`,
-    [tx.businessId, clientId, withAnswers],
+    [tx.businessId, clientId, withAnswers, form],
   );
   return rows.map((row) => {
     const listed = {
@@ -156,3 +155,11 @@ export async function listVoiceSubmissions(
     return withAnswers ? Object.assign(listed, { answers: row.answers ?? {} }) : listed;
   });
 }
+
+/** A client's brand voice submissions, newest first, each with its snapshot when `withAnswers`. */
+export const listVoiceSubmissions = async (
+  tx: TenantQuery,
+  clientId: string,
+  withAnswers: boolean,
+): Promise<readonly VoiceSubmissionRead[]> =>
+  await listSubmissions(tx, 'brand_voice', clientId, withAnswers);

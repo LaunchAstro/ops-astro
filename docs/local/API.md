@@ -976,6 +976,8 @@ A field the definitions table would refuse is `PRESET_FIELD_INVALID` 422
 naming its keys: a key outside lowercase letters, digits and underscores, a
 blank label, a searchable field that is not text, or an owning operation not
 named as `collection.action`, or one that names no write in the command catalogue.
+A field whose key is absent or not text is refused the same way, named by its
+place in the list (`fields[0]`).
 
 The two settings commands take an optional `expectedRevision`, which migration
 `0020_business_settings_revision.sql` made possible. `business_settings` now
@@ -1020,7 +1022,7 @@ comment record type.
 | --------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `task.propose`  | `/task/propose`  | `operationId`, `recordId`, `expectedRevision`, `purpose`, `maximumMinor`, `currency`, `payload`, `step`, `expiresInSeconds?`, `lineageId?`                                                                                                                                                                             | `SCOPE_NOT_GRANTED` 403, `PROPOSAL_SCOPE_EXCEEDED` 422 (also a `currency` other than the task's cap's, which is its envelope's cap or else the business cap, or a ceiling past the cap's remaining room, or past the task's open envelope's remaining room, each less what superseding the live versions gives back: a settled model call's spend stays committed, and a marked hold or one with a call still open gives back nothing), `GATE_NOT_FOUND` 404, `LINEAGE_TERMINAL` 409, `LINEAGE_NOT_ON_TASK` 409, `CHANGE_ROUNDS_EXHAUSTED` 409, `VERSION_STALE` 409, `NOT_FOUND` 404 (also a trashed task, in the same bytes as a missing one, before the handler's operand checks and the revision), `FIELD_VALUE_INVALID` 422 (naming `purpose` when absent, not a string or out of shape; `currency` when absent, not a string or empty; `payload` when not a JSON object; `step`; `expiresInSeconds`; `lineageId` when neither a string nor `null`) |
 | `task.decide`   | `/task/decide`   | `operationId`, `gateId`, `versionId`, `decision` (`approve`, `reject`, `request_changes`, or `escalate` at the revision bound), `note`, `recipientPersonId` (escalate's only: a holder of `decide` at business scope, not the assignee; the gate stays open and from then on only a business-scope decider decides it) | `NOT_FOUND` 404, `TRANSITION_NOT_PERMITTED` 409 (escalate before the bound), `SCOPE_NOT_GRANTED` 403 naming `recipientPersonId` (a recipient outside the escalation role), `GATE_ALREADY_DECIDED` 409, `GATE_EXPIRED` 410, `PROPOSAL_SUPERSEDED` 409, `EVIDENCE_MISMATCH` 409, `LINEAGE_TERMINAL` 409, `BUDGET_UNAVAILABLE` 409, `BUDGET_EXHAUSTED` 402, `CAP_BINDING_MISMATCH` 409, `CLIENT_SIGNOFF_REQUIRED` 409 (approving a reviewed output while the business requires the client's sign-off, AW-08; nothing written), `SCOPE_NOT_GRANTED` 403, `FIELD_VALUE_INVALID` 422 naming `gateId` or `versionId` when it is absent or not a string, `recipientPersonId` when escalate lacks one or another decision carries one, or `note` when the note is not a string or carries a NUL or an unpaired surrogate                                                                                                                                         |
-| `task.pickup`   | `/task/pickup`   | `operationId`, `reservationId`, `leaseSeconds?`                                                                                                                                                                                                                                                                        | `RESERVATION_NOT_CLAIMABLE` 409, `LEASE_HELD` 409, `BUDGET_UNAVAILABLE` 409 (a hold its spend used whole: the run stops at its budget and asks the person), `SCOPE_NOT_GRANTED` 403 (person), `DELEGATION_ALREADY_LIVE` 409 (agent), `DELEGATION_WIDENS` 403, `DEPENDENCY_NOT_LANDED` 501 (agent, no delegation key), `FIELD_VALUE_INVALID` 422, `COMMAND_BODY_INVALID` 400 (person)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `task.pickup`   | `/task/pickup`   | `operationId`, `reservationId`, `leaseSeconds?`                                                                                                                                                                                                                                                                        | `RESERVATION_NOT_CLAIMABLE` 409, `LEASE_HELD` 409, `BUDGET_UNAVAILABLE` 409 (a hold its spend used whole: the run stops at its budget and asks the person), `SCOPE_NOT_GRANTED` 403 (person), `DELEGATION_ALREADY_LIVE` 409 (agent; also while it has an open launch on the task and picks up outside it), `DELEGATION_REVOKED` 403 (agent whose launch on the task was revoked, with no later launch or approval), `DELEGATION_WIDENS` 403, `DEPENDENCY_NOT_LANDED` 501 (agent, no delegation key), `FIELD_VALUE_INVALID` 422, `COMMAND_BODY_INVALID` 400 (person)                                                                                                                                                                                                                                                                                                                                                                                     |
 | `task.handback` | `/task/handback` | `operationId`, `leaseId`, `fence`, `outcome`, `report?`, `actualMinor?`, `successor?`                                                                                                                                                                                                                                  | `LEASE_NOT_OWNED` 403, `LEASE_EXPIRED` 410, `SUCCESSOR_OUT_OF_BOUNDS` 409, `ACTUAL_EXPENDITURE_UNSUPPORTED` 422, `FIELD_VALUE_INVALID` 422 (also naming `report` or `successor.<key>` when it holds a NUL or an unpaired surrogate, on both prefixes)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `task.queue`    | `/task/queue`    | nothing; it is a read                                                                                                                                                                                                                                                                                                  | `SCOPE_NOT_GRANTED` 403                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
@@ -1807,15 +1809,17 @@ the codes only the worker can see (`TOOL_NOT_CATALOGUED`, `TOOL_REFUSED`,
 or the door's refusal of its call while its delegation was live
 (`SCOPE_NOT_GRANTED`, `GATE_SHUT`, `DELEGATION_EXCLUDES_OPERATION`,
 `OPERATION_ID_REUSED`); the server derives the outcome and never takes one from
-the body. `ANSWER_LOST` needs a settled call on the lease, and
-`DEFINITION_MISMATCH` the pinned file's own mismatch, read again; otherwise the
-end is `TRANSITION_NOT_PERMITTED` and nothing is written.
+the body. `ANSWER_LOST` needs a call still open or any settled call of the
+lease, `CALL_LIMIT_REACHED` a call still open or the attempt's latest call
+settled, and `DEFINITION_MISMATCH` the pinned file's own mismatch, read again;
+otherwise the end is `TRANSITION_NOT_PERMITTED` and nothing is written.
 
 Under the run, the lease and its delegation, in the lock order, it reads the
 lease and its fence again, then records the attempt's outcome and retires the
 work: unsent holds released, the lease released, the delegation revoked. A
 call still dispatched makes the outcome `unknown_provider_outcome /
-OPEN_CALL_AT_STOP`, the claimed code kept as its stop cause. The answer is the
+OPEN_CALL_AT_STOP`, the claimed code kept as its stop cause; a claimed
+`ANSWER_LOST` is itself unknown, so that row has no stop cause. The answer is the
 retained refusal `RUN_ENDED` 409, `names` the outcome and its code, committed
 with its register row and audit event; the same operation id replays it, and
 the same id with other operands is `OPERATION_ID_REUSED`. A delegation revoked
@@ -2814,7 +2818,9 @@ binding's columns, so the test simulates a changed binding by rewriting that
 read's result. It proves the thrown type and the one retry, two attempts with
 nothing written, and not a race that can happen. A second loss reaches the
 caller as a fault. The person entry then writes one `failed` audit event in a
-transaction of its own, which is not a command attempt. The agent entry writes
+transaction of its own, which is not a command attempt. It names the actor the
+attempt was admitted as, also when that person signed out or lost their access
+in between (#1616). The agent entry writes
 none. The retry adds no agent cancellation authority and no startup command
 retry.
 
@@ -2951,7 +2957,10 @@ it. It answers `{ ok: true, invitations }`, newest first, each
 `{ invitationId, name, address, role, state, createdAt, sentAt, expiresAt }`:
 `state` is `expired` once a pending invitation's lifetime has passed, before
 the worker ends it, and `sentAt` is the last attempt the provider accepted or
-delivered (`null` when none was). Only this business's invitations are listed,
+delivered (`null` when none was). An invitation that ended longer ago than the
+business's `retention_window_days` is left out of the answer, and nothing is
+deleted; a pending one, and one whose password link can still be renewed, is
+always listed. Only this business's invitations are listed,
 and no enrolment token or hash is part of the answer. Without the key it is
 `SCOPE_NOT_GRANTED` 403; a client-scoped grant does not count. Settings ▸
 Access draws the form and the list for a holder of `access:share`
@@ -4975,9 +4984,9 @@ statement? }`: one of the eight items, two closing lines or the procedure
   `tested-backups` takes only the operations page, `https://<host>/settings/operations/`,
   with no query and the same link rules, while `ops.last_tested_restore` holds a
   passed drill inside the restore window, else `evidence` is refused;
-  `second-factor` is refused naming `item` unless the person recording it has a
-  verified factor: on their row here, or on their own signed-in login through
-  any business, not since removed. Both are read after the installation's row lock. An item is
+  `second-factor` is refused naming `item` unless the login recording it has a
+  factor of its own, verified through any business and not since removed;
+  another login of the same person does not count. Both are read after the installation's row lock. An item is
   recorded once; a second record is refused `GATE_ITEM_ALREADY_RECORDED` 409
   and the first evidence stays.
 - `operations.change_installation_mode` takes `{ operationId, mode: 'real' }`.

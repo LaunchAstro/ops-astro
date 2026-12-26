@@ -10,9 +10,9 @@
 // - `field_defs_operation_names_are_operations`: every element is spelled as
 //   a `family.verb` operation name, and none is null. It reads the spelling
 //   only (0009's pattern): a well-formed name no command owns, such as
-//   `task.no_such_operation`, passes it, and so does `preset.plan`. Nothing in
-//   the product refuses such a name yet: a case below pins that it is
-//   accepted today, and ops-astro#142 turns it into a refusal.
+//   `task.no_such_operation`, passes it, and a case below pins that. The
+//   database cannot know the command catalogue; `preset.plan` does, and
+//   refuses the name (ops-astro#142).
 //
 // A valid list is written alongside as the control, so each refusal is about
 // the value and not about the row around it. An empty list fails both checks,
@@ -103,11 +103,10 @@ describe.skipIf(serverUrl === undefined)('CQ-14 owning operation constraints', (
     ).rejects.toThrow(/field_defs_operation_names_are_operations/u);
   });
 
-  // Pinned as it is, not as it should be: ops-astro#142 refuses an operation
-  // no command owns, at `preset.plan` and, if the plan keeps it, here. That fix
-  // turns this case into a refusal. Written in a transaction that rolls back,
-  // so the table keeps only the control.
-  it('accepts a well-formed unknown operation name today: the check reads spelling, not existence', async () => {
+  // `preset.plan` refuses an operation no command owns (ops-astro#142); every
+  // other writer of this table names its operations in code. Written in a
+  // transaction that rolls back, so the table keeps only the control.
+  it('accepts a well-formed unknown operation name: the check reads spelling, not existence', async () => {
     const written = db.app.withBusiness(businessId, async (tx) => {
       await insertField(tx, typeId, {
         key: 'owned_by_no_such_operation',

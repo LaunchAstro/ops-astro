@@ -17,6 +17,17 @@ const FIELD_KEY = /^[a-z][a-z0-9_]{0,62}$/u;
 const OPERATION_NAME = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/u;
 
 /**
+ * The places in the list of fields whose key is absent or is not text. A
+ * request's fields are JSON whose keys no boundary has checked, and a pattern
+ * tests `undefined` as the word, so an absent key would read as a valid one.
+ */
+export function unkeyedFields(fields: readonly { readonly key?: unknown }[]): readonly string[] {
+  return fields.flatMap(({ key }, at) =>
+    typeof key === 'string' ? [] : [`fields[${String(at)}]`],
+  );
+}
+
+/**
  * Which fields `field_defs` would refuse on insert, so the dry run never
  * promises them (#867): a key outside its shape (`field_defs_key_present`), a
  * blank label (`field_defs_label_present`), a searchable field that is not

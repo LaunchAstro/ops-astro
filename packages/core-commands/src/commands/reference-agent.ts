@@ -9,7 +9,7 @@ import {
 } from '../../../core-records/src/index.ts';
 import type { CommandName } from '../../../core-wire/src/index.ts';
 import type { AgentCall, AgentRequest, NoOperands } from './agent-call.ts';
-import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
+import { endedAfterWaits } from './live-correction-standing.ts';
 import { invalid } from './operands.ts';
 import { serveDelegated } from './agent-last-check.ts';
 import { applied, refused, type JudgedLast, type Refused } from './outcome.ts';
@@ -51,7 +51,7 @@ const REFERENCE_LIST: ReferenceAgentRow = {
     const provider = referenceAgentProvider();
     if (provider === undefined) return refused(MODEL_OFF);
     if (!(await holdClientModelUse(tx, clientId, provider)).ok) return refused(MODEL_OFF);
-    const stood = await standsAfterWaits(tx, {
+    const ended = await endedAfterWaits(tx, {
       partyId: clientId,
       delegationId: delegation.id,
       covering: {
@@ -60,7 +60,7 @@ const REFERENCE_LIST: ReferenceAgentRow = {
         action: 'read',
       },
     });
-    if (stood !== 'stands') return refused(endedRefusal(stood, true));
+    if (ended !== undefined) return refused(ended);
     const references = await listReferences(tx, clientId, {
       personId: delegation.delegatePersonId,
       ownOnly: false,

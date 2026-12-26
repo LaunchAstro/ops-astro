@@ -176,12 +176,16 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   'packages/core-records/src/authority/access.ts',
   // Reads take the provider binding shared after access and before client rows.
   'packages/core-records/src/authority/agent-model-binding.ts',
+  // #825: one share of a record with a person (`record-share:<business>:<collection>:<record>:<person>`),
+  // taken after the record's row and before the look for a live share, so two callers get the one grant.
+  'packages/core-records/src/authority/shares.ts',
   // C52-A (PRV-oa-984-R2.1): the session-ending keys, exclusive for an ending,
   // in one order: the audit chain, the login's subject, each session sorted.
   'packages/core-records/src/identity/ending-keys.ts',
-  // #770: a business's lock on one observed identifier, taken by
-  // `resolveIdentifier` only when its lookup finds nobody, so two first
-  // observations make one person.
+  // #770, #901: a business's one first-sighting lock, taken by
+  // `resolveIdentifier` only when its lookup finds nobody or the person found
+  // has no link of their own, so two first observations make one person and two
+  // batches of them queue.
   'packages/core-records/src/identity/identifier-resolution.ts',
   // A renewable session's one renewal key (`session-renewal:<session>`), with
   // a five-second lock timeout, held only inside a transaction that calls no

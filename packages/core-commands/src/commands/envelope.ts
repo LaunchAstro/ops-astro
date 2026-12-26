@@ -58,6 +58,7 @@ import {
 } from '../../../core-runtime/src/index.ts';
 import type { CommandDeclaration } from '../../../core-wire/src/index.ts';
 import { storable, writeAppliedEvents, writeAuditEvent, type AuditEvent } from './audit.ts';
+import { describeFault } from './describe-fault.ts';
 import { firstClientGate } from './first-client-gate.ts';
 import {
   asCallerVisible,
@@ -301,8 +302,10 @@ interface Standing {
  *    number — which is the retry T1e's handback asked this part for.
  * 2. **An attempt that raised still writes its audit event**, in a transaction
  *    of its own, because "every attempt writes an audit event" has to include
- *    the attempts that broke. It carries no message: a message may carry a
- *    value.
+ *    the attempts that broke. It names the actor the attempt was admitted as,
+ *    kept from its own transaction: a sign-out or an ending between the two
+ *    takes the caller's rights, never the record of what they had tried
+ *    (#1616). It carries no message: a message may carry a value.
  *
  * A second collision propagates. Two failures on a re-read counter is a
  * different problem — a high-water mark is the fix, and it is a table this
@@ -317,18 +320,27 @@ export async function executeCommand(
   request: CommandRequest | UncheckedRequest,
 ): Promise<CommandResult> {
   database = referenceImportDatabase(database, request);
+  const admitted: Admitted = {};
   const result = await retryOnce(
     async () => {
       if (request.command === 'reference.remove') {
-        const prepared = await callOnce(database, businessId, presented, entryPoint, request, true);
+        const prepared = await callOnce(
+          database,
+          businessId,
+          presented,
+          entryPoint,
+          request,
+          admitted,
+          true,
+        );
         if (isCommandRefusal(prepared) || prepared.detail['removing'] !== true) return prepared;
       }
-      return await callOnce(database, businessId, presented, entryPoint, request);
+      return await callOnce(database, businessId, presented, entryPoint, request, admitted);
     },
     // Only when the fault is actually being handed to the caller. A review
     // found the earlier order leaving a `failed` event beside the `applied`
     // one every time a retry won, which reads as two attempts.
-    async (cause) => await recordFailure(database, businessId, presented, request, cause),
+    async (cause) => await recordFailure(database, businessId, presented, request, admitted, cause),
   );
   // Committed: the crash seam's one place on this entry (T2c1), inert unless a test names it.
   await crashPointAfterCommit(
@@ -366,15 +378,25 @@ export async function retryOnce<T>(
   }
 }
 
+/**
+ * Whom this call was admitted as, for the audit event of an attempt that
+ * raised and for nothing else: it is no standing, and no command runs on it.
+ */
+interface Admitted {
+  actorId?: string;
+}
+
 async function callOnce(
   database: Database,
   businessId: BusinessId,
   presented: VerifiedSubject,
   entryPoint: EntryPoint,
   request: UncheckedRequest,
+  admitted: Admitted,
   preparingReferenceRemoval = false,
 ): Promise<CommandResult> {
   const outcome = await withSession(database, businessId, presented, async (tx, session) => {
+    admitted.actorId = session.actorId;
     const run = async () =>
       await runCommand(
         tx,
@@ -398,7 +420,9 @@ async function callOnce(
 }
 
 /**
- * One event for an attempt that raised, in its own transaction.
+ * One event for an attempt that raised, in its own transaction, under the
+ * actor it was admitted as. One that raised before it was admitted is resolved
+ * again, and leaves an event only when it resolves.
  *
  * If this write itself fails there is nothing useful to do about it here, and
  * the original fault is the one the caller has to see, so the second failure
@@ -410,21 +434,28 @@ async function recordFailure(
   businessId: BusinessId,
   presented: VerifiedSubject,
   request: UncheckedRequest,
+  { actorId: admittedAs }: Admitted,
   original: unknown,
 ): Promise<void> {
   // A CSV preview never persists an attempt, including after its transaction failed.
   if (request.command === 'client.import' && request['apply'] !== true) return;
   try {
-    await withSession(database, businessId, presented, async (tx, session) => {
+    const write = async (tx: TenantQuery, actorId: string): Promise<void> => {
       await writeAuditEvent(tx, {
-        actorId: session.actorId,
+        actorId,
         command: request.command,
         operationId: hasIdentity(request) ? request.operationId : null,
         outcome: 'failed',
-        payloadDigest: failedDigest({ businessId, actorId: session.actorId }, request),
+        payloadDigest: failedDigest({ businessId, actorId }, request),
       });
-      return undefined;
-    });
+    };
+    await (admittedAs === undefined
+      ? withSession(database, businessId, presented, async (tx, { actorId }) => {
+          await write(tx, actorId);
+        })
+      : database.withBusiness(businessId, async (tx) => {
+          await write(tx, admittedAs);
+        }));
   } catch (secondary) {
     console.warn(
       `executeCommand: the failed attempt at ${request.command} could not be recorded ` +
@@ -432,27 +463,6 @@ async function recordFailure(
     );
   }
 }
-
-/**
- * What a log may say about a fault: the driver's code and constraint, or the
- * error's class. Never the message, which can quote what a caller sent.
- */
-export function describeFault(cause: unknown): string {
-  const fault: Readonly<Record<string, unknown>> =
-    typeof cause === 'object' && cause !== null ? (cause as Record<string, unknown>) : {};
-  const code =
-    bounded(fault['code'], FAULT_CODE) ?? bounded(fault['name'], IDENTIFIER) ?? 'unknown';
-  const constraint = bounded(fault['constraint_name'], IDENTIFIER);
-  return constraint === undefined ? code : `${code} on ${constraint}`;
-}
-
-function bounded(value: unknown, shape: RegExp): string | undefined {
-  return typeof value === 'string' && shape.test(value) ? value : undefined;
-}
-
-// A SQLSTATE (`22P02`) or a runtime's code (`ECONNREFUSED`); an identifier or class name.
-const FAULT_CODE = /^[0-9A-Z_]{1,40}$/u;
-const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/u;
 
 /**
  * The digest a `failed` event carries.

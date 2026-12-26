@@ -43,6 +43,9 @@
 // A record's external id (#2643, `setExternalId`) takes its client's row
 // `for update`, then, to set an id, that id's key
 // (`external-id:<business>:<system>:<id>`), then the audit chain's.
+// A record share (#825, `issueShare`) takes its task's row first, then its own key
+// (`record-share:<business>:<collection>:<record>:<person>`), then writes the
+// grant, then the audit chain's; it never reaches `acquire`.
 // The grant rows an operation's authority rests on are the other class outside
 // the list, also taken first: decide, pickup, cancellation and an onboarding
 // step result (a person's own, or a delegated agent's delegating person's)

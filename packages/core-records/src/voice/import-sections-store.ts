@@ -6,7 +6,8 @@
 // history, never AI permission. Website drafts and snapshots use website-import.ts.
 // Dry runs return counts without product writes. Source data and the export stay untouched.
 
-import { refuseCommand, type CommandRefusal } from '../register.ts';
+import { refuseCommand } from '../register.ts';
+import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import {
   prepareWebsiteImport,
   writeWebsiteImport,
@@ -17,30 +18,19 @@ import { writeRecordData } from '../records/data-write.ts';
 import { checkVoiceAnswer } from './check.ts';
 import type { VoiceDefinition, VoiceQuestion } from './definition.ts';
 import { BRAND_VOICE_FORM, currentQuestionnaireRelease, questionnaireRelease } from './releases.ts';
+import { ROADMAP_SECTION } from './roadmap-score.ts';
 import { hasVoiceAnswer, type VoiceAnswer } from './rules.ts';
 import {
   answersIn,
   clientOf,
-  keepChange,
+  keepChanges,
   makeVoiceRecord,
   voiceRecordOf,
   type VoiceRecord,
 } from './voice-records.ts';
 
-type Refused = { readonly ok: false; readonly refusal: CommandRefusal };
-const refusing = (refusal: CommandRefusal): Refused => ({ ok: false, refusal });
-
-/** The brand voice questionnaire's section the standalone Scaling Roadmap was folded into. */
-export const ROADMAP_SECTION = 'Scaling Roadmap';
-
 /** The standalone Scaling Roadmap's one release in the voice app. */
 export const ROADMAP_VERSION = 'roadmap-2026-10-13-v1';
-
-const NOT_FOUND = refuseCommand(
-  'NOT_FOUND',
-  ['clientId'],
-  ['No client of this business has that id.'],
-);
 
 const ARCHIVED = refuseCommand(
   'CLIENT_ARCHIVED',
@@ -217,10 +207,7 @@ async function writeRoadmap(
     JSON.stringify(write),
   ]);
   if (written === undefined) throw new Error('importVoiceSections: the record was not written');
-  for (const code of written.changed) {
-    // oxlint-disable-next-line no-await-in-loop -- one change row per answer, in one transaction
-    await keepChange(tx, record, code, write[code], written.revision, copy);
-  }
+  await keepChanges(tx, record, written.changed, write, written.revision, copy);
   return { recordId: record.recordId, revision: written.revision };
 }
 
@@ -230,7 +217,7 @@ export async function importVoiceSections(
   copy: VoiceSectionsImport,
 ): Promise<VoiceSectionsImported> {
   const client = await clientOf(tx, copy.clientId, true);
-  if (client === undefined) return refusing(NOT_FOUND);
+  if (client === undefined) return refusing(CLIENT_NOT_FOUND);
   if (client.archived) return refusing(ARCHIVED);
   const held = await voiceRecordOf(tx, copy.clientId);
   const definition = definitionFor(held?.version);
