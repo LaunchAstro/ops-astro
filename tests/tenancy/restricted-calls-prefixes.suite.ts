@@ -1163,11 +1163,13 @@ function proveThePart(part: { readonly index: number; readonly count: number }):
       // oxlint-disable-next-line no-await-in-loop
       const own = await ownRows(db.admin, table, alpha);
       if (table.tenant && own > 0) populated += 1;
+      // One checksum opens the table and one closes each call: the one that closes a call opens the
+      // next, as only reads run between them. Were anything written there, the next call would show it.
+      // oxlint-disable-next-line no-await-in-loop
+      let before = await fingerprint(db.admin, table.qualified);
       for (const operation of OPERATIONS) {
         const text = statementFor(table, operation);
         for (const caller of activeCallers) {
-          // oxlint-disable-next-line no-await-in-loop
-          const before = await fingerprint(db.admin, table.qualified);
           // oxlint-disable-next-line no-await-in-loop
           const outcome = await callers.call(caller, text, table.tenant ? [alpha] : []);
           // oxlint-disable-next-line no-await-in-loop
@@ -1177,6 +1179,7 @@ function proveThePart(part: { readonly index: number; readonly count: number }):
           const line = `${table.qualified} ${operation} ${caller}: ${describeOutcome(outcome)}`;
           if (!meets(expected, outcome)) wrong.push(`${line}, expected ${expected}`);
           if (before !== after) wrong.push(`${line}, the table changed`);
+          before = after;
         }
       }
       // oxlint-disable-next-line no-await-in-loop
@@ -1189,8 +1192,6 @@ function proveThePart(part: { readonly index: number; readonly count: number }):
       }
       for (const caller of activeCallers.slice(1)) {
         // oxlint-disable-next-line no-await-in-loop
-        const before = await fingerprint(db.admin, table.qualified);
-        // oxlint-disable-next-line no-await-in-loop
         const outcome = await callers.call(caller, copyStatement(table), [row]);
         // oxlint-disable-next-line no-await-in-loop
         const after = await fingerprint(db.admin, table.qualified);
@@ -1199,6 +1200,7 @@ function proveThePart(part: { readonly index: number; readonly count: number }):
         const line = `${table.qualified} insert copy ${caller}: ${describeOutcome(outcome)}`;
         if (!meets(expected, outcome)) wrong.push(`${line}, expected ${expected}`);
         if (before !== after) wrong.push(`${line}, the table changed`);
+        before = after;
       }
     }
 
