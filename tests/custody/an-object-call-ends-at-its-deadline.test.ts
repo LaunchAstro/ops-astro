@@ -65,7 +65,8 @@ it('a custody stopped past the deadline leaves the caller expired, and sends not
   expect(Date.now() - started).toBeLessThan(300 + OBJECT_GRACE_MS + 1_500);
   // Custody takes the message up now, past its deadline: it is refused there and nothing is sent.
   expect(await head(within(2_000))).toEqual({ kind: 'answer', answer: { absent: true } });
-  expect(world.seen.length).toBe(before + 1);
+  // The later call's two asks for an absent object, and nothing of the late one's.
+  expect(world.seen.slice(before).map((seen) => seen.method)).toEqual(['HEAD', 'GET']);
 });
 
 it('a store that holds its answer is cut at the deadline: sent, and its outcome unknown', async () => {

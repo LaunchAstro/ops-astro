@@ -42,6 +42,12 @@ export type ObjectReply =
     }
   | { readonly ok: false; readonly fault: SendFault; readonly sent: boolean };
 
+/**
+ * How one signed request leaves: this file's pinned socket in custody's own process, the
+ * hosted media gate's one fixed origin there (`apps/media-gate/send.ts`).
+ */
+export type ObjectSender = (request: ObjectRequest, now: () => number) => Promise<ObjectReply>;
+
 /** A response header as one value of at most 256 characters, or undefined. */
 function oneHeader(response: IncomingMessage, name: string): string | undefined {
   const value = response.headers[name];
@@ -131,3 +137,7 @@ export async function sendObject(
     });
   });
 }
+
+/** Custody's own sender: the system's lookup, checked and pinned. */
+export const sendPinned: ObjectSender = async (request, now) =>
+  await sendObject(request, undefined, now);

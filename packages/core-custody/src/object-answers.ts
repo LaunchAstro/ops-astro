@@ -193,7 +193,17 @@ export interface StoredObjectHead {
   readonly tag: string;
 }
 
-/** A HEAD's length and tag, or `unknown` when the store holds no such object. */
+/**
+ * Why a HEAD answered 404, from the answer to a GET of the same key: `unknown`, no such object,
+ * on the store's `NoSuchKey` alone; for a missing bucket or any other word, no success.
+ */
+export const objectAbsence = (reply: Ok): 'unknown' | 'status' =>
+  saysNone(reply, 'NoSuchKey') ? 'unknown' : 'status';
+
+/**
+ * A HEAD's length and tag. `unknown` is its 404, which has no body to say why: a missing bucket
+ * answers one as well, so it is no word yet that the object is absent (`objectAbsence`).
+ */
 export function headObject(reply: Ok): Read<StoredObjectHead> {
   if (reply.status === 404) return 'unknown';
   if (reply.status !== 200) return 'status';

@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // One media store call inside custody: its context (the `sigv4` key pair, its
-// bucket, its origin and the deadline), the one signed request it sends, and
-// the replies custody gives the caller: a few checked fields, a fault's name
-// or a refusal, and a store string the caller keeps withheld whole when it
-// spells the secret (`object-message.ts` runs the operations).
+// bucket, its origin, the deadline and how a request leaves), the one signed
+// request it sends, and the replies custody gives the caller: a few checked
+// fields, a fault's name or a refusal, and a store string the caller keeps
+// withheld whole when it spells the secret (`object-message.ts` runs the
+// operations). It opens no socket: the sender is handed in, and only its types
+// are imported, so what holds the key without Node's sockets loads none.
 
 import type { StoredCredential } from './credentials.ts';
 import { MOST_CONTROL_BYTES, type Read } from './object-answers.ts';
-import { sendObject, type ObjectReply, type ObjectRequest, type SendFault } from './object-send.ts';
+import type { ObjectReply, ObjectRequest, ObjectSender, SendFault } from './object-send.ts';
 import { canonicalQuery, EMPTY_PAYLOAD, payloadHashOf, signedHeaders } from './object-signature.ts';
 import { withholds } from './redaction.ts';
 
@@ -25,7 +27,7 @@ export const fault = (
 });
 export const answered = (answer: Message): Message => ({ type: 'object_answer', answer });
 
-/** One store call's context: the credential's key pair, its bucket, its origin and the deadline. */
+/** One store call's context: the credential's key pair, its bucket, its origin, the deadline and the sender. */
 export interface Call {
   readonly credential: StoredCredential & {
     readonly store: NonNullable<StoredCredential['store']>;
@@ -33,6 +35,7 @@ export interface Call {
   readonly origin: string;
   readonly deadlineAt: number;
   readonly now: () => number;
+  readonly send: ObjectSender;
 }
 
 /** Send one signed request: the path under the bucket, an empty-valued query allowed. */
@@ -64,7 +67,7 @@ export async function signedSend(
       at: new Date(call.now()),
     },
   );
-  return await sendObject(
+  return await call.send(
     {
       method,
       url,
@@ -73,7 +76,6 @@ export async function signedSend(
       deadlineAt: call.deadlineAt,
       mostBytes: extras.most ?? MOST_CONTROL_BYTES,
     },
-    undefined,
     call.now,
   );
 }

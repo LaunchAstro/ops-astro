@@ -88,7 +88,10 @@ export interface ObjectTransfers {
   abort(key: string, uploadId: string, deadlineAt?: number): Promise<boolean | TransferRefusal>;
   /** A completed object removed, as a refused completion leaves none. */
   remove(key: string, deadlineAt?: number): Promise<boolean | TransferRefusal>;
-  /** What the store holds under a key now, or its word that it holds nothing there. */
+  /**
+   * What the store holds under a key now, or its own word that it has no such key. A missing or
+   * misnamed bucket, or a store that will not say, is `STORE_UNAVAILABLE` and never `absent`.
+   */
   head(
     key: string,
     deadlineAt?: number,
