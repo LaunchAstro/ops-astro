@@ -223,6 +223,9 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   'packages/core-records/src/team/conversations.ts',
   'packages/core-records/src/tenancy/database.ts',
   'packages/core-records/src/tenancy/limit.ts',
+  // #3187: the audit chain's own key (the business id), after the client's row, as a reference
+  // start's judge takes it: held here to commit, so a start is counted under it whoever judged.
+  'packages/core-records/src/voice/reference-quota.ts',
   'packages/core-runtime/src/locks.ts',
 ];
 

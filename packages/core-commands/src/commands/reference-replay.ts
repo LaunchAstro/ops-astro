@@ -7,7 +7,7 @@ import {
   type TenantQuery,
   lockOwnedReference,
   resumeReferenceUpload,
-  signReferenceParts,
+  renewReferenceParts,
   referenceMissing,
 } from '../../../core-records/src/index.ts';
 import { keepImportReceipt } from './reference-import-replay.ts';
@@ -50,7 +50,7 @@ export async function replayReferenceUpload(
     const signed =
       command === 'reference.upload_parts'
         ? await resumeReferenceUpload(row, store)
-        : await signReferenceParts(row, store);
+        : await renewReferenceParts(row, store);
     return 'refused' in signed ? signed : { ...stored, detail: { ...signed } };
   } catch {
     return refuseCommand('STORE_REFUSED', [], ['Try the reference upload again.']);

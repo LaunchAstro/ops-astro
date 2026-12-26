@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
+  deleteReference,
   holdReadableReference,
   isUuid,
   referenceMissing,
@@ -63,11 +64,11 @@ export async function removeClientReference(
     return unavailable();
   }
   if (!removed) return unavailable();
-  await tx.query('delete from public.client_references where business_id = $1 and id = $2', [
-    tx.businessId,
-    row.id,
-  ]);
-  return applied(null, null, { referenceId: row.id, clientId: row.client_id, removed: true });
+  const uploadCharge = await deleteReference(tx, row);
+  return {
+    ...applied(null, null, { referenceId: row.id, clientId: row.client_id, removed: true }),
+    uploadCharge,
+  };
 }
 
 export async function replayReferenceRemoval(
