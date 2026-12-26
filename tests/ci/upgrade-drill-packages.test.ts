@@ -33,7 +33,10 @@ afterEach(() => {
 });
 
 function pnpm(cwd: string, ...args: string[]): void {
-  const run = spawnSync('pnpm', args, { cwd, encoding: 'utf8' });
+  // A folder that pins a pnpm makes pnpm ask the registry about that version, and with a cache as
+  // empty as a case's own it asks every time: 1 to 8 seconds. The one in hand is the one pinned.
+  const env = { ...process.env, pnpm_config_pm_on_fail: 'ignore' };
+  const run = spawnSync('pnpm', args, { cwd, env, encoding: 'utf8' });
   expect(run.status, run.stdout + run.stderr).toBe(0);
 }
 
