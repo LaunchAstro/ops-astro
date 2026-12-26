@@ -184,6 +184,21 @@ test('a message that only talks of a signature does not count as one', (t) => {
   refusedUnscanned(f, f.push('origin', 'feature'), /carry no signature/u);
 });
 
+test('a signed commit whose author name is not UTF-8 is not called unsigned', (t) => {
+  const f = signedBranch(t);
+  f.commit('fresh.txt', 'clean\n', 'fresh');
+  const run = (args, input) => spawnSync('git', args, { cwd: f.repo, input });
+  const made = run(['cat-file', 'commit', 'HEAD']).stdout.toString('latin1');
+  // One byte, as Latin-1 writes an e with an acute accent.
+  const latin = Buffer.from(made.replace('author gate', 'author gat\u00E9'), 'latin1');
+  const tip = run(['hash-object', '-t', 'commit', '-w', '--stdin'], latin).stdout.toString().trim();
+  f.git('update-ref', 'refs/heads/feature', tip);
+  // It goes on to the scans, which judge the name by their own rule.
+  const result = f.push('origin', 'feature');
+  assert.doesNotMatch(result.output, /carry no signature/u);
+  assert.equal(scanned(result.output).length, 1, result.output);
+});
+
 test('a head with two common ancestors with main is refused', (t) => {
   const f = signedBranch(t);
   const mine = f.commit('mine.txt', 'mine\n', 'mine');

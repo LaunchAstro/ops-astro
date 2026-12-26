@@ -358,11 +358,14 @@ scan() {
 # read, so a merge GitHub made on main never counts. The signature is looked
 # for in the commit itself and not verified: `git log`'s own reading needs a list
 # of signers this machine may not have, and calls a signed commit unsigned.
+# Bytes, not letters (LC_ALL=C): macOS sed stops at a name that is not UTF-8.
+# A push that is not pinned to origin is not judged here; its scans are wider.
 unsigned_commits() {
   commits=$(git rev-list "$1..$2") || return 1
   for commit in $commits; do
     text=$(git cat-file commit "$commit") || return 1
-    printf '%s\n' "$text" | sed '/^$/q' | grep -qE '^gpgsig(-sha256)? ' || echo "$commit"
+    printf '%s\n' "$text" | LC_ALL=C sed '/^$/q' | LC_ALL=C grep -qE '^gpgsig(-sha256)? ' ||
+      echo "$commit"
   done
 }
 refuse_unmergeable() {
@@ -382,7 +385,7 @@ refuse_unmergeable() {
   if ancestors=$(git merge-base --all "$1" "$2"); then
     if [ "$(printf '%s\n' "$ancestors" | wc -l)" -gt 1 ]; then
       echo "pre-push: $2 shares more than one common ancestor with main. Refusing the push."
-      echo "pre-push: build the change again on today's main and push that."
+      echo "pre-push: merge today's main into it, or build the change again on it, and push that."
       exit 1
     fi
   elif [ "$?" -ne 1 ]; then
