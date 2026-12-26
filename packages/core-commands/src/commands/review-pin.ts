@@ -42,7 +42,7 @@ import {
   type JudgedLast,
   type Refused,
 } from './outcome.ts';
-import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
+import { endedAfterWaits } from './live-correction-standing.ts';
 import {
   AGENT_AUDIENCES,
   audiencesOf,
@@ -116,16 +116,14 @@ function anchorOf(sent: Sent): Extract<AnchorParse, { ok: true }>['anchor'] | Re
  * Asked again as the pin's `lastCheck`, since the agent path waits on its actor, login and
  * audit chain after the pin returns (its last waits, `agent-standing.ts`).
  */
-const endedAfterWaits =
+const endedSince =
   (tx: TenantQuery, { delegation }: Pinner, covering: Covering, partyId: string | null) =>
-  async () => {
-    const stood = await standsAfterWaits(tx, {
+  async () =>
+    await endedAfterWaits(tx, {
       covering,
       partyId,
       ...(delegation === undefined ? {} : { delegationId: delegation.id }),
     });
-    return stood === 'stands' ? undefined : endedRefusal(stood, delegation !== undefined);
-  };
 
 async function pin(tx: TenantQuery, by: Pinner, sent: Sent): Promise<JudgedLast> {
   if (!CLIENT_REVIEW_OPEN && sent['audience'] === 'client' && by.audiences.has('client')) {
@@ -170,7 +168,7 @@ async function pin(tx: TenantQuery, by: Pinner, sent: Sent): Promise<JudgedLast>
     sent['audience'] === 'client' ? 'client' : undefined,
   );
   if (isRefused(written)) return written;
-  const ended = endedAfterWaits(tx, by, covering, locked.review.partyId);
+  const ended = endedSince(tx, by, covering, locked.review.partyId);
   const first = await ended();
   return first === undefined ? { ...written, lastCheck: ended } : refused(first);
 }
@@ -197,36 +195,11 @@ export async function pinComment(
   );
 }
 
-/** An agent's pin inside `delegation`, for the delegating person and on its task alone. */
-export async function pinCommentAsAgent(
-  tx: TenantQuery,
-  call: {
-    readonly session: { readonly actorId: string };
-    readonly declaration: CommandDeclaration;
-  },
-  sent: Sent,
-  delegation: Delegation,
-): Promise<JudgedLast> {
-  return await pin(
-    tx,
-    {
-      subjects: await delegatingSubjects(tx, delegation),
-      actorId: call.session.actorId,
-      entryPoint: 'api',
-      declaration: call.declaration,
-      operationId: String(sent['operationId']),
-      audiences: AGENT_AUDIENCES,
-      onBehalfOfPersonId: delegation.delegatePersonId,
-      delegation,
-    },
-    sent,
-  );
-}
-
 /**
  * `review.pin_comment`'s agent row: `review:comment` on the task the revision is on, the
  * delegation's own when the body names none, and served on that task alone. A replay is
- * asked again on that task, as a comment's is, so it never answers another task's pin.
+ * asked again on that task, as a comment's is, so it never answers another task's pin. The
+ * agent pins for the delegating person.
  */
 export const PIN_COMMENT: {
   readonly authority: 'record';
@@ -249,5 +222,18 @@ export const PIN_COMMENT: {
   replay: 'reauthorise',
   operands: () => ({}),
   serve: async (tx, call, _operands, delegation) =>
-    await pinCommentAsAgent(tx, call, call.request, delegation),
+    await pin(
+      tx,
+      {
+        subjects: await delegatingSubjects(tx, delegation),
+        actorId: call.session.actorId,
+        entryPoint: 'api',
+        declaration: call.declaration,
+        operationId: String(call.request['operationId']),
+        audiences: AGENT_AUDIENCES,
+        onBehalfOfPersonId: delegation.delegatePersonId,
+        delegation,
+      },
+      call.request,
+    ),
 };

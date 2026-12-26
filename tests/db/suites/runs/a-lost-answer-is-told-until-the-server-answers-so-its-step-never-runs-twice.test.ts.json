@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#2132: a worker whose turn's answer and whose run.end both go unanswered keeps the work and tells the stop again, sending only run.end, until RUN_ENDED or a refusal answers it; the attempt's one outcome is then ANSWER_LOST (or OPEN_CALL_AT_STOP beside an open call) and the sweep starts no new attempt, so no turn is paid and no Docs page made twice; with no turn sent the stop is refused and the sweep's new attempt runs."
+}

@@ -7,11 +7,14 @@
 // words, writing nothing: a task with no agent, a client's task (only
 // internal tasks go to an AI agent for now), a switched-off agent, a caller
 // who may not direct the agent, an agent caller, and a second Launch while a
-// run is open. The crossings are task-launch-isolation.
+// run is open. A task binned before or during the wait is answered as a missing
+// one. The crossings are task-launch-isolation.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { trashSubtree } from '../../packages/core-records/src/tasks/trash.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { hold, waitingOn } from '../support/lock-waits.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
 import { codeOf, type Decider } from './agent-fixture.ts';
 import { enrol, grantTo } from './fixture.ts';
@@ -232,5 +235,66 @@ describe.skipIf(serverUrl === undefined)('Launch: refused while a run is open', 
     expect(
       await count(`select count(*)::text as n from public.task_launches where task_id = $1`, task),
     ).toBe(1);
+  });
+});
+
+describe.skipIf(serverUrl === undefined)('Launch: a task in the bin', () => {
+  const inTheBin = async (task: string): Promise<string> => {
+    const trashed = await w.world.asPerson(w.p, {
+      command: 'task.trash',
+      operationId: randomUUID(),
+      recordId: task,
+      expectedRevision: await revisionOf(w, task),
+    });
+    expect(codeOf(trashed)).toBe(APPLIED);
+    return String((trashed as { detail?: Record<string, unknown> }).detail?.['batchId']);
+  };
+
+  it('is answered as a missing one, at any revision, and launches again once restored', async () => {
+    const { task } = await heldTask(w.p, 'Binned before the launch');
+    const stale = await revisionOf(w, task);
+    const batchId = await inTheBin(task);
+    const before = await footprint();
+    const behind = await w.world.asPerson(w.p, {
+      command: 'task.launch',
+      operationId: randomUUID(),
+      recordId: task,
+      expectedRevision: stale,
+    });
+    const missing = await w.world.asPerson(w.p, {
+      command: 'task.launch',
+      operationId: randomUUID(),
+      recordId: randomUUID(),
+      expectedRevision: 1,
+    });
+    expect(codeOf(missing)).toBe('NOT_FOUND');
+    expect([await launch(w.p, task), behind]).toStrictEqual([missing, missing]);
+    expect(await footprint()).toEqual(before);
+    const restored = await w.world.asPerson(w.p, {
+      command: 'task.restore',
+      operationId: randomUUID(),
+      batchId,
+    });
+    expect(codeOf(restored)).toBe(APPLIED);
+    expect(codeOf(await launch(w.p, task))).toBe(APPLIED);
+  });
+});
+
+describe.skipIf(serverUrl === undefined)('Launch: a task binned meanwhile', () => {
+  it('is answered the same when the bin lands while the launch waits for the task', async () => {
+    const { task } = await heldTask(w.p, 'Binned while the launch waits');
+    const before = await footprint();
+    const binning = await hold(w.world.db.appUrl, w.world.business, async (tx) => {
+      const trashed = await trashSubtree(tx, { rootId: task, actorId: w.p.actorId });
+      expect(trashed).toHaveProperty('batchId');
+    });
+    const waiting = launch(w.p, task);
+    try {
+      await waitingOn(w.world.db.admin, 'transactionid', 'from records');
+    } finally {
+      await binning.letGo();
+    }
+    expect(codeOf(await waiting)).toBe('NOT_FOUND');
+    expect(await footprint()).toEqual(before);
   });
 });

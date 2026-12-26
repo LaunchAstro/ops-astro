@@ -7,6 +7,7 @@
 
 import { checkAuthority, subjectsOf } from '../../../core-records/src/index.ts';
 import type { Scope, Session, TenantQuery } from '../../../core-records/src/index.ts';
+import { OWN_WRITE } from '../commands/conversations.ts';
 import { refuseCommand, type CommandRefusal } from '../commands/refusal.ts';
 
 const COLLECTION = 'conversation';
@@ -50,11 +51,7 @@ export async function mayRead(
 ): Promise<CommandRefusal | undefined> {
   const subjects = subjectsOf(session);
   if (door.owner_actor_id === session.actorId) {
-    const own = await checkAuthority(tx, subjects, {
-      collection: COLLECTION,
-      action: 'write',
-      scope: { kind: 'business', id: null },
-    });
+    const own = await checkAuthority(tx, subjects, OWN_WRITE);
     return own.ok ? undefined : own.refusal;
   }
   const scopes: readonly Scope[] =

@@ -49,6 +49,7 @@ const onDisk = readMigrations('migrations');
 // Through T2a's 0032 run_events, which the runtime that seeds below writes to.
 const THROUGH_0032 = (version: string): boolean => version.slice(0, 4) <= '0032';
 // And T2h's 0036 alerts: that runtime raises an alert when it hands back.
+// And API-2's 0054 agent credentials: that runtime's four eyes asks who issued one.
 // And AW-11's 0100 delegation parent: that runtime's pickup mints with it.
 // And AW-06's 0105 plan step key: that runtime's proposal writes its step with it.
 // And AW-01's 0085 model calls with AW-05's 0087 and 0088 budget asks and
@@ -61,11 +62,13 @@ const THROUGH_0032 = (version: string): boolean => version.slice(0, 4) <= '0032'
 // And #1623 R1's run outcomes: that runtime's pickup reads a stopped attempt's outcome.
 // And AW-08's 0108 reviewed outputs: that runtime's completed handback asks whether a
 // launched step was dispatched and never observed (#1623 R2).
+// And 20261011125541's task launches: that runtime's pickup asks for the agent's launches (#2193).
 const SEEDED = (version: string): boolean =>
   THROUGH_0032(version) ||
-  ['0036', '0085', '0087', '0088', '0100', '0105', '0108'].includes(version.slice(0, 4)) ||
+  ['0036', '0054', '0085', '0087', '0088', '0100', '0105', '0108'].includes(version.slice(0, 4)) ||
   version.startsWith('20261004040200') ||
   version.startsWith('20261011115838') ||
+  version.startsWith('20261011125541') ||
   `${version}.sql` === '20261019105500_run_outcomes.sql';
 
 /** Proposes work on the task and approves it, answering the reservation the approval made. */

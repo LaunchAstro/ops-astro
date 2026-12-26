@@ -6,21 +6,17 @@
 // `OK` and a 204 has no body. Any reply that breaks these rules is
 // `internal`, which leaves the launcher unavailable until a new probe passes.
 
+import { CONTAINER_ID } from './proxy-request.ts';
 import { fault, type SandboxResult } from './refusal.ts';
-import { type Json, parseStrictJson } from './strict-json.ts';
+import { isJsonObject, type Json, type JsonObject, parseStrictJson } from './strict-json.ts';
 
-type JsonObject = { readonly [key: string]: Json };
-const ID = /^[0-9a-f]{64}$/u;
-
-const isObject = (value: Json | undefined): value is JsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: Json | undefined): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
 function readObject(body: Uint8Array): SandboxResult<{ value: JsonObject }> {
   const parsed = parseStrictJson(body);
   if (!parsed.ok) return parsed;
-  return isObject(parsed.value) ? { ok: true, value: parsed.value } : fault('reply body');
+  return isJsonObject(parsed.value) ? { ok: true, value: parsed.value } : fault('reply body');
 }
 
 export function readPing(status: number, body: Uint8Array): SandboxResult<object> {
@@ -37,7 +33,7 @@ export function readCreatedId(body: Uint8Array): SandboxResult<{ id: string }> {
   const read = readObject(body);
   if (!read.ok) return read;
   const id = read.value['Id'];
-  return typeof id === 'string' && ID.test(id) ? { ok: true, id } : fault('reply body');
+  return typeof id === 'string' && CONTAINER_ID.test(id) ? { ok: true, id } : fault('reply body');
 }
 
 export function readWaitStatus(body: Uint8Array): SandboxResult<{ statusCode: number }> {
@@ -51,7 +47,7 @@ export function readOomKilled(body: Uint8Array): SandboxResult<{ oomKilled: bool
   const read = readObject(body);
   if (!read.ok) return read;
   const state = read.value['State'];
-  const killed = isObject(state) ? state['OOMKilled'] : undefined;
+  const killed = isJsonObject(state) ? state['OOMKilled'] : undefined;
   return typeof killed === 'boolean' ? { ok: true, oomKilled: killed } : fault('reply body');
 }
 
@@ -61,8 +57,8 @@ export function readContainerIds(body: Uint8Array): SandboxResult<{ ids: readonl
   if (!Array.isArray(parsed.value)) return fault('reply body');
   const ids: string[] = [];
   for (const entry of parsed.value as readonly Json[]) {
-    const id = isObject(entry) ? entry['Id'] : undefined;
-    if (typeof id !== 'string' || !ID.test(id)) return fault('reply body');
+    const id = isJsonObject(entry) ? entry['Id'] : undefined;
+    if (typeof id !== 'string' || !CONTAINER_ID.test(id)) return fault('reply body');
     ids.push(id);
   }
   return { ok: true, ids };

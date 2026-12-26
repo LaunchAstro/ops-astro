@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "the idle limit passing while the login provider answers a renewal is refused AUTH_SESSION_IDLE, so the page keeps the drafts; a provider refusal, a sign-out, a password reset or access ended in that time is still told as itself"
+}

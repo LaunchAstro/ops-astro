@@ -36,6 +36,7 @@ import { fourEyesBandMinor, pairFor, type Holds } from '../four-eyes.ts';
 import { locksOf, UNKNOWN_SELECT, type Unknown } from './reconcile.ts';
 import { discoverReplacements, replacementLocks, stopReplacement } from './outcome.ts';
 import { resolveHeldCalls } from './broker-effect.ts';
+import { awaitingClassification, WAIT_REASON, waitFix } from './unclassified.ts';
 
 export interface WriteOffRequest {
   readonly taskId: string;
@@ -178,6 +179,9 @@ export async function writeOff(tx: TenantQuery, request: WriteOffRequest): Promi
   }
   const row = found[0];
   if (row?.attempt_state !== 'liability_unknown' || row.reservation_state !== 'held') {
+    if (await awaitingClassification(tx, row)) {
+      return refused('LIABILITY_NOT_UNKNOWN', WAIT_REASON, waitFix('Nothing was written off.'));
+    }
     return refused(
       'LIABILITY_NOT_UNKNOWN',
       'this attempt is not held as an unknown liability',

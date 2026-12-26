@@ -1309,6 +1309,26 @@ holds to `write` alone; the agent is the recorded actor. The seed gives
 `run:write` to the owner and administrators, beside `conversation:write`
 (ORCH38).
 
+### A read already under way
+
+A read that started before a revocation may finish (the owner's ruling of
+4 October 2026, #470). A read asks its grant when it starts and answers in its
+own transaction, so a revocation that commits after that leaves the one answer
+the caller was entitled to when they asked. The next call is refused. A grant
+that runs out while a read is under way is treated the same way. This is a rule
+about reads alone: a write asks again under its own locks before it commits.
+
+Three things are narrower than the rule, and stay so:
+
+- A login whose access here ended while the read ran is refused as ended,
+  whatever the read counted (`servedWhileStanding`, `reads/dispatch.ts`).
+- `task.read`, `session.portal` and `questionnaire.get` ask standing, judge
+  their grant and read their rows in one snapshot (`SNAPSHOT_READS`,
+  `reads/execute.ts`), so the answer was true at one instant.
+- A list of tasks judges each row inside the statement that reads it
+  (`readableTaskCondition`, `core-records/src/authority/readable-scope.ts`), so
+  a grant that ended before a later statement reaches nothing in it.
+
 ## The restricted worker role
 
 `ops_astro_worker` (0008) exists at the database level with no privilege

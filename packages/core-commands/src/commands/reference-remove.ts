@@ -12,6 +12,7 @@ import { referenceAccess, referenceStillAllowed } from '../reads/reference-acces
 import { deploymentMediaStore, type CommandContext } from './context.ts';
 import type { RequestOf } from './handler-types.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
+import { storeOff } from './reference-authority.ts';
 import type { CommandHandle, CommandResult } from './register-store.ts';
 
 const unavailable = () =>
@@ -39,10 +40,7 @@ export async function removeClientReference(
     (await context.standsNow?.());
   if (denied !== undefined) return refused(denied);
   const store = deploymentMediaStore(tx.businessId);
-  if (store === undefined)
-    return refused(
-      refuseCommand('MEDIA_STORE_OFF', [], ['The operator must configure reference storage.']),
-    );
+  if (store === undefined) return refused(storeOff());
   if (context.preparingReferenceRemoval === true) {
     await tx.query(
       `update public.client_references

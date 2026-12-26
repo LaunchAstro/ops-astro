@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "how the index splits a web address, an email address or a decimal, and that a reader finds only tasks they may read, are Postgres's own answers"
+}

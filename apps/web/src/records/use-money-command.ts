@@ -73,7 +73,13 @@ interface Pending {
   readonly send: Send;
   readonly from: OperationsClient;
   readonly generation: number;
+  /** The sign-in the step-up replaced: its cookie is cleared, so nothing more goes on it. */
+  readonly replaced: string | undefined;
 }
+
+/** Whether `client` still speaks for the sign-in the step-up replaced. */
+const onReplaced = (held: Pending, client: OperationsClient): boolean =>
+  client === held.from || (held.replaced !== undefined && client.sessionId === held.replaced);
 
 /** Sent once, on the new sign-in's client, only while the session is the one that asked. */
 function resend(pending: RefObject<Pending | null>, held: Pending, next: OperationsClient): void {
@@ -105,14 +111,15 @@ function useResend(client: OperationsClient) {
   // Each cancel moves the round on: a check from an earlier round, however it
   // ends, holds and sends nothing.
   const round = useRef(0);
-  // The resend waits for the client the application builds for the new sign-in.
+  // The resend waits for the client the application builds for the new sign-in; one rebuilt
+  // on the old sign-in for another reason is passed over (#684).
   useEffect(() => {
     const held = pending.current;
-    if (held !== null && client !== held.from) resend(pending, held, client);
+    if (held !== null && !onReplaced(held, client)) resend(pending, held, client);
   }, [client]);
   const check = (send: Send, attempt: () => Promise<StepUpResult>, passed: () => void): void => {
     if (checking) return;
-    const held = { send, from: latest.current, generation: sessionGeneration() };
+    const asked = { send, from: latest.current, generation: sessionGeneration() };
     const mine = round.current;
     setChecking(true);
     setBecause(null);
@@ -124,7 +131,9 @@ function useResend(client: OperationsClient) {
         return result;
       }
       passed();
-      if (latest.current === held.from) pending.current = held;
+      const was = asked.from.sessionId;
+      const held = { ...asked, replaced: was === result.sessionId ? undefined : was };
+      if (onReplaced(held, latest.current)) pending.current = held;
       else resend(pending, held, latest.current);
       return result;
     });

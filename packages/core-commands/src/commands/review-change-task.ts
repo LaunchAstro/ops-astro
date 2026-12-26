@@ -30,12 +30,10 @@ import type {
 import type { CommandDeclaration } from '../../../core-wire/src/index.ts';
 import type { AgentCall } from './agent-call.ts';
 import { readTaskSpine, type CommandContext } from './context.ts';
-import type { CommandRequest } from './requests.ts';
+import type { RequestOf } from './handler-types.ts';
 import { refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
 import { applied, isRefused, refused, type HandlerOutcome, type JudgedLast } from './outcome.ts';
 import { createTask } from './tasks-write.ts';
-
-type Of<K extends CommandRequest['command']> = CommandRequest & { readonly command: K };
 
 /** The made task's title; the request's own words go in its description, the team's only. */
 const TITLE = 'Change requested in review';
@@ -153,7 +151,7 @@ export async function makeChangeTask(
 export async function makeChangeTaskAsPerson(
   tx: TenantQuery,
   context: CommandContext,
-  request: Of<'review.make_change_task'>,
+  request: RequestOf<'review.make_change_task'>,
 ): Promise<HandlerOutcome> {
   return await makeChangeTask(tx, context, request);
 }

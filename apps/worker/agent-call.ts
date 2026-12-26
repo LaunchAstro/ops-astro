@@ -18,6 +18,24 @@ export type Unanswered =
   | { readonly refused: { readonly code: string; readonly names: readonly string[] } }
   | { readonly fault: { readonly status: number } };
 
+/**
+ * The refusals the API gives before it looks at the request (`docs/local/API.md`,
+ * the admission order): over a quota, or a sign-in run out that could not be
+ * renewed. Nothing is recorded, and the operation id is still good.
+ */
+const NOT_JUDGED: ReadonlySet<string> = new Set(['QUOTA_EXCEEDED', 'AUTH_SESSION_EXPIRED']);
+
+/**
+ * Whether an outcome leaves what was asked where it stood: a fault, which may
+ * be a lost answer, or a refusal the request was never judged for. The worker
+ * keeps its work and its operation id then, and a later pass asks again.
+ */
+export function settlesNothing(outcome: object): boolean {
+  if ('fault' in outcome) return true;
+  const { refused } = outcome as { readonly refused?: { readonly code: string } };
+  return refused !== undefined && NOT_JUDGED.has(refused.code);
+}
+
 export type Call = (verb: string, body: object) => Promise<Answered | Unanswered>;
 
 /** The agent login a call presents, and the transport it goes over. */
