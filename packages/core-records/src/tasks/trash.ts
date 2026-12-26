@@ -26,6 +26,7 @@ import { slotOf, TASK_SPINE } from './spine.ts';
 import { COMMENT_SPINE } from './comment-spine.ts';
 import { detachTaskTime } from './time.ts';
 import { taskPageRef } from './page-ref.ts';
+import { completedTask, PARENT_COMPLETED } from './step-archive.ts';
 
 const PARENT = slotOf(TASK_SPINE, 'parent');
 const BOARD = slotOf(TASK_SPINE, 'board');
@@ -289,7 +290,9 @@ interface ParentRow {
  * share` above, so a move holding it waits for this restore, whose rows its
  * rewrite then sees live, or this restore waits for the move and reads the
  * board it wrote. A top-level row keeps its own board, and a row whose parent
- * no longer exists (case L10) keeps the board it had. Each row
+ * no longer exists (case L10) keeps the board it had. A row archived by the
+ * completion of that live parent, which has been reopened since, is live
+ * again: the reopening reached only the subtasks out of the bin (#3803). Each row
  * comes back with the keys its data changed, as a data write records them
  * (`writeRecordData`), for the restore's evidence.
  */
@@ -354,17 +357,21 @@ export async function restoreBatch(
   const parentOf = new Map(rows.map((row) => [row.id, row.parent_id]));
   const isRoot = (id: string) => !inThisBatch.has(parentOf.get(id) ?? '');
   const restored = await tx.query<{ readonly id: string; readonly changed: readonly string[] }>(
-    `with recursive carried (id, board) as (
-         select r.id, p.${BOARD}::text from records r
+    `with recursive carried (id, board, freed) as (
+         select r.id, p.${BOARD}::text,
+                r.data ->> 'archived_why' is not distinct from $3::text
+                  and not ${completedTask('p')}
+           from records r
            join records p on p.business_id = r.business_id and p.id = r.${PARENT}
           where r.business_id = $1 and r.trash_batch_id = $2 and p.deleted_at is null
          union all
-         select child.id, carried.board from records child
+         select child.id, carried.board, false from records child
            join carried on child.${PARENT} = carried.id
           where child.business_id = $1 and child.trash_batch_id = $2
        ) cycle id set looped using path,
        placed as (
-         select b.id, b.data as before_data, carried.id is not null as derived, carried.board
+         select b.id, b.data as before_data, carried.id is not null as derived, carried.board,
+                coalesce(carried.freed, false) as freed
            from records b
            left join carried on carried.id = b.id and not carried.looped
           where b.business_id = $1 and b.trash_batch_id = $2
@@ -374,10 +381,12 @@ export async function restoreBatch(
             data = case when not placed.derived then r.data
                         when placed.board is null then r.data - 'board'
                         else jsonb_set(r.data, '{board}', to_jsonb(placed.board)) end
+                   - case when placed.freed then array['archived_at', 'archived_why']
+                          else array[]::text[] end
        from placed
       where r.business_id = $1 and r.id = placed.id and r.trash_batch_id = $2
       returning r.id, public.record_changed_field_keys(placed.before_data, r.data) as changed`,
-    [tx.businessId, options.batchId],
+    [tx.businessId, options.batchId, PARENT_COMPLETED],
   );
   const changes = restored
     .map((each) => ({ recordId: each.id, changed: each.changed }))

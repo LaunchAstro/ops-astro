@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "#3808: a board binned while a task is moved onto it, or created on it, and a parent binned while a task is put under it, takes no task: the waiting command is refused and the task and its subtask stay where they were; a live board with no client still takes the task."
+}
