@@ -54,19 +54,26 @@ async function clientContact(
   return { recordId, contactRecordId };
 }
 
-/** A fresh client with the brand voice answers a submit needs, each a note, saved one by one. */
+/**
+ * A fresh client with the brand voice answers a submit needs, each a note, copied on in one
+ * `questionnaire.import`: the submit counts them as it counts saved ones, and the copy is not
+ * itself a submission. Saved one by one they took 117 requests, twice a case.
+ */
 async function voiceReadyClient(context: BodyContext): Promise<string> {
   const clientId = await newClient(context);
   const needed = Math.ceil((VOICE_V5.questions.length * 80) / 100);
-  for (const question of VOICE_V5.questions.slice(0, needed)) {
-    // oxlint-disable-next-line no-await-in-loop -- one answer after another, as a client saves them
-    await context.asPerson('questionnaire.answer', {
-      clientId,
-      version: VOICE_V5.version,
-      questionCode: question.code,
-      value: { main: '', followup: '', note: 'A note the matrix leaves' },
-    });
-  }
+  const answer = { main: '', followup: '', note: 'A note the matrix leaves' };
+  await context.asPerson('questionnaire.import', {
+    clientId,
+    spaceCode: 'space-matrix',
+    version: VOICE_V5.version,
+    answers: Object.fromEntries(
+      VOICE_V5.questions.slice(0, needed).map((question) => [question.code, answer]),
+    ),
+    submittedAt: null,
+    referenceCount: 0,
+    apply: true,
+  });
   return clientId;
 }
 
