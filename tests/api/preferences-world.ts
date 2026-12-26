@@ -37,13 +37,17 @@ export const call = async (
   name: string,
   body: Readonly<Record<string, unknown>>,
   token: string,
-  options: { readonly key?: string; readonly agent?: boolean } = {},
+  options: {
+    readonly key?: string;
+    readonly agent?: boolean;
+    readonly headers?: Readonly<Record<string, string>>;
+  } = {},
 ): Promise<Answer> =>
   await post(
     api,
     `/api${options.agent === true ? '/a' : ''}/b/${options.key ?? BUSINESS_KEY}${pathOf(name as CommandName)}`,
     body,
-    authorised(token),
+    { ...options.headers, ...authorised(token) },
   );
 
 export const save = async (

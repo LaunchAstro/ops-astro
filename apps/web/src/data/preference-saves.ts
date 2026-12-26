@@ -21,6 +21,11 @@
 // since the old id would only replay its stored outcome, and the same choice
 // retried while the repair's answer is unknown reuses the repair's id. A save
 // waiting in a client's queue when the tab's owner changes is never sent.
+//
+// None of that orders a save whose answer was lost and which reaches the server
+// late: the queue has moved on by then. So each save also carries its number on
+// this page (`save-order.ts`), taken when the person made it, and the server
+// leaves out one this page has already followed (#716).
 
 import {
   isRefusal,
@@ -32,6 +37,7 @@ import {
 import { tabOwnerGeneration } from '../session/token.ts';
 import { Intents } from './intents.ts';
 import { LEFT_BEHIND, nextRequest, type Owner, type Tag } from './owned.ts';
+import { nextSaveOrder } from './save-order.ts';
 
 interface Ledger {
   /** The last save of each key. */
@@ -91,15 +97,16 @@ export function savePreference(
   const mine: Newest = { client, value, tag, answered: false, overtaken: false };
   ledger.last.set(preference, mine);
   ledger.unsettledUntil.set(preference, Number.POSITIVE_INFINITY);
+  const made = nextSaveOrder();
   const sent = (tails.get(client) ?? Promise.resolve()).then(async () => {
     if (tag.tab !== tabOwnerGeneration()) return LEFT_BEHIND;
-    const id = renew
-      ? ledger.intents.renew(preference, value)
-      : ledger.intents.idFor(preference, value);
+    const { id, sentWith: order } = renew
+      ? ledger.intents.renew(preference, value, made)
+      : ledger.intents.attempt(preference, value, made);
     const result = await client.mutate(
       'preference.save',
       { preference, value },
-      { operationId: id },
+      { operationId: id, order },
     );
     // No answer arrived: the save may have been stored, and the same choice again replays it.
     if (!isUnavailable(result)) ledger.intents.answered(preference, id);

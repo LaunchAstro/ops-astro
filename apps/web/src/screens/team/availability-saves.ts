@@ -7,9 +7,12 @@
 // newest choice counts: an older choice still waiting is never sent, and when
 // an older request is answered after the newest one was sent, the newest is sent
 // once more after its own answer, so the server's last stored choice is the
-// person's last. The server's own order check is #541's server half.
+// person's last. Each choice also carries its number on this page, taken when it
+// was made and kept when it is sent again (`data/save-order.ts`), so the server
+// leaves out one that reaches it after a later one, answered or not (#716).
 
 import type { AvailabilityChange } from '@launchastro/ui';
+import { nextSaveOrder } from '../../data/save-order.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
 
 /** What a change does with its answer. */
@@ -20,6 +23,8 @@ interface Newest {
   /** The sign-in it was made under: its request, and any repeat, go through it. */
   readonly client: OperationsClient;
   readonly body: Readonly<Record<string, unknown>>;
+  /** Its place among this page's saves. */
+  readonly order: string;
   readonly answered: Answered;
   /** Its request has left, so an older one answered from now on may have overwritten it. */
   sent: boolean;
@@ -38,15 +43,11 @@ const settled = (): void => {};
 const bodyOf = (change: AvailabilityChange): Readonly<Record<string, unknown>> =>
   change.away ? { state: 'away', reason: change.reason } : { state: 'available' };
 
-async function send(
-  reader: string,
-  client: OperationsClient,
-  number: number,
-  body: Readonly<Record<string, unknown>>,
-): Promise<CallResult<unknown>> {
+async function send(reader: string, choice: Newest): Promise<CallResult<unknown>> {
+  const { number } = choice;
   const mine = newestOf.get(reader);
   if (mine?.number === number) mine.sent = true;
-  const result = await client.setAvailability(body);
+  const result = await choice.client.setAvailability(choice.body, choice.order);
   const newest = newestOf.get(reader);
   if (newest === undefined || !newest.sent) return result;
   if (newest.number === number) newest.landed = true;
@@ -55,7 +56,7 @@ async function send(
     // An older choice was stored after the newest left: store the newest again.
     newest.owed = false;
     newest.landed = false;
-    newest.answered(await send(reader, newest.client, newest.number, newest.body));
+    newest.answered(await send(reader, newest));
   }
   return result;
 }
@@ -74,6 +75,7 @@ export function availabilitySaver() {
       number: made,
       client,
       body: bodyOf(change),
+      order: nextSaveOrder(),
       answered,
       sent: false,
       landed: false,
@@ -84,7 +86,7 @@ export function availabilitySaver() {
     queue = (async () => {
       await before;
       if (newestOf.get(reader) !== newest) return;
-      answered(await send(reader, client, newest.number, newest.body));
+      answered(await send(reader, newest));
     })().catch(settled);
   };
 }

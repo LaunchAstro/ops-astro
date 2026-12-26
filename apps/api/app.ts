@@ -59,6 +59,7 @@ import {
 } from '../../packages/core-commands/src/index.ts';
 import {
   readServiceHealth,
+  withSaveOrder,
   type FactorProvider,
   type HealthSources,
   type LoginProvider,
@@ -70,6 +71,7 @@ import {
   COMMAND_SURFACE,
   DELEGATION_HEADER,
   PREFIX,
+  SAVE_ORDER_HEADER,
   SESSION_PATH,
   pathOf,
 } from '../../packages/core-wire/src/index.ts';
@@ -526,11 +528,11 @@ export function createApi(options: ApiOptions): Hono {
       return context.json(read, 200);
     }
 
-    const result = await options.executeCommand(options.database, businessId, presented, 'api', {
-      ...body,
-      command: name,
-    });
-
+    const asked = { ...body, command: name };
+    // A browser page's saves carry their order beside the body (`save-order.ts`, #716).
+    const result = await withSaveOrder(context.req.header(SAVE_ORDER_HEADER), () =>
+      options.executeCommand(options.database, businessId, presented, 'api', asked),
+    );
     if (isCommandRefusal(result)) return refuse(context, result);
     // C58 and C59: the provider steps the act owes, tried as soon as it
     // commits, in transactions of their own after the act's
@@ -767,6 +769,7 @@ export function createApi(options: ApiOptions): Hono {
       admitted.businessId,
       admitted.presented,
       admitted.body,
+      context.req.header(SAVE_ORDER_HEADER),
     );
     return isCommandRefusal(result) ? refuse(context, result) : context.json(result, 200);
   });

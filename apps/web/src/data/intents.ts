@@ -40,9 +40,13 @@ export class Intents {
   }
 
   /** A new intent for `value` under `key`, in place of a held one whose id would only replay. */
-  renew(key: string, value: unknown): string {
+  renew<T>(
+    key: string,
+    value: unknown,
+    sentWith: T,
+  ): { readonly id: string; readonly sentWith: T } {
     this.#held.delete(key);
-    return this.idFor(key, value);
+    return this.attempt(key, value, sentWith);
   }
 
   /** An answer arrived for the attempt sent under `id`: the next save of `key` is a new intent. */

@@ -52,6 +52,7 @@ import {
   type StaffProfile,
   CSRF_HEADER,
   PREFIX,
+  SAVE_ORDER_HEADER,
   SESSION_HEADER,
   pathOf,
 } from '../../../../packages/core-wire/src/index.ts';
@@ -94,6 +95,8 @@ export interface MutationOptions {
   readonly expectedRevision?: number;
   /** Takes the answer's pieces as it is written: the reply comes as a stream (`streamed.ts`). */
   readonly onPiece?: (piece: Piece) => void;
+  /** A save's place among this page's own (`data/save-order.ts`): sent as a header, never in the body. */
+  readonly order?: string;
 }
 
 export class OperationsClient {
@@ -146,7 +149,7 @@ export class OperationsClient {
     if (options.expectedRevision !== undefined) {
       payload['expectedRevision'] = options.expectedRevision;
     }
-    return await this.#post<CommandOutcome>(pathOf(name), payload, options.onPiece);
+    return await this.#post<CommandOutcome>(pathOf(name), payload, options);
   }
 
   /** The person's own account route (C58), always with an empty body: see `AccountRoute`. */
@@ -189,8 +192,11 @@ export class OperationsClient {
   }
 
   /** The person's own availability (MP-7-10), on the path the surface names. */
-  setAvailability(body: Readonly<Record<string, unknown>>): Promise<CallResult<unknown>> {
-    return this.#post(ACCOUNT_AVAILABILITY_PATH, body);
+  setAvailability(
+    body: Readonly<Record<string, unknown>>,
+    order: string,
+  ): Promise<CallResult<unknown>> {
+    return this.#post(ACCOUNT_AVAILABILITY_PATH, body, { order });
   }
 
   /** One live stream naming every topic (C4), nothing if the join is refused or unreachable, or `no-channel`. */
@@ -238,7 +244,7 @@ export class OperationsClient {
   async #post<T>(
     path: string,
     body: Readonly<Record<string, unknown>>,
-    onPiece?: (piece: Piece) => void,
+    { onPiece, order }: Pick<MutationOptions, 'onPiece' | 'order'> = {},
   ): Promise<CallResult<T>> {
     const url = `${this.#options.origin}${PREFIX.person}${encodeURIComponent(this.#options.businessKey)}${path}`;
     // The browser's cookie (S0-6c) is the only credential; no actor, business or forwarded
@@ -248,6 +254,7 @@ export class OperationsClient {
       [CSRF_HEADER]: '1',
     };
     if (this.#options.sessionId !== undefined) headers[SESSION_HEADER] = this.#options.sessionId;
+    if (order !== undefined) headers[SAVE_ORDER_HEADER] = order;
     if (onPiece !== undefined) headers['accept'] = 'text/event-stream';
     let response: Response;
     try {
@@ -258,8 +265,7 @@ export class OperationsClient {
         redirect: 'error',
       });
     } catch (error) {
-      // A transport failure is unavailable and is never dressed as a refusal.
-      // The two are different facts and the screens draw them differently.
+      // A transport failure is unavailable, never dressed as a refusal: the screens draw them apart.
       return { unavailable: true, because: describe(error) };
     }
 
