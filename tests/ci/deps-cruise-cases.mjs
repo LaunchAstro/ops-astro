@@ -20,6 +20,8 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+// The list of known problems has its own cases, run with these by `pnpm deps:cases`.
+import './deps-cruise-known-cases.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../..');
 const runner = join(repoRoot, 'scripts/deps-cruise.mjs');
