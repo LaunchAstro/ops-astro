@@ -89,10 +89,12 @@ export function withCarrier<T>(carrier: Carrier | undefined, run: () => T): T {
 export const deploymentCarrier = (): Carrier | undefined => deployment.getStore();
 
 export type MediaStoreSource = ObjectTransfers | ((businessId: string) => ObjectTransfers);
-const mediaStores = new AsyncLocalStorage<{
-  store: MediaStoreSource | undefined;
-  budgetMs: number;
-}>();
+interface CarriedStore {
+  readonly store: MediaStoreSource | undefined;
+  readonly budgetMs: number;
+}
+const mediaStores = new AsyncLocalStorage<CarriedStore>();
+const referenceStores = new AsyncLocalStorage<CarriedStore>();
 
 export function withMediaStore<T>(
   store: MediaStoreSource | undefined,
@@ -102,12 +104,32 @@ export function withMediaStore<T>(
   return mediaStores.run({ store, budgetMs }, run);
 }
 
-export function deploymentMediaStore(businessId: string): ObjectTransfers | undefined {
-  const configuration = mediaStores.getStore();
-  if (configuration?.store === undefined) return undefined;
-  const { store, budgetMs } = configuration;
-  return commandMediaStore(typeof store === 'function' ? store(businessId) : store, budgetMs);
+/**
+ * The store of clients' References alone (#4004). The review media commands never ask for it, so a
+ * deployment that connects References opens no upload that no switch holds and nothing scans.
+ */
+export function withReferenceStore<T>(
+  store: MediaStoreSource | undefined,
+  run: () => T,
+  budgetMs = 30_000,
+): T {
+  return referenceStores.run({ store, budgetMs }, run);
 }
+
+const storeOf = (
+  carried: CarriedStore | undefined,
+  businessId: string,
+): ObjectTransfers | undefined => {
+  if (carried?.store === undefined) return undefined;
+  const { store, budgetMs } = carried;
+  return commandMediaStore(typeof store === 'function' ? store(businessId) : store, budgetMs);
+};
+
+export const deploymentMediaStore = (businessId: string): ObjectTransfers | undefined =>
+  storeOf(mediaStores.getStore(), businessId);
+
+export const deploymentReferenceStore = (businessId: string): ObjectTransfers | undefined =>
+  storeOf(referenceStores.getStore(), businessId);
 
 /**
  * The type's identifiers for this business.

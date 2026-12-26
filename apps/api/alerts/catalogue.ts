@@ -108,6 +108,31 @@ const WORDS = {
     "Someone may hold a copy of a person's sign-in; the copy was refused and nothing was shown for it",
     'The owner asks the people signed in at that time whether they expected it; if not, a password reset ends every session of that login',
   ],
+  'stored-file-changed': [
+    'A stored file on {place} is no longer the file that was checked',
+    'Nobody can download that file; every other file opens as before',
+    'The owner restores the file from the copy and has it checked again, or removes it and asks for it to be uploaded again',
+  ],
+  'stored-file-stuck': [
+    'A stored file on {place} that should be gone is still there after a day',
+    'Nobody can open that file, but it is not deleted yet; every other file is as before',
+    'The owner checks that the clean-up of stored files runs and that the file store answers; the clean-up tries again by itself',
+  ],
+  'stored-file-waiting': [
+    'A file on {place} has waited over an hour to be checked',
+    'Nobody can open that file yet; it is safe, and nothing else waits for it',
+    'The owner looks whether the file scanner runs; the file is checked by itself once it does',
+  ],
+  'file-scanner-silent': [
+    "{Place}'s file scanner has not been seen for a quarter of an hour",
+    'New files wait unchecked and nobody can open them; after a day without it new uploads pause by themselves',
+    'The owner looks whether the file scanner runs and reaches the database; waiting files are checked by themselves once it does',
+  ],
+  'file-scanner-signatures-old': [
+    "{Place}'s file scanner checks with signatures over a day old",
+    'Files are still checked; once the signatures are two days old none passes until they are new',
+    'The owner looks whether the file scanner can fetch its updates',
+  ],
   'maintenance-on': [
     '{Place} is showing its maintenance page',
     'Nobody can use the app on {place} while the page is up',

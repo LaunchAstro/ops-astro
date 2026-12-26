@@ -58,7 +58,7 @@ import {
 } from './restricted-calls-callers.ts';
 import { columnUpdateFindings } from './restricted-calls-columns.ts';
 import { CLIENT_RECORD_SEEDS, SUBMISSION_SEEDS } from './restricted-calls-client-records.ts';
-import { CLIENT_REFERENCE_SEEDS } from './restricted-calls-client-references.ts';
+import { CLIENT_REFERENCE_SEEDS, FILE_SCAN_ROLES } from './restricted-calls-client-references.ts';
 import { EXTERNAL_ID_SEEDS } from './restricted-calls-external-ids.ts';
 import { describeLiveCorrectionLows } from '../site/live-correction-lows.ts';
 import { describeLiveCorrectionLowsRoundTwo } from '../site/live-correction-lows-2.ts';
@@ -986,6 +986,8 @@ async function roleClasses(
                  when r.rolname = 'ops_astro_sign_in_owner' then 'sign-in owner'
                  when r.rolname = 'ops_astro_link_path' then 'link path'
                  when r.rolname = 'ops_astro_live_receiver' then 'live receiver'
+                 when r.rolname = any('{ops_astro_scan_path,ops_astro_reopen_path,ops_astro_scanner}')
+                      then 'file scan'
                  when r.rolcanlogin and not r.rolbypassrls and not r.rolcreaterole
                       and not r.rolcreatedb then 'outsider'
                  else 'unclassified' end as class
@@ -1015,6 +1017,7 @@ const DEFINERS: readonly string[] = [
   'end_contact_link(uuid,uuid)',
   'enrolment_token_find(text)',
   'factor_login_live_elsewhere(uuid)',
+  'file_scan_made()',
   'handback_reports_append_only()',
   // #2656: the live updates' eight (20261207100000, #1277), each with its reason in
   // `LIVE_DEFINERS`, called on a hosted world as anon, authenticated and every caller here.
@@ -1038,11 +1041,18 @@ const DEFINERS: readonly string[] = [
   'map_summary_refresh(uuid)',
   'model_call_carriers_ring()',
   'model_route_room(text,integer)',
+  // #4004: the file scanner's four, with `file_scan_made` above, and the owner's reopening of a
+  // restored file, each under row security, proved in tests/records/file-scan-*.test.ts.
+  'ops.claim_file_scan(uuid)',
   'ops.close_mail_owner_test()',
+  'ops.defer_file_scan(uuid,uuid,uuid,text)',
   'ops.ended_subject_sessions_at_commit()',
   'ops.expire_auth_hook_messages()',
   'ops.expire_second_factor_codes()',
+  'ops.file_scanner_beat(text,timestamp with time zone,boolean)',
+  'ops.land_file_scan(uuid,uuid,uuid,text,text,bigint,text,text,text,timestamp with time zone)',
   'ops.record_tested_restore()',
+  'ops.reopen_file_scan(uuid,uuid,text)',
   'ops.sign_in_businesses(text,text)',
   'ops_carry_may_join(text)',
   'ops_carry_ring(uuid,uuid,uuid,uuid)',
@@ -1160,6 +1170,9 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     expect(classes['link path']).toStrictEqual(['ops_astro_link_path']);
     // Receive-only privileges and forbidden API/Storage role switches are proved in live-receiver-role.test.ts.
     expect(classes['live receiver']).toStrictEqual(['ops_astro_live_receiver']);
+    // 20261226030000 (#4004): what the scan's three roles hold is exact in
+    // tests/tenancy/file-scan-roles-hosted.test.ts; the scanner's own calls four functions.
+    expect(classes['file scan']?.toSorted()).toStrictEqual(FILE_SCAN_ROLES);
     expect(classes['application login']).toContain(world.db.loginRole);
     expect(classes['outsider']).toContain(world.db.restrictedRole);
   });

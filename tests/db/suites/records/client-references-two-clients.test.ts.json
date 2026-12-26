@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "#4004: between two clients of one business a reference in any state answers whoever has rights at the other as an invented id does, appears in no list, count or hand-over of the other's, opens by its own link alone, and is under its own client for somebody with rights at both."
+}

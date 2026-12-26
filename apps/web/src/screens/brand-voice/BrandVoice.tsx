@@ -28,6 +28,7 @@ import type { OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { sectionMinutes, sectionTitle } from './labels.ts';
 import { Overview } from './overview.tsx';
+import { FilesStillChecked } from './references/checking.tsx';
 import { ReferencesDoor } from './references/Screen.tsx';
 import { AiPermission } from './AiPermission.tsx';
 import { RoadmapDoor, roadmapOf } from './RoadmapResults.tsx';
@@ -208,6 +209,11 @@ function Answering(
           writes={held === null}
           submitting={sending.busy}
           submitFailure={sending.failure}
+          files={
+            held === null ? (
+              <FilesStillChecked client={client} clientId={clientId} grantKey={props.grantKey} />
+            ) : null
+          }
           onOpen={go}
           onSubmit={sending.submit}
         />

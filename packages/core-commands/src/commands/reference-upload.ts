@@ -13,11 +13,10 @@ import {
   referenceText,
   type ReferenceDeclaration,
 } from '../../../core-records/src/index.ts';
-import { deploymentMediaStore, type CommandContext } from './context.ts';
+import { deploymentReferenceStore, type CommandContext } from './context.ts';
 import type { RequestOf } from './handler-types.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { referenceJudge, storeOff } from './reference-authority.ts';
-import { referenceScanner } from './reference-runtime.ts';
 
 function declaration(
   request: RequestOf<'reference.upload_start'>,
@@ -47,7 +46,7 @@ export async function startReference(
     return refused(referenceInvalid(['originalName', 'type', 'byteCount', 'digest']));
   const admission = referenceAdmission(declared);
   if (admission !== undefined) return refused(admission);
-  const store = deploymentMediaStore(tx.businessId);
+  const store = deploymentReferenceStore(tx.businessId);
   if (store === undefined) return refused(storeOff());
   const started = await startReferenceUpload(
     tx,
@@ -66,14 +65,13 @@ export async function completeReference(
   request: RequestOf<'reference.upload_complete'>,
 ): Promise<HandlerOutcome> {
   if (!isUuid(request.referenceId)) return refused(referenceMissing());
-  const store = deploymentMediaStore(tx.businessId);
+  const store = deploymentReferenceStore(tx.businessId);
   if (store === undefined) return refused(storeOff());
   const done = await completeReferenceUpload(
     tx,
     String(request.referenceId).toLowerCase(),
     context.session.personId,
     store,
-    referenceScanner(),
     referenceJudge(tx, context),
   );
   return 'refused' in done ? refused(done) : applied(null, null, { ...done });
@@ -93,10 +91,10 @@ export async function referenceParts(
   if ('refused' in row) return refused(row);
   const denied = await referenceJudge(tx, context)(row.client_id);
   if (denied !== undefined) return refused(denied);
-  const store = deploymentMediaStore(tx.businessId);
+  const store = deploymentReferenceStore(tx.businessId);
   if (store === undefined) return refused(storeOff());
   try {
-    const parts = await resumeReferenceUpload(row, store);
+    const parts = await resumeReferenceUpload(tx, row, store);
     return 'refused' in parts ? refused(parts) : applied(null, null, { ...parts });
   } catch {
     return refused(

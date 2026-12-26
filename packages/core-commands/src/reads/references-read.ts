@@ -5,14 +5,18 @@ import {
   holdReferenceClient,
   listReferences,
   isUuid,
+  noteStoredFileChanged,
   referenceMissing,
   refuseCommand,
+  uploadsState,
+  type ObjectTransfers,
   type Session,
   type TenantQuery,
   type CommandRefusal,
 } from '../../../core-records/src/index.ts';
-import { deploymentMediaStore } from '../commands/context.ts';
+import { deploymentReferenceStore } from '../commands/context.ts';
 import { invalid } from '../commands/operands.ts';
+import { storeOff } from '../commands/reference-authority.ts';
 import type { ReferenceListResult, ReferenceSignedResult } from './client-read-operands.ts';
 import { referenceAccess, referenceStillAllowed } from './reference-access.ts';
 import type { ReadRow } from './read-row.ts';
@@ -38,7 +42,12 @@ export async function serveReferenceList(
   const remover = await referenceAccess(tx, session, 'manage');
   const removing =
     !('refused' in remover) && (remover.allClients || remover.clients.includes(clientId));
-  return { ok: true, clientId, references: await listReferences(tx, clientId, reader, removing) };
+  return {
+    ok: true,
+    clientId,
+    uploads: deploymentReferenceStore(tx.businessId) === undefined ? 'off' : await uploadsState(tx),
+    references: await listReferences(tx, clientId, reader, removing),
+  };
 }
 
 export async function signReferenceDownload(
@@ -53,35 +62,63 @@ export async function signReferenceDownload(
   if ('refused' in row) return row;
   const denied = await referenceStillAllowed(tx, session, row.client_id, action);
   if (denied !== undefined) return denied;
-  if (row.status !== 'ready' || row.scan_engine === null || row.scanned_at === null)
+  if (
+    row.status !== 'ready' ||
+    row.scan_engine === null ||
+    row.scanned_at === null ||
+    row.seen_tag === null
+  )
     return refuseCommand(
       'REFERENCE_NOT_READY',
       [],
       ['Finish the upload and its scan before downloading.'],
     );
-  const store = deploymentMediaStore(tx.businessId);
-  if (store === undefined)
-    return refuseCommand('MEDIA_STORE_OFF', [], ['The operator must configure reference storage.']);
+  const store = deploymentReferenceStore(tx.businessId);
+  if (store === undefined) return storeOff();
+  let signed: Awaited<ReturnType<typeof signCheckedRead>>;
   try {
-    const signed = await store.signRead(row.object_key, 60, undefined, 'attachment');
-    if ('refused' in signed || signed.method !== 'GET') return failed();
-    const url = new URL(signed.url);
-    const life = Number(url.searchParams.get('X-Amz-Expires'));
-    if (
-      url.protocol !== 'https:' ||
-      url.username !== '' ||
-      url.password !== '' ||
-      url.searchParams.get('response-content-disposition') !== 'attachment' ||
-      !Number.isInteger(life) ||
-      life < 1 ||
-      life > 60 ||
-      !url.searchParams.has('X-Amz-Signature')
-    )
-      return failed();
-    return { ok: true, referenceId, url: signed.url, method: 'GET', expiresAt: signed.expiresAt };
+    signed = await signCheckedRead(store, row.object_key, row.seen_tag);
   } catch {
     return failed();
   }
+  // Outside the store's own faults, so a mark that cannot be written is never taken for one.
+  if (signed === 'changed') {
+    await noteStoredFileChanged(tx, referenceId);
+    return refuseCommand(
+      'REFERENCE_NOT_READY',
+      [],
+      ['This file cannot be opened now. The operator has been told.'],
+    );
+  }
+  return signed === 'failed'
+    ? failed()
+    : { ok: true, referenceId, url: signed.url, method: 'GET', expiresAt: signed.expiresAt };
+}
+
+/**
+ * A link to exactly the object that was scanned, for a minute and as an attachment. The tag is the
+ * scan row's and is never left out: a link without it would hand over whatever lies there now.
+ */
+async function signCheckedRead(
+  store: ObjectTransfers,
+  objectKey: string,
+  seenTag: string,
+): Promise<{ readonly url: string; readonly expiresAt: string } | 'changed' | 'failed'> {
+  const signed = await store.signRead(objectKey, 60, undefined, 'attachment', seenTag);
+  if ('refused' in signed) return signed.refused === 'OBJECT_CHANGED' ? 'changed' : 'failed';
+  if (signed.method !== 'GET') return 'failed';
+  const url = new URL(signed.url);
+  const life = Number(url.searchParams.get('X-Amz-Expires'));
+  const sound =
+    url.protocol === 'https:' &&
+    url.username === '' &&
+    url.password === '' &&
+    url.searchParams.get('response-content-disposition') === 'attachment' &&
+    Number.isInteger(life) &&
+    life >= 1 &&
+    life <= 60 &&
+    url.searchParams.has('X-Amz-Signature');
+  return sound ? { url: signed.url, expiresAt: signed.expiresAt } : 'failed';
 }
 
 export const REFERENCE_READS: {

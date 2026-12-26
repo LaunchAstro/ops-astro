@@ -39,6 +39,7 @@ import {
 import { keptRouteAnswer } from './brave-answer.ts';
 import { objectReply } from './object-message.ts';
 import { unboundStore } from './object-operands.ts';
+import { sendPinned } from './object-send.ts';
 import { pathAllowed, templateFilled, type Extras } from './egress-routes.ts';
 import { PLAN_DESTINATION, planDispatch, planHolderOf, prepared } from './custody-plan.ts';
 import { redact, withholds } from './redaction.ts';
@@ -232,7 +233,7 @@ const answeredAside = (shape: Message, id: string, held: Held, reply: Reply): bo
   } else if (shape['type'] === 'prepare') {
     void prepared(plan).then(reply);
   } else if (shape['type'] === 'object') {
-    void objectReply(shape, loaded.credentials, loaded.destinations).then(reply);
+    void objectReply(shape, loaded.credentials, loaded.destinations, sendPinned).then(reply);
   } else {
     return false;
   }

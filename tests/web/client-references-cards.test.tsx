@@ -146,14 +146,14 @@ async function finishDuringRecovery() {
 
 it.each(['before', 'after'])('retains a Finish refusal %s list recovery', async (timing) => {
   const { page, reply, changeReader } = await finishDuringRecovery();
-  const refusal = { refused: true, code: 'REFERENCE_SCAN_UNAVAILABLE' };
+  const refusal = { refused: true, code: 'MEDIA_STORE_OFF' };
   if (timing === 'before') await reply(refusal);
   await page.click('[data-outcome="unavailable"] button');
   if (timing === 'after') {
     expect(page.find('[data-reference-finish] button')).toHaveProperty('disabled', true);
     await reply(refusal);
   }
-  expect(page.find('[data-reference="ref-a"]')?.textContent).toContain('Upload unavailable');
+  expect(page.find('[data-reference="ref-a"]')?.textContent).toContain('Uploads are off');
   expect(page.text()).not.toMatch(/Finish|Resume upload|Retry/u);
   expect(page.find('[data-reference-remove] button')).toHaveProperty('disabled', false);
   await changeReader();
@@ -266,7 +266,7 @@ describe('Reference file cards', () => {
     const page = await mount(
       <ReferencesList {...options} references={[{ ...row, status: 'pending' }]} />,
     );
-    expect(page.text()).toContain('Pending');
+    expect(page.text()).toContain('Upload not finished');
     expect(page.all('[data-reference-finish], [data-reference-remove]')).toHaveLength(2);
     expect(page.all('[data-reference-download] button')).toHaveLength(0);
   });

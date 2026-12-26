@@ -81,6 +81,11 @@ function signalOf({ kind, scope, weight }: Row): SecuritySignal | undefined {
     case 'secret-scan-failed':
     case 'login-in-two-businesses':
     case 'renewal-cookie-replayed':
+    case 'stored-file-changed':
+    case 'stored-file-stuck':
+    case 'stored-file-waiting':
+    case 'file-scanner-silent':
+    case 'file-scanner-signatures-old':
       return { kind };
     default:
       return undefined;

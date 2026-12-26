@@ -30,7 +30,7 @@ import { grantTo, type Member } from '../commands/fixture.ts';
 import { AGENT_ONLY } from './s0-5-agent-only.ts';
 import { changed, fingerprint, undeclared } from './s0-5-effect-diff.ts';
 import { EXACT, ON_A_PATH } from './s0-5-effect-on-a-path.ts';
-import { referenceAwareBody, scannedCall, withReferences } from './s0-5-effect-reference.ts';
+import { referenceAwareBody, withReferences } from './s0-5-effect-reference.ts';
 
 if (serverUrl === undefined) {
   console.warn('operations/s0-5-effect-metadata: DATABASE_URL is unset, so nothing below ran.');
@@ -163,7 +163,7 @@ async function runFaults(declaration: CommandDeclaration): Promise<string[]> {
   // Who is timing what is an owner or admin's to read (#3660), and the cast's ada is a member.
   const caller = name === 'time.team' ? await teamTimersCaller(harness.world) : own?.caller;
   const before = await fingerprint(harness.world.db.admin);
-  const answer = await scannedCall(name, () => harness.asPerson(name, body, 'alpha', caller));
+  const answer = await harness.asPerson(name, body, 'alpha', caller);
   if (answer.code !== 'ok') return [`${name}: its fixture was refused ${answer.code}`];
   const written = changed(before, await fingerprint(harness.world.db.admin));
   return [

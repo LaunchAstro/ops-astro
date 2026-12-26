@@ -72,7 +72,7 @@ export async function serveQuestionnaireHandoff(
   if (isCommandRefusal(submission)) return submission;
   const manifest = await references(tx, session, clientId);
   if (isCommandRefusal(manifest)) return manifest;
-  if (manifest.some((reference) => reference.clientId !== clientId))
+  if (manifest.references.some((reference) => reference.clientId !== clientId))
     return refuseCommand(
       'REFERENCE_READ_UNAVAILABLE',
       [],
@@ -80,7 +80,7 @@ export async function serveQuestionnaireHandoff(
     );
   const afterReferences = await authority(tx, session, clientId);
   if (afterReferences !== undefined) return afterReferences;
-  return { ok: true, handoff: { clientId, form, submission, references: manifest } };
+  return { ok: true, handoff: { clientId, form, submission, ...manifest } };
 }
 
 export const QUESTIONNAIRE_HANDOFF_READS: {

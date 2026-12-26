@@ -2,23 +2,20 @@
 import { expect } from 'vitest';
 import { OperationsClient, type CallResult } from '../../apps/web/src/operations/client.ts';
 import { referencesApi } from '../../apps/web/src/screens/brand-voice/references/api.ts';
-import { withMediaStore, withReferenceScanner } from '../../packages/core-commands/src/index.ts';
-import type { MediaScanner } from '../../packages/core-records/src/index.ts';
+import { withReferenceStore } from '../../packages/core-commands/src/index.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
-import { PASS_SCAN, send, startBody } from '../records/client-references-world.ts';
+import { send, startBody } from '../records/client-references-world.ts';
 import { clientOf, openApp, seatedAt, signedInAs } from './client-login-lands-world.tsx';
 import { browser, person, until } from './sign-in-page-world.tsx';
 
-/** A real client session; only the identity provider, object store and scanner are doubles. */
-export async function loginReach(key: 'alpha' | 'bravo', scanner: MediaScanner = PASS_SCAN) {
+/** A real client session; only the identity provider and the object store are doubles. */
+export async function loginReach(key: 'alpha' | 'bravo') {
   MEDIA_STORE.clock.now = new Date();
   const who = person();
   const at = await seatedAt(key, await clientOf(key, 'Harbour Physio'), who);
   const using = browser([who]);
   const fetch: typeof globalThis.fetch = (input, init) =>
-    withMediaStore(MEDIA_STORE, () =>
-      withReferenceScanner(scanner, () => using.fetch(input, init)),
-    );
+    withReferenceStore(MEDIA_STORE, () => using.fetch(input, init));
   const page = await openApp({ ...using, fetch });
   await signedInAs(page, who);
   await until(() => page.view.find('[data-voice-mode="answer"]') !== null, 'client welcome');
