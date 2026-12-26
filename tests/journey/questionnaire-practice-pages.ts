@@ -56,13 +56,3 @@ export async function readOnCard(page: Page, copy: PrivateCopy, form: Form): Pro
   await row.scrollIntoViewIfNeeded();
   return `${progress}; ${dates}; the client's own words read on the card`;
 }
-
-/** The teammate reads the website answers on the form's own page, which is a preview to them. */
-export async function readPreview(page: Page, copy: PrivateCopy, form: Form): Promise<string> {
-  const open = async (): Promise<unknown> => await page.goto(`${copy.web}${form.address}`);
-  const { answers } = await readBy(page, form, open);
-  const missing = lostAnswers(form.plan, answers);
-  must(missing.length === 0, `not given to the team: ${missing.join(', ')}`);
-  await page.locator('[data-website-mode="preview"]').waitFor();
-  return `${String(form.plan.length)} website answers read on the form's own page, as a preview`;
-}
