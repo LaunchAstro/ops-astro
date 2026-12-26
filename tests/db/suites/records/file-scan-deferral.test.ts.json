@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4004: a scan that could not be made is tried again later and is never clean by that; only an object the store does not have ends, at the fifth time, and each of the scanner's calls leaves the business that stood before it."
+}

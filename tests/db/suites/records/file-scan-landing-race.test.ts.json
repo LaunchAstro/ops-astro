@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4004: on separate connections a verdict lands beside an import's finish and beside a removal, in both orders, and all of them end; the landing waits for neither the client nor the business."
+}
