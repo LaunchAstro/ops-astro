@@ -10,15 +10,17 @@
 // the lawful reason it is kept, then searches again: any hit outside a lawfully
 // kept copy fails. The finder runs for one business only: a same-named person
 // in another business never reaches its list or its export. The leg that
-// searches a backup restored from before the erasure waits on S0-3's restore.
+// searches a backup restored from before the erasure is a container suite,
+// `c81-privacy-backup-leg.test.ts`.
 // The cases run in order and share the plant.
 
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
-import { bearer, call, personPath, serverUrl } from '../acceptance/world.ts';
+import { serverUrl } from '../acceptance/world.ts';
 import { findCopies, type Hit } from './c81-privacy-runbook-finder.ts';
+import { eraseCanaryPerson, plantCanaryPerson } from './c81-privacy-runbook-plant.ts';
 
 const RUNBOOK = readFileSync(
   new URL('../../docs/local/PRIVACY-RUNBOOK.md', import.meta.url),
@@ -56,41 +58,6 @@ afterAll(async () => {
 const find = (args: readonly string[], business: string | null = 'alpha') =>
   findCopies(adminUrl, args, business);
 
-/** The canary person: their row, an identifier, a task and an incident naming them. */
-async function plantCanaryPerson(): Promise<string> {
-  const { world } = harness;
-  await world.db.app.withBusiness(world.alpha, async (tx) => {
-    await tx.query(
-      `insert into public.people (business_id, id, display_name) values ($1, $2, $3)`,
-      [world.alpha, plant.personId, NAME],
-    );
-    await tx.query(
-      `insert into public.person_identifiers
-         (business_id, id, person_id, kind, value, observed_value, source_system)
-       values ($1, $2, $3, 'email', $4, $4, 'dry-run')`,
-      [world.alpha, randomUUID(), plant.personId, `${CANARY}@example.test`],
-    );
-  });
-  const as = async (path: string, body: object) =>
-    await call(
-      world.api,
-      personPath('alpha', path),
-      { operationId: `c81p-${randomUUID()}`, ...body },
-      bearer(world.ada.token),
-    );
-  const task = await as('/task/create', { fields: { title: `Call back ${NAME}` } });
-  expect(task.status, 'the task naming them').toBe(200);
-  const incident = await as('/privacy/record_incident', {
-    whatHappened: 'A made-up folder link reached the wrong person.',
-    foundAt: new Date().toISOString(),
-    foundBy: 'The second operator',
-    affected: NAME,
-    informationKinds: ['contact'],
-  });
-  expect(incident.status, 'the incident naming them').toBe(200);
-  return String((incident.body['detail'] as Record<string, unknown>)['incidentId']);
-}
-
 it('C81 manual privacy runbook: the page names the owner, the response times, every request and every kind of copy, and when it stops being in force', () => {
   expect(RUNBOOK).toMatch(/\*\*Owner of every request:\*\* the business owner/u);
   expect(RUNBOOK).toMatch(/\| Access +\| within 30 days of the request +\| APP 12 +\|/u);
@@ -116,7 +83,11 @@ it('C81 manual privacy runbook: the page names the owner, the response times, ev
 });
 
 test('C81 manual privacy runbook: dry run: a planted canary person is found in every copy, the search column included, and never in the evidence tables', async () => {
-  plant.incidentId = await plantCanaryPerson();
+  plant.incidentId = await plantCanaryPerson(harness.world, {
+    personId: plant.personId,
+    canary: CANARY,
+    name: NAME,
+  });
   const found = await find(['--text', CANARY]);
   expect(found.code).toBe(0);
   const tables = new Set(found.hits.map((hit) => hit.table));
@@ -149,21 +120,7 @@ test('C81 manual privacy runbook: dry run: each copy is deleted or kept for a la
   const outside = (hits: readonly Hit[]) =>
     hits.filter((hit) => !kept.has(`${hit.table}:${hit.id}`));
   expect(outside(plant.found).length, 'before the erasure').toBeGreaterThan(0);
-  const recordIds = plant.found.filter((hit) => hit.table === 'records').map((hit) => hit.id);
-  await harness.world.db.app.withBusiness(harness.world.alpha, async (tx) => {
-    await tx.query(`delete from public.person_identifiers where person_id = $1`, [plant.personId]);
-    await tx.query(`delete from public.people where id = $1`, [plant.personId]);
-    // The record step as the runbook gives it: its unique values and links,
-    // then the record.
-    for (const step of [
-      `delete from public.record_unique_values where record_id = any($1::uuid[])`,
-      `select public.delete_record_links($1::uuid[])`,
-      `delete from public.records where id = any($1::uuid[])`,
-    ]) {
-      // oxlint-disable-next-line no-await-in-loop
-      await tx.query(step, [recordIds]);
-    }
-  });
+  await eraseCanaryPerson(harness.world.db.app, harness.world.alpha, plant.personId, plant.found);
   const after = await find(['--text', CANARY]);
   expect(after.code).toBe(0);
   expect(outside(after.hits)).toEqual([]);

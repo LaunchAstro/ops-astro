@@ -10,8 +10,8 @@
 // and refuses `CLIENT_LOCKED` 409, writing nothing. A content write takes the
 // task's row lock and derives the task's client again under it, so a client
 // change that lands first is judged by the writer's authority for the new
-// client. Run through the real API and the CLI client on a throwaway database.
-// The app and agent-credential legs are held in `s0-5-client-lock-held.test.ts`.
+// client. Run through the real API, the CLI client, the app's own client and an
+// agent's credential on a throwaway database.
 // The person-only reference import writes on the client, never a task: its
 // fixture reaches both reference tables and proves task rows and history stay
 // unchanged and an empty task on that client can still change client.
@@ -31,6 +31,11 @@ import {
   touched,
   useHarness,
 } from './s0-5-client-lock-world.ts';
+import {
+  emptyMovesThroughTheApp,
+  lockedThroughTheApp,
+  lockedToAnAgent,
+} from './s0-5-client-lock-paths.ts';
 
 if (serverUrl === undefined) {
   console.warn('operations/s0-5-client-lock: DATABASE_URL is unset, so nothing below ran.');
@@ -200,6 +205,15 @@ describe.skipIf(serverUrl === undefined)('S0-5 the task client lock', () => {
     }
     expect(found).toStrictEqual([]);
     expect(kindsUnreached()).toStrictEqual([]);
+  }, 300_000);
+
+  // After the case above, whose fixtures it reuses and which leaves none in the bin.
+  it('S0-5 client change refused once the task has content: through the app and an agent credential, for every task-content kind', async () => {
+    expect(touched.size).toBeGreaterThan(0);
+    expect(kindsUnreached()).toStrictEqual([]);
+    expect(await emptyMovesThroughTheApp(harness)).toBe('ok');
+    expect(await lockedThroughTheApp(harness)).toStrictEqual([]);
+    expect(await lockedToAnAgent(harness)).toStrictEqual([]);
   }, 300_000);
 
   it('S0-5 client change refused once the task has content: a subtask is content of its parent', async () => {
