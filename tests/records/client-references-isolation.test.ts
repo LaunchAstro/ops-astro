@@ -123,7 +123,7 @@ test('keeps a reference private from a second person at the same client, a wrong
   );
   expect(
     (await as('/reference/upload_start', startBody(clientId), harness.world.mia.token)).code,
-  ).not.toBe('ok');
+  ).toBe('SCOPE_NOT_GRANTED');
   const before = MEDIA_STORE.calls.length;
   for (const name of ['upload_parts', 'upload_complete', 'annotate'] as const) {
     const body = {
@@ -148,11 +148,38 @@ test('keeps a reference private from a second person at the same client, a wrong
       body,
       bearer(harness.world.agent.token),
     );
-    expect(agent.code).not.toBe('ok');
+    expect(agent.code).toBe('DELEGATION_EXCLUDES_OPERATION');
   }
   expect(MEDIA_STORE.calls.length).toBe(before);
   expect(await rows(clientId, String(harness.world.ada.personId))).toEqual([]);
   expect((await rows(clientId))[0]?.likes).toBe('');
+});
+
+test('a teammate with no grant and an agent are each refused every write by one exact code', async () => {
+  const clientId = await referenceClient();
+  const { referenceId } = await start(clientId);
+  const { world } = harness;
+  const before = MEDIA_STORE.calls.length;
+  const bodies = {
+    upload_start: () => startBody(clientId),
+    upload_parts: () => ({ operationId: randomUUID(), referenceId }),
+    upload_complete: () => ({ operationId: randomUUID(), referenceId }),
+    annotate: () => ({ operationId: randomUUID(), referenceId, field: 'likes', value: 'No' }),
+  };
+  for (const [name, body] of Object.entries(bodies)) {
+    const path = `/reference/${name}`;
+    // oxlint-disable-next-line no-await-in-loop -- one command at a time against one store
+    expect((await as(path, body(), world.mia.token)).code).toBe('SCOPE_NOT_GRANTED');
+    // oxlint-disable-next-line no-await-in-loop -- one command at a time against one store
+    const agent = await call(
+      world.api,
+      agentPath('alpha', path),
+      body(),
+      bearer(world.agent.token),
+    );
+    expect(agent.code).toBe('DELEGATION_EXCLUDES_OPERATION');
+  }
+  expect(MEDIA_STORE.calls.length).toBe(before);
 });
 
 test('keeps file names and note values out of responses, errors, audit rows and command receipts', async () => {

@@ -31,6 +31,7 @@
 
 import { replayReferenceImport } from './reference-import-replay.ts';
 import { referenceImportDatabase } from './reference-import-preview.ts';
+import { boundReferenceLockWaits } from './reference-lock-waits.ts';
 import { keepReferenceReceipt, replayReferenceUpload } from './reference-replay.ts';
 import { replayReferenceRemoval } from './reference-remove.ts';
 import { preparedReferenceRemoval, preparedRemovalMatches } from './reference-removal-intent.ts';
@@ -375,6 +376,7 @@ async function callOnce(
   preparingReferenceRemoval = false,
 ): Promise<CommandResult> {
   const outcome = await withSession(database, businessId, presented, async (tx, session) => {
+    await boundReferenceLockWaits(tx, request.command);
     const run = async () =>
       await runCommand(
         tx,
@@ -416,6 +418,7 @@ async function recordFailure(
   if (request.command === 'client.import' && request['apply'] !== true) return;
   try {
     await withSession(database, businessId, presented, async (tx, session) => {
+      await boundReferenceLockWaits(tx, request.command);
       await writeAuditEvent(tx, {
         actorId: session.actorId,
         command: request.command,
@@ -575,14 +578,21 @@ function sameRequest(
   return storedDigestMatches(owner, request, delegationCredentialKeys(), stored);
 }
 
-/** A success as the register keeps it: the answer, and beside it what its audit event names. */
-type KeptHandle = CommandHandle & { readonly auditSubjectId?: string };
+/** A success as the register keeps it: the answer, and beside it what no answer carries. */
+type KeptHandle = CommandHandle & Pick<Applied, 'auditSubjectId' | 'uploadCharge'>;
+
+/** A promote's or demote's audit names the mandate (`auditSubjectId`); its replay names it too. */
+const keptOf = (handle: CommandHandle, { auditSubjectId, uploadCharge }: Applied): KeptHandle => ({
+  ...withoutSecret(keepReferenceReceipt(handle.command, handle)),
+  ...(auditSubjectId === undefined ? {} : { auditSubjectId }),
+  ...(uploadCharge === undefined ? {} : { uploadCharge }),
+});
 
 /** The stored answer, and the record its audit event named (null for a refusal). */
 function keptApart(result: unknown): { stored: CommandResult; subject: string | null } {
   const kept = result as CommandRefusal | KeptHandle;
   if (isCommandRefusal(kept)) return { stored: kept, subject: null };
-  const { auditSubjectId, ...stored } = kept;
+  const { auditSubjectId, uploadCharge: _charge, ...stored } = kept;
   return { stored, subject: auditSubjectId ?? stored.recordId };
 }
 
@@ -798,13 +808,7 @@ async function answerOf(
     revision: outcome.revision,
     detail: outcome.detail,
   };
-  // A promote's or demote's audit names the mandate (`auditSubjectId`); its replay names it too.
-  const { auditSubjectId } = outcome;
-  const kept: KeptHandle =
-    auditSubjectId === undefined
-      ? withoutSecret(keepReferenceReceipt(request.command, handle))
-      : { ...withoutSecret(keepReferenceReceipt(request.command, handle)), auditSubjectId };
-  await register(tx, session, request, digest, kept, outcome.recordId);
+  await register(tx, session, request, digest, keptOf(handle, outcome), outcome.recordId);
   if (!declaration.audited) return handle;
   await writeAppliedEvents(
     tx,
