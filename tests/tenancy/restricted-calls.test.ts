@@ -852,6 +852,14 @@ const UNREACHED: Readonly<Record<string, string>> = {
             'reserved',
             (select id from public.people where business_id = $1 order by id limit 1)
      returning 1`,
+  // #3417: only the staff tool writes a receipt, and the journey never runs it. One reserved
+  // admission per business, by its first person actor; the open address names the business.
+  'ops.staff_provisions': `insert into ops.staff_provisions
+       (business_id, kind, address, display_name, granted_by_person_id, granted_by_actor_id, phase)
+     select $1, 'admit', 'staff-' || $1::text || '@example.test', 'restricted calls seed',
+            a.person_id, a.id, 'reserved'
+       from public.actors a where a.business_id = $1 and a.kind = 'person' order by a.id limit 1
+     returning 1`,
 };
 
 /**

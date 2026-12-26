@@ -114,14 +114,16 @@ const SEED_DIGEST = createHash('sha256').update('seed').digest('hex');
 
 /**
  * Columns unique across the whole installation, so each business's seed row names its own:
- * a site's repository and hosting project are bound once (C80), and an agent login
- * act's address is one generation of one agent in every business.
+ * a site's repository and hosting project are bound once (C80), an agent login
+ * act's address is one generation of one agent in every business, and an open
+ * staff admission's address is one in every business.
  */
 function installationUnique(table: string, business: string): Record<string, string> {
   if (table === 'public.party_sites') {
     return { repository: `seed/${business}`, project: `prj_${business}` };
   }
   if (table === 'ops.agent_login_acts') return { email: `agent-${business}+g1@example.test` };
+  if (table === 'ops.staff_provisions') return { address: `staff-${business}@example.test` };
   return {};
 }
 
@@ -819,6 +821,14 @@ const UNREACHED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     custody_item: 'restricted calls seed',
     phase: 'reserved',
     operator_person_id: randomUUID(),
+  },
+  // #3417: only the staff tool writes a receipt, and the journey never runs it.
+  'ops.staff_provisions': {
+    kind: 'admit',
+    display_name: 'restricted calls seed',
+    granted_by_person_id: randomUUID(),
+    granted_by_actor_id: randomUUID(),
+    phase: 'reserved',
   },
 };
 
