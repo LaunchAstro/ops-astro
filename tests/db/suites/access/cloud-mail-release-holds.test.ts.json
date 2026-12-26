@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Mail that waited while delivery was off never goes without the owner's choice, of any kind and beside a pass that starts at the release; with it each goes once, and a lapsed or revoked invitation goes in neither."
+}

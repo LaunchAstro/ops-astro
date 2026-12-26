@@ -10,8 +10,8 @@ database login may open it. `owner_test` names one permanent job and the digest
 of its approved address. Acceptance, cancellation or an uncertain test result
 returns the mode to off. A second invocation, restart or repeat of the operator
 test command cannot replenish that allowance. `live` requires a separate owner
-release naming recipient classes and recorded evidence. No live-release command
-is included in the deployment tooling.
+release of one named class, `staff` or `client`, with recorded evidence:
+[Release one class](#release-one-class). Deploying releases nothing.
 
 ## Credentials and boundaries
 
@@ -105,20 +105,117 @@ arrive before settlement and is retained without message content for seven days.
    verify mode off and zero other recipients. Do not rerun a test after an
    uncertain response; reconcile it using the ledger and provider evidence.
 
-## Pause, rollback and later release
+## Which mail belongs to which class
 
-Run `node scripts/ops/cloud-mail.ts pause`. It first closes admission, waiting
-for any send holding the gate lock, then disables future cron triggers. Queued
-pg_net requests can still arrive but cannot send. Wait for the lease to drain,
-then change schema or replace the function. Preserve the intentional off state
-on failure or rollback. Never start the former M5 worker as a fallback.
+| Mail                            | Class decided by                                                      |
+| ------------------------------- | --------------------------------------------------------------------- |
+| Invitation, first-password link | the invitation: `client` when it names a client, else `staff`         |
+| Password reset, inbox notice    | the person now: `staff` with an active team membership, else `client` |
 
-`status` reports mode, the spent test allowance, queue counts by recipient class,
-oldest age and attention counts without addresses or payloads. It also counts
-invitation acts and first-password links still waiting to be prepared while off. Before a later live release,
-bring those counts and the intended staff/client scope to the owner. Existing
-expired or revoked links remain stopped. First-client and client-login gates
-still apply. Release does not regenerate old links or authorise new invitations.
+So `staff` covers more than invitations: password links, resets, a notice at
+once for each decision and incident, and one daily mail with the rest.
+
+`status` reports the mode, the released classes, the spent test allowance, queue
+counts and, under `waiting`, everything not yet prepared, by class and kind:
+`waiting` is still good, `mails` is how many emails those make, `stopped` has
+run out, been taken back or is held by the first-client gate. Notices are an
+upper bound: the worker also drops one whose reader has lost access or has no
+confirmed address. It prints no address, name or payload.
+
+## Release one class
+
+Each release needs the owner's yes. Look first. A look changes nothing, sends
+nothing and needs only `DATABASE_ADMIN_URL`, `PRODUCTION_PROJECT_REF` and
+`STAGING_PROJECT_REF`:
+
+```
+node scripts/ops/cloud-mail.ts release staff
+```
+
+It shows what waits for that class, the switch now and after, and what is left
+of today's mails. If any part is missing it names them all in one answer: the
+sending function, mail's login, the worker, either scheduler part, the schedule,
+the delivered owner test, or an open first-client gate. It reads the one owner
+test and can never send it again.
+
+Then release, in a terminal, as the installation's operator:
+
+```
+node scripts/ops/cloud-mail.ts release staff --apply
+```
+
+This also needs `DATABASE_URL`, `GOTRUE_URL`, `OPS_ASTRO_TOKEN`,
+`OPS_ASTRO_BUSINESS`, `OPS_ASTRO_DEPLOYMENTS` and the two
+`DELEGATION_CREDENTIAL_*` audit settings. It asks for the words `release staff`.
+The other class stays as it was. There is no command for both at once. The
+release is refused if anything it showed changed meanwhile, if another release
+won, or if a sending pass is running: wait a minute and run it again. The switch
+and its audit event are written together. The switch is read back and shown, and
+the command ends red if it reads otherwise.
+
+### Mail that waited while delivery was off
+
+A release **holds it back for good**, every kind of it, however old. The hold is
+written beside each invitation, password link, reset and notice as a mail that
+failed, so the worker finds nothing to send on any later pass or release. A
+held notice stays in the app. For an invitation, press Send again. For a
+password link, Send again works six minutes after the release. For a reset, the
+person asks again, 30 minutes after they last asked.
+
+To send what waited, the owner chooses it in so many words:
+
+```
+node scripts/ops/cloud-mail.ts release staff --send-waiting --apply
+```
+
+It asks for `release staff and send what waited`. Each invitation still open
+goes once, however often Send again was pressed. An invitation that ran out or
+was taken back goes in neither case.
+
+This is refused when more mails wait than today has room for. All mail shares
+one daily limit, counted by UTC day, and goes in the order it was prepared. The
+rest would stand in front of new invitations (7 days), password links (72 hours)
+and resets (30 minutes) until those ran out. Release without `--send-waiting`,
+then send again the few that matter.
+
+### The first release, step by step
+
+1. Finish [Build and deployment](#build-and-deployment) to the end, with the
+   owner test `delivered` and the mode back to off. An invitation needs password
+   setting to be on ([AUTH-ADMIN.md](AUTH-ADMIN.md)).
+2. `status`. Bring the staff counts to the owner.
+3. `release staff`. Every missing part must be gone.
+4. With the owner's yes, `release staff --apply`.
+5. Invite one made-up teammate at an address the agency owns. Wait two minutes.
+   Check the mail, then `status`: mode `live`, class `staff`, one message sent.
+6. Only then invite the real ones, on a day with room.
+7. Clients later, on a yes of their own: the same steps with `client`, a made-up
+   client first. The first-client gate's own rule is unchanged, and the command
+   refuses `client` while that gate holds client mail.
+
+## Pause and the way back
+
+```
+node scripts/ops/cloud-mail.ts pause          # everything
+node scripts/ops/cloud-mail.ts pause staff    # or client: the other stays on
+```
+
+It needs `DATABASE_ADMIN_URL`, asks for no sign-in and no words, and waits only
+for a send holding the gate lock. It says whether a pass was running and how
+many mails may already be with the provider; those cannot be called back.
+Everything else waits, unsent. Each class stopped leaves an audit event in the
+mail worker's name, written with the switch, and that needs the two audit
+settings. If the event or the schedule fails, the switch alone is closed and the
+command ends red: the stop stands, its record does not.
+
+When nothing is left on, the schedule is switched off too. Queued pg_net
+requests can still arrive but cannot send. To release again, run
+`enable-schedule`, look, and release: it asks again, and it holds back what
+waited during the pause unless told otherwise.
+
+Wait for the lease to drain, then change schema or replace the function.
+Preserve the intentional off state on failure or rollback. Never start the
+former M5 worker as a fallback.
 
 No paid plan, additional service or purchase is assumed by this setup.
 
