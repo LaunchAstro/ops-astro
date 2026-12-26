@@ -90,6 +90,8 @@ const NOT_NAMED: Readonly<Record<string, string>> = {
     'pure: prefix-harness synthetic migrations and the on-disk ledger, counter 0',
   'tests/tenancy/hosted-migrations.test.ts':
     'runs its own hosted Postgres, as tests/ci/container-suites.json lists it; takes only a synthetic migration from prefix-harness',
+  'tests/ci/the-built-functions-answer-in-supabases-runtime.test.ts':
+    "runs its own Postgres beside Supabase's runtime, so a named run's server is no use to it; `pnpm vitest run` with the files of tests/ci/container-suites.json, the container suites step of local checks, runs it",
 };
 
 const manifest = readNamedSuites(root);
