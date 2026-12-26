@@ -14,10 +14,11 @@ export interface ReferenceNotes {
 export type NoteField = keyof ReferenceNotes;
 
 const choices = {
-  kind: ['Writing', 'Visual', 'Brand asset', 'Other'],
-  direction: ['Keep', 'Partly keep', 'Move away', 'Unsure'],
-  currentFit: ['Current', 'Dated', 'Moved on', 'Unsure'],
+  kind: { writing: 'Writing', visual: 'Visual', brand_asset: 'Brand asset', other: 'Other' },
+  direction: { keep: 'Keep', partly: 'Partly keep', move_away: 'Move away', unsure: 'Unsure' },
+  currentFit: { current: 'Current', dated: 'Dated', moved_on: 'Moved on', unsure: 'Unsure' },
 } as const;
+const choiceFields = ['kind', 'direction', 'currentFit'] as const;
 
 export const noteLabels: Readonly<Record<NoteField, string>> = {
   kind: 'Kind',
@@ -28,7 +29,13 @@ export const noteLabels: Readonly<Record<NoteField, string>> = {
   desiredChanges: 'Desired changes',
 };
 
-const words = (value: string) => (value === 'partly' ? 'Partly keep' : value.replaceAll('_', ' '));
+/** What a field holds, a choice by the label it is chosen by. */
+function shown(notes: ReferenceNotes, field: NoteField): string {
+  const choice = choiceFields.find((held) => held === field);
+  const label =
+    choice && Object.entries(choices[choice]).find(([value]) => value === notes[field])?.[1];
+  return label ?? notes[field];
+}
 
 export function ReadOnlyNotes(props: { readonly notes: ReferenceNotes }): ReactElement {
   return (
@@ -36,11 +43,7 @@ export function ReadOnlyNotes(props: { readonly notes: ReferenceNotes }): ReactE
       {(Object.keys(noteLabels) as NoteField[]).map((field) => (
         <div key={field}>
           <dt>{noteLabels[field]}</dt>
-          <dd>
-            {(['kind', 'direction', 'currentFit'].includes(field)
-              ? words(props.notes[field])
-              : props.notes[field]) || 'Not set'}
-          </dd>
+          <dd>{shown(props.notes, field) || 'Not set'}</dd>
         </div>
       ))}
     </dl>
@@ -54,16 +57,13 @@ export function ReferenceNotesFields(props: {
 }): ReactElement {
   return (
     <div className="stack">
-      {(['kind', 'direction', 'currentFit'] as const).map((field) => (
+      {choiceFields.map((field) => (
         <Select
           key={field}
           label={noteLabels[field]}
           value={props.notes[field]}
           disabled={props.disabled}
-          options={choices[field].map((label) => ({
-            value: label === 'Partly keep' ? 'partly' : label.toLowerCase().replaceAll(' ', '_'),
-            label,
-          }))}
+          options={Object.entries(choices[field]).map(([value, label]) => ({ value, label }))}
           onChange={(value) => props.onChange(field, value)}
         />
       ))}
