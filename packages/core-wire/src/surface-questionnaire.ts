@@ -2,8 +2,9 @@
 //
 // The brand voice questionnaire's commands (#2715, spec #2712), joined into
 // `ClientCommandName` and spread into `RECORD_SURFACE`: a client's answers on
-// the client's record. Both are asked at the client's party scope, so a grant
-// held at one client reaches that client alone.
+// the client's record. Each is asked at the client's party scope, so a grant
+// held at one client reaches that client alone, except `import`, which is asked
+// business-wide.
 //
 // - `questionnaire.answer` saves one answer, the tracked action `questionnaire
 //   answer saved (question)`. `questionnaire:write` is a client person's, on
@@ -30,6 +31,9 @@
 //   client: a dry run unless `apply` is true. Under `questionnaire:manage`
 //   business-wide, the owner's and administrators', never an agent's. A client
 //   that already has answers, of another business or archived is refused.
+// - `questionnaire.handoff` reads a client's submitted answers and reference files
+//   for the work that follows. Under `questionnaire:manage` at the client, a
+//   staff member's only.
 
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';

@@ -31,6 +31,7 @@ import {
   type BrandVoiceOutcome,
   type SectionsReceipt,
   type SkippedSpace,
+  type Named,
 } from './voice-import-sections.ts';
 
 export const VOICE_EXPORT_FORMAT = 'ops-astro-voice-export-1';
@@ -47,18 +48,13 @@ export interface CopiedSpace {
   readonly referenceCount: number;
 }
 
-/** A space whose client an earlier run already copied: nothing is copied twice. */
-export interface CopiedEarlierSpace {
-  readonly clientId: string | null;
-  readonly spaceCode: string | null;
-}
-
 export interface VoiceImportReceipt {
   /** False for a dry run: `copied` then lists what an apply would copy, and nothing is written. */
   readonly applied: boolean;
   readonly copied: readonly CopiedSpace[];
   readonly skipped: readonly SkippedSpace[];
-  readonly copiedEarlier: readonly CopiedEarlierSpace[];
+  /** The spaces whose client an earlier run already copied: nothing is copied twice. */
+  readonly copiedEarlier: readonly Named[];
   /** The spaces' other sections, each client's sent after its brand voice answers. */
   readonly sections: SectionsReceipt;
   readonly totals: {
@@ -113,7 +109,7 @@ const ANSWERED_HERE = 'VOICE_ALREADY_ANSWERED';
 
 type Sent =
   | { readonly copied: CopiedSpace }
-  | { readonly copiedEarlier: CopiedEarlierSpace }
+  | { readonly copiedEarlier: Named }
   | { readonly skipped: SkippedSpace; readonly exit: number };
 
 /** One space's brand voice answers sent once: what they copied, that an earlier run had, or why they were skipped. */
@@ -143,7 +139,7 @@ async function sendSpace(
 interface BrandVoiceTally {
   readonly copied: CopiedSpace[];
   readonly skipped: SkippedSpace[];
-  readonly copiedEarlier: CopiedEarlierSpace[];
+  readonly copiedEarlier: Named[];
 }
 
 /**

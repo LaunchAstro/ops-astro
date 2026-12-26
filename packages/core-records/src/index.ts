@@ -135,6 +135,7 @@ export * from './records/external-ids.ts';
 export { isLive, refuseGenericWrite, type FieldDefinition } from './records/fields.ts';
 export { planPresetSync, type PresetField, type PresetPlan } from './records/preset-plan.ts';
 export { isRecordsRefusal, type RecordsRefusal } from './records/refusals.ts';
+export { isTimestamp, pastInstantOf } from './records/timestamp.ts';
 export {
   CALLER_VISIBLE,
   isCommandRefusal,
