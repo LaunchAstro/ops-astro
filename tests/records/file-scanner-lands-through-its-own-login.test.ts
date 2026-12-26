@@ -24,7 +24,7 @@ import {
   storedFile,
   TAG,
 } from '../custody/file-scanner-world.ts';
-import { openScanWorld, type ScanWorld } from './file-scan-world.ts';
+import { openScanWorld, type ScanWorld, type Tenant } from './file-scan-world.ts';
 
 let world: ScanWorld;
 let login: Database;
@@ -58,8 +58,12 @@ beforeEach(async () => {
 const stored = new Map<string, Uint8Array>();
 
 /** A waiting reference for these very bytes, by the way the application takes. */
-async function waitingFile(file: Uint8Array = FILE, held: Uint8Array = file): Promise<string> {
-  const { business, client, person, actor } = world.alpha;
+async function waitingFile(
+  file: Uint8Array = FILE,
+  held: Uint8Array = file,
+  of: Tenant = world.alpha,
+): Promise<string> {
+  const { business, client, person, actor } = of;
   const [id, object] = [randomUUID(), randomUUID()];
   const key = [business, client, id, object].join('/');
   stored.set(key, held);
@@ -118,6 +122,43 @@ describe("the scanner's login", () => {
     const wrong = scanDatabase(login, [world.alpha.business]);
     expect(await wrong.loginProblem()).toContain('DATABASE_FILE_SCANNER_URL');
   });
+});
+
+describe('a round of two businesses', () => {
+  it.each(['claim', 'settle'] as const)(
+    "lands the next one's file though the first one's %s fails, and then says so",
+    async (call) => {
+      const businesses = [world.alpha.business, world.bravo.business];
+      const both = scanDatabase(over(world.scanner), businesses);
+      const failure = new Error('made-up failure');
+      const failing = async (business: string, run: () => Promise<unknown>): Promise<unknown> => {
+        if (business === world.alpha.business) throw failure;
+        return await run();
+      };
+      const first = await waitingFile();
+      const next = await waitingFile(FILE, FILE, world.bravo);
+      const scanner = createFileScanner({
+        businesses,
+        database: {
+          ...both,
+          [call]: async (business: string, ...rest: unknown[]) =>
+            await failing(
+              business,
+              async () => await Reflect.apply(both[call], both, [business, ...rest]),
+            ),
+        },
+        engine: sound,
+        source: { open: async (key) => await Promise.resolve(fromStore(key)) },
+        say: () => {},
+      });
+      await expect(scanner.round()).rejects.toBe(failure);
+      expect(await stateOf(next)).toMatchObject({ status: 'ready', state: 'clean' });
+      expect(await stateOf(first)).toMatchObject({
+        status: 'waiting',
+        state: call === 'claim' ? 'waiting' : 'claimed',
+      });
+    },
+  );
 });
 
 const broken = (): StoredObject => ({ kind: 'object', tag: TAG, body: chunksOf(FILE, true) });
