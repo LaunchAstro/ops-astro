@@ -8,7 +8,7 @@ import { READY_AT, fill, submit } from './brand-voice-submit-world.ts';
 import { meetRequired, webSubmit, WEBSITE, WEBSITE_VERSION } from './website-onboarding-world.ts';
 
 vi.mock('../../packages/core-commands/src/reads/handoff-references.ts', () => ({
-  readHandoffReferences: () => Promise.resolve({ references: [], leftOut: [] }),
+  readHandoffReferences: () => Promise.resolve({ references: [], leftOut: [], beingChecked: 0 }),
 }));
 
 useClientsWorld();

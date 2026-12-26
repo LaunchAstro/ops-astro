@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { Session, TenantQuery } from '../../../core-records/src/index.ts';
+import {
+  countBeingChecked,
+  type Session,
+  type TenantQuery,
+} from '../../../core-records/src/index.ts';
 import type { HandoffLeftOut, HandoffReference } from '../../../core-wire/src/index.ts';
 import type { CommandRefusal } from '../commands/refusal.ts';
 import { serveReferenceList, signReferenceDownload } from './references-read.ts';
@@ -7,6 +11,7 @@ import { serveReferenceList, signReferenceDownload } from './references-read.ts'
 export interface HandoffFiles {
   readonly references: readonly HandoffReference[];
   readonly leftOut: readonly HandoffLeftOut[];
+  readonly beingChecked: number;
 }
 
 // The signed-reader implementation must use this transaction and the held client lock.
@@ -16,6 +21,9 @@ export type HandoffReferencesReader = (
   session: Session,
   clientId: string,
 ) => Promise<HandoffFiles | CommandRefusal>;
+
+const CHANGED =
+  'This file changed after it was checked, so it is not handed over. Ask for it to be uploaded again.';
 
 export const readHandoffReferences: HandoffReferencesReader = async (tx, session, clientId) => {
   const listed = await serveReferenceList(tx, session, clientId, 'manage');
@@ -32,7 +40,7 @@ export const readHandoffReferences: HandoffReferencesReader = async (tx, session
       // a right that ended or a store that is off or silent: it passes, or it holds for every file,
       // and an answer without them could be taken for whole.
       if (signed.code !== 'REFERENCE_NOT_READY') return signed;
-      leftOut.push({ referenceId, originalName, code: signed.code });
+      leftOut.push({ referenceId, originalName, code: signed.code, reason: CHANGED });
       continue;
     }
     references.push({
@@ -57,5 +65,5 @@ export const readHandoffReferences: HandoffReferencesReader = async (tx, session
       },
     });
   }
-  return { references, leftOut };
+  return { references, leftOut, beingChecked: await countBeingChecked(tx, clientId) };
 };

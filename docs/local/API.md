@@ -5494,17 +5494,20 @@ answers fall below readiness, and `VOICE_ANSWERS_CHANGED` when the release or
 answers differ from the latest snapshot. Foreign and out-of-scope clients
 are indistinguishable from missing clients.
 
-The answer is `{ ok: true, handoff:
-{ clientId, form, submission, references, leftOut } }`. `submission` carries its id,
-version, author, submission time and answers. The typed reference manifest
-carries ready files, their notes and digests, and a short-lived attachment
-download per file. Each file must belong to the requested client. A ready file whose
-object at the store is no longer the one that was checked never holds up the rest:
-`leftOut` names it, `{ referenceId, originalName, code: "REFERENCE_NOT_READY" }`. A
-store that is off or does not answer (`MEDIA_STORE_OFF`, `STORE_REFUSED`) and a right
-that ended withhold the whole handoff. Two empty lists mean that the client has no
-ready references. Submission fields are explicit,
-without internal copy metadata. The source fingerprint is deferred with #2739.
+The answer is `{ ok: true, handoff: { clientId, form, submission, references, leftOut,
+beingChecked } }`. `submission` carries its id, version, author, submission time and
+answers. The typed reference manifest carries ready files, their notes and digests, and
+a short-lived attachment download per file. Each file must belong to the requested
+client. A ready file whose object at the store is no longer the one that was checked
+never holds up the rest: `leftOut` names it, `{ referenceId, originalName, code:
+"REFERENCE_NOT_READY", reason }`, with `reason` a plain sentence that says why and what
+to do. While `leftOut` holds a file, `references` is not every ready file. A store that
+is off or does not answer (`MEDIA_STORE_OFF`, `STORE_REFUSED`) and a right that ended
+withhold the whole handoff. `beingChecked` is how many of the client's files are still
+being checked. It is a number and never a name, as only the person who uploaded such a
+file is shown it; read the hand-over again later to get them. Two empty lists and 0 mean
+that the client has no ready references and none being checked. Submission fields are
+explicit, without internal copy metadata. The source fingerprint is deferred with #2739.
 
 The existing CLI sends this same read:
 

@@ -149,6 +149,19 @@ export async function listReferences(
   return rows.map((row) => listed(row));
 }
 
+/**
+ * How many of a client's files are still being checked, whoever uploaded them. A reader who did
+ * not upload one is told this number and nothing else of it, so ask only for a manager of the client.
+ */
+export async function countBeingChecked(tx: TenantQuery, clientId: string): Promise<number> {
+  const [row] = await tx.query<{ readonly count: number }>(
+    `select count(*)::int as count from public.client_references
+      where business_id = $1 and client_id = $2 and status = 'waiting'`,
+    [tx.businessId, clientId],
+  );
+  return row?.count ?? 0;
+}
+
 export async function countReferences(
   tx: TenantQuery,
   clientId: string,
