@@ -10,7 +10,14 @@ import { as, harness, tia, tiaToken, useClientsWorld } from '../authority/c32-cl
 import { clientPerson, grantAtClient } from './brand-voice-world.ts';
 import { READY_AT, fill, submit } from './brand-voice-submit-world.ts';
 import { getRecord } from './client-record-world.ts';
-import { PDF, referenceClient, scannedComplete, send, start } from './client-references-world.ts';
+import {
+  PDF,
+  complete,
+  referenceClient,
+  scannedComplete,
+  send,
+  start,
+} from './client-references-world.ts';
 
 useClientsWorld();
 const test = it.skipIf(serverUrl === undefined);
@@ -60,6 +67,29 @@ test('a submitted handoff carries only its own ready files with short-lived atta
   expect(answer.text).not.toContain('object_key');
 });
 
+test('the handoff counts the files still being checked, and names none of them', async () => {
+  const file = await submittedFile();
+  const handOver = () => as('/questionnaire/handoff', { clientId: file.clientId });
+  expect((await handOver()).body).toHaveProperty('handoff.beingChecked', 0);
+  // One more file, uploaded whole by somebody else and waiting for its check.
+  const waiting = await start(file.clientId);
+  send(waiting.detail);
+  expect((await complete(waiting.referenceId)).status).toBe(200);
+  const answer = await handOver();
+  expect(answer.body).toMatchObject({
+    handoff: { references: [{ referenceId: file.referenceId }], leftOut: [], beingChecked: 1 },
+  });
+  expect(answer.text).not.toContain(waiting.referenceId);
+  // A changed file put back to be checked again is counted too, and no longer named.
+  await harness.world.db.admin.execute(`select ops.reopen_file_scan($1, $2, 'put back')`, [
+    harness.world.alpha,
+    file.referenceId,
+  ]);
+  const again = await handOver();
+  expect(again.body).toMatchObject({ handoff: { references: [], leftOut: [], beingChecked: 2 } });
+  expect(again.text).not.toContain(file.referenceId);
+});
+
 test('the handoff refuses a reader that returns a file from another client', async () => {
   const file = await submittedFile();
   const hostile: HandoffReference = {
@@ -86,7 +116,7 @@ test('the handoff refuses a reader that returns a file from another client', asy
   const { world } = harness;
   const answer = await withSession(world.db.app, world.alpha, world.ada.presented, (tx, session) =>
     serveQuestionnaireHandoff(tx, session, { clientId: file.clientId, form: 'brand_voice' }, () =>
-      Promise.resolve({ references: [hostile], leftOut: [] }),
+      Promise.resolve({ references: [hostile], leftOut: [], beingChecked: 0 }),
     ),
   );
   expect(answer).toHaveProperty('refused', true);

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { Session, TenantQuery } from '../../../core-records/src/index.ts';
+import {
+  countBeingChecked,
+  type Session,
+  type TenantQuery,
+} from '../../../core-records/src/index.ts';
 import type { HandoffLeftOut, HandoffReference } from '../../../core-wire/src/index.ts';
 import type { CommandRefusal } from '../commands/refusal.ts';
 import { serveReferenceList, signReferenceDownload } from './references-read.ts';
@@ -7,6 +11,7 @@ import { serveReferenceList, signReferenceDownload } from './references-read.ts'
 export interface HandoffFiles {
   readonly references: readonly HandoffReference[];
   readonly leftOut: readonly HandoffLeftOut[];
+  readonly beingChecked: number;
 }
 
 // The signed-reader implementation must use this transaction and the held client lock.
@@ -60,5 +65,5 @@ export const readHandoffReferences: HandoffReferencesReader = async (tx, session
       },
     });
   }
-  return { references, leftOut };
+  return { references, leftOut, beingChecked: await countBeingChecked(tx, clientId) };
 };

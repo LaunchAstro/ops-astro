@@ -52,5 +52,7 @@ export interface QuestionnaireHandoffResult {
     };
     readonly references: readonly HandoffReference[];
     readonly leftOut: readonly HandoffLeftOut[];
+    /** How many more files are still being checked. Never which: only its uploader sees such a file. */
+    readonly beingChecked: number;
   };
 }
