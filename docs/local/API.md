@@ -13,7 +13,7 @@ toolchain lives outside the repository; `TOOLCHAIN` below is wherever the run's
 machine.
 
 ```sh
-export PATH="$TOOLCHAIN/node-v24.21.0-darwin-arm64/bin:$PATH"
+export PATH="$TOOLCHAIN/node-v24.24.0-darwin-arm64/bin:$PATH"
 bash scripts/local/db-up.sh   # SLICE-DATA: Postgres on 127.0.0.1:54390
 bash scripts/local/auth-up.sh # GoTrue on 127.0.0.1:54391, writes .local/auth.env
 node scripts/db-migrate.mjs   # SLICE-DATA: migrations
