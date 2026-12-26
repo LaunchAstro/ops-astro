@@ -359,7 +359,7 @@ create trigger file_scan_found_changed before update on public.file_scans
   for each row when (old.found_changed_at is distinct from new.found_changed_at)
   execute function public.file_scan_found_changed();
 
--- 7.The scanner's four functions. Each sets the business it is called for,
+-- 7. The scanner's four functions. Each sets the business it is called for,
 -- so row security judges its every statement, and puts back what stood before.
 -- Times are the database's own: nothing here believes the scanner's clock.
 
@@ -688,7 +688,8 @@ $$;
 -- still at the store after a day. `stored-file-waiting`: a file has waited over
 -- an hour for its check. `file-scanner-silent`: the scanner was not seen for a
 -- quarter of an hour. `file-scanner-signatures-old`: its signatures are over a
--- day old. Each is its kind alone and names no file, client or person. `password-refused` is 20261223070000's, which sorts before this one; every
+-- day old. Each is its kind alone and names no file, client or person.
+-- `password-refused` is 20261223070000's, which sorts before this one; every
 -- other kind and column is as it was.
 
 alter table ops.api_events drop constraint api_events_kind_check;

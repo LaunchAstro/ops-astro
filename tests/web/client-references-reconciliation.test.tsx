@@ -242,9 +242,7 @@ it.each([
     await press(page, action === 'Finish' ? 'Finish' : 'Upload');
     expect(api[step]).toHaveBeenCalledOnce();
     expect(page.text()).toContain('Uploads are not available yet.');
-    expect(page.text()).not.toMatch(
-      /interrupted|retry|try again|operator|Resume upload|Finish\b/iu,
-    );
+    expect(page.text()).not.toMatch(/interrupted|retry|try again|operator|Resume up|Finish\b/iu);
     expect(buttonNamed(page, 'Upload')).toBeUndefined();
     if (action === 'Finish') {
       await press(page, 'Clear file');

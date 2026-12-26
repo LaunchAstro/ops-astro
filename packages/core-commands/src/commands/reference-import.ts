@@ -21,11 +21,11 @@ import {
   alreadyStaged,
   fileRefused,
   importJudge,
+  sourceRow,
   tallyStaged,
-  type CopyRow,
   type ImportContext,
   type StagedTally,
-} from './reference-import-staged.ts';
+} from './reference-import-replay.ts';
 
 interface Tally extends StagedTally {
   copied: string[];
@@ -34,13 +34,6 @@ interface Tally extends StagedTally {
 }
 function empty(): Tally {
   return { copied: [], waiting: [], skipped: [], planned: [], refused: [], uploads: [] };
-}
-export async function sourceRow(tx: TenantQuery, sourceId: string): Promise<CopyRow | undefined> {
-  const [row] = await tx.query<CopyRow>(
-    `select * from public.client_reference_copies where business_id = $1 and voice_source_id = $2 for update`,
-    [tx.businessId, sourceId],
-  );
-  return row;
 }
 const manifestDigest = (file: ReferenceExportFile): string =>
   `sha256:${createHash('sha256').update(JSON.stringify(file)).digest('hex')}`;

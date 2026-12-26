@@ -487,6 +487,7 @@
         "tests/browser/r4-shared-page.mjs",
         "tests/operations/a-pinned-legal-evidence-link-shows-the-version-it-names.test.ts",
         "tests/operations/a-secret-file-is-owner-only-and-never-a-links-target.test.ts",
+        "tests/operations/a-stored-file-signal-raises-one-alert-that-names-no-file.test.ts",
         "tests/operations/actor-login-cleanup-migration.test.ts",
         "tests/operations/an-older-legal-version-cannot-be-published-over-a-newer-one.test.ts",
         "tests/operations/audit-proof-956-PRV-oa-956-R2-1.test.ts",
