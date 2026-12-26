@@ -13,6 +13,7 @@
 # a limit, the history scan steps wait and defer like the parts, clean-up lets
 # go of the lock and the slot first, and nothing it runs works from a folder
 # macOS guards, where a privacy prompt would block it until someone clicks.
+# A frozen Docker is named within a minute and never read as a red part (#3752).
 # Exit 0 when every part passed or the night was deferred; 1 when a part was
 # red; 2 when the run could not start; 3 when a red part could not be reported.
 # Usage: nightly-parts.sh [--list <repo> | --file-issue <suite> <log> <sha>]
@@ -22,8 +23,13 @@ REPO=LaunchAstro/ops-astro
 LABEL=nightly-parts
 # The digest ci.yml's `database conformance` and the fast gate pin: postgres:17-alpine.
 PG_IMAGE=postgres@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
-# Its own clone, never one under Desktop, Documents or Downloads.
-CLONE=${NIGHTLY_CLONE:-$HOME/.local/state/ops-astro-nightly-parts/clone}
+# The one setting for where the night works: its clone, its checkout and so what
+# its containers mount. Unset, they are where they always were. Never a place
+# under Desktop, Documents or Downloads. NIGHTLY_CLONE moves the clone alone.
+ROOT=${NIGHTLY_ROOT:-}
+CLONE=${NIGHTLY_CLONE:-${ROOT:-$HOME/.local/state/ops-astro-nightly-parts}/clone}
+CHECKOUTS=${ROOT:+$ROOT/checkouts}
+CHECKOUTS=${CHECKOUTS:-$HOME/trials}
 LOGS=${NIGHTLY_LOGS:-$HOME/Library/Logs/ops-astro-nightly-parts}
 SLOTS=$HOME/.oa-gate-slots
 MAX_SLOTS=3
@@ -106,8 +112,14 @@ as_bot() {
 }
 
 # guarded <path>: a folder macOS asks about before a program may open files in it.
+# A link into one counts; its target is read by name, and nothing is opened.
 guarded() {
-  case "$1/" in "$HOME/Desktop/"* | "$HOME/Documents/"* | "$HOME/Downloads/"*) return 0 ;; esac
+  local place home
+  home=$(readlink -f "$HOME" 2>/dev/null)
+  for place in "$1" "$(readlink -f "$1" 2>/dev/null)"; do
+    case "$place/" in "$HOME/Desktop/"* | "$HOME/Documents/"* | "$HOME/Downloads/"*) return 0 ;; esac
+    case "$place/" in "${home:-$HOME}/Desktop/"* | "${home:-$HOME}/Documents/"* | "${home:-$HOME}/Downloads/"*) return 0 ;; esac
+  done
   return 1
 }
 
@@ -271,6 +283,7 @@ setup_failed() {
   # The report is public: no line that names a lock's place.
   tail -80 "$LOG" | grep -v 'heavy lock' >"$SCRATCH/setup.log"
   file_issue setup "$SCRATCH/setup.log" "${SHA:-unknown}" || exit 3
+  [ $UNREPORTED -eq 0 ] || exit 3
   exit 2
 }
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/nightly-parts.XXXXXX")
@@ -349,7 +362,13 @@ gate() {
   done
 }
 
-guarded "$CLONE" && setup_failed "the clone is in a folder macOS guards; a privacy prompt there would block the night"
+IN_GUARDED=""
+for place in "clone=$CLONE" "checkouts=$CHECKOUTS"; do
+  guarded "${place#*=}" || continue
+  echo "nightly-parts: GUARDED FOLDER ${place#*=}"
+  IN_GUARDED="${IN_GUARDED:+$IN_GUARDED, }${place%%=*}"
+done
+[ -z "$IN_GUARDED" ] || setup_failed "in a folder macOS guards: $IN_GUARDED; a privacy prompt there would block the night"
 
 # The shared lock, then a gate slot (the slot code of the round's m5-gate.sh).
 mkdir -p "$SLOTS" "$HEAVY"
@@ -384,8 +403,8 @@ fi
 git -C "$CLONE" fetch -q origin main || setup_failed "fetch of origin/main"
 hear "$STEP_LIMIT" command git -C "$CLONE" rev-parse origin/main || setup_failed "no origin/main"
 SHA=$HEARD
-mkdir -p "$HOME/trials"
-WT=$HOME/trials/nightly-parts-$(date +%Y%m%d-%H%M%S)
+mkdir -p "$CHECKOUTS"
+WT=$CHECKOUTS/nightly-parts-$(date +%Y%m%d-%H%M%S)
 git -C "$CLONE" worktree add -q --detach "$WT" "$SHA" || setup_failed "worktree at $SHA"
 cd "$WT" || setup_failed "cd $WT"
 echo "nightly-parts: main $SHA"
@@ -394,12 +413,38 @@ limited "$STEP_LIMIT" nice -n 15 pnpm install --frozen-lockfile --prefer-offline
 hear "$STEP_LIMIT" parts "$WT" counts || setup_failed "the shard plan"
 SUITES=$HEARD
 
+# docker_ready: whether Docker starts a plain container and one that mounts the
+# checkout, each under docker-ready.mjs's own short limit; what is wrong is logged.
+docker_ready() { limited "$STEP_LIMIT" node "$WT/scripts/ops/docker-ready.mjs" "$WT"; }
+# docker_stopped_it <exit code> <log>: whether a part has no verdict because Docker
+# starts nothing: cut off at its limit, no failed assertion named, Docker frozen or
+# refusing. A part the runner judged is red, whatever Docker does afterwards.
+# Asked before the clean-up, which a frozen Docker would hold to its limit.
+docker_stopped_it() {
+  local rc
+  [ "$1" -eq 124 ] || return 1
+  grep -q '^db-conformance: failed assertion in ' "$2" && return 1
+  docker_ready; rc=$?
+  [ $rc -eq 75 ] || [ $rc -eq 69 ]
+}
+# The suite's red parts so far, reported before the night stops inside it.
+report_red_so_far() { [ -z "$RED_PARTS" ] || file_issue "$suite" "$out" "$SHA" || UNREPORTED=1; }
+# Looked at first, so a frozen Docker is reported now and not after the scan,
+# which needs no container and still runs.
+DOCKER_REPORTED=""
+if ! docker_ready; then
+  echo "nightly-parts: Docker starts no container; the history scan runs, the parts wait for it"
+  tail -20 "$LOG" | grep -v 'heavy lock' >"$SCRATCH/docker.log"
+  file_issue setup "$SCRATCH/docker.log" "$SHA" || UNREPORTED=1
+  DOCKER_REPORTED=yes
+fi
+
 # fresh_db: a throwaway Postgres on a random local port; its password is masked out of the log.
 fresh_db() {
   local ready=no port t0
   PW=$(LC_ALL=C od -An -tx1 -N12 /dev/urandom | tr -d ' \n')
   CIDFILE=$SCRATCH/cid
-  hear "$STEP_LIMIT" command docker run -d --cidfile "$CIDFILE" --label oa-nightly-parts=1 -p 127.0.0.1::5432 \
+  hear "$STEP_LIMIT" node "$WT/scripts/ops/docker-ready.mjs" --start run -d --cidfile "$CIDFILE" --label oa-nightly-parts=1 -p 127.0.0.1::5432 \
     -e POSTGRES_PASSWORD="$PW" -e POSTGRES_DB=conformance "$PG_IMAGE" || return 1
   CID=$HEARD
   t0=$(date +%s)
@@ -465,6 +510,11 @@ if [ -z "$RED_PARTS" ]; then
 else
   file_issue history "$out" "$SHA" || UNREPORTED=1
 fi
+if [ -n "$DOCKER_REPORTED" ] && ! docker_ready; then
+  echo "nightly-parts: Docker still starts no container; no part ran"
+  [ $UNREPORTED -eq 0 ] || exit 3
+  exit 2
+fi
 # Each part of each suite on its own: its own gate, Postgres and limit. A red
 # suite files one report, after its last part, naming every red part.
 while read -r suite count; do
@@ -477,10 +527,16 @@ while read -r suite count; do
     gate "$name"
     if ! fresh_db; then
       echo "nightly-parts: no Postgres for $name"
+      report_red_so_far
       setup_failed "a Postgres for $name"
     fi
     t0=$(date +%s)
     run_part "$i/$count" "$name" "$SCRATCH/part.log"; rc=$?
+    if docker_stopped_it $rc "$SCRATCH/part.log"; then
+      echo "NIGHTLY-PART NOT COUNTED $name seconds=$(( $(date +%s) - t0 )) exit=$rc sha=$SHA: Docker stopped starting containers"
+      report_red_so_far
+      setup_failed "Docker stopped starting containers during $name, which counts as neither red nor passed"
+    fi
     drop_db
     cat "$SCRATCH/part.log" >>"$out"
     if [ $rc -eq 0 ]; then
