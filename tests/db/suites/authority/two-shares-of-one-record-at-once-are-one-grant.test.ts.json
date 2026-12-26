@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Share idempotency race (#825): two callers sharing one record with one person at once both get the one live read grant; the second waits for the first to end, writes its own if that rolled back, and a share with another person never waits."
+}
