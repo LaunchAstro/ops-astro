@@ -14,7 +14,7 @@ export function Elapsed(props: {
   readonly startedAt: string;
   readonly className?: string;
   /** Marks a clock other than the bar's, so each place is found by its own attribute. */
-  readonly clock?: 'panel' | 'other';
+  readonly clock?: 'panel' | 'other' | 'team';
 }): ReactElement {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -31,7 +31,9 @@ export function Elapsed(props: {
       ? { 'data-time-running-clock': '' }
       : props.clock === 'other'
         ? { 'data-others-working-clock': '' }
-        : { 'data-task-timer-elapsed': '', 'data-started-at': props.startedAt };
+        : props.clock === 'team'
+          ? { 'data-team-timing-clock': '' }
+          : { 'data-task-timer-elapsed': '', 'data-started-at': props.startedAt };
   return (
     <span className={props.className} {...where}>
       {shown}

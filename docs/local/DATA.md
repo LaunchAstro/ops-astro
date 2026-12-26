@@ -340,6 +340,13 @@ alone, and it fails a declaration whose change never happened
 (`scripts/local/upgrade-drill-changes.mjs`). Every other reader of `migrations/`
 reads `.sql` files only.
 
+The drill seeds through an older commit's own commands, on the packages that
+commit's lockfile names, and it never downloads one. Where a package is missing,
+or the registry's record pnpm checks it against, the drill stops and names the
+command that fetches both:
+`node scripts/local/upgrade-drill-fetch.mjs`, which with no `--commit` covers
+the versions the suites start from.
+
 The first seven, `0001_tenancy` to `0007_command_envelope`, are the tenancy,
 identity, grant, record and command-envelope spine ported from
 `ops-astro-t1-draft@60f2009`. Two companion files describe the later ones.
@@ -504,14 +511,21 @@ person is the one named, the claimant's authority is live (a person's own write
 on the task, or an agent's own delegation for this lease from the approving
 person, judged as `EFFECTIVE` judges grants, under the `task` collection
 whichever one the caller names, since 20261012052116), and the expiry is within
-a lease's lifetime. It computes the fence itself. The application role still writes
+a lease's lifetime. It computes the fence itself. Since 20261223050500 it asks
+all of this twice, before its insert and again after it, because only the insert
+waits: a grant, version or delegation that ended during the wait refuses the
+claim, and the lease is not written. It runs only at read committed, where the
+second look has a snapshot of its own. It holds none of the rows it reads, so
+the second look says nothing of a change after it; pickup's own locks do that.
+The application role still writes
 delegations, grants, gate decisions and actors, so a new lease is only as
 trustworthy as those rows; the delegation mint behind this path is the next step. It runs as its own
 role, `ops_astro_lease_path` (no login, no bypass, not the owner, and the
 application group cannot set it), so row security and the made-up guard judge
 its one insert as the application's; its search path is `pg_catalog, pg_temp`, PUBLIC may not execute it, and a call naming
-nothing answers null. `tests/db/take-lease-path.test.ts` and
-`tests/db/lease-holder-guard.test.ts` prove it.
+nothing answers null. `tests/db/take-lease-path.test.ts`,
+`tests/db/lease-holder-guard.test.ts` and
+`tests/db/lease-claims-hold-under-concurrent-writers.test.ts` prove it.
 
 The map read models' four writers (`map_summary_refresh` and its three
 triggers, WF-1) follow the same pattern (migration 20261006181500): they belong
@@ -965,7 +979,9 @@ an alert kept already is not written twice; the send that deletes the
 `ops.api_alerts` row leaves the log alone. The log keeps ninety days (owner,
 #1435): each forwarder pass deletes older rows, judging age by
 `clock_timestamp()` after it holds the forwarder lock (20261114112100). The
-forwarder may insert the kind column, select `at` and delete, nothing else.
+forwarder may insert the kind column, select `kind` and `at` and delete,
+nothing else: it reads the kind to limit the sign-in page's own alert
+(20261223070000).
 A row policy limits its deletes to rows older than ninety days by
 `clock_timestamp()`, even with no age filter in the request
 (20261210114810). The table owner retains migration and administration access.

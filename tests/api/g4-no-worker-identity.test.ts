@@ -61,6 +61,8 @@ const OTHERS = [
   'POST /api/session/business',
   'POST /api/session/end',
   'POST /api/session/factor',
+  // #1452: the page's word that the provider refused a password; it names an email and nothing else.
+  'POST /api/session/refused',
 ];
 // A route whose name starts with either word could carry a worker's or a service role's identity.
 // `privacy/set_overseas_service` (C81) is a command's own name. `service/list` (#2703, #2798) is a

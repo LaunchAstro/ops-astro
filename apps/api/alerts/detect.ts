@@ -18,6 +18,8 @@ import type { AlertKind } from './catalogue.ts';
 
 export type SecuritySignal =
   | { readonly kind: 'sign-in-failed'; readonly business: string; readonly person: string }
+  // #1452: the sign-in page's word that the provider refused a password, by its slot (`refused-password-room.ts`).
+  | { readonly kind: 'password-refused'; readonly slot: string }
   | { readonly kind: 'authority-changed'; readonly business: string }
   | { readonly kind: 'secret-scan-failed' }
   | { readonly kind: 'cross-scope-refusal'; readonly business: string; readonly person: string }
@@ -104,11 +106,20 @@ interface Rule {
   /** Events, or exported items, within the window that raise the alert. */
   readonly threshold: number;
   readonly windowMs: number;
+  /** Once raised, not raised again by this signal for this long, whatever its scope. */
+  readonly quietMs?: number;
 }
 
 const MINUTE = 60_000;
 export const RULES: Readonly<Record<SecuritySignal['kind'], Rule>> = {
   'sign-in-failed': { alert: 'sign-in-failures', threshold: 5, windowMs: 15 * MINUTE },
+  // The page's own reports: counted and raised apart from what the API sees itself, and limited.
+  'password-refused': {
+    alert: 'refused-passwords',
+    threshold: 5,
+    windowMs: 15 * MINUTE,
+    quietMs: 15 * MINUTE,
+  },
   'authority-changed': { alert: 'authority-changed', threshold: 1, windowMs: MINUTE },
   'secret-scan-failed': { alert: 'secret-scan-failed', threshold: 1, windowMs: MINUTE },
   'cross-scope-refusal': { alert: 'cross-scope-burst', threshold: 10, windowMs: 10 * MINUTE },
@@ -164,6 +175,8 @@ export function scopeOf(signal: SecuritySignal): string {
       return JSON.stringify([signal.business, signal.source]);
     case 'export':
       return JSON.stringify([signal.business, signal.who]);
+    case 'password-refused':
+      return JSON.stringify(['', signal.slot]);
     case 'authority-changed':
       return signal.business;
     case 'secret-scan-failed':
@@ -178,17 +191,39 @@ export function scopeOf(signal: SecuritySignal): string {
   }
 }
 
+/** When each signal with a quiet time last raised, and whether that still holds the next. */
+function quietTimes(
+  raised: ReadonlyMap<SecuritySignal['kind'], number> | undefined,
+  raisedAt: () => number,
+) {
+  const last = new Map(raised);
+  return {
+    // A raise may be noted later than the signal now read (`raisedAt`), so a kind with no
+    // quiet time is never compared: every one of its alerts is raised.
+    holds: (kind: SecuritySignal['kind'], at: number): boolean => {
+      const { quietMs } = RULES[kind];
+      return quietMs !== undefined && at - (last.get(kind) ?? Number.NEGATIVE_INFINITY) < quietMs;
+    },
+    raised: (kind: SecuritySignal['kind']): void => void last.set(kind, raisedAt()),
+  };
+}
+
 export function createDetector(
   raise: (kind: AlertKind) => void,
   options: {
     readonly now?: () => number;
     /** Scopes held before the oldest are dropped: the live API's bound unless said. */
     readonly scopes?: number;
+    /** When each signal with a quiet time last raised, for a count that starts again. */
+    readonly raised?: ReadonlyMap<SecuritySignal['kind'], number>;
+    /** The time a raised alert is noted at: `now` unless said. */
+    readonly raisedAt?: () => number;
   } = {},
 ): Detector {
   const now = options.now ?? Date.now;
   const most = options.scopes ?? SWEEP_AT;
   const seen = new Map<string, { at: number; weight: number }[]>();
+  const quiet = quietTimes(options.raised, options.raisedAt ?? now);
 
   function sweep(at: number): void {
     for (const [key, events] of seen) {
@@ -208,13 +243,16 @@ export function createDetector(
     const key = `${signal.kind}\u0001${scopeOf(signal)}`;
     const events = (seen.get(key) ?? []).filter((event) => at - event.at < rule.windowMs);
     events.push({ at, weight: signal.kind === 'export' ? signal.items : 1 });
-    if (events.reduce((sum, event) => sum + event.weight, 0) >= rule.threshold) {
+    const full = events.reduce((sum, event) => sum + event.weight, 0) >= rule.threshold;
+    if (full && !quiet.holds(signal.kind, at)) {
       // One alert per burst: the count starts again after it is raised.
       seen.delete(key);
+      quiet.raised(signal.kind);
       raise(rule.alert);
       return;
     }
-    seen.set(key, events);
+    // Held through a quiet time, never more than raises the alert once it ends.
+    seen.set(key, full ? events.slice(-rule.threshold) : events);
     if (seen.size > most) sweep(at);
   }
 

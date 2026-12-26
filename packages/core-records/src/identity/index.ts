@@ -71,6 +71,7 @@ export {
   endOwnSession,
   listSeenSessions,
   openResetWindow,
+  resetHasRoom,
   sessionEnded,
   sessionEndedHeld,
   settleResetWindow,
@@ -78,6 +79,7 @@ export {
   type SeenSession,
   type SessionEndReason,
 } from './sessions.ts';
+export { providerTimeTrusted } from './reset-settle.ts';
 export { holdEnding, holdSubjectEnding, sessionKey, subjectKey } from './ending-keys.ts';
 export {
   adopt,

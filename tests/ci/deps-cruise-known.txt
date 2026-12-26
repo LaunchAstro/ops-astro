@@ -1,0 +1,47 @@
+index-only: apps/api/live.ts → packages/core-wire/src/live-topics.ts
+index-only: apps/api/password-request.ts → packages/core-custody/src/password-reset-request.ts
+index-only: apps/api/password-set.ts → packages/core-commands/src/commands/account-password.ts
+index-only: apps/auth-admin/main.ts → packages/core-records/src/tenancy/database.ts
+index-only: apps/auth-admin/password.ts → packages/core-custody/src/broker-login-password.ts
+index-only: apps/auth-admin/run.ts → packages/core-custody/src/broker-login-password.ts
+index-only: apps/automations/sweep.ts → packages/core-records/src/authority/credential-keys.ts
+index-only: apps/cli/reference-export.ts → packages/core-wire/src/reference-import.ts
+index-only: apps/cli/reference-import.ts → packages/core-wire/src/reference-import.ts
+index-only: apps/endings/hosted-pass.ts → packages/core-commands/src/commands/ended-address-release.ts
+index-only: apps/web/src/screens/clients/brand-voice-section.tsx → packages/core-records/src/voice/index.ts
+index-only: apps/web/src/screens/website-onboarding/files-summary.tsx → packages/core-records/src/voice/website-definition.ts
+index-only: apps/web/src/screens/website-onboarding/files-summary.tsx → packages/core-records/src/voice/website-rules.ts
+index-only: apps/web/src/screens/website-onboarding/overview.tsx → packages/core-records/src/voice/website-definition.ts
+index-only: apps/web/src/screens/website-onboarding/overview.tsx → packages/core-records/src/voice/website-rules.ts
+index-only: apps/web/src/screens/website-onboarding/question-card.tsx → packages/core-records/src/voice/website-definition.ts
+index-only: apps/web/src/screens/website-onboarding/question-card.tsx → packages/core-records/src/voice/website-rules.ts
+index-only: apps/web/src/screens/website-onboarding/section-page.tsx → packages/core-records/src/voice/website-definition.ts
+index-only: apps/web/src/screens/website-onboarding/section-page.tsx → packages/core-records/src/voice/website-rules.ts
+index-only: apps/web/src/screens/website-onboarding/style-examples.tsx → packages/core-records/src/voice/website-onboarding-v1.json
+index-only: apps/web/src/screens/website-onboarding/use-website-actions.ts → packages/core-records/src/voice/website-definition.ts
+index-only: apps/web/src/screens/website-onboarding/use-website-actions.ts → packages/core-records/src/voice/website-rules.ts
+index-only: apps/web/src/screens/website-onboarding/WebsiteForm.tsx → packages/core-records/src/voice/website-definition.ts
+index-only: packages/core-commands/src/commands/agent-envelope.ts → packages/core-records/src/authority/access.ts
+index-only: packages/core-commands/src/commands/audit-digest.ts → packages/core-records/src/authority/credential-keys.ts
+index-only: packages/core-commands/src/commands/client-login-rows.ts → packages/core-records/src/people/contact-locks.ts
+index-only: packages/core-commands/src/commands/client-login-rows.ts → packages/core-records/src/people/contacts.ts
+index-only: packages/core-commands/src/commands/invitation-seat.ts → packages/core-records/src/authority/index.ts
+index-only: packages/core-commands/src/commands/payload.ts → packages/core-records/src/authority/historical-secret-digest.ts
+index-only: packages/core-commands/src/commands/questionnaire-agent.ts → packages/core-records/src/authority/agent-model-binding.ts
+index-only: packages/core-commands/src/commands/reference-import-replay.ts → packages/core-wire/src/reference-import.ts
+index-only: packages/core-commands/src/commands/reference-import.ts → packages/core-wire/src/reference-import.ts
+index-only: packages/core-custody/src/broker-research.ts → packages/core-connectors/src/data-class.ts
+index-only: packages/core-custody/src/broker-research.ts → packages/core-connectors/src/research.ts
+layer-records-is-the-bottom: packages/core-records/src/authority/historical-secret-digest.ts → packages/core-digest/src/index.ts
+no-circular: apps/web/src/session/renewal-calls.ts → apps/web/src/session/sign-in-route.ts → apps/web/src/session/sign-in.ts → apps/web/src/session/renewal-calls.ts
+no-circular: apps/web/src/session/renewal-calls.ts → apps/web/src/session/sign-in.ts → apps/web/src/session/renewal-calls.ts
+no-circular: apps/web/src/session/sign-in-route.ts → apps/web/src/session/sign-in.ts → apps/web/src/session/sign-in-route.ts
+no-circular: packages/core-custody/src/broker-password-link.ts → packages/core-custody/src/email-worker.ts → packages/core-custody/src/broker-password-link.ts
+no-circular: packages/core-custody/src/egress.ts → packages/core-custody/src/research-destination.ts → packages/core-custody/src/egress.ts
+no-circular: packages/core-records/src/identity/access-ended.ts → packages/core-records/src/identity/login-resolution.ts → packages/core-records/src/identity/access-ended.ts
+no-circular: packages/core-runtime/src/pickup-authority.ts → packages/core-runtime/src/pickup.ts → packages/core-runtime/src/pickup-authority.ts
+no-circular: scripts/ops/made-up-only.ts → scripts/ops/made-up-sign-ins.ts → scripts/ops/made-up-only.ts
+no-scripts-to-tests: scripts/proofs/agent-egress-control.ts → tests/harness/egress-probes.ts
+no-unresolvable: tests/web/chat-read-boundary.test.ts → @launchastro/ui
+no-unresolvable: tests/web/chat-reply-selection.test.tsx → @launchastro/ui
+no-unresolvable: tests/web/chat-room-answers.test.tsx → @launchastro/ui

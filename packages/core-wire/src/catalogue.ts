@@ -13,6 +13,7 @@ import {
   type CommandName,
 } from './surface.ts';
 import { COMMAND_EFFECTS, classOf, type ClassedEffects, type DataEffects } from './data-effects.ts';
+import { discoveryOf, type DiscoveryRule, type HeldAt, type Way } from './discovery.ts';
 import { VISUAL_HANDOFFS } from './handoff.ts';
 
 /** A place in the app that calls a command; `file` is relative to apps/web/src. */
@@ -43,6 +44,8 @@ export interface CatalogueRow extends Profile {
   // S0-5 (U18): what it does to data, and the class the gate reads; null only
   // for a declaration with no entry, which S0-5's coverage test fails
   readonly dataEffects: ClassedEffects | null;
+  // the grants `reachableBy` lists it for; no door reads it (`discovery.ts`)
+  readonly discovery: DiscoveryRule;
 }
 
 /** A UI action with no command, and why it needs none (CS-15.18). */
@@ -99,6 +102,7 @@ export function buildCatalogue(
       cli: declaration.name,
       ui: [...new Set(ui)].toSorted(),
       dataEffects: effects === undefined ? null : { ...effects, class: classOf(effects) },
+      discovery: discoveryOf(declaration, profile.authority),
     };
   });
 }
@@ -181,23 +185,34 @@ export function checkParity(
 
 export interface HeldGrant {
   readonly key: string;
-  readonly scope: { readonly kind: 'business' | 'party' | 'record'; readonly id: string | null };
+  readonly scope: { readonly kind: HeldAt; readonly id: string | null };
 }
 
-// Which commands `principal` may call, and where (issue 55). Business-scoped needs business-wide
-// keys; an agent reaches queue and pickup holding nothing (8.2) and never the person-only app.
-// A person's writes pass the envelope's own standing check (`member`, from the session). A row
-// asking no grant: a self-scoped write needs none; a read (the inbox, session.capabilities) is
-// served only to a holder of some live grant.
+// Which commands `principal` may call, and where (issue 55), by each row's own `discovery` rule:
+// what its door and its handler ask, which a grant at one client or task may answer. An agent
+// reaches queue and pickup holding nothing (8.2) and never the person-only app. A person's writes
+// pass the envelope's own standing check (`member`, from the session). A call served to some member
+// roles alone is listed only when `role`, also the session's, is one of them.
 export function reachableBy(
   rows: readonly CatalogueRow[],
   principal:
-    | { readonly kind: 'person'; readonly grants: readonly HeldGrant[]; readonly member: boolean }
+    | {
+        readonly kind: 'person';
+        readonly grants: readonly HeldGrant[];
+        readonly member: boolean;
+        readonly role?: string | null;
+      }
     | { readonly kind: 'agent'; readonly grants: readonly HeldGrant[] },
 ): { readonly command: CommandName; readonly surfaces: readonly string[] }[] {
   const agent = principal.kind === 'agent';
-  const holds = (key: string, wide: boolean) =>
-    principal.grants.some((one) => one.key === key && (!wide || one.scope.kind === 'business'));
+  const caller = agent ? 'agent' : principal.member ? 'member' : 'outsider';
+  const role = principal.kind === 'person' ? (principal.role ?? '') : '';
+  const admits = (way: Way) =>
+    way.every(({ key, at }) =>
+      principal.grants.some(
+        (one) => (key === null || one.key === key) && at.includes(one.scope.kind),
+      ),
+    );
   return rows
     .filter((row) => !agent || !row.personOnly)
     .filter(
@@ -206,12 +221,11 @@ export function reachableBy(
         row.kind === 'read' ||
         admitsSelfWrite(principal.member, row.command),
     )
+    .filter((row) => caller !== 'member' || (row.discovery.roles?.includes(role) ?? true))
     .filter(
       (row) =>
         (agent && row.agent === 'before-pickup') ||
-        (row.authority.length === 0
-          ? (row.kind === 'write' && row.authorisedOn === 'self') || principal.grants.length > 0
-          : row.authority.every((key) => holds(key, row.authorisedOn === 'business'))),
+        row.discovery[caller].some((way) => admits(way)),
     )
     .map((row) => ({
       command: row.command,

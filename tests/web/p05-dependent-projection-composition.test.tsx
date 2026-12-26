@@ -107,8 +107,12 @@ it('cancels a queued compact refresh when its admitted owner departs', async () 
   const view = await mount(screen(server));
   await tick();
   const queued: VoidFunction[] = [];
+  const real = globalThis.queueMicrotask;
+  // Node closes each answer it reads in a microtask of its own. Held back, Node 24.24 reads that
+  // answer again without end, so only the page's calls are held.
   const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((run) => {
-    queued.push(run);
+    if (new Error().stack?.includes('node:internal/deps/undici')) real(run);
+    else queued.push(run);
   });
   try {
     server.change();

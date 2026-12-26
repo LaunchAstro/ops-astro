@@ -113,16 +113,18 @@ it.skipIf(serverUrl === undefined)(
   'a trade asking to renew with no refresh token kept or given gets today’s cookie and its 12 hours',
   async () => {
     const subject = await member();
-    const claims = claimsFor(subject, { signedInAt: now() - HOUR });
-    const answer = await trade(await signBearer({ ...claims }), {
-      renewable: true,
-      businessKey: 'alpha',
-    });
+    const signedInAt = now() - HOUR;
+    const claims = claimsFor(subject, { signedInAt });
+    const token = await signBearer({ ...claims });
+    // The server reads its own clock, so the age is what was left at some second of this trade.
+    const leftAtMost = signedInAt + SESSION_ABSOLUTE_SECONDS - now();
+    const answer = await trade(token, { renewable: true, businessKey: 'alpha' });
+    const leftAtLeast = signedInAt + SESSION_ABSOLUTE_SECONDS - now();
     expect(answer.status, answer.text).toBe(200);
     expect(answer.body).not.toHaveProperty('renewable');
-    expect(answer.setCookies[0]?.toLowerCase()).toContain(
-      `max-age=${String(SESSION_ABSOLUTE_SECONDS - HOUR)}`,
-    );
+    const maxAge = Number(/; max-age=(?<s>\d+)/iu.exec(answer.setCookies[0] ?? '')?.groups?.['s']);
+    expect(maxAge).toBeLessThanOrEqual(leftAtMost);
+    expect(maxAge).toBeGreaterThanOrEqual(leftAtLeast);
     expect(await rowOf(String(claims['session_id']))).toBeUndefined();
   },
 );

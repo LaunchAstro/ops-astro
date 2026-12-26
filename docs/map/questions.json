@@ -1,0 +1,89 @@
+{
+  "about": "The self-map proof (LaunchAstro/ops-astro#3668): a fresh agent with only a checkout answers these from the repository, and tests/ci/repo-map-answers-cases.mjs checks every answer here against the code. When the code moves, update the answer with it.",
+  "questions": [
+    {
+      "id": 1,
+      "q": "Which section owns the files under packages/core-custody/src/, and what does that section do?",
+      "answer": "chat: Chat with agents. The credential broker that holds provider keys and is a model call's one way out, the model agent, and the side chat.",
+      "check": { "which": "packages/core-custody/src/broker.ts", "is": "chat" }
+    },
+    {
+      "id": 2,
+      "q": "Which section owns apps/cli/?",
+      "answer": "wayfinder",
+      "check": { "which": "apps/cli/index.ts", "is": "wayfinder" }
+    },
+    {
+      "id": 3,
+      "q": "Which workspace packages does apps/api depend on?",
+      "answer": "apps/auth-admin, apps/worker, packages/core-commands, packages/core-connectors, packages/core-custody, packages/core-digest, packages/core-records, packages/core-runtime, packages/core-wire",
+      "check": {
+        "connections": "- `apps/api` → `apps/auth-admin`, `apps/worker`, `packages/core-commands`, `packages/core-connectors`, `packages/core-custody`, `packages/core-digest`, `packages/core-records`, `packages/core-runtime`, `packages/core-wire`"
+      }
+    },
+    {
+      "id": 4,
+      "q": "Name a workspace package that depends on no other workspace package.",
+      "answer": "packages/core-digest or packages/core-sandbox",
+      "check": {
+        "connections": "- `packages/core-sandbox` → nothing",
+        "also": "- `packages/core-digest` → nothing"
+      }
+    },
+    {
+      "id": 5,
+      "q": "Which sections does the tasks section's code import from?",
+      "answer": "access, chat, crm, design, engine, live, records, review, runs, team",
+      "check": {
+        "connections": "- tasks → access, chat, crm, design, engine, live, records, review, runs, team"
+      }
+    },
+    {
+      "id": 6,
+      "q": "Name two sections that are not started.",
+      "answer": "any two of skills, reports, records, money, ads, edit",
+      "check": { "notStarted": ["skills", "reports", "records", "money", "ads", "edit"] }
+    },
+    {
+      "id": 7,
+      "q": "Which open major bugs does the access section have, as of the status file's Sync?",
+      "answer": "#319, #539, #681, #1009, #1042",
+      "check": { "bugs": "access", "are": "#319, #539, #681, #1009, #1042" }
+    },
+    {
+      "id": 8,
+      "q": "What command runs one test file, and what command runs the whole local gate?",
+      "answer": "pnpm exec vitest run <file> (node --test <file> for a node:test case file); pnpm check",
+      "check": { "script": "check", "mapSays": "pnpm exec vitest run <file>" }
+    },
+    {
+      "id": 9,
+      "q": "What happens to a pull request that adds packages/core-records/src/newthing/x.ts, and how do you fix it?",
+      "answer": "No section owns that path, so pnpm map:check fails and names the file. Add a glob for it to the section that owns it in docs/map/sections.json (or to shared) in the same pull request.",
+      "check": { "which": "packages/core-records/src/newthing/x.ts", "is": "unowned" }
+    },
+    {
+      "id": 10,
+      "q": "Where does a new command's wire row go, and where does its handler go?",
+      "answer": "A row in COMMAND_SURFACE in packages/core-wire/src/surface.ts; a handler in HANDLERS in packages/core-commands/src/commands/handlers.ts.",
+      "check": {
+        "contains": [
+          ["packages/core-wire/src/surface.ts", "COMMAND_SURFACE"],
+          ["packages/core-commands/src/commands/handlers.ts", "HANDLERS"]
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "q": "What is the one-heavy-job rule?",
+      "answer": "One heavy job at a time on the shared build machine (one suite, database run or batch); runners start at five workers or fewer and admit new units only under load 12, nothing above 16; single files and fast gates only between heavy jobs, under load 8.",
+      "check": { "mapSays": "One heavy job at a time." }
+    },
+    {
+      "id": 12,
+      "q": "Which command regenerates the connections file?",
+      "answer": "pnpm map:connections (node scripts/repo-map.mjs connections --write)",
+      "check": { "script": "map:connections", "runs": "connections --write" }
+    }
+  ]
+}

@@ -156,7 +156,9 @@ A green that means "read nothing" is worse than a red, so the check is
 `scripts/deps-cruise.mjs` and not `depcruise` directly. It fails when
 dependency-cruiser returned no readable report, when zero modules were
 cruised, when any source in scope was not cruised, or when any rule at
-severity `error` was violated. **There is no list of files exempt from being
+severity `error` was violated by a problem that
+`tests/ci/deps-cruise-known.txt` does not name. That list holds problems, not
+files, and may only shrink. **There is no list of files exempt from being
 read, and one must not be added.** An earlier revision of the runner carried
 one, and a syntactically invalid file placed at a listed path was skipped
 while the runner reported that the tree had been read.

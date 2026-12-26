@@ -13,7 +13,10 @@ import {
   settleLoginProvisions,
   type LoginProvider,
 } from '../../packages/core-commands/src/index.ts';
-import type { LoginPasswordSet } from '../../packages/core-custody/src/broker-login-password.ts';
+import type {
+  LoginPasswordSet,
+  PasswordHeard,
+} from '../../packages/core-custody/src/broker-login-password.ts';
 import {
   ADMIN_REFUSED,
   ADMIN_UNAVAILABLE,
@@ -28,6 +31,7 @@ export interface AuthAdminDependencies {
     subject: string,
     password: string,
     deadlineAt: number,
+    heard?: PasswordHeard,
   ) => Promise<LoginPasswordSet>;
 }
 
@@ -151,9 +155,17 @@ async function setPassword(
       [request.business, request.id],
     );
     if (live?.live !== true || (await loginHasVerifiedFactor(tx, subject))) return ADMIN_REFUSED;
-    const result = await deps.setPassword(subject, request.password, Math.floor(at + live.left_ms));
+    const heard: PasswordHeard = {};
+    const result = await deps.setPassword(
+      subject,
+      request.password,
+      Math.floor(at + live.left_ms),
+      heard,
+    );
     return result === 'set'
-      ? { ok: true, value: 'done' }
+      ? heard.providerAt === undefined
+        ? { ok: true, value: 'done' }
+        : { ok: true, value: 'done', at: heard.providerAt.toISOString() }
       : result === 'refused'
         ? { ok: false, code: 'PASSWORD_REFUSED' }
         : ADMIN_UNAVAILABLE;

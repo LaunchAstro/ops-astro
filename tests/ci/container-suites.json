@@ -34,6 +34,7 @@
     "tests/commands/upgrade-refuses-pending-launch-proposals.test.ts",
     "tests/fixture/snapshot/snapshot-clone-and-privileges.test.ts",
     "tests/fixture/snapshot/snapshot-container-identity-proof.test.ts",
+    "tests/operations/c81-privacy-backup-leg.test.ts",
     "tests/operations/s0-5-lock-order.test.ts",
     "tests/review/reset-finds-cast-sign-in-past-fifty-provider-pages.test.ts",
     "tests/review/staging-logins-group-race-proof.test.ts",

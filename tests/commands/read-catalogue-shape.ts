@@ -75,6 +75,7 @@ export const PINNED_SHAPE = {
   'team.list': { spine: false, subject: false, authority: 'declared' },
   'time.mine': { spine: false, subject: false, authority: 'self' },
   'time.running': { spine: false, subject: false, authority: 'self' },
+  'time.team': { spine: false, subject: false, authority: 'holds-any-grant' },
   'trace.read': { spine: true, subject: true, authority: 'declared' },
 };
 
@@ -104,5 +105,6 @@ export const PINNED_OUTSIDER_NOT_FOUND: readonly string[] = [
   'task.read',
   'task.receipt',
   'team.list',
+  'time.team',
   'trace.read',
 ];

@@ -12,7 +12,10 @@ reset window first. Only that token receives a dispatch receipt. The function
 claims it once, within one minute of the spend, before contacting the provider.
 It checks access, second-factor status and the open window again under locks.
 A lost response consumes the attempt. Session ending and audit settlement
-remain in the API's existing C40 path.
+remain in the API's existing C40 path. The function's answer carries when the
+provider set the password in the `x-provider-time` header. Deploy the function
+before the API that reads it: without the header, a person's own sign-in is
+refused for a minute after their reset.
 
 ## Prepare an installation
 

@@ -1,0 +1,16 @@
+{"t":1000,"event":"file-start","file":"tests/a/passes.test.ts","part":null}
+{"t":1001,"event":"test-start","file":"tests/a/passes.test.ts","test":"passes > adds"}
+{"t":1002,"event":"test-end","file":"tests/a/passes.test.ts","test":"passes > adds","result":"pass","assertion":null}
+{"t":1003,"event":"file-end","file":"tests/a/passes.test.ts","result":"pass"}
+{"t":1010,"event":"file-start","file":"tests/b/fails.test.ts","part":null}
+{"t":1011,"event":"test-start","file":"tests/b/fails.test.ts","test":"fails > keeps the count"}
+{"t":1012,"event":"test-end","file":"tests/b/fails.test.ts","test":"fails > keeps the count","result":"pass","assertion":null}
+{"t":1013,"event":"test-start","file":"tests/b/fails.test.ts","test":"fails > refuses a stranger"}
+{"t":1015,"event":"test-end","file":"tests/b/fails.test.ts","test":"fails > refuses a stranger","result":"fail","assertion":"AssertionError: expected { ok: true } to match object { refused: true }"}
+{"t":1016,"event":"test-start","file":"tests/b/fails.test.ts","test":"fails > second failure"}
+{"t":1017,"event":"test-end","file":"tests/b/fails.test.ts","test":"fails > second failure","result":"fail","assertion":"Error: later"}
+{"t":1020,"event":"file-end","file":"tests/b/fails.test.ts","result":"fail"}
+{"t":1100,"event":"file-start","file":"tests/acceptance/d06-generated.test.ts","part":"3/18"}
+{"t":1101,"event":"test-start","file":"tests/acceptance/d06-generated.test.ts","test":"d06 > case 41 signs in again"}
+{"t":1102,"event":"test-end","file":"tests/acceptance/d06-generated.test.ts","test":"d06 > case 41 signs in again","result":"pass","assertion":null}
+{"t":1103,"event":"test-start","file":"tests/acceptance/d06-generated.test.ts","test":"d06 > case 42 keeps the session"}

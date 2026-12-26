@@ -141,27 +141,32 @@ describe.skipIf(noDatabase)('mail status before preparation', () => {
     const invited = await inviteLogin(c.admin, client);
     expect(codeOf(invited)).toBe('applied');
     const clientInvitation = String((invited as { recordId?: unknown }).recordId);
+    const one = {
+      kind: 'invitation',
+      waiting: 1,
+      mails: 1,
+      stopped: 0,
+      oldest_minutes: expect.any(Number) as number,
+    };
     expect(await cloudMailStatus(w.db.admin)).toMatchObject({
-      control: [{ mode: 'off', test_reserved: false }],
+      control: [{ mode: 'off', release_classes: [], test_reserved: false }],
       queues: [],
-      invitationIntents: [
-        { recipient_class: 'client', invitations: 1, oldest_minutes: expect.any(Number) },
-        { recipient_class: 'staff', invitations: 1, oldest_minutes: expect.any(Number) },
+      waiting: [
+        { recipient_class: 'client', ...one },
+        { recipient_class: 'staff', ...one },
       ],
     });
     // The synthetic provider answers the first acts. No cloud mode is opened.
     expect(await send(staff)).toMatchObject({ ok: true });
     expect(await send(clientInvitation)).toMatchObject({ ok: true });
-    expect(await cloudMailStatus(w.db.admin)).toMatchObject({ invitationIntents: [] });
+    expect(await cloudMailStatus(w.db.admin)).toMatchObject({ waiting: [] });
     expect(codeOf(await as(c.admin, 'client_login.resend', { clientId: client.clientId }))).toBe(
       'applied',
     );
     expect(await cloudMailStatus(w.db.admin)).toMatchObject({
       control: [{ mode: 'off' }],
       queues: [],
-      invitationIntents: [
-        { recipient_class: 'client', invitations: 1, oldest_minutes: expect.any(Number) },
-      ],
+      waiting: [{ recipient_class: 'client', ...one }],
     });
     expect(
       await w.db.admin.execute(
