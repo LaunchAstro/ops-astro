@@ -5,7 +5,7 @@
 // login, an ended access, a factor to clear, and a password reset whose link
 // has just been spent under an open window.
 
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { AdminConnection } from '../../../packages/core-records/src/tenancy/database.ts';
 import { passwordJob } from './functions.ts';
 
@@ -59,9 +59,10 @@ export class MadeUpBusiness {
   async password(): Promise<Job> {
     const { login, subject } = await this.#login();
     const [window, row] = [randomUUID(), randomUUID()];
-    const request = passwordJob({ business: this.#id, id: row });
+    const link = randomBytes(32).toString('base64url');
+    const request = passwordJob({ business: this.#id, id: row, token: link });
     await this.#put('ops.subject_resets', { id: window, subject_digest: digest(subject) });
-    const token = { token_hash: digest(request['token'] ?? ''), expires_at: soon(10) };
+    const token = { token_hash: digest(link), expires_at: soon(10) };
     const spent = { spent_at: new Date(), dispatch_window: window };
     await this.#put('public.password_reset_tokens', {
       id: row,
