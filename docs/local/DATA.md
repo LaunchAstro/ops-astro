@@ -167,6 +167,33 @@ supplied list, the runner no longer runs the old check before commit; the
 old one stays in the ledger and must still be supplied. A header that names
 anything but an earlier API-role check in the list refuses the run.
 
+#### When Supabase changes its own routines
+
+Supabase updates its Storage and Realtime schemas on a running project. The
+checks pin those routines, so an update can refuse the next release that
+carries a migration, whatever the migration holds. Before a release window:
+
+1. Read production's catalogue, read only, and compare it with the newest
+   check: a routine that is not pinned, a pinned one whose owner, rights,
+   grants or body differ, a definer in a provider schema. Nothing new: go on.
+2. Find each routine's source in the provider's public repository, and match
+   the md5 of its body to production's `md5(prosrc)`. No match, no review.
+3. Judge each one: what its body names, whose rights it runs with, who may
+   call it, which tables fire it. If `anon`, `authenticated` or the live
+   receiver gains anything in `public` by it, stop: that is a finding, not a pin.
+4. For each refusing check, add one check migration that supersedes it alone,
+   with the reviewed routines pinned by signature, owner and body. Never edit
+   an applied file, never accept a whole schema or owner, never change the
+   provider's schema.
+5. In the same pull request, add the update to the hosted test's copy
+   (`tests/support/hosted-storage*.sql`): refused before, accepted after, and
+   an unknown routine or a changed body still refused.
+6. Ask production the new check's questions, read only, before the window.
+
+[20261222130400](../../migrations/20261222130400_api_roles_storage_routines_indirect_reach_check.sql)
+and [20261222130500](../../migrations/20261222130500_api_roles_storage_routines_live_receiver_check.sql)
+are the pattern (#3893).
+
 A final reach refusal names the check and the last pending migration. The
 whole batch rolled back. Correct accidental reach with a new migration that
 removes it, then run the upgrade again; there is no skip flag. A deliberate

@@ -3,7 +3,7 @@
 // #2682, #2683, #2684 and #2685: reach into `public` that goes around the
 // checks of `20261208150000_api_roles_reach_check.sql`, on a database shaped as
 // a hosted project (`hosted-shaped-database.ts`).
-// `20261208220000_api_roles_indirect_reach_check.sql` refuses it: a view, a
+// `INDIRECT_REACH_CHECK` (`storage-routines-check.ts`) refuses it: a view, a
 // materialized view or a rule elsewhere over a public relation; a security
 // definer routine an API role may run whose owner reaches public; membership
 // in the owner of a checked relation's schema, or of a function, type or
@@ -14,20 +14,15 @@
 // Plain Postgres, with no API role, passes it.
 
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh-database.ts';
+import { INDIRECT_REACH_CHECK as CHECK } from '../support/storage-routines-check.ts';
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
-
-const CHECK = new URL(
-  '../../migrations/20261208220000_api_roles_indirect_reach_check.sql',
-  import.meta.url,
-);
 
 const serverUrl = databaseUrlFromEnvironment();
 
 /** Plants `plant` (R being a role made for the case), runs the check, and rolls both back. */
-async function runCheck(db: EmptyDatabase, plant: string, check = readFileSync(CHECK, 'utf8')) {
+async function runCheck(db: EmptyDatabase, plant: string, check = CHECK) {
   const role = `planted_api_indirect_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
   await db.admin.transaction(async (execute) => {
     await execute(`create role ${role} nologin; ${plant.replaceAll('R', role)}`);
@@ -237,7 +232,7 @@ describe.skipIf(serverUrl === undefined)('API-role reach around the reach check'
     await expect(
       db.admin.transaction(async (execute) => {
         await execute('set local search_path = public, pg_catalog');
-        await execute(readFileSync(CHECK, 'utf8'));
+        await execute(CHECK);
         const [row] = await execute<{ path: string }>(
           `select current_setting('search_path') as path`,
         );
@@ -248,10 +243,7 @@ describe.skipIf(serverUrl === undefined)('API-role reach around the reach check'
 
   it('passes the check where no API role exists, whatever reaches public', async () => {
     const absent = `_absent_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
-    const check = readFileSync(CHECK, 'utf8').replaceAll(
-      /\b(anon|authenticated|service_role)\b/gu,
-      `$1${absent}`,
-    );
+    const check = CHECK.replaceAll(/\b(anon|authenticated|service_role)\b/gu, `$1${absent}`);
     await expect(
       runCheck(
         db,
