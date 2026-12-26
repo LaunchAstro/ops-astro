@@ -3,6 +3,7 @@
 // `task.pickup`: an agent or a person claims an approved reservation.
 
 import type { TenantQuery } from '../../../core-records/src/index.ts';
+import type { Reaches } from './agent-reach.ts';
 import { pickup } from '../../../core-runtime/src/index.ts';
 import {
   NOT_CLAIMABLE_FIX,
@@ -55,6 +56,7 @@ export async function pickupReservation(
   collection: string,
   agentActorId: string,
   fields: PickupFields,
+  reaches: Reaches,
   credential?: string,
 ): Promise<JudgedLast> {
   // Without a delegation key no credential can be recovered after a lost response,
@@ -78,7 +80,7 @@ export async function pickupReservation(
     credential === undefined || credential === ''
       ? undefined
       : await launchDelegationOf(tx, agentActorId, credential);
-  const claimed = await claim(tx, collection, fields, agentClaimant(agentActorId, launch));
+  const claimed = await claim(tx, collection, fields, agentClaimant(agentActorId, launch), reaches);
   if ('refusal' in claimed) return claimed;
   const lastCheck = async () => {
     const standing = await pickupStanding(
@@ -154,6 +156,7 @@ async function claim(
   collection: string,
   fields: PickupFields,
   claimant: Claimant,
+  reaches?: Reaches,
 ): Promise<HandlerOutcome> {
   const seconds = readLeaseSeconds(fields, DEFAULT_LEASE_SECONDS, MAXIMUM_LEASE_SECONDS);
   if (typeof seconds !== 'number') return seconds;
@@ -192,7 +195,11 @@ async function claim(
   if (!result.ok) {
     return result.retains === true ? refusedRetaining(result.refusal) : refused(result.refusal);
   }
-  return applied(result.value.taskId, null, pickupDetail(result.value));
+  const reach =
+    result.value.claimant === 'agent'
+      ? await reaches?.(result.value.delegation.delegation, result.value.taskId)
+      : undefined;
+  return applied(result.value.taskId, null, pickupDetail(result.value, reach));
 }
 
 /**
@@ -204,14 +211,6 @@ function exclusionsFor(
   claimant: 'agent' | 'person',
 ): readonly { readonly operation: string; readonly reason: string }[] {
   return [
-    {
-      operation: 'effect dispatch',
-      reason: 'this head exports no effect dispatch and no provider adapter',
-    },
-    {
-      operation: 'actual expenditure',
-      reason: 'nothing in this head dispatches, so nothing is spent; a handback reports none',
-    },
     {
       operation: 'task.decide on this work',
       reason:
@@ -226,7 +225,10 @@ function exclusionsFor(
  * the agent's alone: a person's result has no delegation id, no credential and
  * no purpose scope, rather than a placeholder for any of them.
  */
-function pickupDetail(picked: PickedUp | PickedUpByPerson): Record<string, unknown> {
+function pickupDetail(
+  picked: PickedUp | PickedUpByPerson,
+  reach?: readonly string[],
+): Record<string, unknown> {
   const common = {
     claimant: picked.claimant,
     leaseId: picked.leaseId,
@@ -256,9 +258,7 @@ function pickupDetail(picked: PickedUp | PickedUpByPerson): Record<string, unkno
   if (picked.claimant === 'person') return common;
   return {
     ...common,
-    // An agent also makes the run's priced model calls, through the broker,
-    // and ends its own run on what only it sees (#1623 R1).
-    permittedOperations: [...common.permittedOperations, 'model.call', 'run.end'],
+    permittedOperations: reach ?? [],
     // In the clear only in this answer. The delegation stores its digest and
     // the register keeps this detail with the credential nulled
     // (`agent-envelope.ts`, `storable`). A replay of this pickup, after the
