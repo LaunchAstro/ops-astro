@@ -37,7 +37,8 @@ const WORDS: Readonly<Record<Outcome, string>> = {
 
 const PROBLEMS: Readonly<Record<Problem, string>> = {
   differ: 'The two passwords differ. Type the same password in both.',
-  length: `Use a password of ${BYTES.least} to ${BYTES.most} characters.`,
+  // The bounds are bytes: a plain letter is one, an accented letter two, an emoji four or more.
+  length: `Use a password of ${BYTES.least} to ${BYTES.most} characters. Accented letters, letters of other alphabets and emoji count as two or more each.`,
 };
 
 export interface PasswordSetScreenProps {

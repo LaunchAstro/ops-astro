@@ -21,13 +21,13 @@ import {
 import {
   AGENT_MODEL_CALL_LIMIT,
   AGENT_TOOLS,
-  isWorkerEndCode,
   outcomeOf,
   type EndCode,
   type RunOutcome,
   type ToolCall,
 } from '../../packages/core-wire/src/index.ts';
-import type { Answered, Unanswered } from './agent-call.ts';
+import { settlesNothing, type Answered, type Unanswered } from './agent-call.ts';
+import { stopOfRefusal, type Stop } from './refusal-stops.ts';
 import type { StepContext, StepEnd, StepRunner } from './step-runner.ts';
 
 export interface AgentRunnerOptions {
@@ -37,24 +37,19 @@ export interface AgentRunnerOptions {
   readonly task?: string;
 }
 
-type Stop = { readonly refused: EndCode; readonly recorded: false };
+const LOST: Stop = { refused: 'ANSWER_LOST', recorded: false };
 
-/** A turn's refusal is the broker's own end code, which it records; a fault is an answer lost. */
-const turnStopOf = (answer: Unanswered): Stop => ({
-  refused: ('refused' in answer ? answer.refused.code : 'ANSWER_LOST') as EndCode,
-  recorded: false,
-});
+/** A turn's refusal, met by who records it (`refusal-stops.ts`); a fault is an answer lost. */
+const turnStopOf = (answer: Unanswered): Stop =>
+  'refused' in answer ? stopOfRefusal(answer.refused.code, 'turn') : LOST;
 
 /**
- * A read's or a tool's refusal is the attempt's stop, which `run.end` records:
- * a code the worker may end with stands, and any other (a correction the door
- * refuses, `CHANGE_ENVELOPE_EXCEEDED` among them) is `TOOL_REFUSED` (S2010-1).
+ * A read's or a tool's refusal: a code the worker may end with stands, a lease
+ * or lost authority is the server's to record, and any other (a correction the
+ * door refuses, `CHANGE_ENVELOPE_EXCEEDED` among them) is `TOOL_REFUSED` (S2010-1).
  */
-const stopOf = (answer: Unanswered): Stop => {
-  if (!('refused' in answer)) return { refused: 'ANSWER_LOST', recorded: false };
-  const { code } = answer.refused;
-  return { refused: isWorkerEndCode(code) ? code : 'TOOL_REFUSED', recorded: false };
-};
+const stopOf = (answer: Unanswered): Stop =>
+  'refused' in answer ? stopOfRefusal(answer.refused.code, 'tool') : LOST;
 
 /** The task a read answers, under its detail as the worker's proposal reads it (`proposal.ts`). */
 const taskOf = (answer: Answered): Readonly<Record<string, unknown>> | undefined =>
@@ -134,23 +129,52 @@ function toolsOver(context: StepContext): ReadonlyMap<string, ToolRun> {
   return tools;
 }
 
-/** The runner the worker computes an accepted plan with, the agent's loop in place of the synthetic step. */
+/**
+ * The attempt's stop, told to the server. `RUN_ENDED` and a refusal are its
+ * answers, but not one that settles nothing (`settlesNothing`). With no answer
+ * the server may not have it, so this throws and the worker keeps the work: let
+ * go untold, the lease would run out and the sweep start the step again, its
+ * turns paid and its Docs pages made twice.
+ */
+async function tell(context: StepContext, endCode: EndCode): Promise<void> {
+  const answer = await context.call('run.end', { ...context.lease, endCode });
+  if (settlesNothing(answer)) throw new Error('run.end had no answer; it is told again');
+}
+
+/**
+ * The runner the worker computes an accepted plan with, the agent's loop in
+ * place of the synthetic step. An attempt is computed once, since its turns
+ * may already have been sent. A second compute, after a pass that threw, only
+ * tells the stop that pass left untold: an answer lost, unless the first
+ * compute had come to another. It is never success, and it throws in turn
+ * until the server answers.
+ */
 export function agentRunner(options: AgentRunnerOptions): StepRunner {
+  /** Each attempt begun here, by its id, and the stop a second compute tells. */
+  const begun = new Map<string, EndCode>();
   return {
     compute: async (context): Promise<StepEnd> => {
+      const untold = begun.get(context.attemptId);
+      if (untold !== undefined) {
+        await tell(context, untold);
+        return { outcome: outcomeOf(untold), endCode: untold };
+      }
+      begun.set(context.attemptId, LOST.refused);
+      const end = async (code: EndCode): Promise<void> => {
+        begun.set(context.attemptId, code);
+        await tell(context, code);
+      };
       const first = await context.call('task.read', { recordId: context.taskId });
       if (!('body' in first)) {
         const stop = stopOf(first);
-        await context.call('run.end', { ...context.lease, endCode: stop.refused });
+        if (!stop.recorded) await end(stop.refused);
         return { outcome: outcomeOf(stop.refused), endCode: stop.refused };
       }
       const state = attemptState(context.taskId, revisionOf(first), AGENT_TOOLS);
       const ports: AttemptPorts = {
         broker: brokerOver(context, options.operation),
         tools: toolsOver(context),
-        end: async (code) => {
-          await context.call('run.end', { ...context.lease, endCode: code });
-        },
+        end,
       };
       return await runAttempt(
         state,

@@ -209,6 +209,7 @@ export { slotOf, TASK_SPINE, TASK_TYPE_KEY } from './tasks/spine.ts';
 export { taskPageRef } from './tasks/page-ref.ts';
 export { newTaskState, readTaskStates, setTaskState, type TaskStateRow } from './tasks/state.ts';
 export { TASK_STATE_TYPE_KEY, type MachineCategory } from './tasks/states.ts';
+export { losesArchiveUnder, PARENT_COMPLETED } from './tasks/step-archive.ts';
 export { purgeTrashedRecords, restoreBatch, trashSubtree } from './tasks/trash.ts';
 export { conversationsPagedTo } from './tasks/trash.ts';
 export {

@@ -8,7 +8,11 @@
 
 import type { TenantQuery } from '../../../core-records/src/index.ts';
 
-/** The longest each lock wait of a reference upload command lasts, as `lock_timeout`. */
+/**
+ * The longest each lock wait of a reference upload command lasts, as `lock_timeout`. It does not
+ * cover the sign-in part: the caller's login is resolved (`withSession`) before the command and
+ * its bound are reached, and a wait there is as long as any other command's.
+ */
 export const REFERENCE_LOCK_WAIT_MS = 5000;
 
 const BOUNDED: ReadonlySet<string> = new Set([

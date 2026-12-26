@@ -138,3 +138,15 @@ it('reads an address with no token as an unusable link and asks nothing', async 
   expect(seen).toStrictEqual([]);
   await view.unmount();
 });
+
+it('says why 40 accented letters are too long, and takes 36 of them', async () => {
+  const { view, seen } = await arrive(200, '{"passwordSet":true}');
+  await setTwice(view, 'é'.repeat(40));
+  expect(view.find('[data-problem="length"]')?.textContent).toMatch(
+    /Accented letters.*count as two or more/u,
+  );
+  expect(seen).toStrictEqual([]);
+  await setTwice(view, 'é'.repeat(36));
+  expect(seen).toHaveLength(1);
+  await view.unmount();
+});

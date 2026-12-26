@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#1616: a person's command whose database write raises leaves exactly one failed audit event under the actor it was admitted as, though the person signed out or lost their membership before it was recorded; the kept actor authorises nothing, and the first fault is still the caller's."
+}

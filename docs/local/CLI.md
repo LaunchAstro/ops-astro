@@ -482,5 +482,6 @@ follow [the References export format](API.md#copying-the-voice-apps-references-e
 The receipt prints only source IDs, counts and fault codes. Files and notes
 stay out of terminal output. `waiting` counts the files that arrived and are still
 being checked; run the import again, as a new run, to see how they went. A repeat run
-skips completed copies and resumes pending uploads. Nothing in the source directory is
-changed.
+skips completed copies and resumes pending uploads. A file refused `QUOTA_EXCEEDED`
+met an upload limit: start a new run later to copy it. Nothing in the source directory
+is changed.

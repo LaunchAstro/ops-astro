@@ -253,7 +253,7 @@ export async function createHarness(part: string, kept: WorldOptions = {}): Prom
       freshMember: async () =>
         (await enrol(world.db.app, world.alpha, `ended-${randomUUID().slice(0, 8)}`)).personId,
       freshFactorMember: async () => await factorMember(world.db.app, world.alpha),
-      ...gateContext(world.db.admin, world.alpha, world.ada.personId as string),
+      ...gateContext(world.db, world.alpha, world.ada),
       brokenConnection: async () => await seedBrokenConnection(world.db.admin, world.alpha),
       scanReference: async (referenceId) => await scanReference(world.db.admin, referenceId),
       readyClass: async () =>

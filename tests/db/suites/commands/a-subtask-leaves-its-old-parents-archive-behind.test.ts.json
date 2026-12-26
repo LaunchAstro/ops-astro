@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "Subtask archive mark (#3803): a subtask archived by its parent's completion is live again when moved under an open task or the top level, or restored from the bin after that parent reopened; under a completed parent it stays archived."
+}

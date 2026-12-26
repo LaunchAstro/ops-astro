@@ -51,3 +51,31 @@ it('keeps the address for retry when the service cannot accept the request', asy
   expect((view.find('input') as HTMLInputElement | null)?.value).toBe('person@example.test');
   await view.unmount();
 });
+
+it.each([
+  [400, 'RESET_MALFORMED'],
+  [413, 'RESET_TOO_LARGE'],
+])(
+  'names an address the route cannot read, %i, and says nothing of a login',
+  async (status, code) => {
+    const view = await mount(
+      <ForgotPasswordScreen
+        apiOrigin=""
+        fetch={
+          (async () =>
+            await Promise.resolve(
+              new Response(JSON.stringify({ code }), { status }),
+            )) as typeof fetch
+        }
+      />,
+    );
+    await view.type('input[type="email"]', 'sam@localhost');
+    await view.click('button');
+    await settle();
+    const said = view.find('[role="alert"]')?.textContent ?? '';
+    expect(said).toContain('not a complete email address');
+    expect(said).not.toMatch(/try again|login|account/iu);
+    expect((view.find('input') as HTMLInputElement | null)?.value).toBe('sam@localhost');
+    await view.unmount();
+  },
+);

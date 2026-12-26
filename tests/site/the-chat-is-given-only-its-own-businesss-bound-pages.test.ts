@@ -13,6 +13,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { c80World, type C80World } from './c80-world.ts';
 import { B_PAGE, PAGE } from './c80-sites.ts';
+import { conversationOf } from '../api/carriage-fixture.ts';
 import { contextOf } from '../../packages/core-commands/src/commands/conversation-context.ts';
 import type { Member } from '../commands/fixture.ts';
 import { bindPartySite, withSession } from '../../packages/core-records/src/index.ts';
@@ -59,21 +60,23 @@ beforeAll(async () => {
   own['beta'] = await bindOwn(w.beta, w.eve);
 });
 
-/** The chat context `member` is given in `business`, on no task: its fields, and the sites it carries. */
+/**
+ * The chat context `member` is given in `business` on a conversation of their own (#1483), on no
+ * task: its fields, and the sites it carries. A refused one carries none, and so proves nothing.
+ */
 async function contextFor(business: string, member: Member) {
   const context = await withSession(
     w.world.db.app,
     business,
     member.presented,
-    async (tx, session) =>
-      await contextOf(
-        tx,
-        session,
-        { conversationId: randomUUID(), messageId: randomUUID(), body: 'Fix the About page' },
-        null,
-      ),
+    async (tx, session) => {
+      const { actorId: actor, personId: person, presented } = member;
+      const asked = await conversationOf(tx, { actor, person, sub: presented.subject });
+      return await contextOf(tx, session, { ...asked, body: 'Fix the About page' }, null);
+    },
   );
   if (!('fields' in context)) throw new Error('the session was refused');
+  if (context.refused) throw new Error('the context was refused');
   return context;
 }
 

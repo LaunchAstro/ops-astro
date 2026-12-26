@@ -15,6 +15,7 @@
 // or "no such container"; any other answer keeps it and starts a sweep.
 
 import { expect, it } from 'vitest';
+import { EMPTY_BOOK } from '../../packages/core-sandbox/src/candidate-book.ts';
 import {
   admitContainerCreate,
   admitContainerOp,
@@ -26,16 +27,18 @@ import {
   noteAttachClosed,
   noteAttachEnded,
   noteWaitReturned,
-  readContainerBook,
   recordContainer,
-  writeContainerBook,
 } from '../../packages/core-sandbox/src/container-book.ts';
+import { readProxyRecord, writeProxyRecord } from '../../packages/core-sandbox/src/proxy-record.ts';
 
 const ID = 'a'.repeat(64);
 const T0 = 1_000_000;
 const WALL = 120_000;
 const DEADLINE = T0 + WALL;
 const held = (wall = false): ContainerBook => recordContainer(EMPTY_CONTAINERS, ID, T0, WALL, wall);
+/** The proxy's one record file holding this book beside an empty candidate book. */
+const stored = (book: ContainerBook) =>
+  writeProxyRecord({ candidates: EMPTY_BOOK, containers: book });
 const none = { kill: false, delete: false };
 
 it('takes a create only with an empty record and a daemon count of zero, else names the count first', () => {
@@ -122,15 +125,19 @@ it('lets an id leave only on success or "no such container", else keeps it and s
 
 it('reads the record back whole after a restart, and refuses any other shape', () => {
   const book = noteAttachEnded(noteWaitReturned(held(true), T0 + 1), T0 + 2);
-  expect(readContainerBook(writeContainerBook(book))).toEqual({ ok: true, book });
-  expect(readContainerBook(writeContainerBook(EMPTY_CONTAINERS))).toEqual({
-    ok: true,
-    book: EMPTY_CONTAINERS,
-  });
-  const text = new TextDecoder().decode(writeContainerBook(book));
-  const bad = (edit: (value: string) => string) =>
-    readContainerBook(new TextEncoder().encode(edit(text)));
-  const fault = { ok: false, reason: 'internal', why: 'container record' };
+  for (const containers of [book, EMPTY_CONTAINERS]) {
+    expect(readProxyRecord(stored(containers))).toEqual({
+      ok: true,
+      record: { candidates: EMPTY_BOOK, containers },
+    });
+  }
+  const text = new TextDecoder().decode(stored(book));
+  const bad = (edit: (value: string) => string) => {
+    const edited = edit(text);
+    expect(edited).not.toBe(text);
+    return readProxyRecord(new TextEncoder().encode(edited));
+  };
+  const fault = { ok: false, reason: 'internal', why: 'proxy record' };
   expect(bad((t) => t.replace(ID, ID.slice(1)))).toEqual(fault);
   expect(bad((t) => t.replace('"wall":true', '"wall":1'))).toEqual(fault);
   expect(bad((t) => t.replace('{"container"', '{"x":1,"container"'))).toEqual(fault);
