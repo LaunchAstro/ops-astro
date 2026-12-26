@@ -28,7 +28,8 @@ import { createHash } from 'node:crypto';
 import { advisoryLock, type AdminConnection } from '../../packages/core-records/src/index.ts';
 import type { AlertKind, Where } from '../api/alerts/catalogue.ts';
 import { createDetector, RULES, type SecuritySignal } from '../api/alerts/detect.ts';
-import { alertEvent, rebuiltError, type Transport } from '../api/alerts/sink.ts';
+import { rebuiltError, type Transport } from '../api/alerts/sink.ts';
+import { storedAlertEvent } from '../api/alerts/stored-alert-event.ts';
 
 /**
  * Rows older than this are dropped uncounted: the longest rule's window (export
@@ -164,10 +165,13 @@ async function batchAfter(execute: Execute, after: { readonly at: string; readon
 async function deliver(execute: Execute, options: ForwarderOptions): Promise<void> {
   await execute('set local role ops_astro_forwarder');
   await advisoryLock({ query: execute }, 'ops.api_events forwarder');
-  const kept = await execute<Raised>('select id, kind from ops.api_alerts order by seq');
+  // The kind is text here: a newer version may have kept one this build has no words for.
+  const kept = await execute<{ readonly kind: string; readonly id: string }>(
+    'select id, kind from ops.api_alerts order by seq',
+  );
   for (const { kind, id } of kept) {
     // oxlint-disable-next-line no-await-in-loop -- in the order raised
-    await options.send(alertEvent(kind, options.where, options.release, id));
+    await options.send(storedAlertEvent(kind, options.where, options.release, id));
   }
   await execute('delete from ops.api_alerts where id = any($1::text[])', [kept.map((a) => a.id)]);
 }
