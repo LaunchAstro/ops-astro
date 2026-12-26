@@ -1809,15 +1809,17 @@ the codes only the worker can see (`TOOL_NOT_CATALOGUED`, `TOOL_REFUSED`,
 or the door's refusal of its call while its delegation was live
 (`SCOPE_NOT_GRANTED`, `GATE_SHUT`, `DELEGATION_EXCLUDES_OPERATION`,
 `OPERATION_ID_REUSED`); the server derives the outcome and never takes one from
-the body. `ANSWER_LOST` needs a settled call on the lease, and
-`DEFINITION_MISMATCH` the pinned file's own mismatch, read again; otherwise the
-end is `TRANSITION_NOT_PERMITTED` and nothing is written.
+the body. `ANSWER_LOST` needs a call still open or any settled call of the
+lease, `CALL_LIMIT_REACHED` a call still open or the attempt's latest call
+settled, and `DEFINITION_MISMATCH` the pinned file's own mismatch, read again;
+otherwise the end is `TRANSITION_NOT_PERMITTED` and nothing is written.
 
 Under the run, the lease and its delegation, in the lock order, it reads the
 lease and its fence again, then records the attempt's outcome and retires the
 work: unsent holds released, the lease released, the delegation revoked. A
 call still dispatched makes the outcome `unknown_provider_outcome /
-OPEN_CALL_AT_STOP`, the claimed code kept as its stop cause. The answer is the
+OPEN_CALL_AT_STOP`, the claimed code kept as its stop cause; a claimed
+`ANSWER_LOST` is itself unknown, so that row has no stop cause. The answer is the
 retained refusal `RUN_ENDED` 409, `names` the outcome and its code, committed
 with its register row and audit event; the same operation id replays it, and
 the same id with other operands is `OPERATION_ID_REUSED`. A delegation revoked
