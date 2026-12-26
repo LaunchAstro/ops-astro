@@ -11,8 +11,8 @@
 // moves it. The request is written only once the socket has connected and
 // only before the deadline; a call taken up after its deadline writes
 // nothing. The answer is read as bytes, counted off the stream and cut at its
-// limit, never decoded as text here. Of its headers, only the length and the
-// content range are kept, each as one bounded value.
+// limit, never decoded as text here. Of its headers, only the length, the
+// content range and the ETag are kept, each as one bounded value.
 
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
@@ -37,6 +37,7 @@ export type ObjectReply =
       readonly status: number;
       readonly contentLength: string | undefined;
       readonly contentRange: string | undefined;
+      readonly etag: string | undefined;
       readonly bytes: Uint8Array;
     }
   | { readonly ok: false; readonly fault: SendFault; readonly sent: boolean };
@@ -76,6 +77,7 @@ async function readReply(
     status,
     contentLength: oneHeader(response, 'content-length'),
     contentRange: oneHeader(response, 'content-range'),
+    etag: oneHeader(response, 'etag'),
     bytes: new Uint8Array(Buffer.concat(parts)),
   };
 }

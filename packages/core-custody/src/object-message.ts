@@ -13,13 +13,13 @@
 //
 // What goes back is a few checked fields or a fault's name, never the
 // store's words: no document, header value or error text. A store-supplied
-// string the caller keeps (an upload id, a location) is withheld whole when
-// it spells the secret. A range is read with a margin on each side as long as
-// the longest spelling of the secret with every character percent-escaped,
-// and the whole window checked, as written and percent-decoded. So a spelling
-// escaped in any mix and split between ranges the caller joins lies whole
-// inside the window of each range that holds any of it, which is withheld;
-// only the asked bytes go back, as base64.
+// string the caller keeps (an upload id, a location, an object's tag) is
+// withheld whole when it spells the secret. A range is read with a margin on
+// each side as long as the longest spelling of the secret with every
+// character percent-escaped, and the whole window checked, as written and
+// percent-decoded. So a spelling escaped in any mix and split between ranges
+// the caller joins lies whole inside the window of each range that holds any
+// of it, which is withheld; only the asked bytes go back, as base64.
 
 import type { StoredCredential } from './credentials.ts';
 import type { Destination } from './egress.ts';
@@ -28,7 +28,7 @@ import {
   abortedUpload,
   bucketLocation,
   completedUpload,
-  headLength,
+  headObject,
   listedParts,
   MOST_LIST_BYTES,
   openedUpload,
@@ -210,8 +210,12 @@ async function single(call: Call, op: ObjectOp, key: string, uploadId: string, b
       return replyOf(abortedUpload(reply), () => ({ aborted: true }), { unknown: true });
     case 'remove':
       return replyOf(removedObject(reply), () => ({ removed: true }), { unknown: true });
-    case 'head':
-      return replyOf(headLength(reply), (byteCount) => ({ byteCount }), { absent: true });
+    case 'head': {
+      const read = headObject(reply);
+      return typeof read === 'string'
+        ? replyOf(read, () => ({}), { absent: true })
+        : kept(call, read.value.tag, { ...read.value });
+    }
     case 'locate': {
       const read = bucketLocation(reply);
       return typeof read === 'string'

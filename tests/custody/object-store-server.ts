@@ -78,16 +78,21 @@ async function bodyOf(request: IncomingMessage): Promise<Uint8Array> {
   return new Uint8Array(Buffer.concat(parts));
 }
 
+/** An object's ETag, the same on every answer that names the object, as a one-part upload's is formed. */
+const etagOf = (object: Uint8Array): string =>
+  `"${createHash('md5').update(createHash('md5').update(object).digest()).digest('hex')}-1"`;
+
 function rangeAnswer(call: Call, object: Uint8Array): void {
   const range = /^bytes=(\d+)-(\d+)$/u.exec(call.range);
   if (range === null) {
-    answer(call.response, 200, object);
+    answer(call.response, 200, object, { etag: etagOf(object) });
     return;
   }
   const first = Number(range[1]);
   const last = Math.min(Number(range[2]), object.byteLength - 1);
   answer(call.response, 206, object.subarray(first, last + 1), {
     'content-range': `bytes ${first}-${last}/${object.byteLength}`,
+    etag: etagOf(object),
   });
 }
 
@@ -287,7 +292,10 @@ export class ObjectStore {
       answer(call.response, 204);
     } else if (call.method === 'HEAD') {
       if (object === undefined) answer(call.response, 404);
-      else answer(call.response, 200, '', { 'content-length': String(object.byteLength) });
+      else {
+        const headers = { 'content-length': String(object.byteLength), etag: etagOf(object) };
+        answer(call.response, 200, '', headers);
+      }
     } else if (call.method === 'GET') {
       if (object === undefined) answer(call.response, 404, errorDocument('NoSuchKey'));
       else rangeAnswer(call, object);

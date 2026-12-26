@@ -14,7 +14,7 @@ import {
   abortedUpload,
   bucketLocation,
   completedUpload,
-  headLength,
+  headObject,
   listedParts,
   removedObject,
   type StoreAnswer,
@@ -29,6 +29,7 @@ const answer = (status: number, body = '', contentLength?: string): StoreAnswer 
   status,
   contentLength,
   contentRange: undefined,
+  etag: '"tag-1"',
   bytes: new TextEncoder().encode(body),
 });
 const document = (root: string, inner: string): string =>
@@ -94,14 +95,17 @@ it('an abort and a removal are done only with no body', () => {
   expect(removedObject(answer(403, error('AccessDenied')))).toBe('status');
 });
 
-it("a HEAD reads the object's length, its absence, or no success", () => {
-  expect(headLength(answer(200, '', '1000'))).toEqual({ value: 1_000 });
-  expect(headLength(answer(200, '', '0'))).toEqual({ value: 0 });
-  expect(headLength(answer(404))).toBe('unknown');
+it("a HEAD reads the object's length and tag, its absence, or no success", () => {
+  expect(headObject(answer(200, '', '1000'))).toEqual({
+    value: { byteCount: 1_000, tag: 'tag-1' },
+  });
+  expect(headObject(answer(200, '', '0'))).toEqual({ value: { byteCount: 0, tag: 'tag-1' } });
+  expect(headObject(answer(404))).toBe('unknown');
   for (const length of [undefined, '', '-1', '01', '1e3', '99999999999999999']) {
-    expect(headLength(answer(200, '', length))).toBe('malformed');
+    expect(headObject(answer(200, '', length))).toBe('malformed');
   }
-  expect(headLength(answer(403, '', '10'))).toBe('status');
+  expect(headObject({ ...answer(200, '', '10'), etag: undefined })).toBe('malformed');
+  expect(headObject(answer(403, '', '10'))).toBe('status');
 });
 
 it("the bucket's location is one short name or none", () => {
@@ -153,8 +157,10 @@ const UNSAFE = '9007199254740993';
 
 it('a size, length or day count past the safe integers is malformed, never rounded', () => {
   expect(listedParts(listed(part(1, UNSAFE)), UPLOAD)).toBe('malformed');
-  expect(headLength(answer(200, '', UNSAFE))).toBe('malformed');
-  expect(headLength(answer(200, '', '9007199254740991'))).toEqual({ value: 9_007_199_254_740_991 });
+  expect(headObject(answer(200, '', UNSAFE))).toBe('malformed');
+  expect(headObject(answer(200, '', '9007199254740991'))).toMatchObject({
+    value: { byteCount: 9_007_199_254_740_991 },
+  });
   expect(abortDays(lifecycle(rule(aborts(UNSAFE))))).toBe('malformed');
 });
 
