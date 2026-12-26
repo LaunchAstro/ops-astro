@@ -243,6 +243,16 @@ screen. A set-up refused
 `FACTOR_ALREADY_ENROLLED` opens that removal. One refused
 `FRESH_SIGN_IN_REQUIRED` asks for the password, signs in again the same way,
 and starts the set-up again once the new sign-in's client is in hand.
+
+A team member whose own login has no verified second factor sees one line above
+every staff page, "Protect your login: set up two-factor sign-in", with a button
+that opens this panel (`two-factor-bar.tsx`). `preference.read` says it, to staff
+alone, in the read the page opening already shares. The line goes when the
+set-up is done, as the tab then asks with its new sign-in. Its cross puts it
+away for that calendar day, as the preference `twoFactor.putAwayOn`; it is back
+the next day. It stops nobody from working, and a client never sees it.
+
+`tests/web/two-factor-bar.test.tsx`,
 `tests/web/money-step-up.test.tsx`, `money-sign-in-again.test.tsx`,
 `authenticator-enrol.test.tsx` and `authenticator-change.test.tsx` hold them.
 

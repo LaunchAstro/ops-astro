@@ -36,6 +36,7 @@ import { OperationsScreen } from './screens/Operations.tsx';
 import { Projects } from './screens/Projects.tsx';
 import { SettingsGeneralScreen } from './screens/SettingsGeneral.tsx';
 import { AuthenticatorSetup } from './screens/settings/authenticator.tsx';
+import { AUTHENTICATOR_HASH } from './screens/settings/authenticator-card.ts';
 import { OwnSessions } from './screens/settings/sessions.tsx';
 import type { LayoutStore } from './shell/layout-store.ts';
 import { TaskDetailScreen } from './screens/TaskDetail.tsx';
@@ -150,6 +151,7 @@ export const SCREENS: {
         key={context.grantKey}
         grantKey={context.grantKey}
         client={context.client}
+        asked={context.address?.endsWith(AUTHENTICATOR_HASH) === true}
       />
     </>
   ),

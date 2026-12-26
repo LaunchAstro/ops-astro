@@ -3474,6 +3474,12 @@ Availability reasons refuse the same characters, naming `reason`.
 `rail.width`, `dock.width` and `dock.sheetHeight` take a whole number of pixels
 from 1 to 10,000, and `rail.collapsed` takes `true` or `false`.
 
+**`preference.read` also tells a team member of their own login.** Beside
+`preferences`, staff get `secondFactor`: whether the login they signed in with
+has a verified second factor. Another login of the same person has its own
+answer. A client's login gets no such field. `twoFactor.putAwayOn` takes the day,
+`YYYY-MM-DD`, on which the person put the page's two-factor line away.
+
 **Guided tips are two keys of the one store** (MP-2-11). `tips.enabled` takes
 `true` or `false` through `preference.save`. `tips.dismissed` holds one entry
 per dismissed tip, `"<page>#<tip>": <version>`; a save of it takes only `{}`,
