@@ -45,14 +45,7 @@ const ambient = [
   'GIT_CONFIG_COUNT',
 ];
 
-const identity = [
-  '-c',
-  'user.name=gate',
-  '-c',
-  'user.email=gate@example.invalid',
-  '-c',
-  'commit.gpgsign=false',
-];
+const identity = ['-c', 'user.name=gate', '-c', 'user.email=gate@example.invalid'];
 
 const run = (cwd, args, env = process.env) =>
   spawnSync('git', args, { cwd, env, encoding: 'utf8', timeout: 120000 });
@@ -102,6 +95,20 @@ const pushFrom =
     return { ...result, output: result.stdout + result.stderr };
   };
 
+// Signed as real ones are, with a key of the fixture's own: the hook refuses an
+// unsigned commit on a push to origin.
+const signCommits = (git, scratch) => {
+  const key = join(scratch, 'signing-key');
+  const keygen = spawnSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', key], {
+    encoding: 'utf8',
+  });
+  assert.equal(keygen.status, 0, keygen.stderr);
+  git('config', 'gpg.format', 'ssh');
+  git('config', 'gpg.ssh.program', 'ssh-keygen');
+  git('config', 'user.signingkey', key);
+  git('config', 'commit.gpgsign', 'true');
+};
+
 export function firstPushFixture(t, { gitleaksConfig, hooked = true } = {}) {
   const scratch = mkdtempSync(join(tmpdir(), 'first-push-'));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -131,6 +138,7 @@ export function firstPushFixture(t, { gitleaksConfig, hooked = true } = {}) {
 
   mkdirSync(repo);
   git('init', '-q', '-b', 'main');
+  signCommits(git, scratch);
   for (const [name, path] of Object.entries(remotes)) {
     git('init', '-q', '--bare', path);
     git('remote', 'add', name, path);
