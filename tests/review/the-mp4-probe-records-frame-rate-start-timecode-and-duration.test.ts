@@ -90,6 +90,54 @@ describe('C73 the MP4 probe', () => {
   });
 });
 
+/** The frame rate read from a video whose time-to-sample table holds `runs`. */
+const rateOf = async (runs: NonNullable<Mp4Shape['runs']>) => {
+  const bytes = mp4Of({ codec: 'avc1', timescale: 30_000, delta: 0, frames: 0, runs });
+  return (await probeMp4(readerOf(bytes), bytes.byteLength))?.fps;
+};
+
+describe('the frame rate of a video whose frames do not all last as long', () => {
+  it('is that of the time most frames last, however many runs they are spread over', async () => {
+    const wobbling = [
+      [3, 1001],
+      [2, 1000],
+      [1, 1001],
+      [2, 1000],
+      [1, 1001],
+      [2, 1000],
+    ] as const;
+    expect(await rateOf(wobbling)).toStrictEqual({ num: 30, den: 1 });
+  });
+
+  it('is that of the time met first when two times share the most frames', async () => {
+    const [first, second] = [[2, 1001] as const, [2, 1000] as const];
+    expect(await rateOf([first, second])).toStrictEqual({ num: 30_000, den: 1001 });
+    expect(await rateOf([second, first])).toStrictEqual({ num: 30, den: 1 });
+  });
+
+  it('leaves out frames that last no time, in one run or several', async () => {
+    const scattered = [[3, 1000] as const, [2, 0] as const, [2, 0] as const];
+    expect(await rateOf(scattered)).toStrictEqual({ num: 30, den: 1 });
+    const together = [[3, 0] as const, [2, 1000] as const];
+    expect(await rateOf(together)).toStrictEqual({ num: 30, den: 1 });
+  });
+
+  it('is not read from a table that is empty, or none of whose frames last any time', async () => {
+    expect(await rateOf([])).toBeUndefined();
+    expect(await rateOf([[0, 1000]])).toBeUndefined();
+    const timeless = [[3, 0] as const, [2, 0] as const];
+    expect(await rateOf(timeless)).toBeUndefined();
+  });
+
+  it('is not read from a table that names more runs than it holds', async () => {
+    const bytes = mp4Of({ codec: 'avc1', timescale: 30_000, delta: 1000, frames: 10 });
+    // The table's run count follows its type, version and flags.
+    const table = Buffer.from(bytes.buffer).indexOf('stts');
+    new DataView(bytes.buffer).setUint32(table + 8, 2);
+    expect(await probeMp4(readerOf(bytes), bytes.byteLength)).toBeUndefined();
+  });
+});
+
 const serverUrl = databaseUrlFromEnvironment();
 if (serverUrl === undefined)
   console.warn('C73 probe records: DATABASE_URL is unset, so the database half did not run.');

@@ -1,7 +1,8 @@
 # Architecture
 
 The application is planned as a container package with an organisation-owned
-database. Part of it now exists as a local task slice.
+database. It runs on one machine as [the local slice](docs/local/README.md),
+and in production (see [What is deployed](#what-is-deployed)).
 [The local slice](docs/local/README.md) describes what that slice does, what
 proves it, and where it falls short. The
 [current decisions](docs/current-decisions.md) separate selected direction
@@ -17,7 +18,7 @@ review of the integrated head has been recorded, so nothing here is accepted.
 | Commands and reads          | `packages/core-commands`   | The person and agent envelopes, every command handler and the read dispatch, with tests.                                                                                                                                                                                               |
 | Wire contract               | `packages/core-wire`       | The command surface: every command and read, its path and prefix, with tests.                                                                                                                                                                                                          |
 | Payload digest              | `packages/core-digest`     | The canonical payload and its hash, shared by the server and the command line, with tests.                                                                                                                                                                                             |
-| Runtime and agent execution | `packages/core-runtime`    | Propose, decide, pick up, hand back and the recovery classifier, with tests. Nothing dispatches and nothing acts.                                                                                                                                                                      |
+| Runtime and agent execution | `packages/core-runtime`    | Propose, decide, pick up, dispatch, observe, hand back and the recovery classifier, with tests.                                                                                                                                                                                        |
 | Agent loop                  | `packages/core-agent`      | The agent on the pinned LangChain stack (#1623): `createAgent` over LangGraph, `MemorySaver` only, its one model the broker's turn with no retry, call limits that raise, and no tracing, inherited or explicit. The only package that imports the stack. With tests.                  |
 | Records engine              | `packages/core-records`    | Tenancy, identity, authority, fixed-slot records, the task type and the refusal register, with tests.                                                                                                                                                                                  |
 | Credential broker           | `packages/core-custody`    | Custody's own process holds provider credentials and is a model call's one egress (AW-01), with tests.                                                                                                                                                                                 |
@@ -27,7 +28,17 @@ review of the integrated head has been recorded, so nothing here is accepted.
 | HTTP boundary               | `apps/api`                 | Hono, one route per declared command, with tests.                                                                                                                                                                                                                                      |
 | Command line                | `apps/cli`                 | A client of that same API, holding no privileged path.                                                                                                                                                                                                                                 |
 | Web application             | `apps/web`                 | React and Vite: sign-in, task list, task detail, comments and settings, with tests.                                                                                                                                                                                                    |
-| Worker                      | `apps/worker`              | Not built                                                                                                                                                                                                                                                                              |
+| Worker                      | `apps/worker`              | Proposes one change under its delegation and, once a person approves it, applies it once through the API (`worker.ts`), with tests.                                                                                                                                                    |
+| Agent test commands         | `apps/agent-tests`         | Runs a named case set against the replay fake or, started by the owner, the ChatGPT plan.                                                                                                                                                                                              |
+| Login jobs                  | `apps/auth-admin`          | The function that does the sign-in provider's admin work for logins and passwords.                                                                                                                                                                                                     |
+| Scheduled automations       | `apps/automations`         | One occurrence sweep per run. Off unless `AUTOMATION_FIRING` is `on`.                                                                                                                                                                                                                  |
+| Endings loop                | `apps/endings`             | The loop that carries out owed account endings.                                                                                                                                                                                                                                        |
+| Alert forwarder             | `apps/forwarder`           | Reads the API's event table on the M5 and sends errors and alerts on.                                                                                                                                                                                                                  |
+| Local runner                | `apps/local-agent`         | The loopback runner behind the broker's `local_gpt` destination.                                                                                                                                                                                                                       |
+| Mail                        | `apps/mail`                | Sends inbox mail and owed invitations. Off unless `MAIL_DELIVERY` is on.                                                                                                                                                                                                               |
+| Model agent                 | `apps/model-agent`         | Holds the model providers on the owner's machine and carries calls over Realtime.                                                                                                                                                                                                      |
+| Site runner                 | `apps/site-runner`         | Locates and applies website corrections from the M5.                                                                                                                                                                                                                                   |
+| Trace export                | `apps/trace-export`        | Sends traces to Langfuse on the M5. Off unless `TRACE_EXPORT` is on.                                                                                                                                                                                                                   |
 | Declarative presets         | `presets`                  | Not built                                                                                                                                                                                                                                                                              |
 
 The core packages are layered, and the arrows point one way: records at the
@@ -48,19 +59,33 @@ core-agent ─► core-wire
 core-sandbox (a leaf: imports no other package)
 ```
 
-The rows marked not built are empty directories holding only a
-`.gitkeep`. The rest are source with tests beside them, run against a real
-local Postgres on one machine. [The local slice](docs/local/README.md) holds
-the commands, the evidence and the limits. A green tooling run proves this
-checkout builds, types, lints and passes its own tests. It proves nothing about
-a deployment, and there is no deployment.
+`presets` is an empty directory holding only a `.gitkeep`. The rest are source,
+tested against a real local Postgres on one machine.
+[The local slice](docs/local/README.md) holds the commands, the evidence and
+the limits. A green tooling run proves this checkout builds, types, lints and
+passes its own tests. It proves nothing about a deployment.
 
-No worker effect exists, and the runtime makes no provider call. Custody's
-process can send one to a listed destination (AW-01); nothing in the runtime
-asks it to yet. A constraint keeps `planned_steps.dispatched_at` null, and an
-attempt names no provider and no model. An earlier proposal described a
-deterministic worker that performs one local effect. That part was not built.
-[The runtime](docs/local/RUNTIME.md) says where the seam is.
+The runtime itself reaches no provider. It marks a step dispatched under the
+lease (`packages/core-runtime/src/dispatch.ts`, migration 0033), the worker
+applies the approved effect through the API, and `observe.ts` settles the hold.
+A model call leaves only through custody (AW-01).
+[The runtime](docs/local/RUNTIME.md) has the detail.
+
+## What is deployed
+
+- **Production** is the maintainer's own installation: one Supabase project for
+  the database and sign-in, and one Vercel project for the web app and API.
+  [Its page](deploy/production/README.md) has every step.
+- **Staging** runs the same tooling on made-up data
+  ([its page](deploy/staging/README.md)).
+- **The M5**, the owner's machine, runs the agent work from `deploy/m5/` and
+  the worker and alert forwarder from `deploy/production/`.
+
+A file in `deploy/` shows how a part is run. It does not show that the part is
+running or switched on now, or which commit is live. This repository does not
+record either: ask the owner, or read the deployment. Releases go out as the
+owner's batches (OD-07 in [current decisions](docs/current-decisions.md)), so
+main is usually ahead of production.
 
 ## Runtime and data
 
@@ -108,9 +133,9 @@ reconciled. The execution graph projects stored facts and grants no authority.
 See the [task and gate contract](docs/adr/0013-gate-triple.md).
 
 `packages/core-runtime` implements that shape as five transactions and a
-recovery classifier, described in [the runtime](docs/local/RUNTIME.md). The
-effect at the end of it does not exist. Work is claimed under a fenced lease
-and handed back, and nothing is dispatched to a provider.
+recovery classifier, described in [the runtime](docs/local/RUNTIME.md). Work is
+claimed under a fenced lease, dispatched, observed and handed back. The effect
+is applied by the lease holder, never by the runtime.
 
 The credential broker, egress controls, sandbox, and database roles provide
 containment. A human decision alone provides no process isolation. The

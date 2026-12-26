@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "a refused client question replayed under the same operation id, after the client is cleared or the task is purged, asks no model"
+}

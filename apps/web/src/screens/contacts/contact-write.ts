@@ -9,7 +9,12 @@
 // one.
 
 import { useRef, useState } from 'react';
-import { isRefusal, isUnavailable, type CallResult } from '../../operations/client.ts';
+import {
+  isRefusal,
+  isUnavailable,
+  type CallResult,
+  type WireRefusal,
+} from '../../operations/client.ts';
 import { describeRefusal } from '../../records/submit.ts';
 
 /** The contact commands this screen sends, and (#2703) a service's link. */
@@ -32,12 +37,16 @@ export interface ContactWrite {
   readonly busy: boolean;
   /** The last write's failure in the server's words, until the next write starts. */
   readonly because: string | null;
-  /** Send one write; `done` runs only when it was applied, with the answer. */
+  /**
+   * Send one write; `done` runs only when it was applied, with the answer, and
+   * `refused` only when the server said no. A lost answer runs neither.
+   */
   readonly send: (
     name: ContactCommand,
     body: Readonly<Record<string, unknown>>,
     done: (answer: unknown) => void,
     expectedRevision?: number,
+    refused?: (refusal: WireRefusal) => void,
   ) => void;
 }
 
@@ -46,7 +55,7 @@ export function useContactWrite(send: ContactSend, newOperationId: () => string)
   const [because, setBecause] = useState<string | null>(null);
   // Each unanswered attempt's operation id, by what it sent.
   const unanswered = useRef(new Map<string, string>());
-  const write: ContactWrite['send'] = (name, body, done, expectedRevision) => {
+  const write: ContactWrite['send'] = (name, body, done, expectedRevision, refused) => {
     const sent = JSON.stringify([name, body, expectedRevision ?? null]);
     const operationId = unanswered.current.get(sent) ?? newOperationId();
     unanswered.current.set(sent, operationId);
@@ -61,6 +70,7 @@ export function useContactWrite(send: ContactSend, newOperationId: () => string)
       unanswered.current.delete(sent);
       if (isRefusal(answer)) {
         setBecause(describeRefusal(answer));
+        refused?.(answer);
         return;
       }
       done(answer.value);

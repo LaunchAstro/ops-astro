@@ -150,7 +150,7 @@ const PROCEDURE_TRIES: readonly (readonly [string, object])[] = [
 export async function procedureHeldOpen(w: GateWorld): Promise<string[]> {
   const wrong: string[] = [];
   const { world } = w.harness;
-  const links = await gateEvidence(world.db.admin, world.alpha, world.ada.personId as string);
+  const links = await gateEvidence(world.db, world.alpha, world.ada);
   for (const item of (await readiness(w)).open_items) {
     if (item === PROCEDURE) continue;
     // oxlint-disable-next-line no-await-in-loop

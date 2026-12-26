@@ -15,6 +15,7 @@ import {
   isRecordsRefusal,
   RANK_GAP,
   lockSiblings,
+  losesArchiveUnder,
   mergeFieldValues,
   planTaskPlacement,
   rankAfterSiblings,
@@ -210,7 +211,8 @@ async function writeData(
  * reparented subtask inherits its new parent's board, loses its board section
  * and ranks after its new siblings — the three answers a subtask's placement
  * has, computed once and used twice rather than written down twice. Its
- * subtree follows it onto that board.
+ * subtree follows it onto that board. One archived by its old parent's
+ * completion is live again unless the new parent is completed too (#3803).
  *
  * Changing the parent can change the board, which is the access change
  * `task.move` guards, so the same two questions are asked here: `write` on the
@@ -295,6 +297,10 @@ export async function reparentTask(
     board,
     board_section: null,
     board_rank: placement.boardRank,
+    // The parent's row is held (`lockedClientOf`).
+    ...((await losesArchiveUnder(tx, target.data, parentId))
+      ? { archived_at: null, archived_why: null }
+      : {}),
   });
   return await writeData(
     tx,
@@ -364,9 +370,13 @@ export async function moveTask(
     const unreached = await refuseUnreachedRecord(tx, context, board);
     if (unreached !== undefined) return refused(unreached);
 
+    // Looked up under the board's row lock, held to the end: a bin that lands
+    // while this waits is answered as no such board, and none can land after
+    // it (#3808).
     const found = await tx.query<{ readonly id: string }>(
       `select id from records
-        where business_id = $1 and record_type_id = $2 and id = $3 and deleted_at is null`,
+        where business_id = $1 and record_type_id = $2 and id = $3 and deleted_at is null
+          for share`,
       [tx.businessId, context.spine.taskTypeId, board],
     );
     if (found.length === 0) {
@@ -375,8 +385,8 @@ export async function moveTask(
       );
     }
     // A client's board holds only that client's work (U112); the agency's own
-    // board, with no client, takes any task. Read under the board's row lock,
-    // as a reparent reads its parent's client.
+    // board, with no client, takes any task. Read under the lock taken above, as
+    // a reparent reads its parent's client under its own.
     const boardClient = await lockedClientOf(tx, context.spine.taskTypeId, board);
     const taskClient = (target.data['client'] as string | undefined)?.toLowerCase() ?? null;
     if (boardClient !== null && boardClient.toLowerCase() !== taskClient) {

@@ -57,6 +57,7 @@ export const ACCESS: AccessReadResult = {
       purpose: 'Weekly report drafts',
       person: MIA,
       expiresAt: '2026-10-10T00:00:00.000Z',
+      heldToRun: false,
       permissions: [
         { collection: 'report', action: 'write', scope: { kind: 'record', id: 'r-1' } },
       ],

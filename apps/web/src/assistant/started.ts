@@ -16,6 +16,10 @@
 // a reopened conversation already shows is never drawn twice, and one it was
 // missing lands straight after its question. A restore takes values only from
 // the tab's own kept attempt, so it never widens scope.
+//
+// **A fold keeps the newest of each field** (#2389). A twin reopened on the conversation folds
+// into the tab its start was asked in, and of each tab's title, model and page the one set last
+// stays, by the drawer's own count.
 
 import type { AssistantMessage, AssistantPage, PlanCardState } from '@launchastro/ui';
 import {
@@ -27,9 +31,10 @@ import {
   selecting,
   type AssistantState,
   type Chat,
+  type Field,
   type StandingScope,
 } from './chats.ts';
-import { carried, gaveUp, noted, putBack } from './page-note.ts';
+import { carried, gaveUp, noted, putBack, scopeKept } from './page-note.ts';
 import { PROPOSAL_LINE } from './proposals.ts';
 
 const staled = (plan: NonNullable<AssistantMessage['plan']>): PlanCardState =>
@@ -45,6 +50,50 @@ export const replaced = (
       ? { ...each, plan: { ...each.plan, state: staled(each.plan), replacedBy: version } }
       : each,
   );
+
+/** Whether the twin's `field` was set after this tab's. */
+const newer = (chat: Chat, twin: Chat, field: Field): boolean =>
+  (twin.stamps?.[field] ?? 0) > (chat.stamps?.[field] ?? 0);
+
+/** Tab `chat` with each field its twin set later, and the twin's lines that join it. */
+function reconciled(chat: Chat, twin: Chat | undefined) {
+  if (twin === undefined) return { chat, lines: [] };
+  const paged = carried(chat, twin, newer(chat, twin, 'page'));
+  const kept: Chat = {
+    ...paged.chat,
+    title: newer(chat, twin, 'title') ? twin.title : chat.title,
+    model: newer(chat, twin, 'model') && twin.model !== null ? twin.model : chat.model,
+    stamps: { ...chat.stamps, ...latest(chat, twin) },
+    asked: { ...twin.asked, ...chat.asked },
+  };
+  return { chat: kept, lines: paged.lines.filter((line) => !line.id.startsWith(READ_LINE)) };
+}
+
+const FIELDS: readonly Field[] = ['title', 'model', 'page'];
+
+const latest = (chat: Chat, twin: Chat) =>
+  Object.fromEntries(
+    FIELDS.filter((field) => newer(chat, twin, field)).map((field) => [
+      field,
+      twin.stamps?.[field],
+    ]),
+  );
+
+/**
+ * The writes a fold of a start still in flight leaves: a field both tabs set since the start
+ * was `asked` has two writes on their way, so it is written once more after both, as the tab
+ * then stands (`currentWrite`).
+ */
+export function contested(asked: Chat, tab: Chat, twin: Chat): readonly Write[] {
+  const both = (field: Field): boolean =>
+    twin.stamps?.[field] !== undefined && tab.stamps?.[field] !== asked.stamps?.[field];
+  const { title, model, page } = tab;
+  return [
+    ...(both('title') ? [{ kind: 'rename', title } as const] : []),
+    ...(both('model') && model !== null ? [{ kind: 'set_model', model } as const] : []),
+    ...(both('page') && page !== null ? [{ kind: 'set_scope', page } as const] : []),
+  ];
+}
 
 /**
  * A live tab's first question started its conversation; a closed tab takes nothing.
@@ -62,7 +111,6 @@ export function started(
   const twin = state.chats.find(
     (chat) => chat.key !== key && chat.conversationId === conversationId,
   );
-  const since = twin?.messages.filter((message) => !message.id.startsWith(READ_LINE)) ?? [];
   const single =
     twin === undefined
       ? state
@@ -78,23 +126,32 @@ export function started(
         };
   const chosen =
     twin !== undefined && state.selected === twin.key ? selecting(single, key) : single;
-  return change(chosen, key, (chat) => ({
-    ...carried(chat, twin),
-    conversationId,
-    asked: { ...twin?.asked, ...chat.asked },
-    messages: since.reduce<readonly AssistantMessage[]>(
-      (lines, line) => [
-        ...(line.plan === undefined ? lines : replaced(lines, line.plan.version)),
-        line,
-      ],
-      chat.messages,
-    ),
-  }));
+  return change(chosen, key, (chat) => {
+    const fold = reconciled(chat, twin);
+    return {
+      ...fold.chat,
+      conversationId,
+      messages: fold.lines.reduce<readonly AssistantMessage[]>(
+        (lines, line) => [
+          ...(line.plan === undefined ? lines : replaced(lines, line.plan.version)),
+          line,
+        ],
+        fold.chat.messages,
+      ),
+    };
+  });
 }
 
 /** Tab `key` without `page` if it still holds that very add of it: it went with a lost start. */
 export const lost = (state: AssistantState, key: string, page: AssistantPage): AssistantState =>
   change(state, key, (chat) => (chat.page === page ? gaveUp(chat) : chat));
+
+/** Tab `key` with the scope write of `addition` known kept (#2940). */
+export const keptScope = (
+  state: AssistantState,
+  key: string,
+  addition: string | null | undefined,
+): AssistantState => change(state, key, (chat) => scopeKept(chat, addition));
 
 /** A replayed start as its first attempt went, and the resend's own question line. */
 export interface Replay {
@@ -211,7 +268,6 @@ function joined(state: AssistantState, open: Chat, replay: Replay, from: string)
     return {
       ...paged,
       scope,
-      model: chat.model ?? replay.model,
       ...(restoredPage && { asked: { ...paged.asked, [question.id]: paged.addition ?? null } }),
     };
   });

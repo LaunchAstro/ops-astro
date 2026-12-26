@@ -6,7 +6,7 @@ import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { taskSpineConformance } from '../../packages/core-records/src/tasks/conformance.ts';
 import { domainModelConformance } from '../../packages/core-records/src/records/conformance.ts';
 import { readAuditEvents } from '../../packages/core-commands/src/commands/audit.ts';
-import { grantTo } from '../commands/fixture.ts';
+import { addClient } from '../commands/fixture.ts';
 import {
   rankCoreWorld,
   makeRankTask,
@@ -201,16 +201,19 @@ it('a high aged other-client or other-business task neither leaks nor shifts the
   const hidden = await makeRankTask(w, [10, 10, 10]);
   await dateRankTask(w, hidden.id, 100);
   const foreign = await makeRankTask(w, [10, 10, 10], null, w.otherOwner, w.foreign);
-  // A party grant admits client facts, not task records. A narrow task grant
-  // is required, as in the normal client-reach fixtures. It widens no pool.
+  const secondClient = randomUUID();
+  await addClient(w.db.app, w.business, secondClient, w.owner);
+  const crossed = await makeRankTask(w, [10, 10, 10], secondClient);
+  await dateRankTask(w, crossed.id, 100);
+  // The reader is staff (role member) holding a party task:read grant, which
+  // reaches that client's live tasks and no others (docs/local/AUTHORITY.md,
+  // "A party-scoped task:read grant also reaches live tasks linked to that
+  // client"). No record grant is added: the reach below is the party grant's.
   const partyOnly = await executeRead(w.db.app, w.business, w.reader.presented, {
     read: 'task.read',
     recordId: visible.id,
   });
-  expect(partyOnly).toMatchObject({ refused: true, code: 'SCOPE_NOT_GRANTED' });
-  await w.db.app.withBusiness(w.business, async (tx) => {
-    await grantTo(tx, w.reader, 'read', { kind: 'record', id: visible.id });
-  });
+  expect(partyOnly).toMatchObject({ ok: true, task: { id: visible.id, client: w.client } });
   const read = await readRankTask(w, visible.id, w.reader);
   expect(read.rank).toMatchObject({ number: 1, score: 529 });
   const board = await readRankBoard(w, w.reader);
@@ -221,6 +224,11 @@ it('a high aged other-client or other-business task neither leaks nor shifts the
     recordId: hidden.id,
   });
   expect(otherClient).toMatchObject({ refused: true, code: 'SCOPE_NOT_GRANTED' });
+  const secondClientTask = await executeRead(w.db.app, w.business, w.reader.presented, {
+    read: 'task.read',
+    recordId: crossed.id,
+  });
+  expect(secondClientTask).toMatchObject({ refused: true, code: 'SCOPE_NOT_GRANTED' });
   const otherBusiness = await executeRead(w.db.app, w.business, w.owner.presented, {
     read: 'task.read',
     recordId: foreign.id,
@@ -228,6 +236,7 @@ it('a high aged other-client or other-business task neither leaks nor shifts the
   expect(otherBusiness).toMatchObject({ refused: true, code: 'NOT_FOUND' });
   expect(JSON.stringify([read, board, otherClient, otherBusiness])).not.toContain(hidden.id);
   expect(JSON.stringify([read, board, otherClient, otherBusiness])).not.toContain(foreign.id);
+  expect(JSON.stringify([read, board, secondClientTask])).not.toContain(crossed.id);
 });
 
 it('the installed protected task type and field model conform with the declared start-date classification', async () => {

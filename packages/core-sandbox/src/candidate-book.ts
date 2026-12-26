@@ -22,13 +22,13 @@
 // class (`pinnedFor`, given the sites B8 left usable): a site's only with
 // its own entry's `Env`, the base's with its own, the probe's as pinned.
 //
-// The record is read back as text, so `readBook` is a closed reader: exact
+// The record is read back as text, so `bookOf` is a closed reader: exact
 // keys, the pin list's own entry grammar, and the counts that check allows.
 
-import type { CreateShape } from './create-body.ts';
+import { type CreateShape, IMAGE_ID } from './create-body.ts';
 import { type PinList, SITE_ID, type SiteEntry, siteEntry } from './pin-list.ts';
 import { fault, refuse, type SandboxResult } from './refusal.ts';
-import { hasExactKeys, isJsonObject, type Json, parseStrictJson } from './strict-json.ts';
+import { hasExactKeys, type Json } from './strict-json.ts';
 
 export type CandidateRun = { readonly statusCode: number | null; readonly inTime: boolean };
 export type Candidate = {
@@ -54,7 +54,6 @@ type Sites = ReadonlyMap<string, SiteEntry>;
 
 /** The reproducibility check's creates: a load admits its candidate for exactly this many. */
 export const F2_CREATES = 3;
-const IMAGE = /^sha256:[0-9a-f]{64}$/u;
 const MAX_ATTEMPT = 2 ** 31 - 1;
 
 export const EMPTY_BOOK: CandidateBook = { candidates: [], accepted: [] };
@@ -76,7 +75,7 @@ export function admitCandidateLoad(
   id: string,
 ): SandboxResult<{ book: CandidateBook }> {
   const entry = sites.get(site);
-  if (entry === undefined || entry.image !== '' || !IMAGE.test(id)) return refuse('candidate');
+  if (entry === undefined || entry.image !== '' || !IMAGE_ID.test(id)) return refuse('candidate');
   const taken = book.candidates.some(
     (held) =>
       (held.site === site && held.entry.attempt >= entry.attempt) ||
@@ -213,14 +212,11 @@ export const bookValue = (book: CandidateBook): Json => ({
   accepted: book.accepted.map((pin) => ({ ...pin })),
 });
 
-export const writeBook = (book: CandidateBook): Uint8Array =>
-  new TextEncoder().encode(JSON.stringify(bookValue(book)));
-
 const isCount = (value: Json | undefined, max: number): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= max;
 
 function readRun(value: Json): CandidateRun | null {
-  if (!hasExactKeys(value, ['statusCode', 'inTime']) || !isJsonObject(value)) return null;
+  if (!hasExactKeys(value, ['statusCode', 'inTime'])) return null;
   const { statusCode, inTime } = value;
   if (typeof inTime !== 'boolean') return null;
   if (statusCode === null) return inTime ? null : { statusCode, inTime };
@@ -229,7 +225,7 @@ function readRun(value: Json): CandidateRun | null {
 
 function readCandidate(value: Json): Candidate | null {
   const keys = ['site', 'entry', 'id', 'createsLeft', 'runs'];
-  if (!hasExactKeys(value, keys) || !isJsonObject(value)) return null;
+  if (!hasExactKeys(value, keys)) return null;
   const { site, id, createsLeft } = value;
   const entry = siteEntry(value['entry']);
   const listed = value['runs'];
@@ -241,7 +237,7 @@ function readCandidate(value: Json): Candidate | null {
     entry === null ||
     entry.image !== '' ||
     typeof id !== 'string' ||
-    !IMAGE.test(id) ||
+    !IMAGE_ID.test(id) ||
     !isCount(createsLeft, F2_CREATES - runs.length) ||
     runs.some((run) => run === null)
   )
@@ -250,30 +246,23 @@ function readCandidate(value: Json): Candidate | null {
 }
 
 function readAccepted(value: Json): AcceptedPin | null {
-  if (!hasExactKeys(value, ['site', 'id', 'lockfile', 'attempt']) || !isJsonObject(value))
-    return null;
+  if (!hasExactKeys(value, ['site', 'id', 'lockfile', 'attempt'])) return null;
   const { site, id, lockfile, attempt } = value;
   const fits =
     typeof site === 'string' &&
     SITE_ID.test(site) &&
     typeof id === 'string' &&
-    IMAGE.test(id) &&
+    IMAGE_ID.test(id) &&
     typeof lockfile === 'string' &&
-    IMAGE.test(lockfile) &&
+    IMAGE_ID.test(lockfile) &&
     isCount(attempt, MAX_ATTEMPT) &&
     attempt >= 1;
   return fits ? { site, id, lockfile, attempt } : null;
 }
 
-export function readBook(bytes: Uint8Array): SandboxResult<{ book: CandidateBook }> {
-  const read = parseStrictJson(bytes);
-  return read.ok ? bookOf(read.value) : fault('candidate record');
-}
-
-/** The book a parsed record holds, read as `readBook` reads its bytes. */
+/** The book a parsed record holds. */
 export function bookOf(value: Json): SandboxResult<{ book: CandidateBook }> {
-  if (!hasExactKeys(value, ['candidates', 'accepted']) || !isJsonObject(value))
-    return fault('candidate record');
+  if (!hasExactKeys(value, ['candidates', 'accepted'])) return fault('candidate record');
   const { candidates: listed, accepted: pins } = value;
   if (!Array.isArray(listed) || !Array.isArray(pins)) return fault('candidate record');
   const candidates = listed.map((held) => readCandidate(held));

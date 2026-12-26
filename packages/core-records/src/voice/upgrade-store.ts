@@ -18,6 +18,7 @@
 // business's client and an id naming nothing are NOT_FOUND.
 
 import { refuseCommand, type CommandRefusal } from '../register.ts';
+import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { writeRecordData } from '../records/data-write.ts';
 import type { VoiceAnswers } from './rules.ts';
@@ -30,18 +31,12 @@ import {
 import {
   answersIn,
   clientOf,
-  keepChange,
+  keepChanges,
   makeVoiceRecord,
   voiceRecordOf,
   type VoiceChangeBy,
   type VoiceRecord,
 } from './voice-records.ts';
-
-const NOT_FOUND = refuseCommand(
-  'NOT_FOUND',
-  ['clientId'],
-  ['No client of this business has that id.'],
-);
 
 const ARCHIVED = refuseCommand(
   'CLIENT_ARCHIVED',
@@ -51,8 +46,6 @@ const ARCHIVED = refuseCommand(
     'Send client.unarchive to bring it back first.',
   ],
 );
-
-const refusing = (refusal: CommandRefusal) => ({ ok: false, refusal }) as const;
 
 const unknown = (version: string): CommandRefusal =>
   refuseCommand(
@@ -83,7 +76,7 @@ export type VoiceUpgraded =
       readonly carried: number;
       readonly notCarried: number;
     }
-  | { readonly ok: false; readonly refusal: CommandRefusal };
+  | Refused;
 
 /** The carried answers written to the new record in one statement, each change kept. */
 async function writeCarried(
@@ -98,10 +91,7 @@ async function writeCarried(
     JSON.stringify(answers),
   ]);
   if (written === undefined) throw new Error('upgradeVoiceAnswers: the new record was not written');
-  for (const code of codes) {
-    // oxlint-disable-next-line no-await-in-loop -- one history row after another, in order
-    await keepChange(tx, record, code, answers[code], written.revision, by);
-  }
+  await keepChanges(tx, record, codes, answers, written.revision, by);
   return written.revision;
 }
 
@@ -114,7 +104,7 @@ export async function upgradeVoiceAnswers(
   upgrade: VoiceUpgrade,
 ): Promise<VoiceUpgraded> {
   const client = await clientOf(tx, upgrade.clientId, true);
-  if (client === undefined) return refusing(NOT_FOUND);
+  if (client === undefined) return refusing(CLIENT_NOT_FOUND);
   if (client.archived) return refusing(ARCHIVED);
   const target = questionnaireRelease(BRAND_VOICE_FORM, upgrade.toVersion);
   if (target === undefined) return refusing(unknown(upgrade.toVersion));

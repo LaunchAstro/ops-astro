@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "#2193: an agent with an open launch on a task is refused that task's work without the launch's credential, writes nothing, and holds nothing the launch's revoke does not end; a launch committed while the pickup waits is seen; a revoked launch, once ended, still refuses until a person launches or approves again"
+}

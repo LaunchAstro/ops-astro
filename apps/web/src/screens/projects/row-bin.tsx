@@ -65,18 +65,25 @@ function useBinDelete(
 export function useRowBin(
   client: OperationsClient,
   reload: () => void,
+  /** The batches restored elsewhere on the page: their receipt here is spent (#3798). */
+  restored?: ReadonlySet<string>,
 ): {
   readonly actions: Pick<RowActions, 'onDelete'>;
   readonly drawn: ReactElement | null;
 } {
   const [asking, setAsking] = useState<ProjectRow | null>(null);
-  const [bin, setBin] = useState<DeletedTaskReceipt | null>(null);
+  const [receipt, setBin] = useState<DeletedTaskReceipt | null>(null);
+  const bin = receipt !== null && restored?.has(receipt.batchId) === true ? null : receipt;
   const keys = useAnsweredKeys(client);
-  const { command, remove } = useBinDelete(client, (receipt) => {
+  const { command, remove } = useBinDelete(client, (landed) => {
     setAsking(null);
-    setBin(receipt);
+    setBin(landed);
     reload();
   });
+  const undone = (): void => {
+    setBin(null);
+    reload();
+  };
   const onDelete = (row: ProjectRow): void => {
     command.reset();
     setAsking(row);
@@ -88,14 +95,7 @@ export function useRowBin(
         <>
           {bin === null ? null : (
             <div data-row-bin-receipt>
-              <BinReceipt
-                client={client}
-                bin={bin}
-                onRestored={() => {
-                  setBin(null);
-                  reload();
-                }}
-              />
+              <BinReceipt client={client} bin={bin} onRestored={undone} />
             </div>
           )}
           {asking === null ? null : (

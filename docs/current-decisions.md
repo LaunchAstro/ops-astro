@@ -533,6 +533,13 @@ it has a row.
   each of the plan's codes counts only where its operation declares it
   (`CHATGPT_PLAN_NOTHING_HAPPENED`). There is no retry and no saved pause; a fresh
   attempt is the existing `task.restart`.
+- **The wait before a person can answer.** A stop at an unknown settlement ends
+  the attempt at once, but its hold becomes `liability_unknown` only at the
+  next recovery pass, which the server runs on its own sweep or as requests
+  come in; only a provider drop is classified at the settlement. Until then
+  `budget.record_outcome` and `budget.write_off` are refused
+  `LIABILITY_NOT_UNKNOWN`, the money held whole, and the refusal says the hold
+  is not classified yet and to read the task again after the pass.
 - **The transaction that stops the work writes the outcome**, inside the
   same transaction that retires the work, never later by a worker whose
   authority it retired. The budget stop is #1614's single locked stop

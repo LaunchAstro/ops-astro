@@ -31,20 +31,20 @@ async function ready(m: Mounted, selector: string, deadline = Date.now() + 1000)
     return ready(m, selector, deadline);
   expect(m.host.querySelector(selector)).not.toBeNull();
 }
-
+const ME = 'alpha:me:0';
 function groupPage(
   { client }: ReturnType<typeof server>,
   storage: ReturnType<typeof store> | null = null,
 ) {
-  const props = { client, storage, grantKey: 'alpha:me' };
+  const props = { client, storage, grantKey: ME };
   return <ChatScreen {...props} address={`/chat?conversation=${GROUP}`} navigate={() => {}} />;
 }
 
 it('the rail asks only for the conversation list and shares it with the page', async () => {
   const s = server();
-  const rail = <ChatRail client={s.client} grantKey="alpha:me" here="/chat" navigate={() => {}} />;
+  const rail = <ChatRail client={s.client} grantKey={ME} here="/chat" navigate={() => {}} />;
   const m = await mount(
-    <ChatListProvider client={s.client} grantKey="alpha:me">
+    <ChatListProvider client={s.client} grantKey={ME}>
       {rail}
     </ChatListProvider>,
   );
@@ -56,7 +56,7 @@ it('the rail asks only for the conversation list and shares it with the page', a
   expect(m.find('.is-unread .cbadge--plain')?.textContent).toBe('1');
   expect(m.find('a[href*="conversation="]')?.getAttribute('href')).toContain('/chat?conversation=');
   await m.render(
-    <ChatListProvider client={s.client} grantKey="alpha:me">
+    <ChatListProvider client={s.client} grantKey={ME}>
       {rail}
       {groupPage(s)}
     </ChatListProvider>,
@@ -103,7 +103,7 @@ it('picked mentions survive an unanswered send, a reload and a retry with the sa
 it('an unavailable list refresh keeps the composer, while a refused refresh withdraws it', async () => {
   const s = server();
   const m = await mount(
-    <ChatListProvider client={s.client} grantKey="alpha:me">
+    <ChatListProvider client={s.client} grantKey={ME}>
       {groupPage(s)}
     </ChatListProvider>,
   );
@@ -136,7 +136,7 @@ it('an unavailable list refresh keeps the composer, while a refused refresh with
 
 async function refusedReply(pick?: 'first' | 'second') {
   const s = server();
-  const props = { client: s.client, storage: store(), grantKey: 'alpha:me' };
+  const props = { client: s.client, storage: store(), grantKey: ME };
   const address = `/chat?conversation=${GROUP}&thread=g1`;
   const page = <ChatScreen {...props} address={address} navigate={() => {}} />;
   const first = await mount(page);
@@ -267,7 +267,7 @@ async function checkReplay(
 
 it('Team links direct corrections by conversation and keeps unreadable roots out of the editor', async () => {
   const s = server();
-  const props = { client: s.client, storage: store(), grantKey: 'alpha:me' };
+  const props = { client: s.client, storage: store(), grantKey: ME };
   const outbox = new ChatOutbox(props.grantKey, props.storage);
   const leave = outbox.mount();
   const entries = [
@@ -291,7 +291,7 @@ it('Team links direct corrections by conversation and keeps unreadable roots out
   expect(m.all('[data-unsent-words]').map((el) => el.textContent)).toEqual(
     entries.map((e) => e.body),
   );
-  await m.render(<TeamScreen {...props} grantKey="alpha:other" />);
+  await m.render(<TeamScreen {...props} grantKey="alpha:other:0" />);
   await ready(m, '.tmc__conv .composer input');
   expect(m.find('[data-unsent]')).toBeNull();
   expect(props.storage.getItem('ops-astro.chat-unsent')).toBeNull();

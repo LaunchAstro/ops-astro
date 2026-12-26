@@ -25,7 +25,8 @@ export {
 } from './commands/credential-envelope.ts';
 export { withMediaReadBack } from './commands/media-readback-context.ts';
 export { withCarrier, withMediaStore, type MediaStoreSource } from './commands/context.ts';
-export { describeFault, executeCommand } from './commands/envelope.ts';
+export { describeFault } from './commands/describe-fault.ts';
+export { executeCommand } from './commands/envelope.ts';
 export { runLiveRevert } from './commands/live-correction-revert.ts';
 export {
   proposalForBinding,

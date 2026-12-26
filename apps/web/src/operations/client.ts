@@ -58,7 +58,7 @@ import {
 import type { CommandName } from '../../../../packages/core-wire/src/index.ts';
 import type { AccountRoute, NotARead, ReadName } from './read-names.ts';
 import { noteRead } from './read-failures.ts';
-import { ACCESS_ENDED, BEFORE_LOGIN, SESSION_ENDED } from './session-endings.ts';
+import { BEFORE_LOGIN, endsSession } from './session-endings.ts';
 import { isEventStream, outcomeOf, UNFINISHED, type Piece } from './streamed.ts';
 import type { ClientOptions } from './client-options.ts';
 import { isWireRefusal } from './results.ts';
@@ -109,6 +109,11 @@ export class OperationsClient {
   /** The business this client speaks to. Fixed at construction, as the path is. */
   get businessKey(): string {
     return this.#options.businessKey;
+  }
+
+  /** The sign-in this client's calls name, where they name one. */
+  get sessionId(): string | undefined {
+    return this.#options.sessionId;
   }
 
   /** A fresh attempt identity. Held by the caller so a retry can present it again. */
@@ -282,9 +287,7 @@ export class OperationsClient {
   }
 
   #heard(status: number, refusal: WireRefusal): void {
-    const lost =
-      refusal.code === ACCESS_ENDED || (refusal.code === 'AUTH_NO_MEMBERSHIP' && this.#answered);
-    const ends = status === 401 ? SESSION_ENDED.has(refusal.code) : status === 403 && lost;
+    const ends = endsSession(status, refusal.code, this.#answered);
     if (ends && this.#options.signedIn) this.#options.onSessionEnded?.(refusal);
     if (status !== 401 && !BEFORE_LOGIN.has(refusal.code)) this.#answered = true;
   }

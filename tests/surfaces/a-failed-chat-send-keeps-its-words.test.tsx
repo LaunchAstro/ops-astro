@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { TeamScreen } from '../../apps/web/src/screens/Team.tsx';
 import { ChatOutbox } from '../../apps/web/src/screens/team/outbox.ts';
 import type { StorageLike } from '../../apps/web/src/session/storage-slot.ts';
+import { sessionGeneration, SessionStore } from '../../apps/web/src/session/token.ts';
 import { mount, type Mounted } from './mount.tsx';
 import { GROUP, server } from './team-chat-stand-in.ts';
 
@@ -55,10 +56,19 @@ function memoryStorage(): StorageLike {
   };
 }
 
+/** A sign-in's owner name in the session the tab is on now, as `grantKeyOf` writes it. */
+const inThisSession = (person: string): string => `${person}:${String(sessionGeneration())}`;
+
+/**
+ * Ends the tab's session. The store holds no storage, so the words stay in the
+ * tab's and it is the next sign-in's screen that has to clear them.
+ */
+const endSession = (): void => new SessionStore(null).clear();
+
 async function team(
   api = server(),
   storage: StorageLike | null = null,
-  grantKey = 'alpha:ana@example.test:0',
+  grantKey = inThisSession('alpha:ana@example.test'),
 ) {
   view = await mount(<TeamScreen client={api.client} grantKey={grantKey} storage={storage} />);
   const m = view;
@@ -232,7 +242,9 @@ describe('a failed chat send keeps the person’s words', () => {
     await sendWords(first.m, CANARY);
     await until('kept', () => inState(first.m, 'unanswered').length === 1);
     await view?.unmount();
-    const other = await team(server(), storage, 'bravo:bea@example.test:1');
+    endSession();
+    expect(storage.getItem('ops-astro.chat-unsent')).toContain(CANARY);
+    const other = await team(server(), storage, inThisSession('bravo:bea@example.test'));
     expect(unsent(other.m)).toEqual([]);
     expect(other.m.host.textContent).not.toContain(CANARY);
     expect(storage.getItem('ops-astro.chat-unsent')).toBeNull();
@@ -240,17 +252,18 @@ describe('a failed chat send keeps the person’s words', () => {
 
   it('an answer landing after a switch of sign-in never overwrites the next sign-in’s kept words', () => {
     const storage = memoryStorage();
-    const before = new ChatOutbox('alpha:ana@example.test:0', storage);
+    const before = new ChatOutbox(inThisSession('alpha:ana@example.test'), storage);
     const leave = before.mount();
     const old = { id: '00000000-0000-4000-8000-000000000001', to: 'p-bo', body: 'old words' };
     before.sending({ ...old, kind: 'direct', state: 'sending' });
     leave();
-    const after = new ChatOutbox('bravo:bea@example.test:1', storage);
+    endSession();
+    const after = new ChatOutbox(inThisSession('bravo:bea@example.test'), storage);
     after.mount();
     const kept = { id: '00000000-0000-4000-8000-000000000002', to: 'p-cy', body: CANARY };
     after.sending({ ...kept, kind: 'direct', state: 'sending' });
     before.answered(old.id, 'refused');
-    const again = new ChatOutbox('bravo:bea@example.test:1', storage);
+    const again = new ChatOutbox(inThisSession('bravo:bea@example.test'), storage);
     expect(again.snapshot().map((one) => one.body)).toEqual([CANARY]);
   });
 });

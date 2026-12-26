@@ -18,13 +18,13 @@ import {
   dropCandidateImage,
   EMPTY_BOOK,
   holdsCandidateImage,
-  readBook,
   readDeployed,
   recordCandidateWait,
-  writeBook,
 } from '../../packages/core-sandbox/src/candidate-book.ts';
+import { EMPTY_CONTAINERS } from '../../packages/core-sandbox/src/container-book.ts';
 import type { CreateShape } from '../../packages/core-sandbox/src/create-body.ts';
 import type { SiteEntry } from '../../packages/core-sandbox/src/pin-list.ts';
+import { readProxyRecord, writeProxyRecord } from '../../packages/core-sandbox/src/proxy-record.ts';
 import { S1_OPENING } from '../../packages/core-sandbox/src/run-env.ts';
 
 const id = (c: string) => `sha256:${c.repeat(64)}`;
@@ -68,6 +68,9 @@ function ran(n: number, code = 0, inTime = true, book = loaded()): CandidateBook
   }
   return next;
 }
+/** The proxy's one record file holding this book beside an empty container book. */
+const stored = (book: CandidateBook) =>
+  writeProxyRecord({ candidates: book, containers: EMPTY_CONTAINERS });
 const effective = (book: CandidateBook, list: ReadonlyMap<string, SiteEntry>) =>
   readDeployed(book, list).sites.get('a')?.image;
 
@@ -139,7 +142,7 @@ it('lets a raised attempt load again after a failed F2, and the old image be del
   expect(reload.ok).toBe(true);
   if (!reload.ok) return;
   const unread = admitCandidateLoad(loaded(), raised, 'a', D);
-  expect(unread.ok && readBook(writeBook(unread.book)).ok).toBe(true);
+  expect(unread.ok && readProxyRecord(stored(unread.book)).ok).toBe(true);
   expect(holdsCandidateImage(reload.book, C)).toBe(true);
   expect(holdsCandidateImage(dropCandidateImage(reload.book, C), C)).toBe(false);
   expect(holdsCandidateImage(dropCandidateImage(reload.book, D), D)).toBe(true);
@@ -149,11 +152,11 @@ it('lets a raised attempt load again after a failed F2, and the old image be del
 
 it('refuses a reload of an attempt whose failed candidate image was deleted, or a lower one', () => {
   const list = sites({ a: making() });
-  const back = readBook(writeBook(dropCandidateImage(ran(3, 1), C)));
+  const back = readProxyRecord(stored(dropCandidateImage(ran(3, 1), C)));
   expect(back.ok).toBe(true);
   if (!back.ok) return;
-  expect(admitCandidateLoad(back.book, list, 'a', C)).toEqual(refused);
-  expect(candidateCreate(back.book, list, s1(), C)).toEqual(refused);
+  expect(admitCandidateLoad(back.record.candidates, list, 'a', C)).toEqual(refused);
+  expect(candidateCreate(back.record.candidates, list, s1(), C)).toEqual(refused);
   const raised = sites({ a: making(2) });
   const reload = admitCandidateLoad(readDeployed(ran(3, 1), raised).book, raised, 'a', D);
   if (!reload.ok) throw new Error('load refused');
@@ -192,17 +195,25 @@ it('reads the book back whole after a restart, and refuses any other shape', () 
   const accepted = readDeployed(ran(3), sites({ a: pinned(C) })).book;
   const book = admitCandidateLoad(accepted, sites({ a: pinned(C), b: making() }), 'b', D);
   if (!book.ok) throw new Error('load refused');
-  const back = readBook(writeBook(book.book));
-  expect(back).toEqual({ ok: true, book: book.book });
+  const back = readProxyRecord(stored(book.book));
+  expect(back).toEqual({
+    ok: true,
+    record: { candidates: book.book, containers: EMPTY_CONTAINERS },
+  });
   if (!back.ok) return;
-  expect(effective(back.book, sites({ a: pinned(C) }))).toBe(C);
-  const text = new TextDecoder().decode(writeBook(book.book));
-  const bad = (edit: (value: string) => string) => readBook(new TextEncoder().encode(edit(text)));
-  const fault = { ok: false, reason: 'internal', why: 'candidate record' };
+  expect(effective(back.record.candidates, sites({ a: pinned(C) }))).toBe(C);
+  const text = new TextDecoder().decode(stored(book.book));
+  const bad = (edit: (value: string) => string) => {
+    const edited = edit(text);
+    expect(edited).not.toBe(text);
+    return readProxyRecord(new TextEncoder().encode(edited));
+  };
+  const fault = { ok: false, reason: 'internal', why: 'proxy record' };
+  const noBook = '"candidateBook":[],"containerBook"';
   expect(bad((t) => t.replace('{"candidates"', '{"x":1,"candidates"'))).toEqual(fault);
   expect(bad((t) => t.replace('"createsLeft":3', '"createsLeft":4'))).toEqual(fault);
   expect(bad((t) => t.replace('"site":"b"', '"site":"B"'))).toEqual(fault);
   expect(bad((t) => t.replace(`"id":"${D}"`, '"id":"sha256:x"'))).toEqual(fault);
-  expect(bad(() => '[]')).toEqual(fault);
+  expect(bad((t) => t.replace(/"candidateBook":.*,"containerBook"/u, noBook))).toEqual(fault);
   expect(bad((t) => t.replace('{"candidates"', '{"accepted":[],"candidates"'))).toEqual(fault);
 });

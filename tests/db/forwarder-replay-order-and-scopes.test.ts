@@ -81,6 +81,30 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       expect(remaining[0]?.n, 'the recent sign-in must remain available for its own burst').toBe(1);
     });
 
+    it.each([
+      { age: 'now', seconds: 0 },
+      { age: 'over a minute ago, as after a pause', seconds: 90 },
+    ])(
+      'authority changes in two businesses, $age, raise an alert each in one pass',
+      async ({ seconds }) => {
+        await db.admin.execute(
+          `insert into ops.api_events (kind, scope, at)
+      select 'authority-changed', s, now() - make_interval(secs => $2) from unnest($1::text[]) s`,
+          [[scope, 'cd'.repeat(32)], seconds],
+        );
+        const events: SinkEvent[] = [];
+        expect(await forward(events).once()).toEqual({ handled: 2, dropped: 0 });
+        expect(events.map((event) => event.tags['alert'])).toEqual([
+          'authority-changed',
+          'authority-changed',
+        ]);
+        const logged = await db.admin.execute('select kind from ops.security_alert_log');
+        expect(logged, 'both are in the alert log').toHaveLength(2);
+        const left = await db.admin.execute('select id from ops.api_events');
+        expect(left, 'neither waits, and neither is lost').toEqual([]);
+      },
+    );
+
     it('replay retains a full sign-in burst across more than 10000 live scopes', async () => {
       await db.admin.execute(
         `insert into ops.api_events (kind, scope)

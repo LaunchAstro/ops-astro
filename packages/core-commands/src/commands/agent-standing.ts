@@ -40,7 +40,7 @@ import {
 } from '../../../core-records/src/index.ts';
 import { inSavepoint } from './agent-applied.ts';
 import type { AgentCall } from './agent-call.ts';
-import type { Asked } from './agent-authority.ts';
+import type { Asked } from './agent-judge.ts';
 import { isRefused, refused, type HandlerOutcome } from './outcome.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 

@@ -3,6 +3,7 @@ import { withinDeadline } from '../auth-admin/deadline.ts';
 import { readBounded } from './auth/factors.ts';
 import {
   ADMIN_UNAVAILABLE,
+  PROVIDER_TIME_HEADER,
   type AuthAdminAnswer,
   type AuthAdminRequest,
 } from '../auth-admin/protocol.ts';
@@ -55,7 +56,9 @@ function parseAnswer(response: Response, text: string): AuthAdminAnswer {
     body['ok'] === true &&
     ['done', 'made', 'taken'].includes(String(body['value']))
   ) {
-    return { ok: true, value: body['value'] as 'done' | 'made' | 'taken' };
+    const done = body['value'] as 'done' | 'made' | 'taken';
+    const at = done === 'done' ? response.headers.get(PROVIDER_TIME_HEADER) : null;
+    return at === null ? { ok: true, value: done } : { ok: true, value: done, at };
   }
   if (
     response.status === 403 &&

@@ -54,14 +54,20 @@ export function replyCounts(messages: readonly TeamMessage[]): ReadonlyMap<strin
 
 function usePanel(rootId: string, target: string | null, count: number) {
   const panel = useRef<HTMLElement>(null);
+  const reached = useRef<string | null>(null);
   useEffect(() => {
     panel.current?.querySelector<HTMLButtonElement>('button')?.focus();
   }, [rootId]);
+  // Once for each linked reply. `count` brings back the look for one not here yet.
   useEffect(() => {
+    if (target === null) reached.current = null;
+    if (target === null || reached.current === target) return;
     const element = [
       ...(panel.current?.querySelectorAll<HTMLElement>('[data-message]') ?? []),
     ].find((el) => el.dataset['message'] === target);
-    element?.scrollIntoView({ block: 'center' });
+    if (element === undefined) return;
+    reached.current = target;
+    element.scrollIntoView({ block: 'center' });
   }, [target, rootId, count]);
   return panel;
 }

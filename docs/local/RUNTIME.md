@@ -34,15 +34,18 @@ Five transactions, in the order the accepted transaction contract names them.
 | T4       | `handback.ts` | lease released, delegation settled, attempt outcome, reservation's disposition       |
 | T5       | `recovery.ts` | the bounded classifier: `held` → `abandoned`, or `actual` at its calls' spend, once  |
 
-Nothing in this head dispatches. `planned_steps.dispatched_at` carries a check
-constraint keeping it null, the attempt names no provider or model, and
-`pickup` returns its `declaredIncompleteness` in the payload so no caller has
-to discover it.
+Dispatch and observation came later, in transactions of their own. `dispatch.ts`
+(T2c1, migration 0033) rechecks the effect-time facts under its locks, sets the
+attempt's `dispatch_marker` and `planned_steps.dispatched_at`, and commits before
+any effect. The lease holder then applies the effect through the API, and
+`observe.ts` (T2c2, T2d) records it and settles the hold.
 
-At this head an attempt in state `dispatched` is bound to a live lease and
-nothing more. Pickup sets `state = 'dispatched'` and the attempt's `lease_id`
-together (`pickup.ts`, `pickup`). `dispatch_marker` stays false, since no code
-path sets it, and nothing is dispatched outside the database. Migration 0014
+The state name `dispatched` does not mean that mark. Pickup sets
+`state = 'dispatched'` and the attempt's `lease_id` together (`pickup.ts`,
+`pickup`), so an attempt in that state holds a live lease and may not be marked
+yet. `dispatch_marker` says whether it is. `pickup` returns its
+`declaredIncompleteness` in the payload, so no caller has to discover it.
+Migration 0014
 declares `dispatched` as an attempt state and keeps `dispatch_marker` as a
 separate column (`migrations/0014_runtime_attempts.sql`,
 `attempts_state_known`). The name stays. Renaming the state needs a migration
@@ -1399,6 +1402,11 @@ direct SQL.
   write-off stops one (#2321, `recovery/written-off-replacements.ts`): one at
   nothing recorded before #2282 stopped none. The queue never offers it. Each
   phase is one transaction per business.
+  Every business has its turn at a phase before any has the next. One whose
+  key does not resolve, or whose phase fails, is logged by name and has no
+  later phase in that pass; the failed phase rolls back whole, and the
+  businesses after it go on (#841). Start-up recovery still stops at the
+  first failure.
   T3e1 names drops (`recovery/drop.ts`, 0038). A drop is never a person's
   cancellation, and each keeps its cause on the attempt: `provider_unavailable`
   (the provider's fault) and `connection_lost` (the network's), which a worker
@@ -1473,7 +1481,7 @@ under a dedicated delegation credential key
   or the gitignored 0600 file `.local/delegation.env`
   (`credential-keys.ts:120-165`, `:177-211`). `scripts/local-seed.mjs` or the
   first use creates that file once, with a fresh random key id, and never
-  rewrites it (`local-seed.mjs:774-785`). With neither setting present, the
+  rewrites it (`local-seed.mjs:797-808`). With neither setting present, the
   file is read, and created if absent (`configuredCredentialKeys`, `:220-230`).
   `DELEGATION_CREDENTIAL_KEY_FILE` names another file to use in its place
   (`KEY_FILE_VARIABLE`, `:53`). With `DELEGATION_CREDENTIAL_KEY_FILE` set in the
@@ -1624,8 +1632,8 @@ both tenancy-scoped with row security forced, and the fair share's count
   launched step dispatched and never observed, which records
   `LIABILITY_UNKNOWN` (`core-runtime/src/handback-success.ts`). A call still
   dispatched or held unknown at the stop makes the row
-  `unknown_provider_outcome`, the stop's own code kept as `stop_cause`. The
-  first writer wins; the row never changes. The reconciliation pass's
+  `unknown_provider_outcome`, the stop's own code kept as `stop_cause` unless
+  that code is itself unknown. The first writer wins; the row never changes. The reconciliation pass's
   provider phase (`reconcileProviderCalls`, `core-custody/src/broker-reconcile.ts`,
   run per business by `passDeployment` after the sweep) asks the provider, through
   custody and by the call's id (the operation id every call sends, a
@@ -1683,7 +1691,14 @@ CALL_LIMIT_REACHED` and retires the work, whatever the answer, which still
   delegation: `task.read`, and `live_correction.request` as a person sends it.
   A turn answered with no words (a reply lost and replayed from the ledger,
   or a send that was not ok) ends the attempt `ANSWER_LOST`, never success
-  (R1706-F1). The correction is stored `locating`; the M5 pins its base revision (#1693)
+  (R1706-F1). A `run.end` with no answer keeps the work, and the next pass
+  computes nothing: it tells the same stop again until `RUN_ENDED` or a refusal
+  answers it, so the sweep does not start the step again untold.
+  `QUOTA_EXCEEDED` and `AUTH_SESSION_EXPIRED` are given before the request is
+  looked at and are no answer. The telling ends with the lease at the latest;
+  where the sign-in stays expired, the worker exits after ten refused passes in
+  a row, naming the setting to check. Untold by then, the stop is the sweep's
+  `lease_lost`, and the step starts again as a lost worker's does. The correction is stored `locating`; the M5 pins its base revision (#1693)
   and a person decides it. The runner opens no connection of its own.
 - `copy_registrations`: the copy register's registration half. A call's
   outbound prompt is registered before it is first materialised, and nothing
@@ -2345,8 +2360,8 @@ provider. One case per authority, each with a positive control, and each
 shown red once against a broken boundary: the agent's working state reaches
 the provider and no public or ops product row, and its next step is a person's decision on
 the review gate the product holds (A1); its own resume of its handed-back
-attempt, the same lease and credential computed again, sends nothing and
-moves no gate, decision, lease, call or outcome until a person decides (A2);
+attempt, the same lease and credential computed again, sends the provider
+nothing, has its stop refused and moves no gate, decision, lease, call or outcome until a person decides (A2);
 its own turn with no reservation to cover it, after the hand-back or on an
 invented lease, is refused with nothing sent (A3); a planted provider key in
 custody's file reaches the provider and nothing the agent, the worker's

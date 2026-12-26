@@ -26,15 +26,14 @@ import type {
   TenantQuery,
 } from '../../../core-records/src/index.ts';
 import type { CommandContext } from './context.ts';
-import type { CommandRequest } from './requests.ts';
+import type { RequestOf } from './handler-types.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 import { applied, refused, type Applied, type HandlerOutcome } from './outcome.ts';
-import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
+import { endedAfterWaits } from './live-correction-standing.ts';
 import { refuseUnstorable, unstorableOperands } from './values.ts';
 
-type Of<K extends CommandRequest['command']> = CommandRequest & { readonly command: K };
-export type ReviewOpen = Of<'review.open'>;
-export type ReviewCapture = Of<'review.capture'>;
+export type ReviewOpen = RequestOf<'review.open'>;
+export type ReviewCapture = RequestOf<'review.capture'>;
 
 const TEXT_LIMIT = 2048;
 
@@ -58,7 +57,8 @@ export interface ReviewActing {
   readonly writer: ReviewWriter;
 }
 
-const personActing = ({ session }: CommandContext): ReviewActing => ({
+/** A person writing for themselves, on their own grants. */
+export const personActing = ({ session }: CommandContext): ReviewActing => ({
   covering: { subjects: subjectsOf(session), collection: REVIEW_COLLECTION, action: 'write' },
   writer: { actorId: session.actorId, personId: session.personId, delegationId: null },
 });
@@ -70,12 +70,11 @@ async function endedSince(
   partyId: string | null,
 ): Promise<CommandRefusal | undefined> {
   const { delegationId } = writer;
-  const stood = await standsAfterWaits(tx, {
+  return await endedAfterWaits(tx, {
     covering,
     partyId,
     ...(delegationId === null ? {} : { delegationId }),
   });
-  return stood === 'stands' ? undefined : endedRefusal(stood, delegationId !== null);
 }
 
 /**

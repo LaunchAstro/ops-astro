@@ -15,7 +15,9 @@ import {
 } from '../../state/agent-staged.ts';
 
 export function StagedOutput(props: { readonly story: RunStory }): ReactElement {
-  const { head } = props.story;
+  const { head, state } = props.story;
+  // A person is being asked what happened, so the pane cannot say nothing did.
+  const unknown = state === 'unknown-outcome';
   const staged = stagedOf(head);
   const shipped = shippedOf(head);
   return (
@@ -28,7 +30,11 @@ export function StagedOutput(props: { readonly story: RunStory }): ReactElement 
               ? `Live · since ${shipped.at}`
               : `Was live · rolled back ${shipped.rolledBackAt}`}
         </span>
-        {shipped === null ? <span className="sbact__meta">built · nothing published</span> : null}
+        {shipped === null ? (
+          <span className="sbact__meta">
+            {unknown ? 'built · outcome unknown' : 'built · nothing published'}
+          </span>
+        ) : null}
       </div>
       {staged === null ? (
         <p className="sout__say" data-staged="none">
@@ -40,7 +46,11 @@ export function StagedOutput(props: { readonly story: RunStory }): ReactElement 
         </div>
       )}
       {shipped === null ? (
-        <p className="sout__say">Staged only. Nothing has been applied.</p>
+        <p className="sout__say">
+          {unknown
+            ? 'It is not known whether any of this was applied.'
+            : 'Staged only. Nothing has been applied.'}
+        </p>
       ) : (
         <ShippedBox shipped={shipped} />
       )}

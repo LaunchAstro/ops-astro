@@ -22,27 +22,20 @@
 // reads or writes the voice app or the export it came from.
 
 import { refuseCommand, type CommandRefusal } from '../register.ts';
+import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { writeRecordData } from '../records/data-write.ts';
 import { checkVoiceAnswer } from './check.ts';
+import type { VoiceDefinition } from './definition.ts';
 import { voiceQuestion, type VoiceAnswer, type VoiceAnswers } from './rules.ts';
 import {
-  CURRENT_VOICE,
   VOICE_IMPORT_OPERATION,
   VOICE_UNMAPPED_FIELD,
+  currentVoice,
   readVoiceAnswers,
   type VoiceUnmapped,
 } from './answers-store.ts';
-import { makeVoiceRecord } from './voice-records.ts';
-
-type Refused = { readonly ok: false; readonly refusal: CommandRefusal };
-const refusing = (refusal: CommandRefusal): Refused => ({ ok: false, refusal });
-
-const NOT_FOUND = refuseCommand(
-  'NOT_FOUND',
-  ['clientId'],
-  ['No client of this business has that id.'],
-);
+import { keepChanges, makeVoiceRecord } from './voice-records.ts';
 
 const ARCHIVED = refuseCommand(
   'CLIENT_ARCHIVED',
@@ -95,24 +88,27 @@ export type VoiceImported =
   | Refused;
 
 // A key that names no question is the file's own text, so its refusal names the field, never it.
-const UNKNOWN_QUESTION = refuseCommand(
-  'VOICE_ANSWER_REFUSED',
-  ['answers'],
-  [
-    `An answer is keyed by a code that is not a question in ${CURRENT_VOICE.version}.`,
-    'Map it to a question code, or send it in unmapped with its old code, question and answer.',
-  ],
-);
+const unknownQuestion = (version: string): CommandRefusal =>
+  refuseCommand(
+    'VOICE_ANSWER_REFUSED',
+    ['answers'],
+    [
+      `An answer is keyed by a code that is not a question in ${version}.`,
+      'Map it to a question code, or send it in unmapped with its old code, question and answer.',
+    ],
+  );
 
 /** The space's answers checked against the current questionnaire, or the first refusal. */
 function checked(
+  definition: VoiceDefinition,
   answers: Readonly<Record<string, unknown>>,
 ): { readonly ok: true; readonly answers: VoiceAnswers } | Refused {
   const given = answers as VoiceAnswers;
   const kept: Record<string, VoiceAnswer> = {};
   for (const [code, value] of Object.entries(answers)) {
-    if (voiceQuestion(CURRENT_VOICE, code) === undefined) return refusing(UNKNOWN_QUESTION);
-    const check = checkVoiceAnswer(CURRENT_VOICE, given, code, value);
+    if (voiceQuestion(definition, code) === undefined)
+      return refusing(unknownQuestion(definition.version));
+    const check = checkVoiceAnswer(definition, given, code, value);
     if (!check.ok) {
       return refusing(refuseCommand('VOICE_ANSWER_REFUSED', [check.questionCode], [check.reason]));
     }
@@ -134,32 +130,6 @@ async function installUnmappedField(tx: TenantQuery): Promise<void> {
       where t.business_id = $1 and t.key = 'brand_voice'
      on conflict (business_id, record_type_id, key) do nothing`,
     [tx.businessId, VOICE_UNMAPPED_FIELD, VOICE_IMPORT_OPERATION],
-  );
-}
-
-/** Each written field's change, from nothing, by whom and under which operation. */
-async function keepChanges(
-  tx: TenantQuery,
-  recordId: string,
-  written: Readonly<Record<string, unknown>>,
-  keys: readonly string[],
-  revision: number,
-  copy: VoiceImport,
-): Promise<void> {
-  await tx.query(
-    `insert into public.record_field_changes
-       (business_id, record_id, field_key, old_value, new_value, revision, actor_id, operation_id)
-     select $1, $2::uuid, k.key, null, $3::text::jsonb -> k.key, $5, $6, $7
-       from unnest($4::text[]) as k (key)`,
-    [
-      tx.businessId,
-      recordId,
-      JSON.stringify(written),
-      keys,
-      revision,
-      copy.actorId,
-      copy.operationId,
-    ],
   );
 }
 
@@ -191,13 +161,14 @@ async function copiedEarlier(tx: TenantQuery, recordIds: readonly string[]): Pro
 /** One voice app space copied onto its client, or checked only when `apply` is false. */
 export async function importVoiceSpace(tx: TenantQuery, copy: VoiceImport): Promise<VoiceImported> {
   const held = await readVoiceAnswers(tx, copy.clientId, { lock: true });
-  if (held === undefined) return refusing(NOT_FOUND);
+  if (held === undefined) return refusing(CLIENT_NOT_FOUND);
   if (held.archived) return refusing(ARCHIVED);
   if (held.recordId !== null) {
     const records = [held.recordId, ...held.earlier.map((record) => record.recordId)];
     return refusing((await copiedEarlier(tx, records)) ? COPIED_EARLIER : ANSWERED);
   }
-  const check = checked(copy.answers);
+  const definition = currentVoice();
+  const check = checked(definition, copy.answers);
   if (!check.ok) return check;
   const { answers } = check;
   const counts = {
@@ -207,7 +178,7 @@ export async function importVoiceSpace(tx: TenantQuery, copy: VoiceImport): Prom
   };
   if (!copy.apply) return { ok: true, recordId: null, revision: null, ...counts };
 
-  const record = await makeVoiceRecord(tx, copy.clientId, CURRENT_VOICE);
+  const record = await makeVoiceRecord(tx, copy.clientId, definition);
   if (copy.unmapped.length > 0) await installUnmappedField(tx);
   const fields: Record<string, unknown> = { ...answers };
   if (copy.unmapped.length > 0) fields[VOICE_UNMAPPED_FIELD] = copy.unmapped;
@@ -215,7 +186,7 @@ export async function importVoiceSpace(tx: TenantQuery, copy: VoiceImport): Prom
     JSON.stringify(fields),
   ]);
   if (written === undefined) throw new Error('importVoiceSpace: the new record was not written');
-  await keepChanges(tx, record.recordId, fields, written.changed, written.revision, copy);
+  await keepChanges(tx, record, written.changed, fields, written.revision, copy);
   if (copy.submittedAt !== null) {
     await tx.query(
       `insert into public.questionnaire_submissions
@@ -226,7 +197,7 @@ export async function importVoiceSpace(tx: TenantQuery, copy: VoiceImport): Prom
       [
         tx.businessId,
         copy.clientId,
-        CURRENT_VOICE.version,
+        definition.version,
         JSON.stringify(answers),
         written.revision,
         copy.actorId,

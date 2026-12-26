@@ -71,10 +71,16 @@ export async function holdReadableReference(
   return row ?? referenceMissing();
 }
 
+/**
+ * The references a reader sees: ready ones and their own uploads, and, for a reader who may
+ * remove references here (`withRemoving`), every removal still under way, so one that was
+ * interrupted can be retried whoever uploaded the file. A removing row is never readable.
+ */
 export async function listReferences(
   tx: TenantQuery,
   clientId: string,
   reader: ReferenceReader,
+  withRemoving = false,
 ): Promise<readonly ReferenceSummary[]> {
   const rows = await tx.query<
     ReferenceSummary & {
@@ -94,8 +100,9 @@ export async function listReferences(
       to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt",
       to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "updatedAt"
      from public.client_references where ${REACH} and client_id = $6
-       and (status = 'ready' or uploaded_by_person_id = $5) order by created_at, id`,
-    [...values(tx, reader), clientId],
+       and (status = 'ready' or uploaded_by_person_id = $5 or ($7 and status = 'removing'))
+     order by created_at, id`,
+    [...values(tx, reader), clientId, withRemoving],
   );
   return rows.map(({ copiedFromVoice, ...row }) =>
     copiedFromVoice === null ? row : Object.assign(row, { copiedFromVoice }),

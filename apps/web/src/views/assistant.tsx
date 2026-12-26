@@ -65,6 +65,8 @@ import {
   type Sent,
 } from '../assistant/first-question.ts';
 import { resends } from '../assistant/resend.ts';
+import { keptScope } from '../assistant/started.ts';
+import { heldTo, holdsOf, pageTo } from '../assistant/unmatched.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import { settle } from '../records/use-command.ts';
 import { pathTo, ROUTES, type RouteId } from '../routes.ts';
@@ -84,6 +86,8 @@ export interface AssistantViewProps {
   readonly onClose?: () => void;
   /** The session it serves: it takes a page's ask (`asks.ts`) only from this one, none without it. */
   readonly grantKey?: string;
+  /** On an address no route matches (#3100): no page to add and no new question, resends only. */
+  readonly unmatched?: boolean;
 }
 
 /** Replies bind to their retained attempt's baseline, before the card appears. */
@@ -104,6 +108,7 @@ function senderFor(
   subject: Subject,
   choose: ReturnType<typeof useModelChoice>['choose'],
   replays: Replays,
+  turns: Map<string, Promise<string | null>>,
 ) {
   // A lost answer is 'unknown', never a refusal: the server may have kept the write.
   const report = async (key: string, sent: Sent): Promise<Outcome> => {
@@ -118,6 +123,7 @@ function senderFor(
         store,
         report,
         replays,
+        turns,
         model: (key, id, model) => correctModel(choose, report, key, id, model),
       },
       on,
@@ -139,7 +145,7 @@ function useSender(
     resent: useRef(resends<Context>()).current,
     keep: (reply, at) => keepBaseline(props, reply, at),
   };
-  const { report, start } = senderFor(props, store, subject, choose, replays);
+  const { report, start } = senderFor(props, store, subject, choose, replays, starts.current);
   const scope = (): { readonly kind: 'task'; readonly id: string } | null => {
     const task = store.now().scope.task;
     return subject.kind === 'task' && task !== null ? { kind: 'task', id: task.id } : null;
@@ -175,7 +181,7 @@ function useSender(
     if (!known) return void on.line(key, 'failed', UNREAD_MODEL);
     await askAgain(props.client, on, key, { conversationId, body, baseline }, replays);
   };
-  return { report, send, starts: starts.current };
+  return { report, send, holds: holdsOf(replays), starts: starts.current };
 }
 
 /** A rename and a page: held in the tab until it starts, then sent after the start, in turn. */
@@ -210,7 +216,15 @@ function useWrites(
     addPage: (key) => {
       const page = { address: props.here, shows: ROUTES[props.route].title };
       store.update((current) => addPage(current, key, page));
-      written(key, (conversationId) => setScope(props.client, conversationId, page));
+      const addition = store.chat(key)?.addition;
+      written(
+        key,
+        (conversationId) => setScope(props.client, conversationId, page),
+        (outcome) => {
+          if (outcome === 'kept') store.update((current) => keptScope(current, key, addition));
+          return Promise.resolve();
+        },
+      );
     },
     chooseModel: (key, model) => choose(key, model, written),
   };
@@ -270,8 +284,8 @@ export function AssistantView(props: AssistantViewProps & CorrectionHost): React
       }}
       onNew={() => void update(fresh)}
       onModel={writes.chooseModel}
-      onAddPage={writes.addPage}
-      onSend={answering(store, sender.send)}
+      onAddPage={pageTo(props.unmatched === true, store, writes.addPage)}
+      onSend={heldTo(props.unmatched === true, store, sender, answering(store, sender.send))}
       onAccept={(key, id) => void acceptPlanCard(props, store, { key, id })}
       onPropose={(key, id) => void sendProposal(props, store, { key, id })}
       onPick={usePicks(props, store)}

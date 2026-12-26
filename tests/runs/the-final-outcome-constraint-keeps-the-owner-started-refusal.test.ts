@@ -5,6 +5,7 @@ import { mayCarry } from '../../packages/core-custody/src/carry-rule.ts';
 import { outcomeOf } from '../../packages/core-wire/src/run-outcomes.ts';
 
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' });
+const CONSTRAINT = 'run_outcomes_end_code_of_outcome';
 
 it('the final outcome constraint accepts the owner-started plan refusal, which ends the attempt cancelled', () => {
   const refusal = mayCarry('subscription', {
@@ -20,7 +21,8 @@ it('the final outcome constraint accepts the owner-started plan refusal, which e
   if (refusal.ok) throw new Error('control: expected refusal');
   expect(outcomeOf(refusal.code)).toBe('cancelled');
   const revision = process.env['SOL_MIGRATION_REV'] ?? 'HEAD';
-  const files = git('ls-tree', '-r', '--name-only', revision, '--', 'migrations')
+  // One command finds the migrations naming it: one for each migration is slow beside a full run.
+  const files = git('grep', '-liF', CONSTRAINT, revision, '--', 'migrations')
     .trim()
     .split('\n')
     .filter((p) => p.endsWith('.sql'))
@@ -28,7 +30,8 @@ it('the final outcome constraint accepts the owner-started plan refusal, which e
   let cancelled: string[] | undefined;
   let last = '';
   for (const file of files) {
-    const sql = git('show', `${revision}:${file}`);
+    // `file` is `revision:path`, as git grep names it.
+    const sql = git('show', file);
     const constraint = sql.match(
       /(?:add\s+)?constraint\s+run_outcomes_end_code_of_outcome\s+check\s*\(([\s\S]*?);/iu,
     );
@@ -40,7 +43,5 @@ it('the final outcome constraint accepts the owner-started plan refusal, which e
     cancelled = [...(branch?.[1] ?? '').matchAll(/'([^']+)'/gu)].map((m) => m[1]!);
     last = file;
   }
-  expect(cancelled, `${revision}: ${last} must retain the reachable base refusal`).toContain(
-    refusal.code,
-  );
+  expect(cancelled, `${last} must retain the reachable base refusal`).toContain(refusal.code);
 });

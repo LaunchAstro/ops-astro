@@ -14,7 +14,14 @@
 
 import type { TenantQuery } from '../tenancy/database.ts';
 import { COVERED, EFFECTIVE_AT, coveringParameters, type Covering } from '../site/covering.ts';
-import type { CaptureWidth, Review } from './reviews.ts';
+import {
+  REVIEW_COLUMNS,
+  reviewFrom,
+  type CaptureWidth,
+  type Review,
+  type ReviewRow,
+} from './reviews.ts';
+import { stillCovered } from './still-covered.ts';
 import { readPins, type PinView } from './pins.ts';
 import { readCarried, type CarriedPinView } from './carries.ts';
 import { DATABASE_STORAGE } from './storage.ts';
@@ -70,19 +77,14 @@ export async function readCoveredReview(
   reviewId: string,
   covering: Covering,
 ): Promise<ReviewView | undefined> {
-  const [review] = await tx.query<{
-    readonly task_id: string;
-    readonly party_id: string | null;
-    readonly kind: 'page' | 'media';
-    readonly page_url: string | null;
-    readonly path: string | null;
-  }>(
+  const [row] = await tx.query<ReviewRow>(
     `${EFFECTIVE_AT}
-     select c.task_id, c.party_id, c.kind, c.page_url, c.path from public.reviews c
+     select ${REVIEW_COLUMNS} from public.reviews c
       where c.business_id = $1 and c.id = $6 and ${COVERED}`,
     [tx.businessId, ...coveringParameters(covering), reviewId],
   );
-  if (review === undefined) return undefined;
+  if (row === undefined) return undefined;
+  const { id: _id, revisionCount: _revisionCount, ...review } = reviewFrom(row);
   const revisions = await tx.query<RevisionRow>(
     `select id, number, digest from public.review_revisions
       where business_id = $1 and review_id = $2 order by number`,
@@ -92,16 +94,12 @@ export async function readCoveredReview(
   const decisions = await decisionsOf(tx, reviewId);
   const media = review.kind === 'media' ? await mediaOf(tx, reviewId) : undefined;
   const views = revisionViews(revisions, captures, decisions, media);
-  const notes = await notesOf(tx, { reviewId, taskId: review.task_id }, views);
+  const notes = await notesOf(tx, { reviewId, taskId: review.taskId }, views);
   const changeRequests = await readChangeRequests(tx, reviewId);
   if (!(await stillCovered(tx, covering, reviewId))) return undefined;
   return {
     reviewId,
-    taskId: review.task_id,
-    partyId: review.party_id,
-    kind: review.kind,
-    pageUrl: review.page_url,
-    path: review.path,
+    ...review,
     revisions: views,
     after: views.at(-1) ?? null,
     before: views.at(-2) ?? null,
@@ -179,25 +177,6 @@ async function capturesOf(
     byRevision.set(row.revision_id, captures);
   }
   return byRevision;
-}
-
-/**
- * Whether the caller's grant still covers the review at its holder, in a statement of its own.
- * Asked after a read's last part or a lock wait, so a grant revoked or expired meanwhile covers
- * nothing.
- */
-export async function stillCovered(
-  tx: TenantQuery,
-  covering: Covering,
-  reviewId: string,
-): Promise<boolean> {
-  const rows = await tx.query<{ readonly id: string }>(
-    `${EFFECTIVE_AT}
-     select c.id from public.reviews c
-      where c.business_id = $1 and c.id = $6::uuid and ${COVERED}`,
-    [tx.businessId, ...coveringParameters(covering), reviewId],
-  );
-  return rows.length > 0;
 }
 
 export interface ReviewPicture {

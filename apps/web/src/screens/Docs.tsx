@@ -26,6 +26,7 @@ import type {
 } from '../../../../packages/core-wire/src/index.ts';
 import type { ReadState } from '../data/authorised-read.ts';
 import { useRead } from '../data/use-read.ts';
+import { hubOf } from '../data/live.ts';
 import type { RollupFloor } from '../data/rollup-floor.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import { RecordState } from '../views/record-state.tsx';
@@ -33,7 +34,7 @@ import { DocsActForm, type DocsAct } from './docs/DocsActs.tsx';
 import { DocsPage } from './docs/DocsPage.tsx';
 import { DocsTree, type Writing } from './docs/DocsTree.tsx';
 import { useClientFolder } from './docs/client-folder.ts';
-import type { Draft } from './docs/PageEditor.tsx';
+import { useDrafting } from './docs/PageEditor.tsx';
 import { useDocsWrite } from './docs/docs-write.ts';
 import { docsAt, pageNamedIn } from './docs/docs-address.ts';
 
@@ -61,7 +62,6 @@ interface DocsProps {
 function useDocsScreen(props: DocsProps) {
   const { client, grantKey } = props;
   const [act, setAct] = useState<DocsAct | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
   const [changes, setChanges] = useState(0);
   const send = useDocsWrite(client, grantKey);
   const capabilities = useRead<CapabilitiesResult>({
@@ -74,6 +74,7 @@ function useDocsScreen(props: DocsProps) {
     run: () => client.read<DocsTreeResult>('docs.tree', {}),
     deps: [client],
     rollup: props.rollup,
+    live: { hub: hubOf(client), floor: false, topic: () => 'docs' },
     isEmpty: (value) => value.folders.length === 0,
   });
   const writing: Writing | null = holdsDocsWrite(capabilities.state)
@@ -83,6 +84,7 @@ function useDocsScreen(props: DocsProps) {
     tree.reload();
     setChanges((n) => n + 1);
   };
+  const drafting = useDrafting(send, changed);
   const opening = useClientFolder({
     at: props.at ?? null,
     state: tree.state,
@@ -93,7 +95,7 @@ function useDocsScreen(props: DocsProps) {
   return {
     act,
     setAct,
-    drafting: { draft, set: setDraft },
+    drafting,
     changes,
     changed,
     tree,
@@ -191,7 +193,7 @@ function DocsHead(props: {
 function DocsFor(props: DocsProps): ReactElement {
   const { chosen, choose } = usePageChoice(props);
   const screen = useDocsScreen(props);
-  const { drafting, changes, changed, tree, writing } = screen;
+  const { drafting, changes, tree, writing } = screen;
   const { state, reload } = tree;
   return (
     <section className="stack" aria-label="Docs">
@@ -199,6 +201,7 @@ function DocsFor(props: DocsProps): ReactElement {
       <RecordState
         state={state}
         subject="docs"
+        keep
         onRetry={reload}
         empty={
           <Empty
@@ -221,12 +224,13 @@ function DocsFor(props: DocsProps): ReactElement {
                 <Empty title="Choose a page." description="Pick a page in a folder to read it." />
               ) : (
                 <DocsPage
-                  key={`${chosen}:${String(changes)}`}
+                  key={chosen}
+                  changes={changes}
                   {...props}
                   pageId={chosen}
                   writing={writing}
                   drafting={drafting}
-                  onChanged={changed}
+                  onChoose={choose}
                 />
               )}
             </div>

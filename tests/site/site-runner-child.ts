@@ -35,7 +35,7 @@ const runner = createSiteRunner({
   actorId: handed.actorId,
   claims: {
     take: () => Promise.resolve(taken ? [] : ((taken = true), [handed.claim])),
-    beat: () => Promise.resolve(true),
+    beat: () => Promise.resolve('held'),
     release: () => Promise.resolve(),
   },
   sites: sitesOver(custody, handed.served.origins, Date.now, handed.site),

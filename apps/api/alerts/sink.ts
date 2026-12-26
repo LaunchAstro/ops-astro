@@ -68,13 +68,13 @@ STANDARD.add('URIError').add('EvalError').add('AggregateError');
 const FRAME = /^\s*at (?:.+? \()?(.+?):(\d+):\d+\)?$/u;
 const RELEASE = /^[0-9a-f]{12}(?:-dirty)?$/u;
 
-function base(
+export function base(
   level: SinkEvent['level'],
-  alert: AlertKind,
+  alert: string,
   where: Where,
   release?: string,
   id: string = randomUUID().replaceAll('-', ''),
-) {
+): SinkEvent {
   const stamped = release !== undefined && RELEASE.test(release) ? { release } : {};
   const event = { event_id: id, timestamp: Date.now() / 1000 };
   return {

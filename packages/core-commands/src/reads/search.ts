@@ -39,13 +39,48 @@ export const SERVER_HIT_LIMIT = 500;
 /** The words of a query that reach the index; the rest are dropped. */
 const WORD_LIMIT = 8;
 
-/**
- * The words of a query, letters and digits only. Nothing else reaches
- * `to_tsquery`, so its operators cannot be spelled by the caller; the value is
- * bound as a parameter besides.
- */
+/** A word: letters and digits only. */
+const WORD = /[\p{L}\p{N}]+/gu;
+
+/** The words of a query. */
 export function wordsOf(query: string): readonly string[] {
-  return (query.match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, WORD_LIMIT);
+  return (query.match(WORD) ?? []).slice(0, WORD_LIMIT);
+}
+
+/** Every one of `words`, each as a prefix. */
+const all = (words: readonly string[]): string => words.map((word) => `${word}:*`).join(' & ');
+
+/** Words joined by the signs a web address, an email address or a decimal holds. */
+const PIECE = /[\p{L}\p{N}]+(?:[-._~:/?#@&=+%]+[\p{L}\p{N}]+)*/gu;
+
+/**
+ * The query `to_tsquery` is given: every word as a prefix, all of them asked.
+ *
+ * The index keeps `example.com` and `1.5` as one word each, so a piece written
+ * with such signs may match whole instead of by its words. Whole, it is one
+ * quoted operand, which Postgres splits as it split the title. `PIECE` holds no
+ * quote and no backslash, the two characters that could end the operand, so the
+ * operators in the answer are only the ones written here.
+ *
+ * The words alone stay an answer of their own: Postgres drops words such as
+ * `to` and `do`, and `to-do list` must still find "To do list".
+ */
+export function tsqueryOf(query: string): string {
+  const byWord = all(wordsOf(query));
+  const asked: string[] = [];
+  let left = WORD_LIMIT;
+  for (const [piece] of query.matchAll(PIECE)) {
+    const words = [...piece.matchAll(WORD)].slice(0, left);
+    const last = words.at(-1);
+    if (last === undefined) break;
+    left -= words.length;
+    const byWords = all(words.map(([word]) => word));
+    // Cut after its last word within the limit; as a beginning it still matches.
+    const whole = piece.slice(0, last.index + last[0].length);
+    asked.push(last[0] === piece ? byWords : `('${whole}':* | (${byWords}))`);
+  }
+  const byPiece = asked.join(' & ');
+  return byPiece === byWord ? byWord : `(${byWord}) | (${byPiece})`;
 }
 
 interface HitRow {
@@ -55,9 +90,9 @@ interface HitRow {
 }
 
 /**
- * The tasks matching every word of `query`, each word as a prefix, among the
- * tasks the viewer may read. A viewer who may read none is refused, never
- * answered with an empty list; an empty list means nothing in scope matched.
+ * The tasks matching every word of `query` (`tsqueryOf`), among the tasks the
+ * viewer may read. A viewer who may read none is refused, never answered with
+ * an empty list; an empty list means nothing in scope matched.
  *
  * A session with no membership is refused too: the portal has no search until
  * a client search is designed (ticket C1), and a searchable field the share
@@ -80,7 +115,6 @@ export async function searchTasks(
   const subjects = subjectsOf(session);
   const scopes = await heldScopes(tx, subjects, { collection: 'task', action: 'read' });
   if (scopes.length === 0) return NO_READ_GRANT;
-  const words = wordsOf(target.query).map((word) => `${word}:*`);
 
   // Key `txt_1` and title `txt_4`, the slots `reads/tasks.ts` reads.
   const rows = await tx.query<HitRow>(
@@ -93,7 +127,13 @@ export async function searchTasks(
         and r.search_tsv @@ to_tsquery('english', $5)
       order by ts_rank(r.search_tsv, to_tsquery('english', $5)) desc, r.txt_1
       limit $6::int`,
-    [tx.businessId, target.taskTypeId, ...readableTaskParams(subjects), words.join(' & '), wanted],
+    [
+      tx.businessId,
+      target.taskTypeId,
+      ...readableTaskParams(subjects),
+      tsqueryOf(target.query),
+      wanted,
+    ],
   );
   const hits = rows.slice(0, asked).map((row) => hitOf(row));
   return target.limit === undefined

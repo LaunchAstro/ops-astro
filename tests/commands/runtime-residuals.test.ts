@@ -279,7 +279,7 @@ describe.skipIf(serverUrl === undefined)('runtime residuals: operands and exclus
       expect(
         excluded.map((entry) => (entry as { operation: string }).operation),
         label,
-      ).toStrictEqual(['effect dispatch', 'actual expenditure', 'task.decide on this work']);
+      ).toStrictEqual(['task.decide on this work']);
     }
   }, 60_000);
 });

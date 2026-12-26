@@ -27,16 +27,14 @@ import {
 import type { Covering, DecidableRevision, TenantQuery } from '../../../core-records/src/index.ts';
 import { isInternalReader } from '../reads/tasks.ts';
 import type { CommandContext } from './context.ts';
-import type { CommandRequest } from './requests.ts';
+import type { RequestOf } from './handler-types.ts';
 import { refuseCommand } from './refusal.ts';
 import { applied, refused, type HandlerOutcome, type Refused } from './outcome.ts';
 import { singleOperatorStands } from './live-correction-decide.ts';
-import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
+import { endedAfterWaits } from './live-correction-standing.ts';
 
-type Of<K extends CommandRequest['command']> = CommandRequest & { readonly command: K };
-
-const DIGEST_LIMIT = 200;
-const REVIEW_LIMIT = 20_000;
+export const DIGEST_LIMIT = 200;
+export const REVIEW_LIMIT = 20_000;
 const VERDICTS: ReadonlySet<string> = new Set(['approve', 'changes_requested']);
 
 const NOT_VISIBLE = refuseCommand('NOT_FOUND', [], ['Name a review you can see.']);
@@ -75,7 +73,7 @@ const gateAt = (context: CommandContext): Covering => ({
   action: 'decide',
 });
 
-const isText = (value: unknown, limit: number): value is string =>
+export const isText = (value: unknown, limit: number): value is string =>
   typeof value === 'string' && value !== '' && value.length <= limit;
 
 /**
@@ -105,14 +103,14 @@ async function endedSince(
   context: CommandContext,
   partyId: string | null,
 ): Promise<HandlerOutcome | undefined> {
-  const stood = await standsAfterWaits(tx, { covering: gateAt(context), partyId });
-  return stood === 'stands' ? undefined : refused(endedRefusal(stood, false));
+  const ended = await endedAfterWaits(tx, { covering: gateAt(context), partyId });
+  return ended === undefined ? undefined : refused(ended);
 }
 
 export async function decideReview(
   tx: TenantQuery,
   context: CommandContext,
-  request: Of<'review.decide'>,
+  request: RequestOf<'review.decide'>,
 ): Promise<HandlerOutcome> {
   const { digest } = request;
   if (request.response !== 'approve' || !isText(digest, DIGEST_LIMIT)) {
@@ -157,7 +155,7 @@ export async function decideReview(
 export async function recordAstraReview(
   tx: TenantQuery,
   context: CommandContext,
-  request: Of<'review.record_astra_review'>,
+  request: RequestOf<'review.record_astra_review'>,
 ): Promise<HandlerOutcome> {
   const { verdict, digest, review } = request;
   const wellFormed = {

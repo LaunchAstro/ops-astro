@@ -132,7 +132,7 @@ async function staleEditKeepsDraft(): Promise<void> {
   const { send, sent } = server([
     {
       refused: true,
-      code: 'REVISION_STALE',
+      code: 'VERSION_STALE',
       names: ['email'],
       fixes: ['Someone else saved first. Read the record again before saving.'],
     } as unknown as CallResult<unknown>,

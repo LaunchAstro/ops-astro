@@ -55,13 +55,15 @@ export const viewerFacetId = (person: string): string => `assignee:${person}`;
 /**
  * One filter per person assigned, keyed on the person (two people of one name
  * are two filters), and the viewer's own even when no row is theirs, so the
- * viewer preset is on and empty rather than unknown.
+ * viewer preset is on and empty rather than unknown. `asked` are the people
+ * the view already filters by, offered the same way (#1113).
  */
 function byAssignee(
   rows: readonly ProjectRow[],
   viewer: string | null,
+  asked: readonly { readonly id: string; readonly name: string }[],
 ): readonly Facet<ProjectRow>[] {
-  const people = new Map<string, string>();
+  const people = new Map(asked.map((person) => [person.id, person.name]));
   for (const row of rows) if (row.assignee !== null) people.set(row.assignee.id, row.assignee.name);
   if (viewer !== null && !people.has(viewer)) people.set(viewer, 'Mine');
   return [...people]
@@ -81,19 +83,21 @@ function byAssignee(
  * `viewer` is the signed-in person, whose filter is always offered.
  * `clients` are the names of the clients the reader reaches (`client.list`),
  * each offered even with no row of theirs, so a Clients row door to a quiet
- * client opens on no task rather than on every client's work.
+ * client opens on no task rather than on every client's work. `asked` are the
+ * people the view filters by whom no row need name.
  */
 export function projectFacets(
   rows: readonly ProjectRow[],
   now: Date,
   viewer: string | null = null,
   clients: readonly string[] = [],
+  asked: readonly { readonly id: string; readonly name: string }[] = [],
 ): readonly Facet<ProjectRow>[] {
   // The reader's own calendar day, as the due cell judges it (never the UTC day).
   const today = `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   return [
     ...byField('Client', rows, (row) => row.client, clients),
-    ...byAssignee(rows, viewer),
+    ...byAssignee(rows, viewer, asked),
     ...byField('Status', rows, (row) => row.status),
     ...byField(
       'Category',

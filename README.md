@@ -19,9 +19,10 @@ migrations applied, a Supabase Auth (GoTrue) adapter for sign-in, and
 fixed-slot task records. Sign in, create a task, assign it, change its state
 and reload, and the saved result is still there, because it is in Postgres.
 
-Nothing is deployed and nothing is released. There is no installer, no hosted
-service, and no published package. The proposed L1-L6 sequence is not
-complete. Local tooling checks prove that this checkout builds, types, lints
+The maintainer's own installation runs in production
+([what is deployed](ARCHITECTURE.md#what-is-deployed)). Nothing is released for
+others to install: there is no installer and no published package. The proposed
+L1-L6 sequence is not complete. Local tooling checks prove that this checkout builds, types, lints
 and passes its own tests. They prove nothing about a hosted deployment or
 hosted enforcement, and neither does a green `pnpm check`. Outside
 contributions remain closed.
@@ -54,6 +55,7 @@ is a container or a process on a loopback port of your own machine.
 
 ## Start here
 
+- [Map](MAP.md) says what each part is, what it connects to and where its open work is.
 - [Architecture](ARCHITECTURE.md) describes the selected stack and what remains unbuilt.
 - [Vocabulary](CONTEXT.md) defines the domain terms.
 - [Contributing](CONTRIBUTING.md) explains the single build and review workflow.

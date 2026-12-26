@@ -8,7 +8,8 @@
 // `COMMAND_BODY_INVALID` before it looks at the session, and it refuses a
 // session it ended at the idle end `AUTH_SESSION_IDLE`, then and after, and
 // one ended any other way `AUTH_SESSION_EXPIRED`, also once it is past its
-// idle time, as the server does. A business
+// idle time, as the server does. With `removed` the person's membership is
+// gone: a renewal is refused 403 `AUTH_NO_MEMBERSHIP`. A business
 // call made with a token past its end is refused `AUTH_SESSION_EXPIRED`, as
 // the door refuses it, and the session goes on. Everything else goes to the
 // session-end harness's stand-in, whose business calls are refused once the
@@ -49,12 +50,14 @@ interface State {
   ended: boolean;
   /** The session ended at its idle end, as the server keeps it. */
   endedIdle: boolean;
+  /** The person's membership of this business was removed. */
+  removed: boolean;
   down: boolean;
   coded: boolean;
 }
 
-const refusedAs = (code: string): Response =>
-  json({ refused: true, code, names: [], fixes: [] }, 401);
+const refusedAs = (code: string, status = 401): Response =>
+  json({ refused: true, code, names: [], fixes: [] }, status);
 const expired = (): Response => refusedAs('AUTH_SESSION_EXPIRED');
 /** A new token handed to the tab: its end and the idle end. */
 function endsOf(state: State) {
@@ -69,6 +72,7 @@ function renewal(state: State, inner: Inner, body: Record<string, unknown>): Res
   if (ago !== undefined && !(Number.isSafeInteger(ago) && Number(ago) <= IDLE_SECONDS)) {
     return json({ refused: true, code: 'COMMAND_BODY_INVALID', names: [], fixes: [] }, 400);
   }
+  if (state.removed) return refusedAs('AUTH_NO_MEMBERSHIP', 403);
   if (state.endedIdle) return refusedAs('AUTH_SESSION_IDLE');
   if (state.ended) return expired();
   if (seconds() >= state.activeAt + IDLE_SECONDS) {
@@ -119,6 +123,7 @@ export function renewingServer(options: Options = {}) {
     tokenEndsAt: seconds() + TOKEN_SECONDS,
     ended: false,
     endedIdle: false,
+    removed: false,
     down: false,
     coded: false,
   };

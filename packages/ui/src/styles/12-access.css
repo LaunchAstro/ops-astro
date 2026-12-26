@@ -131,3 +131,21 @@
   justify-content: space-between;
   gap: var(--s-3);
 }
+
+/* On a phone the levels go under the permission they are for: beside it they
+   leave its name and its money warning no room. Each tick carries its level's
+   word, so the column heads go. */
+@media (width <= 640px) {
+  .permgrid__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-3);
+  }
+  .permgrid__head .permgrid__ticks,
+  .permgrid__ticks .permgrid__cell:empty {
+    display: none;
+  }
+  .permgrid__ticks {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}

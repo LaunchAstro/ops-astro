@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The conversation seam's send and settlement (`broker-conversation.ts`):
-// through custody, a carried call with its handoff, then the answer settled
+// through custody, admitted again at the handoff on the caller's standing
+// (#1509), a carried call with its handoff, then the answer settled
 // at nothing or held, never above nothing. Only a call still dispatched
 // settles, and a carried one only through its custody's fence. Split from
 // that file for its line cap.
 
 import type { BusinessId, Database, TenantQuery } from '../../core-records/src/index.ts';
+import { admission } from './broker-conversation-admission.ts';
 import { fromModel } from './broker-conversation-model.ts';
 import { WORKER_LOST } from './broker-fault.ts';
 import type { ReservedCall } from './broker-reserve.ts';
 import { hold, release, settlementOf, settlePriced, type Settlement } from './broker-settle.ts';
-import type { Broker, ModelCallResult, ResolvedField } from './broker-types.ts';
+import type { Broker, ModelCallResult, PaidSeams, ResolvedField } from './broker-types.ts';
 import type { Handoff } from './carriage.ts';
 
 /** The same ten-minute life used by the conversation-call sweep. */
@@ -30,10 +32,11 @@ export async function sendAndSettle(
     readonly onPiece?: (text: string) => void;
     readonly carry?: (callId: string) => Handoff;
     readonly streamed: boolean;
+    readonly standing?: Pick<PaidSeams, 'asCaller'>;
   },
 ): Promise<ModelCallResult> {
   const { callId, operation, route } = called;
-  const { model, onPiece, streamed, carry } = asked;
+  const { model, onPiece, streamed, carry, standing } = asked;
   // A carried call's pieces come as display text already, filtered on the owner's machine.
   const handoff = carry?.(callId);
   const adapter = broker.providers.get(operation.provider);
@@ -57,7 +60,7 @@ export async function sendAndSettle(
       : (chunk) => {
           for (const text of reader.push(chunk)) onPiece(text);
         },
-    undefined,
+    handoff === undefined && standing !== undefined ? admission(standing, callId) : undefined,
     handoff,
     handoff === undefined ? asked.deadlineAt : undefined,
   );

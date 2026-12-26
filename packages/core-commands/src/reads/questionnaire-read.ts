@@ -24,7 +24,6 @@
 
 import {
   checkAuthority,
-  fieldHistoryOf,
   followupShows,
   heldScopes,
   isUuid,
@@ -44,19 +43,17 @@ import {
   type VoiceDefinition,
   type VoiceSubmissionRead,
 } from '../../../core-records/src/index.ts';
-import type {
-  QuestionnaireGetResult,
-  RecordFieldChangeView,
-} from '../../../core-wire/src/index.ts';
+import type { QuestionnaireGetResult } from '../../../core-wire/src/index.ts';
 import { invalid } from '../commands/operands.ts';
+import { WEBSITE_ONBOARDING, questionnaireForm } from '../commands/questionnaire-website.ts';
 import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
+import { answerHistory, type AnswerHistory } from './questionnaire-history.ts';
 import type { ReadRow } from './read-row.ts';
 import { readWebsiteQuestionnaire } from './questionnaire-website-read.ts';
 
 const CLIENT_FIX = 'Send clientId as a client’s id from client.list.';
 const SNAPSHOTS_FIX = 'Send snapshots as true for each submission’s answers, or leave it out.';
 const HISTORY_FIX = 'Send history as true for each answer’s earlier values, or leave it out.';
-const FORM_FIX = 'Send form as brand_voice or website_onboarding, or leave it out for brand_voice.';
 
 /** A caller holding `questionnaire:read` at no client and not business-wide: no id is looked at. */
 const NO_KEY_ANYWHERE = refuseCommand(
@@ -64,8 +61,6 @@ const NO_KEY_ANYWHERE = refuseCommand(
   [],
   ['no live grant covers it', 'ask a holder who may delegate'],
 );
-
-type AnswerHistory = Readonly<Record<string, readonly RecordFieldChangeView[]>>;
 
 /**
  * The release the answers were given on, or the current one before the first answer. A release
@@ -114,23 +109,6 @@ export function questionnaireView(
   };
 }
 
-/**
- * Each held answer's earlier values, keyed by question code in the definition's order, from the
- * changes up to the revision the answers were read at, so no change newer than the answers shows.
- */
-async function answerHistory(
-  tx: TenantQuery,
-  held: VoiceAnswersRead,
-  namedOnly: string | undefined,
-): Promise<AnswerHistory> {
-  const codes = definitionOf(held)
-    .questions.map((question) => question.code)
-    .filter((code) => Object.hasOwn(held.answers, code));
-  if (held.recordId === null || held.revision === null || codes.length === 0) return {};
-  const changes = await fieldHistoryOf(tx, held.recordId, codes, held.revision, namedOnly);
-  return Object.fromEntries(codes.map((code) => [code, changes.get(code) ?? []]));
-}
-
 /** The client's questionnaire for a caller holding `questionnaire:read` there, else NOT_FOUND. */
 export async function readQuestionnaire(
   tx: TenantQuery,
@@ -148,7 +126,14 @@ export async function readQuestionnaire(
   return questionnaireView(
     held,
     submissions,
-    history ? await answerHistory(tx, held, namedOnly) : undefined,
+    history
+      ? await answerHistory(
+          tx,
+          held,
+          definitionOf(held).questions.map((question) => question.code),
+          namedOnly,
+        )
+      : undefined,
     await listVoiceConsents(tx, clientId),
   );
 }
@@ -160,8 +145,8 @@ export const QUESTIONNAIRE_READS: {
     identifiers: ['clientId'],
     parse: ({ clientId, form, snapshots, history }) => {
       if (!isUuid(clientId)) return { ok: false, refusal: invalid('clientId', CLIENT_FIX) };
-      if (form !== undefined && form !== 'brand_voice' && form !== 'website_onboarding')
-        return { ok: false, refusal: invalid('form', FORM_FIX) };
+      const asked = questionnaireForm(form);
+      if (typeof asked !== 'string') return { ok: false, refusal: asked };
       if (snapshots !== undefined && typeof snapshots !== 'boolean')
         return { ok: false, refusal: invalid('snapshots', SNAPSHOTS_FIX) };
       if (history !== undefined && typeof history !== 'boolean')
@@ -170,7 +155,7 @@ export const QUESTIONNAIRE_READS: {
         ok: true,
         operands: {
           clientId: clientId.toLowerCase(),
-          website: form === 'website_onboarding',
+          website: asked === WEBSITE_ONBOARDING,
           snapshots: snapshots === true,
           history: history === true,
         },

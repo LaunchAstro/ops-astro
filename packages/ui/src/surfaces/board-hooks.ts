@@ -7,6 +7,7 @@
 // in this order, which is the order their effects run in.
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import type { BoardFollow as Follow } from './board-props.ts';
 import { layoutColumns } from '../board/columns.ts';
 import { widthsAfterDrag } from '../board/widths.ts';
@@ -77,18 +78,28 @@ function useFollow(view: BoardView, follow: Follow): void {
   }, [view, onAddress, hidden]);
 }
 
-/** The card's width: handed in, else measured as it resizes; a card drawn again is watched anew. */
+/**
+ * The card's width: handed in, else measured as it resizes; a card drawn again is watched anew.
+ * The browser tells a card's first size after its layout and before it paints. Watched from the
+ * layout effect and drawn at once, the first frame has the card's own columns, never the
+ * stand-in width's (#3648). A later size is drawn in React's own time.
+ */
 export function useMeasuredWidth(
   card: RefObject<HTMLDivElement | null>,
   width: number | undefined,
   drawn: boolean,
 ): number {
   const [measured, setMeasured] = useState(FALLBACK_WIDTH);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = card.current;
     if (width !== undefined || element === null || typeof ResizeObserver === 'undefined') return;
+    let first = true;
     const observer = new ResizeObserver(([entry]) => {
-      if (entry !== undefined) setMeasured(entry.contentRect.width);
+      if (entry === undefined) return;
+      const next = entry.contentRect.width;
+      if (first) flushSync(() => setMeasured(next));
+      else setMeasured(next);
+      first = false;
     });
     observer.observe(element);
     return () => {

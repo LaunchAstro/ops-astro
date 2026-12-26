@@ -17,27 +17,26 @@
 // Not exported from `voice/index.ts`, which is pure for the web. Who may reach which client is
 // asked by the caller first; here another business's client, a task and nothing are NOT_FOUND.
 
-import { refuseCommand, type CommandRefusal } from '../register.ts';
+import { refuseCommand } from '../register.ts';
+import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { writeRecordData } from '../records/data-write.ts';
-import { VOICE_VERSION_FIELD } from './brand-voice-type.ts';
 import { checkVoiceAnswer } from './check.ts';
-import type { VoiceAnswer, VoiceAnswers } from './rules.ts';
-import { currentQuestionnaireRelease, questionnaireRelease, releaseRank } from './releases.ts';
-import { clientOf, keepChange, type VoiceChangeBy } from './voice-records.ts';
+import type { VoiceAnswers } from './rules.ts';
+import { currentQuestionnaireRelease, questionnaireRelease } from './releases.ts';
+import {
+  answersUnder,
+  clientOf,
+  keepChange,
+  makeQuestionnaireRecord,
+  questionnaireRecordsOf,
+  type VoiceChangeBy,
+  type VoiceRecord,
+} from './voice-records.ts';
 import { WEBSITE_ONBOARDING_FORM, type WebsiteDefinition } from './website-definition.ts';
-import { WEBSITE_LINK, WEBSITE_TYPE_KEY, installWebsiteType } from './website-type.ts';
+import { WEBSITE_RECORDS } from './website-type.ts';
 
 export * from './website-type.ts';
-
-type Refused = { readonly ok: false; readonly refusal: CommandRefusal };
-const refusing = (refusal: CommandRefusal): Refused => ({ ok: false, refusal });
-
-const NOT_FOUND = refuseCommand(
-  'NOT_FOUND',
-  ['clientId'],
-  ['No client of this business has that id.'],
-);
 
 const ARCHIVED = refuseCommand(
   'CLIENT_ARCHIVED',
@@ -51,50 +50,15 @@ const ARCHIVED = refuseCommand(
 const refuseAnswer = (questionCode: string, reason: string): Refused =>
   refusing(refuseCommand('VOICE_ANSWER_REFUSED', [questionCode], [reason]));
 
-interface WebsiteRecord {
-  readonly recordId: string;
-  readonly data: Readonly<Record<string, unknown>>;
-  readonly revision: number;
-  readonly version: string;
-}
-
-/** A record's standing: its release's rank, above them all for a release this build lacks. */
-function rankOf(record: WebsiteRecord): number {
-  const rank = releaseRank(WEBSITE_ONBOARDING_FORM, record.version);
-  return rank === -1 ? Number.MAX_SAFE_INTEGER : rank;
-}
-
 /** The client's current website record through its links, or undefined before the first answer. */
-async function websiteRecordOf(
+const websiteRecordOf = async (
   tx: TenantQuery,
   clientId: string,
-): Promise<WebsiteRecord | undefined> {
-  const rows = await tx.query<{
-    readonly id: string;
-    readonly data: Record<string, unknown>;
-    readonly revision: string;
-  }>(
-    `select r.id::text as id, r.data, r.revision::text as revision
-       from public.live_record_links l
-       join public.records r
-         on r.business_id = l.business_id and r.id = l.to_record_id and r.deleted_at is null
-       join public.record_types t
-         on t.business_id = r.business_id and t.id = r.record_type_id and t.key = $3
-      where l.business_id = $1 and l.link_type = $4 and l.from_record_id = $2::uuid
-      order by l.created_at, l.id`,
-    [tx.businessId, clientId, WEBSITE_TYPE_KEY, WEBSITE_LINK],
-  );
-  const records = rows.map((row) => ({
-    recordId: row.id,
-    data: row.data,
-    revision: Number(row.revision),
-    version: typeof row.data[VOICE_VERSION_FIELD] === 'string' ? row.data[VOICE_VERSION_FIELD] : '',
-  }));
-  return records.toSorted((one, other) => rankOf(other) - rankOf(one))[0];
-}
+): Promise<VoiceRecord | undefined> =>
+  (await questionnaireRecordsOf(tx, WEBSITE_RECORDS, clientId))[0];
 
 /** The release a client's website answers are on: theirs, or the current one before any. */
-function releaseOf(record: WebsiteRecord | undefined): WebsiteDefinition | undefined {
+function releaseOf(record: VoiceRecord | undefined): WebsiteDefinition | undefined {
   const release =
     record === undefined
       ? currentQuestionnaireRelease(WEBSITE_ONBOARDING_FORM)
@@ -103,43 +67,21 @@ function releaseOf(record: WebsiteRecord | undefined): WebsiteDefinition | undef
 }
 
 /** The answers a record holds, by question code of its release; none for a release not held. */
-function heldAnswers(record: WebsiteRecord | undefined): VoiceAnswers {
+function heldAnswers(record: VoiceRecord | undefined): VoiceAnswers {
   const definition = releaseOf(record);
   if (record === undefined || definition === undefined) return {};
-  const answers: Record<string, VoiceAnswer> = {};
-  for (const { code } of definition.questions)
-    if (Object.hasOwn(record.data, code)) answers[code] = record.data[code] as VoiceAnswer;
-  return answers;
+  return answersUnder(
+    record,
+    definition.questions.map((question) => question.code),
+  );
 }
 
 /** A new website record of a release for the client and its link, made under the client's lock. */
-export async function makeWebsiteRecord(
+export const makeWebsiteRecord = async (
   tx: TenantQuery,
   clientId: string,
   definition: WebsiteDefinition,
-): Promise<WebsiteRecord> {
-  await installWebsiteType(tx, definition);
-  const [made] = await tx.query<{ readonly id: string; readonly revision: string }>(
-    `insert into public.records (business_id, id, record_type_id, data)
-     select $1, gen_random_uuid(), t.id, jsonb_build_object($3::text, $4::text)
-       from public.record_types t
-      where t.business_id = $1 and t.key = $2
-     returning id::text as id, revision::text as revision`,
-    [tx.businessId, WEBSITE_TYPE_KEY, VOICE_VERSION_FIELD, definition.version],
-  );
-  if (made === undefined) throw new Error('makeWebsiteRecord: the website type was not installed');
-  await tx.query(
-    `insert into public.live_record_links (business_id, id, link_type, from_record_id, to_record_id)
-     values ($1, gen_random_uuid(), $2, $3::uuid, $4::uuid)`,
-    [tx.businessId, WEBSITE_LINK, clientId, made.id],
-  );
-  return {
-    recordId: made.id,
-    data: { [VOICE_VERSION_FIELD]: definition.version },
-    revision: Number(made.revision),
-    version: definition.version,
-  };
-}
+): Promise<VoiceRecord> => await makeQuestionnaireRecord(tx, WEBSITE_RECORDS, clientId, definition);
 
 export interface WebsiteAnswerSave extends VoiceChangeBy {
   readonly clientId: string;
@@ -171,7 +113,7 @@ export async function saveWebsiteAnswer(
   save: WebsiteAnswerSave,
 ): Promise<WebsiteAnswerSaved> {
   const client = await clientOf(tx, save.clientId, true);
-  if (client === undefined) return refusing(NOT_FOUND);
+  if (client === undefined) return refusing(CLIENT_NOT_FOUND);
   if (client.archived) return refusing(ARCHIVED);
   const code = typeof save.questionCode === 'string' ? save.questionCode : '';
   const held = await websiteRecordOf(tx, save.clientId);
@@ -186,7 +128,7 @@ export async function saveWebsiteAnswer(
   const written = await writeRecordData(tx, record.recordId, 'data = data || $3::text::jsonb', [
     JSON.stringify({ [code]: checked.value }),
   ]);
-  if (written === undefined) return refusing(NOT_FOUND);
+  if (written === undefined) return refusing(CLIENT_NOT_FOUND);
   const changed = written.changed.includes(code);
   if (changed) await keepChange(tx, record, code, checked.value, written.revision, save);
   return {

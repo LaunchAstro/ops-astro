@@ -60,6 +60,12 @@ const config: ViteUserConfig = defineConfig({
     },
   },
   test: {
+    // A run that sets TEST_PROGRESS_FILE gets a line per file and test as it
+    // happens, so a run a limit kills still names the test it was in
+    // (scripts/vitest-progress.mjs, docs/ci/test-summary.md).
+    ...(process.env['TEST_PROGRESS_FILE']
+      ? { reporters: ['default', './scripts/vitest-progress.mjs'] }
+      : {}),
     environment: 'node',
     globals: false,
     // On CI with a database, fails the run if a proof that must run there

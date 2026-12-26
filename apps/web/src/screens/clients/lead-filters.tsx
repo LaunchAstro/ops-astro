@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@launchastro/ui';
 import type { OperationsClient } from '../../operations/client.ts';
-import { NewLead } from './NewLead.tsx';
+import { NewLead, useNewLead } from './NewLead.tsx';
 
 export interface LeadFacets {
   readonly query: string;
@@ -101,6 +101,7 @@ export function LeadFilters(props: {
   readonly inline: boolean;
 }): ReactElement {
   const { value, change } = props;
+  const lead = useNewLead(props.client);
   const search = (
     <LeadSearch
       value={value.query}
@@ -111,7 +112,7 @@ export function LeadFilters(props: {
   );
   const action = (
     <div className="leads__action">
-      <NewLead client={props.client} onCreated={props.onCreated} />
+      <NewLead lead={lead} onCreated={props.onCreated} />
     </div>
   );
   return (

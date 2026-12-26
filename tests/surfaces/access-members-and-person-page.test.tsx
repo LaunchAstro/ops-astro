@@ -279,4 +279,20 @@ describe("Settings ▸ Access an agent's page", () => {
     expect(view.find('[data-access="agent"]')).toBeNull();
     expect(view.find(`[data-agent="${AGENT.delegationId}"]`)).toBeNull();
   });
+
+  it.each([
+    [true, 'started: only the read, and said in words'],
+    [false, 'waiting, or no launch: as before'],
+  ])('says a delegation held to its run (%s) is %s', async (heldToRun) => {
+    const agent = {
+      ...AGENT,
+      heldToRun,
+      permissions: [{ ...AGENT.permissions[0], action: heldToRun ? 'read' : 'write' }],
+    };
+    const view = await open(server([json(access([ADA, MIA], [agent]))]).fetch);
+    await openAgent(view, AGENT.delegationId);
+    const words = view.find('[data-access="agent"] [data-held-to-run]')?.textContent;
+    if (heldToRun) expect(words).toMatch(/has started.*cannot comment on the task or edit it/u);
+    else expect(words).toBeUndefined();
+  });
 });

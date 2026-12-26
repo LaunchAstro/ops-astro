@@ -14,7 +14,6 @@
 //    lost race is, rather than answered as an outage.
 
 import { randomUUID } from 'node:crypto';
-import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { insertBusiness } from '../identity/fixture.ts';
 import {
@@ -22,6 +21,8 @@ import {
   databaseUrlFromEnvironment,
   type FreshDatabase,
 } from '../support/fresh-database.ts';
+import { hold, waiterOf } from '../support/lock-wait-race.ts';
+import { deadlocksBroken, deadlocksPast, waitingOn } from '../support/lock-waits.ts';
 import { enrol, grantTo, installSpine, type Member } from './fixture.ts';
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
 import {
@@ -41,7 +42,6 @@ describe.skipIf(serverUrl === undefined)('continuation', () => {
   let business: string;
   let worker: Member;
   let spine: InstalledTaskSpine;
-  let blocker: postgres.Sql;
 
   const audit = async (operationId: string) =>
     await db.admin.execute<{ readonly outcome: string; readonly refusal_code: string | null }>(
@@ -75,13 +75,9 @@ describe.skipIf(serverUrl === undefined)('continuation', () => {
        values ($1, $2, $3, 'meta', 'Meta', 'json', null, 'generic', 'internal', false, false, 'preset')`,
       [business, randomUUID(), spine.taskTypeId],
     );
-    const url = new URL(serverUrl as string);
-    url.pathname = `/${db.name}`;
-    blocker = postgres(url.toString(), { max: 2, onnotice: () => undefined });
   }, 60_000);
 
   afterAll(async () => {
-    await blocker?.end();
     await db?.drop();
   });
 
@@ -141,45 +137,64 @@ describe.skipIf(serverUrl === undefined)('continuation', () => {
     expect(isCommandRefusal(outcome)).toBe(false);
   });
 
+  /**
+   * Runs `write`, a command on `recordId`, into a deadlock that cancels it. The
+   * server cancels the side whose check finds the cycle, and each wait is checked
+   * once, `deadlock_timeout` after it began. Two holders share the row, and the
+   * command waits on them in turn: when the first lets go, its wait on the second
+   * begins, and closes the cycle, however slow the machine is.
+   */
+  const inADeadlockItLoses = async <T>(recordId: string, write: () => Promise<T>) => {
+    const row = `select id from public.records where id = $1 for share`;
+    const first = await hold(db, async (execute) => {
+      await execute(row, [recordId]);
+    });
+    const blocker = await hold(
+      db,
+      async (execute) => {
+        // The blocker must not be the one the detector picks, so it waits longest.
+        await execute(`set local deadlock_timeout = '30s'`);
+        await execute(row, [recordId]);
+      },
+      // Its wait on the command: the command's grants read holds a lock this conflicts with.
+      async (execute) => await execute('lock table public.grants in access exclusive mode'),
+    );
+    const command = write().catch((cause: unknown) => ({ threw: String(cause) }));
+    let blocking: Promise<unknown> | undefined;
+    try {
+      // The command has read its grants and now waits on the row.
+      await waiterOf(db, first);
+      blocking = blocker.letGo();
+      await waitingOn(db.admin, 'relation', 'lock table public.grants');
+    } finally {
+      await first.letGo();
+      // Throws if the blocker was the side cancelled.
+      await (blocking ?? blocker.letGo());
+    }
+    return await command;
+  };
+
   it('4: a deadlock victim is retried once and the command applies', async () => {
     const made = await create(`op-dl-${randomUUID()}`, { title: 'deadlock target' });
     if (isCommandRefusal(made)) throw new Error(made.code);
     const operationId = `op-dl-${randomUUID()}`;
+    const before = await deadlocksBroken(db.admin);
 
-    let command: Promise<unknown> | undefined;
-    await blocker.begin(async (sql) => {
-      // The blocker must not be the one the detector picks, so it waits longest.
-      await sql`set local deadlock_timeout = '30s'`;
-      await sql`select id from public.records where id = ${made.recordId} for update`;
-      command = executeCommand(db.app, business, worker.presented, 'api', {
-        command: 'task.update',
-        operationId,
-        recordId: String(made.recordId),
-        expectedRevision: Number(made.revision),
-        fields: { title: 'after the deadlock' },
-      });
-      command.catch(() => undefined);
-      // The command has read its grants and now waits on the row this holds.
-      for (let attempt = 0; ; attempt += 1) {
-        if (attempt > 400) throw new Error('the command never waited on the held row');
-        // eslint-disable-next-line no-await-in-loop
-        const waiting = await blocker`
-          select count(*)::int as n from pg_stat_activity
-           where datname = current_database() and wait_event_type = 'Lock'`;
-        if (Number(waiting[0]?.['n']) >= 1) break;
-        // eslint-disable-next-line no-await-in-loop
-        await new Promise((resolve) => {
-          setTimeout(resolve, 25);
-        });
-      }
-      // Now wait on the command: its grants read holds a lock this conflicts with.
-      await sql`lock table public.grants in access exclusive mode`;
-    });
-
-    const outcome = await command;
+    const outcome = await inADeadlockItLoses(
+      String(made.recordId),
+      async () =>
+        await executeCommand(db.app, business, worker.presented, 'api', {
+          command: 'task.update',
+          operationId,
+          recordId: String(made.recordId),
+          expectedRevision: Number(made.revision),
+          fields: { title: 'after the deadlock' },
+        }),
+    );
     expect(
-      isCommandRefusal(outcome as never) ? (outcome as { code: string }).code : 'applied',
+      'threw' in outcome ? outcome.threw : isCommandRefusal(outcome) ? outcome.code : 'applied',
     ).toBe('applied');
+    expect(await deadlocksPast(db.admin, before)).toBeGreaterThan(before);
     expect(await audit(operationId)).toEqual([{ outcome: 'applied', refusal_code: null }]);
   }, 30_000);
 });

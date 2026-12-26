@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 import type { VoiceAnswers } from '../../../../../packages/core-records/src/voice/rules.ts';
 import { WEBSITE_V1 } from '../../../../../packages/core-records/src/voice/website-definition.ts';
 import { websiteReadiness } from '../../../../../packages/core-records/src/voice/website-rules.ts';
-import type { OperationsClient } from '../../operations/client.ts';
+import { isRefusal, type OperationsClient } from '../../operations/client.ts';
 import { describeFailure } from '../../records/submit.ts';
 import { websiteExport } from './model.ts';
 
@@ -74,6 +74,8 @@ export function useWebsiteActions(options: Options) {
         if (!options.current() || !allowed.current) return;
         const why = describeFailure(result);
         setFailure(why);
+        // A refusal is an answer: its id goes, so Submit again is a new attempt. A lost one keeps it.
+        if (isRefusal(result)) intent.current = null;
         if (why === null) {
           intent.current = null;
           options.reload();

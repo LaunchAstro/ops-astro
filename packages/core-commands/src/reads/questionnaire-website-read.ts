@@ -12,7 +12,6 @@
 
 import {
   WEBSITE_ONBOARDING_FORM,
-  fieldHistoryOf,
   followupShows,
   listWebsiteSubmissions,
   questionnaireRelease,
@@ -25,13 +24,9 @@ import {
   type WebsiteAnswersRead,
   type WebsiteDefinition,
 } from '../../../core-records/src/index.ts';
-import type {
-  RecordFieldChangeView,
-  WebsiteQuestionnaireGetResult,
-} from '../../../core-wire/src/index.ts';
+import type { WebsiteQuestionnaireGetResult } from '../../../core-wire/src/index.ts';
 import { refuseNotFound } from '../commands/refusal.ts';
-
-type AnswerHistory = Readonly<Record<string, readonly RecordFieldChangeView[]>>;
+import { answerHistory } from './questionnaire-history.ts';
 
 /** The release the answers were given on; one this build does not hold has no questions here. */
 function definitionOf(held: WebsiteAnswersRead): WebsiteDefinition {
@@ -45,18 +40,6 @@ function definitionOf(held: WebsiteAnswersRead): WebsiteDefinition {
       prefill: [],
     }
   );
-}
-
-async function answerHistory(
-  tx: TenantQuery,
-  held: WebsiteAnswersRead,
-  codes: readonly string[],
-  namedOnly: string | undefined,
-): Promise<AnswerHistory> {
-  const answered = codes.filter((code) => Object.hasOwn(held.answers, code));
-  if (held.recordId === null || held.revision === null || answered.length === 0) return {};
-  const changes = await fieldHistoryOf(tx, held.recordId, answered, held.revision, namedOnly);
-  return Object.fromEntries(answered.map((code) => [code, changes.get(code) ?? []]));
 }
 
 /** The client's website questionnaire, or NOT_FOUND for no client of this business. */

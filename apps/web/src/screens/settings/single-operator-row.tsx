@@ -8,7 +8,8 @@
 // off when a second joins; its refusal is said on the screen's refusal line
 // in plain words (`reads.ts`).
 
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
+import { useOnOffDraft } from './on-off-draft.ts';
 import { Held, OnOff, Written } from './panels.tsx';
 import type { SettingsModel } from './use-settings.ts';
 
@@ -18,7 +19,7 @@ export function SingleOperatorRow(props: {
 }): ReactElement {
   const { model } = props;
   const row = model.rowFor('single-operator');
-  const [on, setOn] = useState(false);
+  const { on, base, set: setOn } = useOnOffDraft(model, 'single-operator');
   return (
     <div className="setrow" data-set="single-operator">
       <div className="setrow__t">
@@ -44,7 +45,7 @@ export function SingleOperatorRow(props: {
           data-settings="save-single-operator"
           disabled={model.disabledFor('single-operator')}
           onClick={() => {
-            model.save('single-operator', on);
+            model.save('single-operator', on, base);
           }}
         >
           {model.busy === 'single-operator' ? 'Saving…' : 'Save single-operator mode'}

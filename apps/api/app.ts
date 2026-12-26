@@ -146,6 +146,7 @@ import {
   unavailable,
 } from './answers.ts';
 import { mountSignInRoutes } from './sign-in-routes.ts';
+import { mountRefusedReport } from './refused-password-report.ts';
 import { mountGiveBack } from './auth/renewal-give-back.ts';
 import { mountRenewal } from './auth/renewal.ts';
 import { lateRenewableTrade, renewableTrade, type RenewalOptions } from './auth/renewal-custody.ts';
@@ -723,6 +724,8 @@ export function createApi(options: ApiOptions): Hono {
   mountGiveBack(api, options);
   // #1999 PR 1: the login's one business found after sign-in, and the installation's legal pages.
   mountSignInRoutes(api, options);
+  // #1452: the page's word that the provider refused a password.
+  mountRefusedReport(api, options);
 
   for (const [path, act] of [
     [ACCOUNT_PROFILE_PATH, saveOwnProfile],

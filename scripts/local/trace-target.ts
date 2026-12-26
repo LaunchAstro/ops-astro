@@ -11,17 +11,10 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import {
-  closeSync,
-  fchmodSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  rmSync,
-  writeSync,
-} from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { keep } from '../ops/owner-only-file.ts';
 
 interface Pin {
   readonly version: string;
@@ -256,13 +249,7 @@ function runSettings(port: number): string {
     `LANGFUSE_INIT_USER_PASSWORD=${hex(16)}`,
   ];
   mkdirSync(dirname(ENV_FILE), { recursive: true });
-  const file = openSync(ENV_FILE, 'w', 0o600);
-  try {
-    fchmodSync(file, 0o600);
-    writeSync(file, `${lines.join('\n')}\n`);
-  } finally {
-    closeSync(file);
-  }
+  keep(ENV_FILE, `${lines.join('\n')}\n`);
   return ENV_FILE;
 }
 

@@ -25,7 +25,7 @@ export interface AssignmentHold {
   /** Let go by the person while its stored copy could not be cleared: cleanup only. */
   readonly abandoned: boolean;
 }
-interface AssignmentState {
+export interface AssignmentState {
   readonly holds: ReadonlyMap<string, AssignmentHold>;
   readonly changed: number;
 }

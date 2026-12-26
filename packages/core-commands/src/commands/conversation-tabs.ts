@@ -38,8 +38,9 @@ import { isIdentifier } from './operands.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { isCommandRefusal, refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
 
-/** What the owner's lock found: the thread's two states the writes ask about. */
+/** What the owner's lock found: the thread, and its two states the writes ask about. */
 export interface OwnedThread {
+  readonly conversationId: string;
   readonly purged: boolean;
   readonly archived: boolean;
 }
@@ -79,21 +80,22 @@ export async function lockOwn(
   );
   if (!still.ok) return still.refusal;
   return {
+    conversationId,
     purged: conversation.body_purged_at !== null,
     archived: conversation.archived_at !== null,
   };
 }
 
-/** The owner's lock for a write to the tab: refused once purged, or while archived (#2209 C). */
+/** The owner's lock for a write to the tab, and the thread it holds: refused once purged, or while archived (#2209 C). */
 export async function ownedForUpdate(
   tx: TenantQuery,
   context: CommandContext,
   conversationId: unknown,
-): Promise<CommandRefusal | undefined> {
+): Promise<CommandRefusal | OwnedThread> {
   const own = await lockOwn(tx, context, conversationId);
   if (isCommandRefusal(own)) return own;
   if (own.purged) return PURGED;
-  return own.archived ? ARCHIVED : undefined;
+  return own.archived ? ARCHIVED : own;
 }
 
 export interface RenameFields {
@@ -115,9 +117,9 @@ export async function renameConversation(
       ),
     );
   }
-  const refusal = await ownedForUpdate(tx, context, fields.conversationId);
-  if (refusal !== undefined) return refused(refusal);
-  const conversationId = fields.conversationId as string;
+  const own = await ownedForUpdate(tx, context, fields.conversationId);
+  if (isCommandRefusal(own)) return refused(own);
+  const { conversationId } = own;
   await tx.query(`update conversations set title = $3 where business_id = $1 and id = $2`, [
     tx.businessId,
     conversationId,
@@ -138,9 +140,9 @@ export async function setConversationScope(
 ): Promise<HandlerOutcome> {
   const page = pageOf(fields.page);
   if (page === undefined) return refused(PAGE_INVALID);
-  const refusal = await ownedForUpdate(tx, context, fields.conversationId);
-  if (refusal !== undefined) return refused(refusal);
-  const conversationId = fields.conversationId as string;
+  const own = await ownedForUpdate(tx, context, fields.conversationId);
+  if (isCommandRefusal(own)) return refused(own);
+  const { conversationId } = own;
   await tx.query(
     `update conversations set page_address = $3, page_shows = $4
       where business_id = $1 and id = $2`,
@@ -161,9 +163,9 @@ export async function setModel(
   fields: ModelFields,
 ): Promise<HandlerOutcome> {
   if (fields.model !== null && typeof fields.model !== 'string') return refused(MODEL_NOT_OFFERED);
-  const refusal = await ownedForUpdate(tx, context, fields.conversationId);
-  if (refusal !== undefined) return refused(refusal);
-  const conversationId = fields.conversationId as string;
+  const own = await ownedForUpdate(tx, context, fields.conversationId);
+  if (isCommandRefusal(own)) return refused(own);
+  const { conversationId } = own;
   // Asked under the row lock, after the owner check.
   const notKept = await keepModel(tx, context.session, conversationId, fields.model);
   if (notKept !== undefined) return refused(notKept);

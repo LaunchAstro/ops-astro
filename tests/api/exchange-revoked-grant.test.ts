@@ -111,8 +111,10 @@ describe.skipIf(serverUrl === undefined)(
           replying = model.exchange(w.fixture.db.app, w.fixture.business, w.owner.presented, asked);
           await someoneWaits();
         });
-        expect(await replying).toBeNull();
-        expect(model.provider.seen.length).toBe(sent + 1);
+        // #1509: the revocation holds the grants when the send is judged again at
+        // custody's handoff, so the question is never sent and nothing is kept.
+        expect(await replying).toMatchObject({ answered: false });
+        expect(model.provider.seen.length).toBe(sent);
         expect(
           await w.count(
             "select count(*) as n from public.conversation_messages where conversation_id = $1 and role = 'agent'",

@@ -117,7 +117,7 @@ describe('questionnaire draft lifetime', () => {
     const next = draftStore(sessionStorage, 'alpha');
     next.put('client-a', 'name', value('New'));
     expect(old.of('client-a')).toEqual({});
-    old.drop('client-a', 'name');
+    old.drop('client-a', 'name', value('New'));
     old.put('client-a', 'other', value('Late'));
     expect(next.of('client-a')).toEqual({ name: value('New') });
   });
@@ -217,7 +217,7 @@ describe('questionnaire draft lifetime', () => {
       );
 
       if (change === 'put') voice.put('client-a', 'name', value('Newest'));
-      else voice.drop('client-a', 'name');
+      else voice.drop('client-a', 'name', value('Before'));
 
       expect(website().read()).toEqual(new Map([['q1', pending]]));
       expect(matchingSources(sources().read(), { q2: value('Accepted answer') })).toEqual({

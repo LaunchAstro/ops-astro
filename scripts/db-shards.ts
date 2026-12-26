@@ -22,6 +22,12 @@
 // merge group runs every item once. The `database conformance` aggregate waits
 // on both matrices. A run with no isolation shards beside it (the nightly
 // look-ahead) splits every item.
+//
+// `together` lists groups of suites that must not run beside each other: each
+// group is weighed as one unit and placed whole in one shard, where the runner
+// takes its items one after another. The eight staging-reset suites, which each
+// run a full staging reset, are the first (they failed together under load
+// when spread across shards running side by side, and passed alone).
 
 import { readFileSync } from 'node:fs';
 
@@ -44,12 +50,17 @@ export const parseShard = (text: string | undefined, what = '--shard'): Part => 
 /** The plan: suites run in parts, and the recorded seconds per run item. */
 export const readPlan = (
   path: string | URL,
-): { parts: Record<string, number>; seconds: Record<string, number> } => {
+): {
+  parts: Record<string, number>;
+  seconds: Record<string, number>;
+  together: string[][];
+} => {
   const plan = JSON.parse(readFileSync(path, 'utf8')) as {
     parts?: Record<string, number>;
     seconds?: Record<string, number>;
+    together?: string[][];
   };
-  return { parts: plan.parts ?? {}, seconds: plan.seconds ?? {} };
+  return { parts: plan.parts ?? {}, seconds: plan.seconds ?? {}, together: plan.together ?? [] };
 };
 
 /** The run items: each named suite, or its k parts when the plan splits it. */
@@ -101,7 +112,9 @@ export const shardWeight = (
 
 /**
  * The run items split into `count` shards: longest first onto the shard
- * with the least time so far, the lower shard on a tie. Each shard keeps the
+ * with the least time so far, the lower shard on a tie. A `together` group's
+ * items (a suite, or all its parts) are weighed as one unit and placed whole;
+ * a group member that is not a run item is ignored. Each shard keeps the
  * manifest's order, and the result depends only on its inputs, so every shard
  * of a run computes the same split.
  */
@@ -109,17 +122,37 @@ export const assignShards = (
   items: readonly string[],
   seconds: Readonly<Record<string, number>>,
   count: number,
+  together: readonly (readonly string[])[] = [],
 ): string[][] => {
   const weight = shardWeight(seconds);
-  const weighed = items
-    .map((item, index) => ({ item, index, weight: weight(item) }))
-    .toSorted((a, b) => b.weight - a.weight || a.index - b.index);
-  type Weighed = { item: string; index: number; weight: number };
-  const shards = Array.from({ length: count }, () => ({ load: 0, items: [] as Weighed[] }));
-  for (const entry of weighed) {
+  const groupOf = new Map<string, number>();
+  together.forEach((group, g) => {
+    for (const suite of group) groupOf.set(suite, g);
+  });
+  type Unit = { index: number; weight: number; members: { item: string; index: number }[] };
+  const units: Unit[] = [];
+  const unitOfGroup = new Map<number, Unit>();
+  items.forEach((item, index) => {
+    const g = groupOf.get(itemOf(item).suite);
+    const held = g === undefined ? undefined : unitOfGroup.get(g);
+    if (held !== undefined) {
+      held.weight += weight(item);
+      held.members.push({ item, index });
+      return;
+    }
+    const unit = { index, weight: weight(item), members: [{ item, index }] };
+    units.push(unit);
+    if (g !== undefined) unitOfGroup.set(g, unit);
+  });
+  const weighed = units.toSorted((a, b) => b.weight - a.weight || a.index - b.index);
+  const shards = Array.from({ length: count }, () => ({
+    load: 0,
+    items: [] as { item: string; index: number }[],
+  }));
+  for (const unit of weighed) {
     const least = shards.reduce((best, shard) => (shard.load < best.load ? shard : best));
-    least.load += entry.weight;
-    least.items.push(entry);
+    least.load += unit.weight;
+    least.items.push(...unit.members);
   }
   return shards.map((shard) =>
     shard.items.toSorted((a, b) => a.index - b.index).map((entry) => entry.item),

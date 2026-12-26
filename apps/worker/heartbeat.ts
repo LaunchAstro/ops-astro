@@ -72,10 +72,22 @@ const DAY = 86_400_000;
  * lands up to one pass after the gap.
  */
 export function heartbeatEvery(env: Readonly<Record<string, string | undefined>>): number | string {
-  const value = env[EVERY] ?? '';
-  if (value === '') return 0;
-  if (!/^[0-9]+$/u.test(value)) return `${EVERY} is not a whole number of milliseconds`;
-  if (Number(value) > DAY) return `${EVERY} is more than a day`;
+  return milliseconds(env, EVERY, 0);
+}
+
+/**
+ * The setting `name` as milliseconds, `unset` when it is unset or empty; or, for
+ * a malformed value or one over a day, words naming the setting, never the value.
+ */
+export function milliseconds(
+  env: Readonly<Record<string, string | undefined>>,
+  name: string,
+  unset: number,
+): number | string {
+  const value = env[name] ?? '';
+  if (value === '') return unset;
+  if (!/^[0-9]+$/u.test(value)) return `${name} is not a whole number of milliseconds`;
+  if (Number(value) > DAY) return `${name} is more than a day`;
   return Number(value);
 }
 

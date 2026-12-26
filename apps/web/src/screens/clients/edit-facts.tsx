@@ -16,7 +16,7 @@
 // stored value outside them stays offered, so opening the pencil never changes
 // it. A field with no box here is never sent, so Save cannot blank it.
 
-import { useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject, type ReactElement } from 'react';
 import type {
   ClientRecordView,
   RecordFieldView,
@@ -198,19 +198,48 @@ export interface FactEdit {
 }
 
 /** The card's boxes for `record`, and Save: the changed lines as one `record.update`, or nothing. */
+type Attempt = { readonly sent: string; readonly operationId: string } | null;
+
+/** An edit in progress as the client record holds it above its read (#3780). */
+export type FactHold = MutableRefObject<{
+  readonly record: ClientRecordView;
+  readonly drafts: Readonly<Record<string, string>>;
+  readonly attempt: Attempt;
+} | null>;
+
+/**
+ * The record's hold for the facts being typed: a read again that fails takes
+ * the card with it, and a good Retry draws it again from here. The record is
+ * keyed by client and grant, so a change of either starts empty.
+ */
+export const useFactHold = (): FactHold => useRef(null);
+
+/** The edit's record, drafts and attempt: from the hold when there is one, kept in it as they change. */
+function useHeldDraft(initialRecord: ClientRecordView, hold: FactHold | undefined) {
+  const held = hold?.current ?? null;
+  // A background read must not replace this draft's comparison or save revision.
+  const [record] = useState(held?.record ?? initialRecord);
+  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>(
+    () =>
+      held?.drafts ??
+      Object.fromEntries(record.fields.map((field) => [field.key, draftOf(field.value)])),
+  );
+  // The attempt these changes are, kept until it is answered (one intent, one id).
+  const attempt = useRef<Attempt>(held?.attempt ?? null);
+  useEffect(() => {
+    if (hold !== undefined) hold.current = { record, drafts, attempt: attempt.current };
+  });
+  return { record, drafts, setDrafts, attempt };
+}
+
 export function useFactEdit(
   client: OperationsClient,
   initialRecord: ClientRecordView,
   onSaved: () => void,
+  hold?: FactHold,
 ): FactEdit {
-  // A background read must not replace this draft's comparison or save revision.
-  const [record] = useState(initialRecord);
-  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>(() =>
-    Object.fromEntries(record.fields.map((field) => [field.key, draftOf(field.value)])),
-  );
+  const { record, drafts, setDrafts, attempt } = useHeldDraft(initialRecord, hold);
   const { busy, because, run } = useCommand();
-  // The attempt these changes are, kept until it is answered (one intent, one id).
-  const attempt = useRef<{ readonly sent: string; readonly operationId: string } | null>(null);
   const save = (): void => {
     if (busy) return;
     const changed = changedFields(record, drafts);
@@ -233,7 +262,9 @@ export function useFactEdit(
         return answer;
       },
       (settlement) => {
-        if (settlement.kind === 'ok') onSaved();
+        if (settlement.kind !== 'ok') return;
+        if (hold !== undefined) hold.current = null;
+        onSaved();
       },
     );
   };

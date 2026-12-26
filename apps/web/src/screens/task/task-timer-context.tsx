@@ -20,7 +20,7 @@ import { TaskTimerSelection } from './task-timer-selection.tsx';
 import { Icon } from '@launchastro/ui';
 import type { OperationsClient } from '../../operations/client.ts';
 import { tabOwnerGeneration } from '../../session/token.ts';
-import { TaskTimer, type TimerTask } from './task-timer.ts';
+import { TaskTimer, type TimerState, type TimerTask } from './task-timer.ts';
 import { Elapsed, TimedTask, type TimerTaskDoor } from './task-timer-clock.tsx';
 
 export { Elapsed, type TimerTaskDoor } from './task-timer-clock.tsx';
@@ -179,15 +179,19 @@ export function useTimerRead(client: OperationsClient, key: string) {
   return { run, changed: state.changed };
 }
 
+/** Whether this person may stop their timer: one answer for the page, the strip and the board. */
+export const useMayStopTimer = (state: TimerState): boolean =>
+  useContext(CanWrite) && state.stopDenied !== true;
+
 export function TaskTimerButton(props: {
   readonly task: TimerTask;
   readonly busy: boolean;
 }): ReactElement {
   const { timer, state } = useTimerState();
-  const canWrite = useContext(CanWrite);
+  const mayStop = useMayStopTimer(state);
   const running = state.binding?.task.id === props.task.id;
   const blocked = timer === null || state.attempt !== null || (state.binding !== null && !running);
-  if (running && (!canWrite || state.stopDenied === true))
+  if (running && !mayStop)
     return <span role="status">You no longer have permission to stop this timer.</span>;
   return (
     <button
@@ -211,8 +215,8 @@ export function TaskTimerStrip(props: {
 }): ReactElement {
   const { timer, state } = useTimerState();
   const binding = state.binding;
-  const canWrite = useContext(CanWrite);
-  const cannotStop = binding !== null && (!canWrite || state.stopDenied === true);
+  const mayStop = useMayStopTimer(state);
+  const cannotStop = binding !== null && !mayStop;
   return (
     <div data-task-timer-strip>
       {cannotStop ? (

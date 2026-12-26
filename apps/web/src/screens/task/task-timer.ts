@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { TaskReadResult, TaskTimeView } from '../../../../../packages/core-wire/src/index.ts';
-import type { CallResult, CommandOutcome, OperationsClient } from '../../operations/client.ts';
-import { settle, type Settlement } from '../../records/use-command.ts';
+import type { TaskReadResult } from '../../../../../packages/core-wire/src/index.ts';
+import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import {
   initialTimerState,
   type Attempt,
@@ -12,9 +11,14 @@ import {
   type TimerTask,
 } from './task-timer-types.ts';
 import {
+  answerTo,
+  entryIn,
   refusedAsRunning,
   refusedAttempt,
-  runningElsewhere,
+  runningNow,
+  settledBinding,
+  startingOn,
+  stopFoundNothing,
   unheld,
 } from './task-timer-recover.ts';
 export type { TimerState, TimerTask } from './task-timer-types.ts';
@@ -30,6 +34,8 @@ export class TaskTimer {
   private readonly listeners = new Set<() => void>();
   /** A binding a current read found idle while an attempt was held. */
   private idle: { readonly binding: TimerBinding; readonly version: number } | null = null;
+  /** The Start whose task the person left before it answered (#3797): its entry is stopped once known. */
+  private left: string | null = null;
   private client: OperationsClient;
   private readonly ownerOn: () => boolean;
   private readonly custody: TimerCustody | undefined;
@@ -90,10 +96,15 @@ export class TaskTimer {
     if (binding.running === null) return;
     this.begin('time.stop', binding.task, binding.running.entryId);
   };
+  /** The person left this task: its timer stops, or its Start's entry does once that has answered. */
+  readonly leave = (taskId: string): void => {
+    if (startingOn(this.state.attempt, taskId)) this.left = this.state.attempt?.operationId ?? null;
+    else this.stop(taskId);
+  };
   readonly recover = async (): Promise<void> => {
     const [transport, version] = [this.client, this.version];
     if (!this.ownerOn() || !unheld(this.state)) return;
-    const binding = await runningElsewhere(transport);
+    const binding = (await runningNow(transport)) ?? null;
     if (binding === null || transport !== this.client || version !== this.version) return;
     if (!unheld(this.state)) return;
     this.put({ ...this.state, binding, attempt: null });
@@ -104,7 +115,9 @@ export class TaskTimer {
     const attempt = this.state.attempt;
     if (!this.ownerOn() || (attempt?.status !== 'unknown' && attempt?.status !== 'refused')) return;
     this.version += 1;
-    const operationId = attempt.uncertain ? attempt.operationId : this.client.newOperationId();
+    this.left = null;
+    const same = attempt.uncertain || attempt.foundNothing === true;
+    const operationId = same ? attempt.operationId : this.client.newOperationId();
     this.dispatch({ ...attempt, operationId, status: 'pending', because: null, refusal: false });
   };
   /** Clears a known refusal, or lets go of a refused unknown: `abandoned` until keep() clears its copy. */
@@ -138,19 +151,7 @@ export class TaskTimer {
   }
   private async answer(attempt: Attempt, dispatchVersion: number): Promise<void> {
     const transport = this.client;
-    let outcome: Settlement<CommandOutcome>;
-    try {
-      outcome = settle(
-        await transport.mutate(attempt.command, attempt.payload, {
-          operationId: attempt.operationId,
-        }),
-      );
-    } catch (error) {
-      outcome = {
-        kind: 'unknown',
-        because: error instanceof Error ? error.message : 'No answer came back.',
-      };
-    }
+    const outcome = await answerTo(transport, attempt);
     if (!this.ownerOn() || transport !== this.client || this.dispatchVersion !== dispatchVersion)
       return;
     const current = this.state.attempt;
@@ -163,41 +164,40 @@ export class TaskTimer {
           (attempt.command === 'time.stop' && outcome.kind === 'closed'),
         attempt: refusedAttempt(attempt, current, outcome),
       });
+      if (stopFoundNothing(attempt, outcome)) void this.endedElsewhere(attempt);
       // A refused retry of a lost attempt reads the held task, wherever the
       // person is, so Stop waiting is judged against its timer as it is.
-      if (attempt.uncertain && outcome.kind !== 'unknown')
+      else if (attempt.uncertain && outcome.kind !== 'unknown')
         void this.read(current.task.id, () => transport === this.client);
       else if (refusedAsRunning(attempt, outcome)) void this.recover();
       return;
     }
-    const detail = outcome.value.detail ?? {};
-    const running =
-      typeof detail['entryId'] === 'string' && typeof detail['startedAt'] === 'string'
-        ? { entryId: detail['entryId'], startedAt: detail['startedAt'] }
-        : null;
+    const running = entryIn(outcome.value);
     this.version += 1;
     this.put({
       ...this.state,
       attempt: null,
       changed: this.state.changed + 1,
       stopDenied: false,
-      binding: this.settledBinding(current, running),
+      binding: settledBinding(this.state.binding, current, running),
     });
+    const landed = this.left === attempt.operationId && running !== null;
+    if (landed && this.state.binding?.running?.entryId === running.entryId) this.stop();
   }
-  private settledBinding(attempt: Attempt, running: TaskTimeView['running']): TimerBinding | null {
-    const binding = this.state.binding;
-    if (attempt.command === 'time.stop') {
-      return binding?.task.id === attempt.task.id &&
-        (binding.running?.entryId ?? null) === attempt.entryId
-        ? null
-        : binding;
-    }
-    if (binding !== null && binding.running?.entryId !== running?.entryId) return binding;
-    // Same-entry replay must not replace a checked label with ID-only recovery.
-    return {
-      task: binding?.task.id === attempt.task.id ? binding.task : attempt.task,
-      running,
-    };
+  /** The entry this Stop names does not run: show what does, or keep the Stop while that is unknown. */
+  private async endedElsewhere(stop: Attempt): Promise<void> {
+    const [transport, version] = [this.client, this.version];
+    const now = await runningNow(transport);
+    if (transport !== this.client || version !== this.version) return;
+    const readAgain = (id: string) => void this.read(id, () => transport === this.client);
+    if (now === undefined || now?.running?.entryId === stop.entryId) return readAgain(stop.task.id);
+    const seen = this.state.binding;
+    const binding = seen?.running?.entryId === stop.entryId ? now : seen;
+    this.version += 1;
+    const replacedBy = binding?.running?.entryId;
+    const changed = this.state.changed + 1;
+    this.put({ ...this.state, binding, attempt: null, changed, replacedBy });
+    if (binding !== null) readAgain(binding.task.id);
   }
   /** Captured before transport: a pre-Start idle answer cannot erase a newer binding. */
   read(key: string, current: () => boolean): Promise<CallResult<TaskReadResult>> {

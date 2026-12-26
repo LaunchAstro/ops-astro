@@ -67,7 +67,11 @@ export function targetsOf(value: unknown): AssistantPick | null {
 export const shown = (pick: AssistantPick): readonly Target[] =>
   pick.targets.slice(pick.page * PICK_SIZE, (pick.page + 1) * PICK_SIZE);
 
-/** A person's move on the pick: a choice only of a row shown, a page only of those there are. */
+/**
+ * A person's move on the pick: a choice only of a row shown, a page only of
+ * those there are. Another page clears the choice, so Apply is never live for
+ * a task that is not on show.
+ */
 export function moved(pick: AssistantPick, move: AssistantPickMove): AssistantPick {
   if (pick.frozen) return pick;
   if ('choose' in move) {
@@ -77,7 +81,7 @@ export function moved(pick: AssistantPick, move: AssistantPickMove): AssistantPi
   const last = Math.ceil(pick.targets.length / PICK_SIZE) - 1;
   const { page } = move;
   if (!Number.isSafeInteger(page) || page < 0 || page > last || page === pick.page) return pick;
-  return { ...pick, page, rows: null };
+  return { ...pick, page, rows: null, chosen: null };
 }
 
 type Choices = Readonly<Record<string, string>>;

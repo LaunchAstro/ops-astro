@@ -3,12 +3,15 @@
 // The killed-drill cases (restore-drill-killed-parent.test.ts) pass under the
 // run's temp guard: a drill killed mid-restore cannot remove its own working
 // folder, so the case must. A Docker stand-in with the same stdin-close
-// lifeline keeps real containers out of it, so only the folder is judged.
+// lifeline keeps real containers out of it, so only the folder is judged. A full
+// run sets container suites apart (CONTAINER_SUITES, vitest.config.ts) and hands
+// that to its children; the case's own run asks for one such suite, so it goes
+// without (#3760).
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { it, expect } from 'vitest';
+import { afterEach, it, expect, vi } from 'vitest';
 
 // Docker as the killed case sees it: the container is a file under the state
 // folder, gone once its lifeline's pipe closes or it is removed.
@@ -36,6 +39,13 @@ if (a[0] === 'run') {
 } else if (a[0] === 'rm') remove(a.at(-1));
 `;
 
+/** This run's environment, but for the setting that would leave the killed case out. */
+function ownEnvironment(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  delete env['CONTAINER_SUITES'];
+  return env;
+}
+
 /** The killed case, run as a run of its own with the stand-in first on PATH. */
 const killedCase = (dir: string, state: string) =>
   new Promise<{ code: number | null; output: string }>((resolve, reject) => {
@@ -50,7 +60,11 @@ const killedCase = (dir: string, state: string) =>
         '--maxWorkers=1',
       ],
       {
-        env: { ...process.env, PATH: `${dir}:${process.env['PATH']}`, DRILL_STAND_IN_STATE: state },
+        env: {
+          ...ownEnvironment(),
+          PATH: `${dir}:${process.env['PATH']}`,
+          DRILL_STAND_IN_STATE: state,
+        },
         stdio: ['ignore', 'pipe', 'pipe'],
       },
     );
@@ -65,7 +79,13 @@ const killedCase = (dir: string, state: string) =>
     child.on('close', (code) => resolve({ code, output }));
   });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 it('a killed drill case leaves nothing in the temp folder for the temp guard to fail', async () => {
+  // As a full run sets it, so the case proves the same thing alone and in one.
+  vi.stubEnv('CONTAINER_SUITES', 'apart');
   const dir = mkdtempSync(join(tmpdir(), 'drill-killed-harness-'));
   const state = join(dir, 'containers');
   mkdirSync(state);

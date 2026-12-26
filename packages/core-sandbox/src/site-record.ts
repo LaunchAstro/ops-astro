@@ -89,7 +89,7 @@ export function readSiteRecord(bytes: Uint8Array): SandboxResult<{ record: SiteR
   const read = parseStrictJson(bytes);
   if (!read.ok) return read;
   const value = read.value;
-  if (!isJsonObject(value) || !hasExactKeys(value, KEYS)) return fault('site record');
+  if (!hasExactKeys(value, KEYS)) return fault('site record');
   const env = buildEnv(value['buildEnv']);
   if (env === null) return fault('record env');
   const nodeVersion = value['nodeVersion'];

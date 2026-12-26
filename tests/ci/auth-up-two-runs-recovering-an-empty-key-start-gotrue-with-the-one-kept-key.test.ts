@@ -60,8 +60,10 @@ function machine(scratch: string): { script: string; env: NodeJS.ProcessEnv; sta
   const bin = join(scratch, 'bin');
   const barrier = join(scratch, 'barrier');
   const started = join(scratch, 'started');
-  for (const dir of [scripts, bin, barrier, started, join(scratch, '.local')])
+  const ops = join(scratch, 'scripts/ops');
+  for (const dir of [scripts, ops, bin, barrier, started, join(scratch, '.local')])
     mkdirSync(dir, { recursive: true });
+  copyFileSync(join(ROOT, 'scripts/ops/docker-ready.mjs'), join(ops, 'docker-ready.mjs'));
   copyFileSync(join(ROOT, 'scripts/local/auth-up.sh'), join(scripts, 'auth-up.sh'));
   copyFileSync(join(ROOT, 'scripts/local/signing-key.mjs'), join(scripts, 'real-signing-key.mjs'));
   writeFileSync(join(scripts, 'signing-key.mjs'), GENERATOR);
