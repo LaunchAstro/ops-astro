@@ -19,6 +19,7 @@ import type {
   ProviderFault,
 } from '../../../packages/core-commands/src/index.ts';
 import { qrImage } from './factor-qr.ts';
+import { orSlow } from './or-slow.ts';
 
 export interface GoTrueFactorOptions {
   /** GoTrue's own URL, `GOTRUE_URL`. The only destination this adapter calls. */
@@ -278,12 +279,7 @@ export async function readBounded(
       if (remaining <= 0) return { fault: 'slow' };
       // One chunk at a time, each raced against what is left of the deadline.
       // oxlint-disable-next-line no-await-in-loop
-      const next = await Promise.race([
-        reader.read(),
-        new Promise<'slow'>((resolve) => {
-          setTimeout(() => resolve('slow'), remaining).unref();
-        }),
-      ]);
+      const next = await orSlow(reader.read(), remaining);
       if (next === 'slow') return { fault: 'slow' };
       if (next.done) break;
       total += next.value.byteLength;
