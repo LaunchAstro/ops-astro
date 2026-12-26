@@ -97,7 +97,7 @@ module.exports = {
         'database code never load in it (AW-01): its entry and every module it runs on ' +
         'import no other package.',
       from: {
-        path: '^packages/core-custody/src/(custody-main|custody-request|custody-plan|egress|egress-answer|egress-lookup|egress-routes|object-xml|object-answers|object-signature|object-send|object-message|object-call|object-operands|credentials|secret-spellings|redaction|research-destination|research-echo|brave-answer|stream-decode|carry-rule|plan-answer|json-depth|plan-words|plan-fragments|plan-shape|plan-token|plan-token-production|token-file|token-lock|token-refresh)\\.ts$',
+        path: '^packages/core-custody/src/(custody-main|custody-request|custody-plan|egress|egress-answer|egress-lookup|egress-routes|object-xml|object-answers|object-signature|object-send|object-message|object-call|object-operands|credentials|secret-spellings|redaction|research-destination|research-echo|brave-answer|stream-decode|carry-rule|plan-answer|json-depth|plan-words|plan-fragments|plan-shape|plan-token|plan-token-production|plan-unsent|token-file|token-lock|token-refresh)\\.ts$',
       },
       to: { path: '^packages/', pathNot: '^packages/core-custody/' },
     },

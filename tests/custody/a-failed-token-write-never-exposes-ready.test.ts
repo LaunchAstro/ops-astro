@@ -73,7 +73,7 @@ async function othersRefuse(file: string): Promise<void> {
     await holderInChild(file, issuer.url, T0),
   ]) {
     expect(other.prepare).toBe('SUBSCRIPTION_SIGN_IN_NEEDED');
-    expect(other.present).toBe('SUBSCRIPTION_REFRESH_FAILED');
+    expect(other.present).toBe('SUBSCRIPTION_SIGN_IN_NEEDED');
     expect(other.output).toBe('');
   }
 }

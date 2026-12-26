@@ -24,18 +24,15 @@ import {
 } from './token-file.ts';
 import { withTokenLock, type HeldLock } from './token-lock.ts';
 import { issuerCopy, refreshOnce, type RefreshResult } from './token-refresh.ts';
+import { unsentOf, type PlanRefusal, type UnsentPlan } from './plan-unsent.ts';
 
 export const REFRESH_AHEAD_MS: number = 5 * 60_000;
 export const PREPARE_HORIZON_MS = 60_000;
 export const PREPARE_BOUND_MS = 30_000;
-export type PlanRefusal =
-  | 'SUBSCRIPTION_SIGN_IN_NEEDED'
-  | 'SUBSCRIPTION_REFRESH_FAILED'
-  | 'SUBSCRIPTION_STORE_FAILED'
-  | 'SUBSCRIPTION_TOKEN_FILE_OPEN';
+export type { PlanRefusal };
 export type TokenAnswer =
   | { readonly ok: true; readonly accessToken: string }
-  | { readonly ok: false; readonly code: 'SUBSCRIPTION_REFRESH_FAILED' };
+  | { readonly ok: false; readonly code: UnsentPlan };
 export type PlanLogKind =
   | 'token refreshed'
   | 'token rotated only'
@@ -168,6 +165,8 @@ export function tokenHolder(options: TokenHolderOptions): TokenHolder {
   const log = options.log ?? (() => {});
   const fs = options.fs ?? {};
   let pair: PlanTokens | undefined;
+  /** The last prepare's answer: `present()` names its refusal (#2134). */
+  let last: Prepared = OK;
   /** A post-answer record this holder failed to commit, with the pending it answers. */
   let unwritten:
     { readonly record: TokenFile; readonly bytes: Buffer; readonly pending: Buffer } | undefined;
@@ -274,17 +273,15 @@ export function tokenHolder(options: TokenHolderOptions): TokenHolder {
 
   return {
     prepare: () => {
-      inFlight ??= run().finally(() => {
-        inFlight = undefined;
-      });
+      inFlight ??= run()
+        .then((out) => (last = out))
+        .finally(() => (inFlight = undefined));
       return inFlight;
     },
-    present: () => {
-      const t = now();
-      return pair !== undefined && t < pair.expiresAt - REFRESH_AHEAD_MS
+    present: () =>
+      pair !== undefined && now() < pair.expiresAt - REFRESH_AHEAD_MS
         ? { ok: true, accessToken: pair.accessToken }
-        : { ok: false, code: 'SUBSCRIPTION_REFRESH_FAILED' };
-    },
+        : { ok: false, code: last.ok ? 'SUBSCRIPTION_REFRESH_FAILED' : unsentOf(last.code) },
     secrets: () => {
       const held = [
         pair,

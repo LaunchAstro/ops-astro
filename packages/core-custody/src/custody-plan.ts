@@ -5,7 +5,8 @@
 // holder through the production holder only (#1704), so only on the plan's
 // own issuer. `prepare` makes the token ready and answers a word, never the
 // token. A dispatch to the plan presents the token at once, with no file, lock
-// or refresh, or is refused `SUBSCRIPTION_REFRESH_FAILED` with nothing sent.
+// or refresh, or is refused with nothing sent, in the last prepare's refusal
+// (`plan-unsent.ts`), or `SUBSCRIPTION_REFRESH_FAILED` when it did not refuse.
 // It goes through egress with the token as a bearer, so nothing is filed in
 // the credential file. The stream is read whole, no piece passed on, and
 // judged once (`askPlanOnce`) against the pair it went out under and any the
