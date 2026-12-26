@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# ClamAV for the file scanner on the M5 (#4004, docs/local/FILE-SCANNER.md).
+# Two containers of one image, pinned by digest (docs/supply-chain-pins.md):
+# `clamd` reads files and has no network; `freshclam` has a network, reads no
+# file and alone may write the signatures. Neither gets a port, a secret or
+# Docker's own socket. The project's name is part of the container name the
+# scanner calls (`SCANNING_CONTAINER`).
+name: ops-astro-file-scanner
+
+x-contained: &contained
+  image: clamav/clamav:1.4.7_base-debian@sha256:9ec5f7d67eb9b87ae9b1dcb207dd3bdfeadc2cd024122e6d289cd0bef4ae1241
+  user: clamav
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  pids_limit: 100
+  restart: unless-stopped
+  environment:
+    TZ: UTC
+  # The image's own check asks a network port this engine does not open.
+  healthcheck:
+    disable: true
+  logging:
+    driver: json-file
+    options: { max-size: 5m, max-file: '3' }
+
+services:
+  freshclam:
+    <<: *contained
+    entrypoint: ['freshclam', '--daemon', '--config-file=/etc/ops-astro/freshclam.conf']
+    command: []
+    networks: [signatures]
+    mem_limit: 2g
+    memswap_limit: 2g
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    volumes:
+      - ./file-scanner/freshclam.conf:/etc/ops-astro/freshclam.conf:ro
+      - signatures:/var/lib/clamav
+
+  # Until the first signatures are there it ends, and is started again.
+  clamd:
+    <<: *contained
+    entrypoint: ['clamd', '--config-file=/etc/ops-astro/clamd.conf']
+    command: []
+    depends_on: [freshclam]
+    network_mode: none
+    mem_limit: 4g
+    memswap_limit: 4g
+    # A file under scan and what is unpacked from it lie in memory, never on a disk.
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+      - /run/clamav:size=1m,mode=1777
+    volumes:
+      - ./file-scanner/clamd.conf:/etc/ops-astro/clamd.conf:ro
+      - signatures:/var/lib/clamav:ro
+
+networks:
+  signatures: {}
+
+volumes:
+  signatures: {}

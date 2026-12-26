@@ -39,8 +39,10 @@ export const LIVE_LINK_EXECUTES: readonly string[] = [
   'public.contact_link_set_role',
 ];
 
-/** A granted function answering a set: called with nulls, it answers no row. */
+/** A function answering a set: called with nulls, it answers no row. */
 export const SET_ANSWERS: readonly string[] = [
   'public.contact_link_history',
   'public.contact_link_lock',
+  // #4004: the scanner's own; the owner's call finds nothing due in no business.
+  'ops.claim_file_scan',
 ];

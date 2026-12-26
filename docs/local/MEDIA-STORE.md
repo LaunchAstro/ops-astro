@@ -45,6 +45,17 @@ check lands, completion removes that object and refuses `UPLOAD_UNVERIFIED`;
 no revision is written. If deletion cannot be confirmed, it refuses
 `STORE_REFUSED` and leaves the upload available for recovery.
 
+The hosted API has no custody process of its own. Its way to the store is the
+[hosted media gate](MEDIA-GATE.md), which alone holds the store's key there
+(#4003). The API's client for it exists and nothing in the shipped API uses it
+yet, so every upload command still answers `MEDIA_STORE_OFF`.
+
+An object carries a tag, the store's own strong ETag. The store's `head`
+answers it beside the length, or `absent` on the store's word that it has no
+such key; a missing bucket is an unavailable store. A signed read can name the
+tag it expects, and is refused as `OBJECT_CHANGED` when another object lies
+there.
+
 The remaining activation work is PR 2b of #2773, with or after #2127. R2
 versioning and backups in the operator plan's step 16 remain prerequisites
 for switching uploads on. This change creates no live bucket, key or token.

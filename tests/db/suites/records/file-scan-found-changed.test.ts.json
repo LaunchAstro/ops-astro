@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#4004: the mark that a checked file was found changed is made once by the application at the database's own time, and neither moved nor emptied but by the owner's reopening, so one changed object rings one alert."
+}

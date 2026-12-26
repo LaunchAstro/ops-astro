@@ -28,6 +28,25 @@ export const noteLabels: Readonly<Record<NoteField, string>> = {
   desiredChanges: 'Desired changes',
 };
 
+const words = (value: string) => (value === 'partly' ? 'Partly keep' : value.replaceAll('_', ' '));
+
+export function ReadOnlyNotes(props: { readonly notes: ReferenceNotes }): ReactElement {
+  return (
+    <dl className="clbook__answers">
+      {(Object.keys(noteLabels) as NoteField[]).map((field) => (
+        <div key={field}>
+          <dt>{noteLabels[field]}</dt>
+          <dd>
+            {(['kind', 'direction', 'currentFit'].includes(field)
+              ? words(props.notes[field])
+              : props.notes[field]) || 'Not set'}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function ReferenceNotesFields(props: {
   readonly notes: ReferenceNotes;
   readonly disabled: boolean;

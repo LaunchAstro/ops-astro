@@ -5,13 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { main } from '../../apps/cli/main.ts';
-import { withReferenceScanner } from '../../packages/core-commands/src/index.ts';
 import { storedDigestOf } from '../../packages/core-records/src/review/storage.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
 import { createClient, harness, useClientsWorld } from '../authority/c32-clients-world.ts';
-import { file, snapshot } from './client-references-import-world.ts';
-import { PASS_SCAN, PDF } from './client-references-world.ts';
+import { file, scanCopies, snapshot } from './client-references-import-world.ts';
+import { PDF } from './client-references-world.ts';
 
 useClientsWorld();
 const API = 'https://api.example.test';
@@ -24,8 +23,7 @@ const digests = (root: string) =>
 const transport: typeof fetch = async (input, init) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
-  if (url.origin === API)
-    return await withReferenceScanner(PASS_SCAN, () => harness.world.api.fetch(request));
+  if (url.origin === API) return await harness.world.api.fetch(request);
   if (url.origin !== 'https://media-double.invalid' || request.method !== 'PUT')
     throw new Error('Unexpected test destination');
   expect(request.headers.has('authorization')).toBe(false);
@@ -80,11 +78,19 @@ describe.skipIf(serverUrl === undefined)(
         expect(await main(['reference.import', '--directory', root, '--apply'], env, io)).toBe(0);
         expect(JSON.parse(output.at(-1)!)).toMatchObject({
           applied: true,
-          totals: { copied: 5, skipped: 0, refused: 0 },
+          totals: { copied: 0, waiting: 5, skipped: 0, refused: 0 },
         });
+        // Run again while they are being checked: named as waiting, and not one byte is sent.
+        const sent = MEDIA_STORE.calls.length;
         expect(await main(['reference.import', '--directory', root, '--apply'], env, io)).toBe(0);
         expect(JSON.parse(output.at(-1)!)).toMatchObject({
-          totals: { copied: 0, skipped: 5, refused: 0 },
+          totals: { copied: 0, waiting: 5, skipped: 0, refused: 0 },
+        });
+        expect(MEDIA_STORE.calls.length).toBe(sent);
+        await scanCopies(files.map((one) => one.voiceReferenceId));
+        expect(await main(['reference.import', '--directory', root, '--apply'], env, io)).toBe(0);
+        expect(JSON.parse(output.at(-1)!)).toMatchObject({
+          totals: { copied: 0, waiting: 0, skipped: 5, refused: 0 },
         });
         expect(digests(root)).toEqual(source);
         expect(errors).toEqual([]);

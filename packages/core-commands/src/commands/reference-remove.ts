@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
+  deleteReference,
   holdReadableReference,
   isUuid,
   referenceMissing,
@@ -9,7 +10,7 @@ import {
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
 import { referenceAccess, referenceStillAllowed } from '../reads/reference-access.ts';
-import { deploymentMediaStore, type CommandContext } from './context.ts';
+import { deploymentReferenceStore, type CommandContext } from './context.ts';
 import type { RequestOf } from './handler-types.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { storeOff } from './reference-authority.ts';
@@ -39,12 +40,12 @@ export async function removeClientReference(
     (await referenceStillAllowed(tx, context.session, row.client_id, action)) ??
     (await context.standsNow?.());
   if (denied !== undefined) return refused(denied);
-  const store = deploymentMediaStore(tx.businessId);
+  const store = deploymentReferenceStore(tx.businessId);
   if (store === undefined) return refused(storeOff());
   if (context.preparingReferenceRemoval === true) {
     await tx.query(
       `update public.client_references
-        set status = 'removing', scan_engine = null, scanned_at = null,
+        set status = 'removing', refusal = null, scan_engine = null, scanned_at = null,
             updated_at = clock_timestamp()
         where business_id = $1 and id = $2`,
       [tx.businessId, row.id],
@@ -61,11 +62,11 @@ export async function removeClientReference(
     return unavailable();
   }
   if (!removed) return unavailable();
-  await tx.query('delete from public.client_references where business_id = $1 and id = $2', [
-    tx.businessId,
-    row.id,
-  ]);
-  return applied(null, null, { referenceId: row.id, clientId: row.client_id, removed: true });
+  const uploadCharge = await deleteReference(tx, row);
+  return {
+    ...applied(null, null, { referenceId: row.id, clientId: row.client_id, removed: true }),
+    uploadCharge,
+  };
 }
 
 export async function replayReferenceRemoval(

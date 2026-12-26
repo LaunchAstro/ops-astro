@@ -6,6 +6,7 @@ import { referencesApi } from '../../apps/web/src/screens/brand-voice/references
 import { ReferencesScreen } from '../../apps/web/src/screens/brand-voice/references/Screen.tsx';
 import { UploadPanel } from '../../apps/web/src/screens/brand-voice/references/UploadPanel.tsx';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
+import { scanReference } from '../acceptance/reference-bodies.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { harness, useClientsWorld } from '../authority/c32-clients-world.ts';
 import { clientPerson } from '../records/brand-voice-world.ts';
@@ -32,6 +33,15 @@ afterEach(() => {
 });
 const test = it.skipIf(serverUrl === undefined);
 
+/** The client's files the scanner has not judged yet. */
+async function waitingFiles(clientId: string): Promise<readonly string[]> {
+  const rows = await harness.world.db.admin.execute<{ id: string }>(
+    `select id from public.client_references where client_id = $1 and status = 'waiting'`,
+    [clientId],
+  );
+  return rows.map((row) => row.id);
+}
+
 test('the mounted uploader sends signed parts through the real API and saves a note', async () => {
   const client = await freshClient('Made-up reference upload');
   const person = await clientPerson(client.id);
@@ -55,7 +65,7 @@ test('the mounted uploader sends signed parts through the real API and saves a n
       readOwnedReferences(tx, client.id, person.personId),
     );
   const [reference] = await rows();
-  expect(reference).toMatchObject({ originalName: 'made-up-writing.pdf', status: 'ready' });
+  expect(reference).toMatchObject({ originalName: 'made-up-writing.pdf', status: 'waiting' });
   if (reference === undefined) throw new Error('No uploaded reference');
   expect(
     await api.annotate(
@@ -68,6 +78,7 @@ test('the mounted uploader sends signed parts through the real API and saves a n
   expect((await rows())[0]?.likes).toBe('Concrete examples');
 });
 
+// eslint-disable-next-line max-lines-per-function -- one client's visit, step after step
 test('a client uploads two files, annotates, reloads and confirms removal over the real API', async () => {
   const client = await freshClient('Made-up reference screen');
   const person = await clientPerson(client.id);
@@ -89,10 +100,20 @@ test('a client uploads two files, annotates, reloads and confirms removal over t
   );
   await chooseReference(page, 'made-up-first.pdf');
   await pressReference(page, '', 'Upload');
-  await until('the first file is ready', () => page.all('[data-reference-download]').length === 1);
+  await until('the first is being checked', () => page.all('[data-reference-check]').length === 1);
+  expect(page.all('[data-reference-download]')).toHaveLength(0);
+  const [first] = await waitingFiles(client.id);
+  await scanReference(harness.world.db.admin, String(first));
   await chooseReference(page, 'made-up-second.pdf');
   await pressReference(page, '', 'Upload');
-  await until('both files are ready', () => page.all('[data-reference-download]').length === 2);
+  await until(
+    'the first is ready beside the second',
+    () => page.all('[data-reference]').length === 2,
+  );
+  expect(page.all('[data-reference-download]')).toHaveLength(1);
+  expect(page.all('[data-reference-check]')).toHaveLength(1);
+  const [second] = await waitingFiles(client.id);
+  await scanReference(harness.world.db.admin, String(second), 'virus');
   await page.type('[data-reference] textarea', 'Keep the concrete examples');
   await until(
     'the note saves',
@@ -103,6 +124,8 @@ test('a client uploads two files, annotates, reloads and confirms removal over t
   await until('both files reload', () => page.all('[data-reference]').length === 2);
   expect(page.text()).toContain('made-up-first.pdf');
   expect(page.text()).toContain('made-up-second.pdf');
+  expect(page.text()).toContain("This file didn't pass the virus check and was not kept.");
+  expect(page.all('[data-reference-download]')).toHaveLength(1);
   expect((page.find('[data-reference] textarea') as HTMLTextAreaElement).value).toBe(
     'Keep the concrete examples',
   );

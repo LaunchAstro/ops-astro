@@ -52,6 +52,7 @@
     "tests/tenancy/migration-prefixes.test.ts",
     "tests/tenancy/migration-runner-guard.test.ts",
     "tests/tenancy/api-metadata-disclosure.test.ts",
-    "tests/tenancy/hosted-migrations.test.ts"
+    "tests/tenancy/hosted-migrations.test.ts",
+    "tests/ci/file-scanner-engine.test.ts"
   ]
 }

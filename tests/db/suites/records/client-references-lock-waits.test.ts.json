@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#3187: a reference upload command queued on a held client or business lock lapses by its own bound, having asked the store nothing, released what it locked and left its operation free to send again."
+}

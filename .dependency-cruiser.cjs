@@ -116,9 +116,10 @@ module.exports = {
       severity: 'error',
       comment:
         "An app or package enters another package only through that package's index.ts, " +
-        'stylesheets included, with one exception: custody also has agent.ts, its carriage, ' +
+        'stylesheets included, with two exceptions: custody also has agent.ts, its carriage, ' +
         "seals and custody's process alone, because the model agent must hold no database and " +
-        "custody's index reaches it through the broker. The web's brand voice questionnaire " +
+        "custody's index reaches it through the broker, and media-gate.ts, the store calls alone, " +
+        "for the hosted media gate and the same reason. The web's brand voice questionnaire " +
         'also enters the voice definition, its rules and the Scaling Roadmap score directly: all ' +
         'three are pure, and the records ' +
         "package's index reaches the database. Tests and scripts prove modules, not " +
@@ -130,10 +131,34 @@ module.exports = {
           '^$1/',
           '^packages/[^/]+/src/index\\.ts$',
           '^packages/core-custody/src/agent\\.ts$',
+          '^packages/core-custody/src/media-gate\\.ts$',
           '^packages/core-records/src/site/locate\\.ts$',
           '^packages/core-records/src/voice/(definition|rules|roadmap-score)\\.ts$',
         ],
       },
+    },
+    {
+      name: 'media-gate-takes-its-entry-only',
+      severity: 'error',
+      comment:
+        "#4003: the hosted media gate holds the file store's key, so it loads its own files, " +
+        "custody's entry for it and Node's crypto, and nothing else: no package from outside, " +
+        'no database, no socket. scripts/build-media-gate.mjs holds the built file to the same.',
+      from: { path: '^apps/media-gate/' },
+      to: {
+        pathNot: [
+          '^apps/media-gate/',
+          '^packages/core-custody/src/media-gate\\.ts$',
+          '^(node:)?crypto$',
+        ],
+      },
+    },
+    {
+      name: 'media-gate-entry-imports-no-package',
+      severity: 'error',
+      comment: "#4003: custody's entry for the media gate reaches no other package.",
+      from: { path: '^packages/core-custody/src/(media-gate|custody-object)\\.ts$' },
+      to: { path: '^(apps|packages)/', pathNot: '^packages/core-custody/src/' },
     },
     {
       name: 'locate-writes-are-the-runners',

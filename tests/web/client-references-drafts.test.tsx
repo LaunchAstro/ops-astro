@@ -117,4 +117,64 @@ describe('Reference note drafts', () => {
     expect(save.mock.calls.map((args) => args[1])).toEqual(['First', 'Newest']);
     expect((page.find('textarea') as HTMLTextAreaElement).value).toBe('Newest');
   });
+
+  it('saves when the wait ends though the clock reads a moment short of it', async () => {
+    vi.useFakeTimers();
+    const save = vi.fn().mockResolvedValue({ ok: true, value: {} });
+    const page = await mount(
+      <Editor
+        referenceId="ref-a"
+        ownerKey="person-a"
+        storage={sessionStorage}
+        storageKey="reference-test-owner"
+        notes={notes}
+        enabled
+        newOperationId={() => 'intent-a'}
+        save={save}
+      />,
+    );
+    await page.type('textarea', 'Keep the examples');
+    // A timer may fire up to a millisecond before `Date.now()` says its wait is over.
+    vi.setSystemTime(Date.now() - 1);
+    await tick(650);
+    expect(save.mock.calls).toEqual([['likes', 'Keep the examples', 'intent-a']]);
+    expect(page.text()).toContain('Saved');
+  });
+
+  it('an edit made while a save is out waits its own 650 ms', async () => {
+    vi.useFakeTimers();
+    let finish: ((value: unknown) => void) | undefined;
+    const save = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockResolvedValue({ ok: true, value: {} });
+    let ids = 0;
+    const page = await mount(
+      <Editor
+        referenceId="ref-a"
+        ownerKey="person-a"
+        storage={sessionStorage}
+        storageKey="reference-test-owner"
+        notes={notes}
+        enabled
+        newOperationId={() => `intent-${++ids}`}
+        save={save}
+      />,
+    );
+    await page.type('textarea', 'First');
+    await tick(650);
+    await page.type('textarea', 'Half a sen');
+    await act(() => {
+      finish?.({ ok: true, value: {} });
+    });
+    await tick(649);
+    expect(save.mock.calls.map((args) => args[1])).toEqual(['First']);
+    await tick(1);
+    expect(save.mock.calls.map((args) => args[1])).toEqual(['First', 'Half a sen']);
+  });
 });

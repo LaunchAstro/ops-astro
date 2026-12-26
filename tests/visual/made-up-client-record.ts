@@ -234,6 +234,7 @@ export const CLIENT_READS: {
   'reference.list': {
     ok: true,
     clientId: HARBOUR.clientId,
+    uploads: 'open',
     references: [
       { ...WRITING_EXAMPLE, clientId: HARBOUR.clientId, digest: `sha256:${'a'.repeat(64)}` },
     ],

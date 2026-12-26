@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Banner, Button, Card, Meter } from '@launchastro/ui';
 import { tabOwnerGeneration } from '../../../session/token.ts';
-import type { ReferencesApi, ReferenceSummary } from './api.ts';
+import type { ReferencesApi, ReferenceSummary, UploadsState } from './api.ts';
 import {
   REFERENCE_TYPES,
   nextUploadAttempt,
@@ -23,6 +23,10 @@ export function UploadPanel(
     readonly api: ReferencesApi;
     readonly references?: readonly ReferenceSummary[] | null;
     readonly resume: ReferenceSummary | null;
+    readonly uploads?: UploadsState;
+    /** Set while a refused file's "Choose another file" waits for this panel's own control. */
+    readonly focusAsked?: boolean;
+    readonly onFocused?: () => void;
     readonly onUploading?: (otherFiles: ReadonlySet<string> | null) => void;
     readonly keepAttempt?: (attempt: UploadAttempt) => void;
     readonly onAbandon?: (referenceId: string | undefined) => void;
@@ -87,7 +91,12 @@ export function UploadPanel(
   const generation = useRef(tabOwnerGeneration());
   const alive = useRef(true);
   const owned = () => alive.current && generation.current === tabOwnerGeneration();
-  const { onStatus, onUploading } = props;
+  const { onStatus, onUploading, focusAsked, onFocused } = props;
+  useEffect(() => {
+    if (!focusAsked) return;
+    input.current?.focus();
+    onFocused?.();
+  }, [focusAsked, onFocused]);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -176,7 +185,7 @@ export function UploadPanel(
     }
     setFailure({ kind: outcome, attempt, otherFiles });
     if (needsAccessCheck(outcome)) return props.onChanged();
-    if (outcome === 'archived') return;
+    if (outcome === 'archived' || outcome === 'paused') return;
     if (outcome === 'interrupted') {
       if (!findFile(id) || attempt.completion === 'sent') props.keepAttempt?.(attempt);
       return;
@@ -185,6 +194,16 @@ export function UploadPanel(
     if (outcome === 'closed' || (id !== undefined && props.resume === null)) props.onChanged();
   };
   if (props.references === null && file === null) return null;
+  const uploads = props.uploads ?? 'open';
+  // A file that was begun can still be finished while new ones are held.
+  if (uploads !== 'open' && file === null && props.resume === null)
+    return (
+      <Card title="Add reference files">
+        <p data-uploads={uploads}>
+          {uploadMessages[uploads === 'paused' ? 'paused' : 'unavailable']}
+        </p>
+      </Card>
+    );
   return (
     <Card
       title={props.resume === null ? 'Add reference files' : `Resume ${props.resume.originalName}`}

@@ -1,27 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
-import { withReferenceScanner } from '../../packages/core-commands/src/index.ts';
-import type { MediaScanner } from '../../packages/core-records/src/index.ts';
 import type { ReferenceSummary } from '../../packages/core-records/src/voice/reference-types.ts';
 import type { Answer } from '../acceptance/world.ts';
 import { storedDigestOf } from '../../packages/core-records/src/review/storage.ts';
 import { readOwnedReferences } from '../../packages/core-records/src/voice/references.ts';
 import { as, detailOf, harness, outcome, tia, tiaToken } from '../authority/c32-clients-world.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
+import { scanReference } from '../acceptance/reference-bodies.ts';
 import { grantAtClient } from './brand-voice-world.ts';
 import { freshClient } from './client-record-world.ts';
 
 export const PDF: Uint8Array = new TextEncoder().encode('%PDF-1.7\nA made-up reference\n%%EOF');
-export const PASS_SCAN: MediaScanner = {
-  engine: 'test-only-consuming-scanner',
-  async scan(chunks: AsyncIterable<Uint8Array>) {
-    let size = 0;
-    for await (const chunk of chunks) size += chunk.length;
-    if (size === 0) return 'failed' as const;
-    return 'passed' as const;
-  },
-};
 
 export async function referenceClient(): Promise<string> {
   const client = await freshClient('References');
@@ -72,8 +62,17 @@ export function send(detail: Record<string, unknown>, bytes: Uint8Array = PDF): 
 
 export const complete = (referenceId: string, token: string = tiaToken): Promise<Answer> =>
   as('/reference/upload_complete', { operationId: randomUUID(), referenceId }, token);
-export const scannedComplete = (referenceId: string): Promise<Answer> =>
-  withReferenceScanner(PASS_SCAN, () => complete(referenceId));
+/** The scanner's verdict on a waiting reference of either business. */
+export const scan = async (
+  referenceId: string,
+  verdict: Parameters<typeof scanReference>[2] = 'clean',
+): Promise<void> => await scanReference(harness.world.db.admin, referenceId, verdict);
+/** The finish, and where it left the file waiting, the scanner's clean verdict: the finish's answer. */
+export async function scannedComplete(referenceId: string, token?: string): Promise<Answer> {
+  const answer = await complete(referenceId, token);
+  if (detailOf(answer)['status'] === 'waiting') await scan(referenceId);
+  return answer;
+}
 export const annotate = (
   referenceId: string,
   field: string,

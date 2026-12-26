@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
-import { withReferenceScanner } from '../../packages/core-commands/src/index.ts';
 import { storedDigestOf } from '../../packages/core-records/src/review/storage.ts';
 import type { AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import type { Caller } from './cast.ts';
 import type { World } from './world.ts';
 import { grantTo, type Member } from '../commands/fixture.ts';
+import { landScan, type Refusal } from '../support/file-scans.ts';
 import type { BodyContext, Prepared } from './role-case-bodies.ts';
 import { madeClient } from './role-case-access-bodies.ts';
 import { MEDIA_STORE } from './media-envelope.ts';
@@ -66,16 +66,24 @@ export async function grantReferenceMaker(
   );
 }
 
-/** A scanner that passes any non-empty upload, for fixtures that complete a reference. */
-export const PASSING_SCANNER: Parameters<typeof withReferenceScanner>[0] = {
-  engine: 'matrix-consuming-scanner',
-  async scan(chunks) {
-    let size = 0;
-    for await (const chunk of chunks) size += chunk.length;
-    if (size === 0) return 'failed' as const;
-    return 'passed';
-  },
-};
+/**
+ * The scanner's verdict on a waiting reference, through its own functions and with the tag of what
+ * the stand-in store holds, so a clean one can be downloaded as the product downloads it.
+ */
+export async function scanReference(
+  admin: Pick<AdminConnection, 'execute'>,
+  referenceId: string,
+  verdict: 'clean' | Refusal = 'clean',
+): Promise<void> {
+  const [row] = await admin.execute<{ business_id: string; object_key: string }>(
+    'select business_id, object_key from public.client_references where id = $1',
+    [referenceId],
+  );
+  if (row === undefined) throw new Error(`reference fixture: no reference ${referenceId}`);
+  const found = await MEDIA_STORE.head(row.object_key);
+  if ('absent' in found) throw new Error('reference fixture: the store holds no such object');
+  await landScan(admin, row.business_id, referenceId, verdict, found.tag);
+}
 
 /** A started reference; with `send`, its bytes are all at the store, so completing it is next. */
 export async function uploadedReference(
@@ -109,11 +117,10 @@ export async function referencePositiveBody(
   const completes = name === 'reference.upload_complete' || name === 'reference.sign_read';
   const referenceId = await uploadedReference(context, clientId, completes);
   if (completes) {
-    const completed = await withReferenceScanner(PASSING_SCANNER, () =>
-      context.asPerson('reference.upload_complete', { referenceId }),
-    );
+    const completed = await context.asPerson('reference.upload_complete', { referenceId });
     if (completed.code !== 'ok')
       throw new Error(`reference fixture complete refused ${completed.code}`);
+    await context.scanReference?.(referenceId);
   }
   return {
     body:
@@ -123,30 +130,35 @@ export async function referencePositiveBody(
   };
 }
 
+/** A pending reference of `business`, as its application makes one: the owner may insert none (#4004). */
 export async function seedForeignReference(
-  admin: Pick<AdminConnection, 'execute'>,
+  admin: Pick<AdminConnection, 'transaction'>,
   business: string,
   clientId: string,
   by: Pick<Caller, 'actorId' | 'personId'>,
 ): Promise<string> {
   const id = randomUUID();
   const objectId = randomUUID();
-  await admin.execute(
-    `insert into public.client_references
-    (business_id,id,client_id,uploaded_by_person_id,uploaded_by_actor_id,original_name,
-      declared_type,declared_bytes,declared_digest,object_id,object_key,part_bytes)
-    values ($1,$2,$3,$4,$5,'Made-up reference.pdf','application/pdf',$6,$7,$8,$9,64)`,
-    [
-      business,
-      id,
-      clientId,
-      by.personId,
-      by.actorId,
-      BYTES.length,
-      REFERENCE_UPLOAD.digest,
-      objectId,
-      [business, clientId, id, objectId].join('/'),
-    ],
-  );
+  await admin.transaction(async (execute) => {
+    await execute(`select set_config('app.business_id', $1, true)`, [business]);
+    await execute('set local role ops_astro_app');
+    await execute(
+      `insert into public.client_references
+      (business_id,id,client_id,uploaded_by_person_id,uploaded_by_actor_id,original_name,
+        declared_type,declared_bytes,declared_digest,object_id,object_key,part_bytes)
+      values ($1,$2,$3,$4,$5,'Made-up reference.pdf','application/pdf',$6,$7,$8,$9,64)`,
+      [
+        business,
+        id,
+        clientId,
+        by.personId,
+        by.actorId,
+        BYTES.length,
+        REFERENCE_UPLOAD.digest,
+        objectId,
+        [business, clientId, id, objectId].join('/'),
+      ],
+    );
+  });
   return id;
 }

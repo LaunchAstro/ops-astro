@@ -66,9 +66,16 @@ const OWN_UPDATE_REFUSALS: Readonly<Record<string, { from: string; outcome: stri
   'public.review_captures': { from: '20261028142500', outcome: 'raised' },
 };
 
+/**
+ * Tables that belong to the installation and no business, so every application position meets their
+ * rows and everybody else is still refused. #4004: the file scanner's one row.
+ */
+const OF_THE_INSTALLATION: ReadonlySet<string> = new Set(['ops.file_scanner']);
+
 /** A column update's answer: the own business its own rows, other application positions none. */
 function columnExpected(caller: CallerName, own: string, table: string, at?: string): string {
   if (!APPLICATION_CALLERS.has(caller)) return 'denied';
+  if (OF_THE_INSTALLATION.has(table)) return own;
   if (caller !== 'login in the wrapper, own tenant') return 'rows 0';
   const refusal = OWN_UPDATE_REFUSALS[table];
   return refusal !== undefined && (at === undefined || reached(at, refusal.from))
@@ -86,10 +93,13 @@ async function columnCalls(
 ): Promise<string[]> {
   const table = pair.slice(0, pair.lastIndexOf('.'));
   const column = pair.slice(pair.lastIndexOf('.') + 1);
-  const text = `update ${table} set "${column}" = "${column}" where business_id = $1 returning 1`;
+  const scoped = !OF_THE_INSTALLATION.has(table);
+  const rows = scoped ? 'where business_id = $1' : '';
+  const parameters = scoped ? [business] : [];
+  const text = `update ${table} set "${column}" = "${column}" ${rows} returning 1`;
   const [ownCount] = await admin.execute<{ n: number }>(
-    `select count(*)::int as n from ${table} where business_id = $1`,
-    [business],
+    `select count(*)::int as n from ${table} ${rows}`,
+    parameters,
   );
   const own = `rows ${String(ownCount?.n ?? 0)}`;
   const wrong: string[] = [];
@@ -98,7 +108,7 @@ async function columnCalls(
     // oxlint-disable-next-line no-await-in-loop
     const before = await fingerprint(admin, table);
     // oxlint-disable-next-line no-await-in-loop
-    const outcome = describeOutcome(await callers.call(caller, text, [business]));
+    const outcome = describeOutcome(await callers.call(caller, text, parameters));
     // oxlint-disable-next-line no-await-in-loop
     const after = await fingerprint(admin, table);
     const expected = columnExpected(caller, own, table, at);

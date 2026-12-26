@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 import { randomUUID } from 'node:crypto';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
+import { scanReference } from '../acceptance/reference-bodies.ts';
 import { useSignInWorld, world } from '../api/sign-in-world.ts';
 import { codeOf, holdClient, sendOwn } from '../records/brand-voice-submit-racers.ts';
-import { PASS_SCAN } from '../records/client-references-world.ts';
 import { gate, waitingOn } from '../support/lock-waits.ts';
 import { revoked, type Opened, type Seated } from './client-login-lands-world.tsx';
 import type { Member } from '../commands/fixture.ts';
@@ -39,6 +39,7 @@ test('ending the login during upload refuses completion, replay and URL renewal,
   page = login.page;
   const ready = await pendingReference(login);
   valueOf(await login.refs.complete(ready.referenceId, randomUUID()));
+  await scanReference(world.db.admin, ready.referenceId);
   const signed = valueOf(await login.refs.signRead(ready.referenceId));
   const upload = await pendingReference(login);
   expect(await revoked(login.at)).toBe('applied');
@@ -90,26 +91,25 @@ test('revoke owns the access lock first: completion cannot seal or replay after 
 });
 
 test('completion owns the access lock first: it finishes before revoke, then cannot replay or renew', async () => {
-  const scanning = gate();
+  const joining = gate();
   const resume = gate();
-  const login = await loginReach('bravo', {
-    engine: PASS_SCAN.engine,
-    scan: async (chunks) => {
-      scanning.release();
-      await resume.promise;
-      return await PASS_SCAN.scan(chunks);
-    },
-  });
+  const login = await loginReach('bravo');
   page = login.page;
   const upload = await pendingReference(login);
+  const original = MEDIA_STORE.complete.bind(MEDIA_STORE);
+  const spy = vi.spyOn(MEDIA_STORE, 'complete').mockImplementationOnce(async (...call) => {
+    joining.release();
+    await resume.promise;
+    return await original(...call);
+  });
   const operationId = randomUUID();
   const completion = login.refs.complete(upload.referenceId, operationId);
   let ending: Promise<string> | undefined;
   try {
     await Promise.race([
-      scanning.promise,
+      joining.promise,
       completion.then((result) => {
-        throw new Error(`Completion answered before scanning: ${JSON.stringify(result)}`);
+        throw new Error(`Completion answered before the store: ${JSON.stringify(result)}`);
       }),
     ]);
     ending = revokeOwn(login.at);
@@ -117,6 +117,7 @@ test('completion owns the access lock first: it finishes before revoke, then can
   } finally {
     resume.release();
     await Promise.allSettled([completion, ending]);
+    spy.mockRestore();
   }
   valueOf(await completion);
   expect(await ending).toBe('applied');

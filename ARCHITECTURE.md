@@ -34,7 +34,9 @@ review of the integrated head has been recorded, so nothing here is accepted.
 | Scheduled automations       | `apps/automations`         | One occurrence sweep per run. Off unless `AUTOMATION_FIRING` is `on`.                                                                                                                                                                                                                  |
 | Endings loop                | `apps/endings`             | The loop that carries out owed account endings.                                                                                                                                                                                                                                        |
 | Alert forwarder             | `apps/forwarder`           | Reads the API's event table on the M5 and sends errors and alerts on.                                                                                                                                                                                                                  |
+| File scanner                | `apps/file-scanner`        | Checks uploaded references for viruses on the M5. Off unless `FILE_SCANNER` is on.                                                                                                                                                                                                     |
 | Local runner                | `apps/local-agent`         | The loopback runner behind the broker's `local_gpt` destination.                                                                                                                                                                                                                       |
+| Media gate                  | `apps/media-gate`          | The function that holds the file store's key and makes its calls. Nothing calls it yet.                                                                                                                                                                                                |
 | Mail                        | `apps/mail`                | Sends inbox mail and owed invitations. Off unless `MAIL_DELIVERY` is on.                                                                                                                                                                                                               |
 | Model agent                 | `apps/model-agent`         | Holds the model providers on the owner's machine and carries calls over Realtime.                                                                                                                                                                                                      |
 | Site runner                 | `apps/site-runner`         | Locates and applies website corrections from the M5.                                                                                                                                                                                                                                   |
@@ -45,9 +47,9 @@ The core packages are layered, and the arrows point one way: records at the
 bottom, the runtime on it, the command package on both, and the apps on top.
 The wire contract (`core-wire`, the command surface) and the payload digest
 (`core-digest`) are leaves beside them, which the web and the command line
-load without the database. Every package is entered only through its
-`src/index.ts`, with no exception. `pnpm deps:cruise` fails on an import that
-points up a layer or past an index (`.dependency-cruiser.cjs`).
+load without the database. Every package is entered through its `src/index.ts`,
+but for the few entries `.dependency-cruiser.cjs` names with their reasons.
+`pnpm deps:cruise` fails on an import that points up a layer or past an index.
 
 ```text
 apps/api ─► core-commands ─► core-runtime ─► core-records (and core-wire, core-digest)
