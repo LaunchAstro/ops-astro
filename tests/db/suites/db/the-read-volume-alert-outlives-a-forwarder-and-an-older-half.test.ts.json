@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "the read volume alert (#3999) in the forwarder: callers and businesses are never added together, the count and the quiet time of one caller and kind outlive a forwarder and hide nobody else, two forwarders raise one alert, rows are cleared as before, and each half works with the other's form from before migration 20261226010000"
+}

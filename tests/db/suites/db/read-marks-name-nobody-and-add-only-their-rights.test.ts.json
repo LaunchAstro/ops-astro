@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "what the read volume alert stores (#3999): no row, log line or alert names a record, login or business or holds a digest anybody could make of one, a mark differs by business and key, and migration 20261226010000 adds only the rights it names, changes no row and refuses marks that do not fit their kind and number"
+}

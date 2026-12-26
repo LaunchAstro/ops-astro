@@ -473,9 +473,11 @@ function isolationCases() {
       one.observe({ kind: 'cross-scope-refusal', business: 'alpha', person: 'mia' });
       two.observe({ kind: 'cross-scope-refusal', business: 'alpha', person: 'agent-for-mia' });
     }
-    one.observe({ kind: 'export', business: 'alpha', who: 'c1', items: 3000 });
-    two.observe({ kind: 'export', business: 'alpha', who: 'c2', items: 3000 });
-    two.observe({ kind: 'export', business: 'beta', who: 'c1', items: 3000 });
+    const answers = { kind: 'export', what: 'questionnaire-answers' } as const;
+    const first = { ...answers, records: ['r1', 'r2'], items: 2 };
+    one.observe({ ...first, business: 'alpha', who: 'c1' });
+    two.observe({ ...first, business: 'alpha', who: 'c2' });
+    two.observe({ ...first, business: 'beta', who: 'c1' });
     await Promise.all([one.settled(), two.settled()]);
     const to = sink();
     const forward = forwarder(to);
@@ -483,7 +485,7 @@ function isolationCases() {
     expect(to.alerts()).toEqual([]);
     two.observe({ kind: 'sign-in-failed', business: 'alpha', person: CANARY });
     one.observe({ kind: 'cross-scope-refusal', business: 'alpha', person: 'agent-for-mia' });
-    two.observe({ kind: 'export', business: 'alpha', who: 'c1', items: 2000 });
+    two.observe({ ...answers, business: 'alpha', who: 'c1', records: ['r3'], items: 1 });
     await Promise.all([one.settled(), two.settled()]);
     await forward.once();
     expect(to.alerts().toSorted()).toEqual([

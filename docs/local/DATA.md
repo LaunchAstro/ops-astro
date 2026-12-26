@@ -931,14 +931,18 @@ the operation register hold a digest and the new row's id, never the words.
 ## Security alert log (0069, C55)
 
 `ops.security_alert_log` holds each alert S0-2's forwarder raised, by its kind
-and the database's time alone: no sink id, scope, business, client, person,
-secret or record content. The forwarder writes it in the statement that keeps
+and the database's time, and for the read volume alert a digest of its caller
+(`scope`, below): no sink id, business, client, person, secret or record
+content. The forwarder writes it in the statement that keeps
 the alert in `ops.api_alerts` (0048), so a pass that fails writes neither and
 an alert kept already is not written twice; the send that deletes the
 `ops.api_alerts` row leaves the log alone. The log keeps ninety days (owner,
 #1435): each forwarder pass deletes older rows, judging age by
 `clock_timestamp()` after it holds the forwarder lock (20261114112100). The
-forwarder may insert the kind column, select `at` and delete, nothing else.
+forwarder may insert the kind and scope columns, select `kind`, `at` and
+`scope` and delete, nothing else: it reads the kind to limit the sign-in page's
+own alert (20261223070000), and the scope for the read volume alert's quiet
+time (20261226010000).
 A row policy limits its deletes to rows older than ninety days by
 `clock_timestamp()`, even with no age filter in the request
 (20261210114810). The table owner retains migration and administration access.
@@ -947,6 +951,71 @@ changes nothing; it still holds nothing on `ops.api_alerts`. The table belongs
 to no business, so the operations view reads it only for the business that
 operates the installation (`ops.installation.operator_business_id`), newest
 first, at most 50 (`operations/security-alerts.ts`).
+
+## Read marks and the read volume alert (20261226010000, #3999)
+
+The `export-volume` alert says that one sign-in was handed the questionnaire
+answers, or the records, of several different clients within an hour. A read's
+row in the API's outbox (`ops.api_events`, 0047) therefore carries the kind of
+read (`what`) and a mark for each record it handed out (`records`, at most a
+thousand; the rest of a longer answer is in `weight`). The kinds, their lines
+and the reason for each stand in `apps/api/alerts/read-kinds.ts`, and which read
+has which kind, or why it has none, in `apps/api/alerts/records-read.ts`. The
+forwarder counts the different marks of one caller and one kind within an hour,
+so a page left open says nothing new. It clears a row once it is an hour old.
+
+A client's record page shows that client's answers to a reader who may see
+them, so they count as read: opening three client records within an hour can
+raise the alert by itself. After an alert its caller is quiet for that kind of
+read for a day, however much more it reads, and nobody else is. So the first
+one is looked at the same day.
+
+**What a mark and a scope are made with.** Both are made in the API under
+`ALERT_SCOPE_KEY`, the environment's own secret of at least 32 random bytes,
+which the API alone holds:
+
+- a caller is the HMAC-SHA256 of the JSON array of the business key and the
+  login (its provider, a NUL and its subject), stored as the row's `scope`;
+- a mark is the first 64 bits of the HMAC-SHA256 of the JSON array `record`, the
+  business key, the kind of read and the record's id;
+- the log's `scope` is the SHA-256 of the JSON array of the kind of read, the
+  caller's HMAC and an empty string. The forwarder makes it, and has no key.
+
+None is a plain digest of a login or an id: without the key nobody can guess a
+login and hold it against the log. A login is one caller however often it signs
+out and in. A person's second login, and each key issued to an agent, is a
+caller of its own. A new `ALERT_SCOPE_KEY` starts every count and quiet time
+afresh, and the scopes logged before it can no longer be checked.
+
+**Whose alert was it?** The alert and the log name nobody. The audit does: each
+served read of a client's answers or record is an `audit_events` row with its
+actor, command and client (`questionnaire.get`, `questionnaire.handoff`,
+`record.get`), so the hour before the alert shows who read several. Whether a
+login found there is the one the alert was raised for, the log answers. Only
+somebody who holds the environment's `ALERT_SCOPE_KEY` and may read the log as
+the table's owner can ask, which is the operator of the installation: the
+application may not select `scope`, the forwarder has no key, and a backup's
+reader has the digests without it. With the key in the environment, never typed
+into the line, work the login's scope out again:
+
+```sh
+node --input-type=module -e '
+  const { raisedScope, scopeKey } = await import("./apps/api/alerts/outbox.ts");
+  const [business, provider, subject, what] = process.argv.slice(1);
+  const key = scopeKey(process.env.ALERT_SCOPE_KEY ?? "");
+  console.log(raisedScope(key, { business, provider, subject }, what));
+' <business key> <provider> <subject> questionnaire-answers
+```
+
+and ask the log for it. A row is a yes; none is a no for that kind of read, so
+ask for `client-record` as well:
+
+```sql
+select at from ops.security_alert_log where kind = 'export-volume' and scope = '<scope>';
+```
+
+A backup taken while a row stands holds its marks and scope for as long as that
+backup is kept, as it holds every table.
 
 ## The last tested restore (0070, C55)
 

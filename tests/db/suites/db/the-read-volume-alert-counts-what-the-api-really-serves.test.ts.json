@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "the read volume alert (#3999) over the reads the API really serves: three clients' answers or five clients' records raise it once, a client's own login and refused reads never do, an agent under several delegations is one caller, every kind's records are found by id in the served answer, and whoever holds the key can tell whether a known login was the caller"
+}

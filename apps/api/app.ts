@@ -115,6 +115,7 @@ import { settleAfterCommit } from './settle-after-commit.ts';
 import type { AuthAdminClient } from './auth-admin-client.ts';
 import { mountFactorRoutes, mountPublicLegal } from './account-routes.ts';
 import { signalOf, type Outcome, type SecuritySignal } from './alerts/detect.ts';
+import { recordsRead, type RecordsRead } from './alerts/records-read.ts';
 import type { ErrorSinkLink } from './health/error-sink-link.ts';
 import {
   bearerOf,
@@ -146,6 +147,7 @@ import {
   unavailable,
 } from './answers.ts';
 import { mountSignInRoutes } from './sign-in-routes.ts';
+import { mountRefusedReport } from './refused-password-report.ts';
 import { mountGiveBack } from './auth/renewal-give-back.ts';
 import { mountRenewal } from './auth/renewal.ts';
 import { lateRenewableTrade, renewableTrade, type RenewalOptions } from './auth/renewal-custody.ts';
@@ -509,7 +511,7 @@ export function createApi(options: ApiOptions): Hono {
         read: name,
       });
       if (isCommandRefusal(read)) return refuse(context, read);
-      context.set(HANDED_OUT, recordsIn(read));
+      context.set(HANDED_OUT, recordsRead(name, read));
       // C34: the operations view's service-health section, read only after
       // the grant check above let the caller in, and outside the serving
       // transaction, so a refused caller asks no source and no source call
@@ -562,7 +564,7 @@ export function createApi(options: ApiOptions): Hono {
         });
         if (isCommandRefusal(answer)) return refuse(context, answer);
         // Shaped as the person prefix shapes it: a read flat, a command its handle.
-        if (declaration.kind === 'read') context.set(HANDED_OUT, recordsIn(answer));
+        context.set(HANDED_OUT, recordsRead(declaration.name, answer));
         return context.json({ ...answer }, 200);
       }
       // From the route, never from the body, exactly as on the person path: a
@@ -584,8 +586,8 @@ export function createApi(options: ApiOptions): Hono {
         ...bearer,
       );
       if (isCommandRefusal(result)) return refuse(context, result);
-      // An agent's read hands out records too (security line 9, download volume): its queue, a task.
-      if (declaration.kind === 'read') context.set(HANDED_OUT, recordsIn(result.detail ?? {}));
+      // An agent's read hands out records too (security line 9, read volume): its queue, a task.
+      context.set(HANDED_OUT, recordsRead(declaration.name, result.detail ?? {}));
       return context.json(agentAnswer(declaration.name, result), 200);
     });
   }
@@ -723,6 +725,8 @@ export function createApi(options: ApiOptions): Hono {
   mountGiveBack(api, options);
   // #1999 PR 1: the login's one business found after sign-in, and the installation's legal pages.
   mountSignInRoutes(api, options);
+  // #1452: the page's word that the provider refused a password.
+  mountRefusedReport(api, options);
 
   for (const [path, act] of [
     [ACCOUNT_PROFILE_PATH, saveOwnProfile],
@@ -972,15 +976,16 @@ const BESIDE_THE_SURFACE = [
 
 /**
  * One answer to the detector: its security signal, unless the request tried no
- * credential, and (security line 9, download volume) the records it handed out.
+ * credential, and (security line 9, read volume) which records it handed out.
  */
 function observeAnswer(options: ApiOptions, context: Context, command: string): void {
   const outcome = outcomeOf(context, command);
   const tried = context.get(NO_CREDENTIAL) !== true;
   const signal = options.observe && tried && signalOf(outcome);
   if (signal) options.observe?.(signal);
-  const { business, person: who, items } = outcome;
-  if (items > 0) options.observe?.({ kind: 'export', business, who, items });
+  const { business, person: who } = outcome;
+  const handedOut = context.get(HANDED_OUT) as RecordsRead | undefined;
+  if (handedOut) options.observe?.({ kind: 'export', business, who, ...handedOut });
 }
 
 /** The answer's outcome, as the detector reads it: no content, only scopes and a code. */
@@ -990,7 +995,6 @@ function outcomeOf(context: Context, command: string): Outcome {
     business: context.req.param('businessKey') ?? '',
     person: presented === undefined ? '' : `${presented.provider}\u0000${presented.subject}`,
     refusal: context.get(REFUSAL) as string | undefined,
-    items: (context.get(HANDED_OUT) as number | undefined) ?? 0,
     command,
   };
 }

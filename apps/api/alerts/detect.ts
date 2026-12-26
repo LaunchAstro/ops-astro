@@ -2,22 +2,30 @@
 //
 // The security detections (ticket S0-2, security line 9): repeated failed sign-ins,
 // a permission, grant or custody change, a failed secret scan, a burst of
-// cross-scope refusals, repeated webhook signature failures and unusual
-// export or download volume.
+// cross-scope refusals, repeated webhook signature failures and one caller
+// reading the records of unusually many clients.
 //
 // Each signal is counted under its own scope: the business and the person for
 // sign-ins and refusals, the business and the source for webhooks, the
-// business and whoever pulls the records (a person or a client's sign-in) for
-// exports and downloads. One business's refusals never bring another's alert
-// closer, and one client's downloads never add to another's.
+// business and whoever is handed the records (a person, an agent or a client's
+// sign-in) for reads. One business's refusals never bring another's alert
+// closer, and one caller's reads never add to another's.
+// Reads are counted by their different records, not by how often (#3999): a
+// page left open reads the same ones again. Their lines are in `read-kinds.ts`.
 // The scope is a key in memory and nothing else: the alert raised is only its
 // kind, so it cannot name the business, client or person that tripped it.
 // The detector holds no connection and reads no row.
 
+import { createHash } from 'node:crypto';
 import type { AlertKind } from './catalogue.ts';
+import { READ_KINDS } from './read-kinds.ts';
+import type { RecordsRead } from './records-read.ts';
+import { count, expire, keepNewest, type Tally } from './tally.ts';
 
 export type SecuritySignal =
   | { readonly kind: 'sign-in-failed'; readonly business: string; readonly person: string }
+  // #1452: the sign-in page's word that the provider refused a password, by its slot (`refused-password-room.ts`).
+  | { readonly kind: 'password-refused'; readonly slot: string }
   | { readonly kind: 'authority-changed'; readonly business: string }
   | { readonly kind: 'secret-scan-failed' }
   | { readonly kind: 'cross-scope-refusal'; readonly business: string; readonly person: string }
@@ -30,13 +38,13 @@ export type SecuritySignal =
   | { readonly kind: 'login-in-two-businesses' }
   // A renewable session's cookie two or more renewals old was presented: a copy, kept and replayed.
   | { readonly kind: 'renewal-cookie-replayed' }
-  | {
+  // The records a read handed out (`records-read.ts`): in the forwarder, by their marks.
+  | ({
       readonly kind: 'export';
       readonly business: string;
-      /** Whoever pulled the records: a person, or a client's sign-in. */
+      /** Whoever was handed the records: a person, an agent or a client's sign-in. */
       readonly who: string;
-      readonly items: number;
-    };
+    } & RecordsRead);
 
 /** One API answer, as `apps/api/app.ts` reads it off the request. */
 export interface Outcome {
@@ -46,8 +54,6 @@ export interface Outcome {
   /** The refusal code, or undefined when the command was carried out. */
   readonly refusal: string | undefined;
   readonly command: string;
-  /** Records a read handed out; zero for anything else. */
-  readonly items: number;
 }
 
 const SIGN_IN_FAILED = new Set(['AUTH_UNKNOWN_LOGIN', 'ACTOR_INACTIVE']);
@@ -90,14 +96,28 @@ export function signalOf({
 
 interface Rule {
   readonly alert: AlertKind;
-  /** Events, or exported items, within the window that raise the alert. */
-  readonly threshold: number;
   readonly windowMs: number;
+  /** Once raised, not raised again for this long; `quietKeyOf` says for whom. */
+  readonly quietMs?: number;
+}
+interface Counted extends Rule {
+  /** Events within the window that raise the alert. */
+  readonly threshold: number;
 }
 
 const MINUTE = 60_000;
-export const RULES: Readonly<Record<SecuritySignal['kind'], Rule>> = {
+const DAY = 24 * 60 * MINUTE;
+export const RULES: Readonly<Record<Exclude<SecuritySignal['kind'], 'export'>, Counted>> & {
+  readonly export: Rule;
+} = {
   'sign-in-failed': { alert: 'sign-in-failures', threshold: 5, windowMs: 15 * MINUTE },
+  // The page's own reports: counted and raised apart from what the API sees itself, and limited.
+  'password-refused': {
+    alert: 'refused-passwords',
+    threshold: 5,
+    windowMs: 15 * MINUTE,
+    quietMs: 15 * MINUTE,
+  },
   'authority-changed': { alert: 'authority-changed', threshold: 1, windowMs: MINUTE },
   'secret-scan-failed': { alert: 'secret-scan-failed', threshold: 1, windowMs: MINUTE },
   'cross-scope-refusal': { alert: 'cross-scope-burst', threshold: 10, windowMs: 10 * MINUTE },
@@ -118,9 +138,14 @@ export const RULES: Readonly<Record<SecuritySignal['kind'], Rule>> = {
     threshold: 1,
     windowMs: MINUTE,
   },
-  // A starting figure for the owner to tune: a busy person refreshing lists stays under it.
-  export: { alert: 'export-volume', threshold: 5000, windowMs: 60 * MINUTE },
+  // Different records, each kind of read with its own line (`read-kinds.ts`). One alert a day for
+  // each caller and kind of read: however much more that caller takes, the first is the one to act on.
+  export: { alert: 'export-volume', windowMs: 60 * MINUTE, quietMs: DAY },
 };
+
+/** How much within the window raises the signal's alert; null for a kind of read with no line. */
+const thresholdOf = (signal: SecuritySignal): number | null =>
+  signal.kind === 'export' ? READ_KINDS[signal.what].line : RULES[signal.kind].threshold;
 
 /** Past this many scopes in memory, the expired ones are swept. */
 const SWEEP_AT = 10_000;
@@ -141,6 +166,8 @@ export function scopeOf(signal: SecuritySignal): string {
       return JSON.stringify([signal.business, signal.source]);
     case 'export':
       return JSON.stringify([signal.business, signal.who]);
+    case 'password-refused':
+      return JSON.stringify(['', signal.slot]);
     case 'authority-changed':
       return signal.business;
     case 'secret-scan-failed':
@@ -150,22 +177,74 @@ export function scopeOf(signal: SecuritySignal): string {
   }
 }
 
+/** What a signal is counted under: its scope, and for a read its kind of read as well. */
+export const tallyKeyOf = (signal: SecuritySignal): string =>
+  `${signal.kind}\u0001${signal.kind === 'export' ? signal.what : ''}\u0001${scopeOf(signal)}`;
+
+/**
+ * Whose quiet time an alert starts: everybody's for its kind of signal, but for a
+ * read only that caller's for that kind of read, so nobody hides another. That
+ * one is a digest, the only trace of the caller `ops.security_alert_log` keeps
+ * (`scope`): the forwarder makes it from the caller's keyed digest, never from
+ * the login. `raisedScope` (`outbox.ts`) works it out again for a known login.
+ */
+export const quietKeyOf = (signal: SecuritySignal): string =>
+  signal.kind === 'export'
+    ? createHash('sha256')
+        .update(JSON.stringify([signal.what, signal.business, signal.who]))
+        .digest('hex')
+    : signal.kind;
+
+/** When each signal with a quiet time last raised, and whether that still holds the next. */
+function quietTimes(raised: ReadonlyMap<string, number> | undefined, raisedAt: () => number) {
+  const last = new Map(raised);
+  return {
+    // A raise may be noted later than the signal now read (`raisedAt`), so a kind with no
+    // quiet time is never compared: every one of its alerts is raised.
+    holds: (signal: SecuritySignal, at: number): boolean => {
+      const { quietMs } = RULES[signal.kind];
+      const before = last.get(quietKeyOf(signal)) ?? Number.NEGATIVE_INFINITY;
+      return quietMs !== undefined && at - before < quietMs;
+    },
+    raised: (signal: SecuritySignal): void => void last.set(quietKeyOf(signal), raisedAt()),
+  };
+}
+
+/** What a signal adds: a record handed out before takes its earlier place, anything else is new. */
+function* added(signal: SecuritySignal): Generator<readonly [string | symbol, number]> {
+  if (signal.kind !== 'export') {
+    yield [Symbol(signal.kind), 1];
+    return;
+  }
+  for (const record of signal.records) yield [record, 1];
+  const nameless = signal.items - signal.records.length;
+  if (nameless > 0) yield [Symbol(signal.what), nameless];
+}
+
+export interface DetectorOptions {
+  readonly now?: () => number;
+  /** Scopes held before the oldest are dropped: the live API's bound unless said. */
+  readonly scopes?: number;
+  /** When each quiet time was last started, by `quietKeyOf`, for a count that starts again. */
+  readonly raised?: ReadonlyMap<string, number>;
+  /** The time a raised alert is noted at: `now` unless said. */
+  readonly raisedAt?: () => number;
+}
+
 export function createDetector(
   raise: (kind: AlertKind) => void,
-  options: {
-    readonly now?: () => number;
-    /** Scopes held before the oldest are dropped: the live API's bound unless said. */
-    readonly scopes?: number;
-  } = {},
+  options: DetectorOptions = {},
 ): Detector {
   const now = options.now ?? Date.now;
   const most = options.scopes ?? SWEEP_AT;
-  const seen = new Map<string, { at: number; weight: number }[]>();
+  const seen = new Map<string, Tally>();
+  const quiet = quietTimes(options.raised, options.raisedAt ?? now);
 
   function sweep(at: number): void {
-    for (const [key, events] of seen) {
+    for (const [key, tally] of seen) {
       const rule = RULES[key.slice(0, key.indexOf('\u0001')) as SecuritySignal['kind']];
-      if (events.every((event) => at - event.at >= rule.windowMs)) seen.delete(key);
+      expire(tally, rule.windowMs, at);
+      if (tally.size === 0) seen.delete(key);
     }
     // A flood of live scopes: the oldest are dropped, so memory stays bounded.
     for (const key of seen.keys()) {
@@ -175,18 +254,23 @@ export function createDetector(
   }
 
   function observe(signal: SecuritySignal): void {
-    const rule = RULES[signal.kind];
+    const threshold = thresholdOf(signal);
+    if (threshold === null) return;
     const at = now();
-    const key = `${signal.kind}\u0001${scopeOf(signal)}`;
-    const events = (seen.get(key) ?? []).filter((event) => at - event.at < rule.windowMs);
-    events.push({ at, weight: signal.kind === 'export' ? signal.items : 1 });
-    if (events.reduce((sum, event) => sum + event.weight, 0) >= rule.threshold) {
+    const key = tallyKeyOf(signal);
+    const tally: Tally = seen.get(key) ?? new Map();
+    const { alert, windowMs } = RULES[signal.kind];
+    const held = count(tally, added(signal), windowMs, at);
+    if (held >= threshold && !quiet.holds(signal, at)) {
       // One alert per burst: the count starts again after it is raised.
       seen.delete(key);
-      raise(rule.alert);
+      quiet.raised(signal);
+      raise(alert);
       return;
     }
-    seen.set(key, events);
+    // Held through a quiet time, never more than raises the alert once it ends.
+    keepNewest(tally, threshold);
+    seen.set(key, tally);
     if (seen.size > most) sweep(at);
   }
 

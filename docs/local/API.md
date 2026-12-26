@@ -440,6 +440,14 @@ query or a header, and every answer is `private, no-store`
   for no bearer, a bad one and a good one alike, and a good one's session is
   ended in every business and signed out at the provider.
 
+The page also posts `{ email }` to `/api/session/refused` when the provider
+refuses a password (#1452), under the same own-pages check, with no bearer. It
+counts one refused password for that address towards the `refused-passwords`
+alert, apart from the failed sign-ins the API sees itself. These reports are
+limited. No login is looked up. Every well-formed report gets the same empty
+204, counted or not. Any other body, or one over 512 bytes, is
+`COMMAND_BODY_INVALID` 400.
+
 An unknown login, a login admitted nowhere, a login its business refuses and a
 login held in two businesses all get the wrong-password answer:
 `AUTH_UNKNOWN_LOGIN` 401, byte for byte the door's. Before sign-in, no answer
@@ -5310,8 +5318,8 @@ client, a tripwire or a night round step naming it), never a fleet row nor a
 grant on a trashed task, a map or a map's ticket, and a roster of only the
 agents holding a grant it can see. The night round is the
 latest round among the steps the caller can see. Every count is derived from
-the rows beside it, and every row handed out counts toward the export-volume
-signal.
+the rows beside it. How many rows were handed out is told to the read volume
+signal, whose kind for such lists has no line (`apps/api/alerts/read-kinds.ts`).
 
 A grant is a delegation, live while it stands as a call through it would: a
 child whose parent ended first is taken back or ran out by what ended the

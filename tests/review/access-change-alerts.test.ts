@@ -19,7 +19,6 @@ it.skipIf(databaseUrlFromEnvironment() === undefined)(
       business: 'alpha',
       person: 'supabase\u0000owner',
       refusal: undefined,
-      items: 0,
     };
     const expected = { kind: 'authority-changed', business: outcome.business };
     // The old revoke remains a positive control.
@@ -91,7 +90,7 @@ it.skipIf(databaseUrlFromEnvironment() === undefined)(
 );
 
 it('ending access, like a grant or a revocation, is an authority change', () => {
-  const outcome = { business: 'alpha', person: '', refusal: undefined, items: 0 };
+  const outcome = { business: 'alpha', person: '', refusal: undefined };
   for (const command of ['access.grant', 'access.revoke', 'access.end']) {
     expect(signalOf({ ...outcome, command })).toEqual({
       kind: 'authority-changed',

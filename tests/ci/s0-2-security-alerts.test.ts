@@ -12,6 +12,7 @@ import { ROOT, fakeSink, detectorFor, alpha } from './s0-2-alerts.fixture.ts';
 
 describe('S0-2 security alerts (TR-SEC-9): one detection each', () => {
   securityAlertsTrCases1();
+  readVolumeCases();
   securityAlertsTrCases2();
 });
 
@@ -60,6 +61,29 @@ function securityAlertsTrCases1() {
   });
 }
 
+function readVolumeCases() {
+  const answers = { kind: 'export', ...alpha, who: 'c1', what: 'questionnaire-answers' } as const;
+
+  it('S0-2 security: one caller reading the answers of several clients raises one alert', () => {
+    const d = detectorFor();
+    d.observe({ ...answers, records: ['r1', 'r2'], items: 2 });
+    d.observe({ ...answers, records: ['r1', 'r2'], items: 2 });
+    expect(d.raised, 'the same records again').toEqual([]);
+    d.observe({ ...answers, records: ['r3'], items: 1 });
+    expect(d.raised).toEqual(['export-volume']);
+  });
+
+  it('S0-2 security: a record handed out without an id counts as a different one each time', () => {
+    // Better an alert too many than reads nobody counts.
+    const d = detectorFor();
+    for (let i = 0; i < 3; i += 1) {
+      expect(d.raised).toEqual([]);
+      d.observe({ ...answers, records: [], items: 1 });
+    }
+    expect(d.raised).toEqual(['export-volume']);
+  });
+}
+
 function securityAlertsTrCases2() {
   it('S0-2 security: a burst of cross-scope refusals raises one alert', () => {
     const d = detectorFor();
@@ -75,14 +99,6 @@ function securityAlertsTrCases2() {
     const bad: SecuritySignal = { kind: 'webhook-signature-failed', ...alpha, source: 'xero' };
     for (let i = 0; i < 5; i += 1) d.observe(bad);
     expect(d.raised).toEqual(['webhook-signature-failures']);
-  });
-
-  it('S0-2 security: unusual export or download volume raises one alert', () => {
-    const d = detectorFor();
-    d.observe({ kind: 'export', ...alpha, who: 'c1', items: 4000 });
-    expect(d.raised).toEqual([]);
-    d.observe({ kind: 'export', ...alpha, who: 'c1', items: 1000 });
-    expect(d.raised).toEqual(['export-volume']);
   });
 
   it('each raised detection reaches the sink as a warning in plain words', async () => {

@@ -17,6 +17,7 @@ import {
   type ReadExecutor,
 } from '../../apps/api/app.ts';
 import type { Verifier } from '../../apps/api/auth/supabase.ts';
+import type { SecuritySignal } from '../../apps/api/alerts/detect.ts';
 import { createAlerts, type SinkEvent } from '../../apps/api/alerts/sink.ts';
 import { refuseCommand } from '../../packages/core-commands/src/index.ts';
 import type { Database } from '../../packages/core-records/src/index.ts';
@@ -26,6 +27,16 @@ import { times } from './s0-2-plain.ts';
 const ALPHA = '11111111-1111-4111-8111-111111111111';
 const BETA = '33333333-3333-4333-8333-333333333333';
 const NAMES = ['alpha', 'beta', ALPHA, BETA, 'mia', 'noah', 'c1', 'c2'];
+
+/** `who` handed the questionnaire answers of each client in `records`. */
+const answersOf = (business: string, who: string, records: readonly string[]): SecuritySignal => ({
+  kind: 'export',
+  business,
+  who,
+  what: 'questionnaire-answers',
+  records,
+  items: records.length,
+});
 
 // The subject a provider verified, from a test header; none is a failed bearer.
 const verify: Verifier = (request) => {
@@ -61,10 +72,10 @@ function world() {
     verify,
     resolveBusiness: (key) =>
       Promise.resolve(({ alpha: ALPHA, beta: BETA } as Record<string, string>)[key]),
-    // A read that hands out as many tasks as the body asks for.
+    // A read that hands out the answers of the client the body names.
     executeRead: ((_db: unknown, _business: unknown, _presented: unknown, request: unknown) => {
-      const size = Number((request as { size?: number }).size ?? 0);
-      return Promise.resolve({ ok: true, tasks: Array.from({ length: size }, () => ({})) });
+      const { clientId } = request as { clientId: string };
+      return Promise.resolve({ ok: true, questionnaire: { clientId, answers: {} } });
     }) as unknown as ReadExecutor,
     executeCommand,
     // The agent's envelope refuses the same way; the delegation names the person it acts for.
@@ -89,13 +100,13 @@ function world() {
     );
     return response.status;
   }
-  /** A read by `who`, handed `size` records. */
-  async function read(business: string, who: string, size: number) {
+  /** A read by `who`, handed the answers of `clientId`. */
+  async function read(business: string, who: string, clientId: string) {
     const response = await api.fetch(
-      new Request(`http://api.test${PREFIX.person}${business}${pathOf('task.board')}`, {
+      new Request(`http://api.test${PREFIX.person}${business}${pathOf('questionnaire.get')}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-subject': who },
-        body: JSON.stringify({ size }),
+        body: JSON.stringify({ clientId }),
       }),
     );
     return response.status;
@@ -171,13 +182,13 @@ function isolationCases1() {
     expect(await w.raised()).toEqual(['sign-in-failures']);
   });
 
-  it('client to client: one client’s exports never count towards another’s, in the same business or not', async () => {
+  it('client to client: one client’s reads never count towards another’s, in the same business or not', async () => {
     const w = world();
-    w.alerts.observe({ kind: 'export', business: ALPHA, who: 'c1', items: 3000 });
-    w.alerts.observe({ kind: 'export', business: ALPHA, who: 'c2', items: 3000 });
-    w.alerts.observe({ kind: 'export', business: BETA, who: 'c1', items: 3000 });
+    w.alerts.observe(answersOf(ALPHA, 'c1', ['r1', 'r2']));
+    w.alerts.observe(answersOf(ALPHA, 'c2', ['r3', 'r4']));
+    w.alerts.observe(answersOf(BETA, 'c1', ['r3', 'r4']));
     expect(await w.raised()).toEqual([]);
-    w.alerts.observe({ kind: 'export', business: ALPHA, who: 'c1', items: 2000 });
+    w.alerts.observe(answersOf(ALPHA, 'c1', ['r3']));
     expect(await w.raised()).toEqual(['export-volume']);
   });
 }
@@ -185,13 +196,15 @@ function isolationCases1() {
 function isolationCases2() {
   it('client to client, through the door: the records each read hands out count per business and reader', async () => {
     const w = world();
+    let round = 0;
     await times(2, async () => {
-      expect(await w.read('alpha', 'c1', 2400)).toBe(200);
-      expect(await w.read('alpha', 'c2', 2400)).toBe(200);
-      expect(await w.read('beta', 'c1', 2400)).toBe(200);
+      round += 1;
+      expect(await w.read('alpha', 'c1', `r${round}`)).toBe(200);
+      expect(await w.read('alpha', 'c2', `r${round}`)).toBe(200);
+      expect(await w.read('beta', 'c1', `r${round}`)).toBe(200);
     });
     expect(await w.raised()).toEqual([]);
-    expect(await w.read('alpha', 'c1', 200)).toBe(200);
+    expect(await w.read('alpha', 'c1', 'r3')).toBe(200);
     expect(await w.raised()).toEqual(['export-volume']);
   });
 
@@ -218,7 +231,7 @@ function isolationCases2() {
     const w = world();
     await times(10, async () => await w.call('alpha', 'mia', 'task.update', 'SCOPE_NOT_GRANTED'));
     await times(5, async () => await w.call('beta', 'noah', 'task.update', 'AUTH_UNKNOWN_LOGIN'));
-    w.alerts.observe({ kind: 'export', business: ALPHA, who: 'c1', items: 20000 });
+    w.alerts.observe(answersOf(ALPHA, 'c1', ['c1', 'c2', 'r3']));
     await w.call('beta', 'noah', 'grant.revoke');
     expect(await w.raised()).toHaveLength(4);
     // The random event id and the time are left out: a short name can occur in hex by chance.

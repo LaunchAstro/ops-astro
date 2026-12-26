@@ -13,7 +13,6 @@ it('successful authority changes keep the detector within its scope bound, swept
       person: 'supabase\u0000pat',
       command: 'secret.set',
       refusal: undefined,
-      items: 0,
     });
     if (signal === undefined) throw new Error('successful secret.set was not classified');
     detector.observe(signal);

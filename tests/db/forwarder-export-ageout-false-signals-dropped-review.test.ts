@@ -48,11 +48,10 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     });
 
     it('a forwarder running every pass raises no signals-dropped for an ordinary read row', async () => {
-      // One ordinary read: ten records handed out, far under the 5000 threshold,
-      // two seconds short of the export window.
+      // One ordinary read, under its kind's line, two seconds short of the export window.
       await db.admin.execute(
-        `insert into ops.api_events (kind, scope, weight, at)
-           values ('export', $1, 10, now() - interval '3598 seconds')`,
+        `insert into ops.api_events (kind, scope, weight, what, records, at)
+           values ('export', $1, 1, 'questionnaire-answers', '{7}', now() - interval '3598 seconds')`,
         ['ab'.repeat(32)],
       );
       const events: SinkEvent[] = [];

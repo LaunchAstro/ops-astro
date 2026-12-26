@@ -36,11 +36,14 @@ import { refuseCommand, refuseNotFound, type CommandRefusal } from '../commands/
 const ALERT_CONCERNS: ReadonlyMap<string, string> = new Map(
   Object.entries({
     'sign-in-failures': 'Repeated failed sign-ins: someone may be guessing a password.',
+    'refused-passwords':
+      'Repeated refused passwords on our sign-in page: someone may be guessing a password.',
     'cross-scope-burst':
       'Someone was refused access outside their permissions many times; nothing was shown to them.',
     'webhook-signature-failures':
       'Repeated incoming messages with a bad signature; none were accepted.',
-    'export-volume': 'Unusually many exports or downloads of client information.',
+    'export-volume':
+      'One sign-in read the answers, or the records, of several clients within an hour.',
     'authority-changed': 'A permission, grant or custody changed.',
     'secret-scan-failed':
       'The secret scan failed: a password or key may have been written where it should not be.',

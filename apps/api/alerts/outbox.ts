@@ -9,11 +9,14 @@
 // or source, and a dictionary of them cannot be run against it; every
 // instance holding the same key writes one digest for one scope. An error is
 // its bounded event (`errorEvent`), exactly what the sink would have been sent.
+// A read's records are stored as marks under the same key (#3999), so two rows
+// can be told to hold the same record and neither says which.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHmac } from 'node:crypto';
 import type { ApiEvent, Outbox } from '../../../packages/core-records/src/index.ts';
-import { scopeOf } from './detect.ts';
+import { quietKeyOf, scopeOf, type SecuritySignal } from './detect.ts';
+import type { ReadKindName } from './read-kinds.ts';
 import { errorEvent, type Alerts, type Place } from './sink.ts';
 
 /**
@@ -25,6 +28,48 @@ export function scopeKey(value: string): Uint8Array {
     throw new Error('ALERT_SCOPE_KEY is not at least 32 bytes as lowercase hex.');
   }
   return Buffer.from(value, 'hex');
+}
+
+const keyed = (key: Uint8Array, text: string) => createHmac('sha256', key).update(text);
+
+/** The most marks one row keeps; the rest of a longer answer is counted by number. */
+export const MOST_MARKS = 1000;
+
+/**
+ * A record's mark: 64 bits of an HMAC over the business, the kind of read and
+ * the record's id. A caller's scope is made of two parts and a mark of four, so
+ * neither can spell the other; and two businesses never share a mark.
+ */
+const markOf = (key: Uint8Array, business: string, what: ReadKindName, id: string): string =>
+  keyed(key, JSON.stringify(['record', business, what, id]))
+    .digest()
+    .readBigInt64BE()
+    .toString();
+
+/** A read's signal as its row carries it: its kind, and the marks of its records. */
+function marked(key: Uint8Array, signal: SecuritySignal): Pick<ApiEvent, 'read'> {
+  if (signal.kind !== 'export') return {};
+  const { business, what, records } = signal;
+  const marks = records.slice(0, MOST_MARKS).map((id) => markOf(key, business, what, id));
+  return { read: { what, marks } };
+}
+
+/**
+ * What `ops.security_alert_log.scope` holds when this login was the caller an
+ * `export-volume` alert was raised for. The alert names nobody; whoever holds
+ * the environment's `ALERT_SCOPE_KEY` and may read that log asks about a login
+ * they know, by working its value out again (`docs/local/DATA.md`, Security
+ * alert log). Without the key a login cannot be guessed from the log.
+ */
+export function raisedScope(
+  key: Uint8Array,
+  login: { readonly business: string; readonly provider: string; readonly subject: string },
+  what: ReadKindName,
+): string {
+  const { business, provider, subject } = login;
+  const read = { kind: 'export', what, records: [], items: 0 } as const;
+  const caller = scopeOf({ ...read, business, who: `${provider}\u0000${subject}` });
+  return quietKeyOf({ ...read, business: keyed(key, caller).digest('hex'), who: '' });
 }
 
 /** Outbox alerts, and a way to answer once only the events one run raised are in. */
@@ -60,8 +105,8 @@ export function createOutboxAlerts(
     observe: (signal) => {
       const weight = signal.kind === 'export' ? signal.items : 1;
       if (weight < 1) return;
-      const scope = createHmac('sha256', options.key).update(scopeOf(signal)).digest('hex');
-      void append({ kind: signal.kind, scope, weight });
+      const scope = keyed(options.key, scopeOf(signal)).digest('hex');
+      void append({ kind: signal.kind, scope, weight, ...marked(options.key, signal) });
     },
     fault: async (cause) =>
       await append({ kind: 'error', scope: '', weight: 1, event: errorEvent(cause, options) }),

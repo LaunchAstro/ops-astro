@@ -582,6 +582,8 @@ describe.skipIf(serverUrl === undefined)('MP-14-7a connector fleet', () => {
         kind: 'export',
         business: 'alpha',
         who: `${reader.presented.provider}\u0000${reader.presented.subject}`,
+        what: 'other-list',
+        records: [],
         items: shown.length,
       },
     ]);

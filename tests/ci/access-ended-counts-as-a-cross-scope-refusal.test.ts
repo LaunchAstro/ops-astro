@@ -13,7 +13,6 @@ it('an access-ended refusal is a cross-scope refusal for the alert counts', () =
     business: 'alpha',
     person: 'supabase\u0000pat',
     command: 'task.board',
-    items: 0,
   };
   expect(signalOf({ ...outcome, refusal: 'AUTH_ACCESS_ENDED' })).toEqual({
     kind: 'cross-scope-refusal',

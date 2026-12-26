@@ -2,9 +2,8 @@
 //
 // The cost reads hand out records like any list: `finance.agent_costs` its
 // log's runs, `finance.skill_costs` each skill and attribution split it
-// returns. So five full cost logs taken by one reader inside the hour raise
-// the export-volume alert (5,000 items in 60 minutes), as five full queues
-// would.
+// returns. Each read tells the read volume alert how many. Their kind has no
+// line (`read-kinds.ts`), so however many are taken they raise nothing.
 
 import { describe, expect, it } from 'vitest';
 import {
@@ -41,8 +40,9 @@ const fullLog = {
 };
 
 describe('the cost reads and the export-volume alert', () => {
-  it('five full cost logs read by one person raise export-volume', async () => {
+  it('five full cost logs read by one person are each told by their number, and raise nothing', async () => {
     const raised: AlertKind[] = [];
+    const told: unknown[] = [];
     const detector = createDetector((kind) => raised.push(kind));
     const unused = (() => Promise.resolve({ code: 'ok' })) as unknown as CommandExecutor;
     const api = createApi({
@@ -52,7 +52,10 @@ describe('the cost reads and the export-volume alert', () => {
       executeRead: (() => Promise.resolve(fullLog)) as unknown as ReadExecutor,
       executeCommand: unused,
       executeAgentCommand: unused as unknown as AgentExecutor,
-      observe: detector.observe,
+      observe: (signal) => {
+        told.push(signal);
+        detector.observe(signal);
+      },
     });
     for (let read = 0; read < 5; read += 1) {
       // oxlint-disable-next-line no-await-in-loop -- one read after another, as one reader takes them
@@ -65,7 +68,16 @@ describe('the cost reads and the export-volume alert', () => {
       );
       expect(response.status).toBe(200);
     }
-    expect(raised).toStrictEqual(['export-volume']);
+    const one = {
+      kind: 'export',
+      business: 'alpha',
+      who: 'test\u0000finance-reader',
+      what: 'other-list',
+      records: [],
+      items: 1000,
+    };
+    expect(told).toStrictEqual([one, one, one, one, one]);
+    expect(raised).toStrictEqual([]);
   });
 
   it('the skill costing counts each skill and each attribution split it returns', () => {

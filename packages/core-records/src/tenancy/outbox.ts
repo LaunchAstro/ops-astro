@@ -11,13 +11,17 @@ export interface ApiEvent {
   readonly scope: string;
   readonly weight: number;
   readonly event?: unknown;
+  /** Of a read (20261226010000): its kind, and a keyed mark, a bigint in digits, for each record. */
+  readonly read?: { readonly what: string; readonly marks: readonly string[] };
 }
 
 /**
  * A connection that can only append to the API's outbox (S0-2 error outbox):
- * one fixed insert outside `withBusiness`, because a signal or an error often
+ * two fixed inserts outside `withBusiness`, because a signal or an error often
  * comes before any business is known. The application group may insert that
- * table's four columns and nothing else (0047), so this handle reads nothing.
+ * table's six columns and nothing else (0047, 20261226010000), so this handle
+ * reads nothing. A read's row alone names the two later columns, so on a
+ * database without them every other signal still arrives.
  */
 export interface Outbox extends Connection {
   append(event: ApiEvent): Promise<void>;
@@ -29,7 +33,15 @@ export function connectOutbox(url: string, options: DatabaseOptions = {}): Outbo
 
   return {
     log,
-    async append({ kind, scope, weight, event }): Promise<void> {
+    async append({ kind, scope, weight, event, read }): Promise<void> {
+      if (read !== undefined) {
+        await sql.unsafe(
+          `insert into ops.api_events (kind, scope, weight, what, records)
+             values ($1, $2, $3, $4, $5::text::bigint[])`,
+          [kind, scope, weight, read.what, `{${read.marks.join(',')}}`] as never[],
+        );
+        return;
+      }
       const data = event === undefined ? null : JSON.stringify(event);
       await sql.unsafe(
         'insert into ops.api_events (kind, scope, weight, event) values ($1, $2, $3, $4::text::jsonb)',

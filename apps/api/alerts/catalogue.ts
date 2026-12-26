@@ -53,6 +53,11 @@ const WORDS = {
     'Someone may be guessing a password or using a sign-in that no longer works',
     'Nothing is locked automatically; the owner checks the sign-in record and resets the password if needed',
   ],
+  'refused-passwords': [
+    'Repeated refused passwords on our sign-in page on {place}',
+    "Someone may be guessing a password; this is the page's own report, and repeats are limited",
+    'Nothing is locked automatically; the owner checks the sign-in record and resets the password if needed',
+  ],
   'authority-changed': [
     'A permission, grant or custody changed on {place}',
     'Who can see or change some records may be different now',
@@ -73,10 +78,11 @@ const WORDS = {
     'A connected service may be set up wrongly, or its messages faked; none were accepted',
     "The owner checks the connected service's key and replaces it if needed",
   ],
+  // The two numbers are the lines of `read-kinds.ts`, in words; a case holds them to it.
   'export-volume': [
-    'Unusually many exports or downloads on {place}',
-    'A large amount of client information may have been copied out',
-    'Nothing is blocked automatically; the owner checks who did it and removes access if it was not expected',
+    'Answers or records of several clients were read by one sign-in on {place}',
+    "That sign-in was given the questionnaire answers of three or more clients, or the records of five or more, within an hour. Opening three client records can set this off by itself, as a record's page shows the answers too. It may also be client information being copied out",
+    'Nothing is blocked automatically, and the same sign-in raises this at most once a day for answers and once for records, whatever it reads after; so the owner finds out the same day who it was, and removes access if it was not expected',
   ],
   'forwarder-silent': [
     "{Place}'s forwarder did not check in on time",

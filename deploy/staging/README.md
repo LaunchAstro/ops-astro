@@ -421,9 +421,15 @@ its heartbeat. Rows it did not handle within an hour are dropped with one
 alert.
 
 The API raises repeated failed sign-ins, a burst of cross-scope refusals, a
-grant or delegation revoked, and unusual download volume (the records its
-reads hand out, per reader, people's and agents' reads alike, 5,000 an hour to
-start). `scripts/secrets-scan.mjs` raises a failed secret scan, including one
+grant or delegation revoked, and one sign-in reading the answers or the records
+of several different clients within an hour, people's and agents' reads alike.
+The lines, three clients' answers and five clients' records, stand in
+`apps/api/alerts/read-kinds.ts`, each with the stock it was chosen for. A
+client's record page shows the answers too, so opening three client records can
+raise it by itself. The same sign-in raises it at most once a day for each of the
+two, so look at the first one the same day; `docs/local/DATA.md` says how to find
+out who it was. A release with it goes migration first, then the forwarder, then
+the API. `scripts/secrets-scan.mjs` raises a failed secret scan, including one
 that cannot start. Webhook signature failures (follow-up #147), custody
 changes and exports raise theirs once those features exist. Each alert mails
 the owner and the second operator at once, from its own mail, in the plain

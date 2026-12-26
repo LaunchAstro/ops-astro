@@ -9,7 +9,7 @@
 import { expect, it } from 'vitest';
 import { createDetector, signalOf } from '../../apps/api/alerts/detect.ts';
 
-const outcome = { business: 'alpha', person: 'supabase\u0000pat', items: 0 };
+const outcome = { business: 'alpha', person: 'supabase\u0000pat' };
 
 for (const command of [
   'access.grant',
