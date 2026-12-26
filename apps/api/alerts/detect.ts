@@ -30,6 +30,12 @@ export type SecuritySignal =
   | { readonly kind: 'login-in-two-businesses' }
   // A renewable session's cookie two or more renewals old was presented: a copy, kept and replayed.
   | { readonly kind: 'renewal-cookie-replayed' }
+  // #4004: the store holds another object than the one that was checked; written once for each such
+  // object, by the read that found it (`noteStoredFileChanged`), and naming no file.
+  | { readonly kind: 'stored-file-changed' }
+  // #4004: a refused file's object, or a file being removed, is still at the store after a day;
+  // written by the clean-up that owes it, and naming no file.
+  | { readonly kind: 'stored-file-stuck' }
   | {
       readonly kind: 'export';
       readonly business: string;
@@ -118,6 +124,10 @@ export const RULES: Readonly<Record<SecuritySignal['kind'], Rule>> = {
     threshold: 1,
     windowMs: MINUTE,
   },
+  // A checked file replaced or gone at the store: one signal raises, at once.
+  'stored-file-changed': { alert: 'stored-file-changed', threshold: 1, windowMs: MINUTE },
+  // A file that should be gone and is not: one signal raises, at once.
+  'stored-file-stuck': { alert: 'stored-file-stuck', threshold: 1, windowMs: MINUTE },
   // A starting figure for the owner to tune: a busy person refreshing lists stays under it.
   export: { alert: 'export-volume', threshold: 5000, windowMs: 60 * MINUTE },
 };
@@ -146,6 +156,8 @@ export function scopeOf(signal: SecuritySignal): string {
     case 'secret-scan-failed':
     case 'login-in-two-businesses':
     case 'renewal-cookie-replayed':
+    case 'stored-file-changed':
+    case 'stored-file-stuck':
       return '';
   }
 }

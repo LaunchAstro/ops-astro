@@ -1618,10 +1618,17 @@ the other three and holds everybody else as the application. Notes and
 `file_scans` holds one row per checked reference. The trigger `file_scan_made`
 writes it as the reference becomes `waiting`, taking the key, size and digest from
 the reference itself; the application has no insert, and stamps only
-`object_removed_at`, `audited_at` and `found_changed_at`. The last is set once, when
-a download finds that the store holds another object than the one scanned, with one
-`stored-file-changed` signal in `ops.api_events` beside it. `waiting_since` says
-since when a file is being checked. The row goes with its reference.
+`object_removed_at`, `audited_at` and `found_changed_at`. The last is set when a
+download finds that the store holds another object than the one scanned, by the
+statement that writes one `stored-file-changed` signal to `ops.api_events`. The
+trigger `file_scan_found_changed` sets it once, at the database's own time, and
+refuses to move or empty it; a reopening empties it. No download, verdict or limit
+reads it. `waiting_since` says since when a file is being checked. The row goes with
+its reference.
+
+`ops.api_events` also takes `stored-file-stuck`: the object of a refused file, or of
+a file being removed, is still at the store after a day. Both signals are their kind
+alone and name no file, client or person.
 
 A scanner on another machine calls four functions in `ops` through a login that is
 a member of `ops_astro_scanner` alone, and reads no table:
@@ -1658,11 +1665,10 @@ The object key is exactly four UUIDs: business/client/reference/object. The data
 checks that shape against its row IDs. Original names and note values stay in this
 table; command receipts and audit events contain neither. Signed part URLs are
 response-only and regenerated under current uploader authority on retry. A ready
-row requires scan metadata; absent production scanner wiring leaves all references
-pending. The application role is tenant wrapped and restricted-calls proofs cover
-table and column grants.
+row requires scan metadata. The application role is tenant wrapped and
+restricted-calls proofs cover table and column grants.
 
 Submission and reference mutations lock the client before the reference, then
-recheck current authority. Any pending reference blocks brand voice submission;
-a refusal identifies only a reference uploaded by the submitter. List, signed read
-and removal are #2736. Scanner integration is #2127 and operator activation is #2045.
+recheck current authority. No reference holds up a brand voice submission, whatever
+its state. List, signed read and removal are #2736. The scanner itself is #4004 and
+operator activation is #2045.

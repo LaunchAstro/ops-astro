@@ -26,7 +26,7 @@ const OWNER_CALLS = {
   'ops.set_file_uploads(boolean,text,text)': 'select ops.set_file_uploads(null, null, null)',
   'ops.reopen_file_scan(uuid,uuid,text)': 'select ops.reopen_file_scan(null, null, null)',
 } as const;
-const TRIGGERS = ['client_reference_guard()', 'file_scan_made()'];
+const TRIGGERS = ['client_reference_guard()', 'file_scan_made()', 'file_scan_found_changed()'];
 
 const SCAN_COLUMNS = ['refusal', 'scan_engine', 'scanned_at', 'status'];
 const RESET_COLUMNS =
@@ -157,6 +157,7 @@ describe.skipIf(serverUrl === undefined)('the roles of the file scan, hosted-sha
     const owned = { owner: me?.name, definer: false, config, callers: [] };
     expect(Object.fromEntries(rows.map(({ fn, ...row }) => [String(fn), row]))).toEqual({
       'client_reference_guard()': owned,
+      'file_scan_found_changed()': owned,
       'file_scan_made()': { ...scan, callers: [] },
       ...Object.fromEntries(
         Object.keys(SCANNER_CALLS).map((fn) => [fn, { ...scan, callers: ['ops_astro_scanner'] }]),

@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "each signal about a stored file (its object changed, or still there after a day) passes the events table's kind check and the forwarder raises one alert with the catalogue's words, listed for the operating business and no other, naming no file, client or person"
+}

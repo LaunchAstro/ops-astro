@@ -103,6 +103,16 @@ const WORDS = {
     "Someone may hold a copy of a person's sign-in; the copy was refused and nothing was shown for it",
     'The owner asks the people signed in at that time whether they expected it; if not, a password reset ends every session of that login',
   ],
+  'stored-file-changed': [
+    'A stored file on {place} is no longer the file that was checked',
+    'Nobody can download that file; every other file opens as before',
+    'The owner restores the file from the copy and has it checked again, or removes it and asks for it to be uploaded again',
+  ],
+  'stored-file-stuck': [
+    'A stored file on {place} that should be gone is still there after a day',
+    'Nobody can open that file, but it is not deleted yet; every other file is as before',
+    'The owner checks that the clean-up of stored files runs and that the file store answers; the clean-up tries again by itself',
+  ],
   'maintenance-on': [
     '{Place} is showing its maintenance page',
     'Nobody can use the app on {place} while the page is up',

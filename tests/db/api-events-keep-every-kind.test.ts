@@ -2,10 +2,11 @@
 //
 // A migration that adds a kind to `ops.api_events` writes the whole list again,
 // so it could drop one that another branch added in the meantime and that
-// signal's alert would never be raised. Every kind the detector knows, and those
-// two migrations name ahead of it, are still taken from the application, and a
-// kind nobody named is not (#4004, 20261226030000; #1452, 20261223070000).
+// signal's alert would never be raised. Every kind a migration ever let in, and
+// those the detector knows, are still taken from the application, and a kind
+// nobody named is not (#4004, 20261226030000; #1452, 20261223070000).
 
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RULES } from '../../apps/api/alerts/detect.ts';
 import {
@@ -14,7 +15,18 @@ import {
   type FreshDatabase,
 } from '../support/fresh-database.ts';
 
-const KINDS = [...new Set([...Object.keys(RULES), 'password-refused', 'stored-file-changed'])];
+/** Every kind any migration on disk has ever let in, so a list written again can drop none. */
+const EVER = readdirSync('migrations')
+  .map((name) => readFileSync(`migrations/${name}`, 'utf8'))
+  .filter((text) => text.includes('ops.api_events'))
+  .flatMap(
+    (text) =>
+      text.match(/(?:kind text not null|api_events_kind_check) check \(kind in \([^)]+\)/gu) ?? [],
+  )
+  .flatMap((list) => list.match(/(?<=')[a-z-]+(?=')/gu) ?? []);
+const KINDS = [
+  ...new Set([...EVER, ...Object.keys(RULES), 'password-refused', 'stored-file-stuck']),
+].filter((kind) => kind !== 'error');
 
 describe.skipIf(databaseUrlFromEnvironment() === undefined)("the outbox's kinds", () => {
   let db: FreshDatabase;
@@ -32,6 +44,10 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)("the outbox's kinds"
         event,
       ]),
     );
+
+  it('reads the lists of the migrations on disk', () => {
+    expect(EVER).toEqual(expect.arrayContaining(['sign-in-failed', 'stored-file-changed']));
+  });
 
   it.each(KINDS)('takes %s from the application', async (kind) => {
     await append(kind);

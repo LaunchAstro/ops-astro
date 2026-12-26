@@ -12,7 +12,8 @@
 --     the state, the upload and the scan's columns, and delete, by who makes it.
 --   * `public.file_scans`: one row per checked reference, made by a trigger as
 --     the reference becomes `waiting`, gone with the reference. The application
---     reads it, and stamps three times on it.
+--     reads it, and stamps three times on it, the last of them once and at the
+--     database's own time.
 --   * `ops.claim_file_scan`, `ops.land_file_scan`, `ops.defer_file_scan` and
 --     `ops.file_scanner_beat`: what a scanner on another machine may call, and
 --     all it may do. It reads no table.
@@ -327,7 +328,33 @@ create trigger file_scan_made after update of status on public.client_references
   for each row when (old.status = 'pending' and new.status = 'waiting')
   execute function public.file_scan_made();
 
--- 7. The scanner's four functions. Each sets the business it is called for,
+-- The mark that a file was found changed is made once, at this database's own
+-- time whatever is sent, and stands until a reopening empties it. It says no
+-- more than that the operator was told: no download, verdict or limit reads it.
+-- Like the guard, this runs as whoever makes the change.
+
+create function public.file_scan_found_changed() returns trigger
+  language plpgsql
+  set search_path = pg_catalog, pg_temp
+as $$
+begin
+  if new.found_changed_at is null and current_user = 'ops_astro_reopen_path' then
+    return new;
+  end if;
+  if old.found_changed_at is not null then
+    raise exception 'file_scans: this mark is made once'
+      using errcode = 'check_violation';
+  end if;
+  new.found_changed_at := clock_timestamp();
+  return new;
+end;
+$$;
+revoke all on function public.file_scan_found_changed() from public;
+create trigger file_scan_found_changed before update on public.file_scans
+  for each row when (old.found_changed_at is distinct from new.found_changed_at)
+  execute function public.file_scan_found_changed();
+
+-- 7.The scanner's four functions. Each sets the business it is called for,
 -- so row security judges its every statement, and puts back what stood before.
 -- Times are the database's own: nothing here believes the scanner's clock.
 
@@ -650,17 +677,19 @@ begin
 end;
 $$;
 
--- 10. The API's outbox takes one more signal, `stored-file-changed`: a checked
+-- 10. The API's outbox takes two more signals. `stored-file-changed`: a checked
 -- file was asked for and the store held another object, so no link was signed.
--- Like every signal it carries a keyed digest as its scope and names nobody.
--- `password-refused` is 20261223070000's, which sorts before this one; every
+-- `stored-file-stuck`: a refused file's object, or a file being removed, is
+-- still at the store after a day. Each is its kind alone and names no file,
+-- client or person. `password-refused` is 20261223070000's, which sorts before this one; every
 -- other kind and column is as it was.
 
 alter table ops.api_events drop constraint api_events_kind_check;
 alter table ops.api_events add constraint api_events_kind_check check (kind in ('error',
   'sign-in-failed', 'authority-changed', 'secret-scan-failed', 'cross-scope-refusal',
   'webhook-signature-failed', 'export', 'login-in-two-businesses',
-  'renewal-cookie-replayed', 'password-refused', 'stored-file-changed')) not valid;
+  'renewal-cookie-replayed', 'password-refused', 'stored-file-changed',
+  'stored-file-stuck')) not valid;
 alter table ops.api_events validate constraint api_events_kind_check;
 
 -- 11. What each role may touch, and nothing more.

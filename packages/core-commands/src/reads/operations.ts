@@ -48,6 +48,10 @@ const ALERT_CONCERNS: ReadonlyMap<string, string> = new Map(
       'A sign-in was refused because its login belongs to two businesses; run the duplicate-login check.',
     'renewal-cookie-replayed':
       "An old copy of a sign-in cookie was used and refused: someone may hold a copy of a person's sign-in.",
+    'stored-file-changed':
+      'A stored file is no longer the file that was checked, so nobody was given a link to it.',
+    'stored-file-stuck':
+      'A stored file that should be gone is still there after a day; nobody can open it.',
     'signals-dropped':
       'The forwarder dropped security signals it did not handle in time, so some were not counted.',
   }),
