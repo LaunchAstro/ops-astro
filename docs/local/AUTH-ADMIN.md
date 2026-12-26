@@ -25,6 +25,19 @@ the function with the repository's patched dependencies under
 does not deploy or change settings. Use that directory as the Supabase CLI
 workdir when the deployment is authorised.
 
+Prove the built file in Supabase's own runtime before a deployment. This needs
+Docker and nothing hosted:
+
+```sh
+pnpm vitest run tests/ci/the-built-functions-answer-in-supabases-runtime.test.ts
+```
+
+It builds the function again, starts it in the pinned `supabase/edge-runtime`
+image and carries each of the four jobs between a throwaway Postgres and a
+stand-in for the login service. A run in Node or in plain Deno is not a proof.
+Both have names the runtime lacks, and both ran a build that could not start
+there (#4014).
+
 Apply `20261211103521_hosted_password_dispatch.sql` before enabling this code.
 Keep these settings in their named processes:
 
@@ -69,6 +82,8 @@ To verify an authorised deployment, invite a synthetic teammate and a client,
 accept each invitation, set each first password and sign in. Confirm that reuse
 of the old link fails and that the owner's fresh-link action makes only the new
 link usable. Retain counts and outcomes only, never token URLs or passwords.
+A 401 for a wrong caller secret verifies nothing beyond the start: the function
+gives it before it reads a body, opens the database or asks the login service.
 
 Turning `PASSWORD_SET` off removes the public password route. Queued provision,
 ban and factor work remains durable; the endings worker retries those jobs.

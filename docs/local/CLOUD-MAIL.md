@@ -72,8 +72,10 @@ arrive before settlement and is retained without message content for seven days.
    director's security read. Review the complete change before deployment.
 2. `node scripts/build-mail.mjs` produces `.local/ops-mail/supabase`, bundling the
    pinned, patched Postgres dependency. Prove that bundle in Supabase's actual
-   runtime; a Node-only proof is insufficient. Do not replace it with an
-   unpatched registry dependency to make a deploy pass.
+   runtime; a proof in Node or plain Deno is insufficient.
+   `tests/ci/the-built-functions-answer-in-supabases-runtime.test.ts` does it in
+   the pinned runtime image with made-up settings and mail off. Do not replace
+   the dependency with an unpatched registry one to make a deploy pass.
 3. Rehearse the migration using the production Supabase image and non-superuser
    migration role. Deploy the migration through the normal deploy window. It
    creates no cron job and leaves mail off. The Edge Function is deployed after
