@@ -37,7 +37,7 @@ single section.
   pages it opens for a client live in `crm`.
 
 The tool is `scripts/repo-map.mjs` with `scripts/repo-map/`, a copy of Code Factory's
-`orchestration/repo-map.mjs` and its `repo-map/` folder at commit `10d585c0` (LaunchAstro/code-factory).
+`orchestration/repo-map.mjs` and its `repo-map/` folder at commit `9e315522` (LaunchAstro/code-factory).
 Change it there first, then copy it here byte for byte. Its cases are
 `tests/ci/repo-map-*cases.mjs` (`pnpm map:cases`).
 
@@ -67,7 +67,14 @@ section is done; the section can still hold code. It is ticket progress, not pro
 part is deployed or switched on: for that, read
 [ARCHITECTURE.md](ARCHITECTURE.md) and [the local slice](docs/local/README.md),
 which say what is built and what proves it. Security tickets are never listed
-or counted.
+or counted in that table.
+
+Below the table, "Blocked tickets" lists, for each section, every open ticket
+that waits on another open ticket and what it waits on, from GitHub's own
+blocked-by links. Read it before you pick up a ticket. It names only tickets
+in the public repositories that `repositories` in
+[docs/map/sections.json](docs/map/sections.json) lists; any other is counted.
+A blocked security ticket is listed by number alone.
 
 The file is never edited by hand. After a complete Work Map Sync, whoever
 runs the Work Map writes it with

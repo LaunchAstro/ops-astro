@@ -1,6 +1,7 @@
 {
   "schema": "repo-map/1",
   "about": "Every tracked path belongs to one section, to shared, or to no one. The matching glob with the most literal characters owns a path; on a tie the earlier rule wins (shared first, then sections in this order). The Work Map reads this file. Check with: pnpm map:check.",
+  "repositories": ["LaunchAstro/ops-astro", "LaunchAstro/code-factory", "LaunchAstro/work-map"],
   "shared": [
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
