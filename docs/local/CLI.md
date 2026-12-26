@@ -480,5 +480,7 @@ preview, then add `--apply` to copy. It requires a person's business-wide
 `questionnaire:manage` grant. The directory's manifest and UUID-named files
 follow [the References export format](API.md#copying-the-voice-apps-references-export).
 The receipt prints only source IDs, counts and fault codes. Files and notes
-stay out of terminal output. A repeat run skips completed copies and resumes
-pending uploads. Nothing in the source directory is changed.
+stay out of terminal output. `waiting` counts the files that arrived and are still
+being checked; run the import again, as a new run, to see how they went. A repeat run
+skips completed copies and resumes pending uploads. Nothing in the source directory is
+changed.

@@ -13,21 +13,9 @@ export const REFERENCE_REFUSAL_ROWS = [
     source: 'CS-11.25 References',
   },
   {
-    code: 'REFERENCE_SCAN_UNAVAILABLE',
-    status: 501,
-    meaning: 'The reference scanner is not available',
-    source: 'CS-11.25 References',
-  },
-  {
-    code: 'REFERENCE_SCAN_FAILED',
-    status: 422,
-    meaning: 'The reference did not pass its malware scan',
-    source: 'CS-11.25 References',
-  },
-  {
-    code: 'REFERENCES_PENDING',
+    code: 'UPLOADS_PAUSED',
     status: 409,
-    meaning: 'A reference upload is still pending',
+    meaning: 'Reference uploads are paused while files cannot be checked',
     source: 'CS-11.25 References',
   },
 ] as const;

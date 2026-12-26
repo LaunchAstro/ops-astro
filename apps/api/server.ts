@@ -74,6 +74,7 @@ import {
   admitReads,
   withCarrier,
   withMediaStore,
+  withReferenceStore,
   withMediaReadBack,
   type MediaStoreSource,
   type LoginProvider,
@@ -262,8 +263,10 @@ export interface ApiConfig {
   readonly answerConversation?: ConversationExchange;
   /** The model agent that carries this deployment's conversations (#1531); absent, none joins. */
   readonly carrier?: Carrier;
-  /** The media store the upload commands use (#2123); absent, they answer `MEDIA_STORE_OFF`. */
+  /** The store the review media commands use (#2123); absent, they answer `MEDIA_STORE_OFF`. */
   readonly mediaStore?: MediaStoreSource;
+  /** The store of clients' References alone (#4004); it opens no review media upload. */
+  readonly referenceStore?: MediaStoreSource;
   readonly mediaReadBack?: MediaReadBack;
   /** The error sink and the security detections (ticket S0-2); absent without a sink. */
   readonly alerts?: Alerts;
@@ -324,6 +327,7 @@ export function composeApi(config: ApiConfig): ComposedApi {
   server.use(async (_context, next) => await withCarrier(config.carrier, next));
   // And its media store (#2123), none until custody carries one (#2773).
   server.use(async (_context, next) => await withMediaStore(config.mediaStore, next));
+  server.use(async (_context, next) => await withReferenceStore(config.referenceStore, next));
   server.use(async (_context, next) => await withMediaReadBack(config.mediaReadBack, next));
   // Each request charged once to its quotas, after login resolution admits it.
   const quota = createQuotaGate(config.quota);

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
-import { withMediaStore, withReferenceScanner } from '../../packages/core-commands/src/index.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
 import {
@@ -22,6 +21,7 @@ import {
   annotate,
   referenceClient,
   rows,
+  scan,
   scannedComplete,
   send,
   start,
@@ -31,7 +31,7 @@ useClientsWorld();
 const test = it.skipIf(serverUrl === undefined);
 const list = (clientId: string, token = tiaToken) => as('/reference/list', { clientId }, token);
 const sign = (referenceId: string, token = tiaToken) =>
-  withMediaStore(MEDIA_STORE, () => as('/reference/sign_read', { referenceId }, token));
+  as('/reference/sign_read', { referenceId }, token);
 const remove = (referenceId: string, token = tiaToken, operationId = randomUUID()) =>
   as('/reference/remove', { operationId, referenceId }, token);
 
@@ -101,26 +101,36 @@ test('teammate downloads are signed attachments for one minute and one object on
   }
 });
 
-test('a pending file and a failed scan cannot produce a signed download', async () => {
-  const clientId = await referenceClient();
-  await grantAtClient(tia, clientId, 'questionnaire', 'read');
-  const upload = await start(clientId);
-  const spy = vi.spyOn(MEDIA_STORE, 'signRead');
-  try {
-    expect((await sign(upload.referenceId)).code).toBe('REFERENCE_NOT_READY');
-    expect(spy).not.toHaveBeenCalled();
-    send(upload.detail);
-    const failed = await withReferenceScanner(
-      { engine: 'test-failed', scan: () => Promise.resolve('failed') },
-      () => complete(upload.referenceId),
-    );
-    expect(failed.code).toBe('REFERENCE_SCAN_FAILED');
-    expect((await sign(upload.referenceId)).code).toBe('REFERENCE_NOT_READY');
-    expect(spy).not.toHaveBeenCalled();
-  } finally {
-    spy.mockRestore();
-  }
-});
+test.each(['virus', 'unreadable', 'mismatch'] as const)(
+  'a pending file, a waiting one and one refused as %s give no download, to its uploader neither',
+  async (reason) => {
+    const clientId = await referenceClient();
+    await grantAtClient(tia, clientId, 'questionnaire', 'read');
+    const upload = await start(clientId);
+    const spy = vi.spyOn(MEDIA_STORE, 'signRead');
+    const withheld = async (status: string) => {
+      expect((await rows(clientId))[0]?.status).toBe(status);
+      expect((await sign(upload.referenceId)).code).toBe('REFERENCE_NOT_READY');
+      expect((await sign(upload.referenceId, harness.world.ada.token)).code).toBe(
+        'REFERENCE_NOT_READY',
+      );
+      expect(spy).not.toHaveBeenCalled();
+    };
+    try {
+      await withheld('pending');
+      send(upload.detail);
+      expect((await complete(upload.referenceId)).code).toBe('ok');
+      await withheld('waiting');
+      await scan(upload.referenceId, reason);
+      await withheld('refused');
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await list(clientId)).body).toMatchObject({
+      references: [{ status: 'refused', refusal: reason }],
+    });
+  },
+);
 
 test('removal deletes bytes and the row, invalidates a signed link and replays safely', async () => {
   const file = await ready();
@@ -218,12 +228,13 @@ test.each(['disposition', 'lifetime'] as const)(
     const spy = vi
       .spyOn(MEDIA_STORE, 'signRead')
       .mockImplementationOnce(
-        async (key, life, deadline, disposition) =>
+        async (key, life, deadline, disposition, tag) =>
           await original(
             key,
             changed === 'lifetime' ? 3600 : life,
             deadline,
             changed === 'disposition' ? undefined : disposition,
+            tag,
           ),
       );
     try {

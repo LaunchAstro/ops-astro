@@ -5,42 +5,35 @@ import {
   referenceImportPayloadSchema as payloadSchema,
   type ReferenceExportFile,
   type ReferenceImportDetail,
-  type ReferenceImportUpload,
 } from '../../../core-wire/src/reference-import.ts';
 import {
   completeReferenceUpload,
-  lockOwnedReference,
   lockReferenceClient,
   referenceAdmission,
   referenceInvalid,
-  refuseCommand,
-  resumeReferenceUpload,
   startReferenceUpload,
-  type CommandRefusal,
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
-import { deploymentMediaStore, type CommandContext } from './context.ts';
-import { writerStillHolds, endedRefusal } from './live-correction-standing.ts';
+import { deploymentReferenceStore } from './context.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
-import { referenceScanner } from './reference-runtime.ts';
+import { storeOff } from './reference-authority.ts';
+import {
+  alreadyStaged,
+  fileRefused,
+  importJudge,
+  tallyStaged,
+  type CopyRow,
+  type ImportContext,
+  type StagedTally,
+} from './reference-import-staged.ts';
 
-export type ImportContext = Pick<CommandContext, 'session' | 'declaration' | 'standsNow'>;
-interface CopyRow {
-  readonly voice_source_id: string;
-  readonly client_id: string;
-  readonly reference_id: string;
-  readonly manifest_digest: string;
-  readonly copied_at: Date | null;
-}
-interface Tally {
+interface Tally extends StagedTally {
   copied: string[];
   skipped: string[];
   planned: string[];
-  refused: { voiceReferenceId: string; code: string }[];
-  uploads: ReferenceImportUpload[];
 }
 function empty(): Tally {
-  return { copied: [], skipped: [], planned: [], refused: [], uploads: [] };
+  return { copied: [], waiting: [], skipped: [], planned: [], refused: [], uploads: [] };
 }
 export async function sourceRow(tx: TenantQuery, sourceId: string): Promise<CopyRow | undefined> {
   const [row] = await tx.query<CopyRow>(
@@ -51,16 +44,6 @@ export async function sourceRow(tx: TenantQuery, sourceId: string): Promise<Copy
 }
 const manifestDigest = (file: ReferenceExportFile): string =>
   `sha256:${createHash('sha256').update(JSON.stringify(file)).digest('hex')}`;
-const storeOff = (): CommandRefusal =>
-  refuseCommand('MEDIA_STORE_OFF', [], ['The operator must configure reference storage.']);
-export const importJudge: (
-  tx: TenantQuery,
-  context: ImportContext,
-) => () => Promise<CommandRefusal | undefined> =
-  (tx: TenantQuery, context: ImportContext) => async (): Promise<CommandRefusal | undefined> => {
-    const stood = await writerStillHolds(tx, context);
-    return stood === 'stands' ? await context.standsNow?.() : endedRefusal(stood, false);
-  };
 async function persistSource(
   tx: TenantQuery,
   file: ReferenceExportFile,
@@ -95,36 +78,13 @@ async function persistSource(
     ],
   );
 }
-export async function alreadyStaged(
-  tx: TenantQuery,
-  context: ImportContext,
-  row: CopyRow,
-): Promise<ReferenceImportUpload | CommandRefusal> {
-  const reference = await lockOwnedReference(tx, row.reference_id, context.session.personId);
-  if ('refused' in reference) return reference;
-  const denied = await importJudge(tx, context)();
-  if (denied !== undefined) return denied;
-  const store = deploymentMediaStore(tx.businessId);
-  if (store === undefined) return storeOff();
-  const resumed = await resumeReferenceUpload(reference, store);
-  if ('refused' in resumed) return resumed;
-  const upload = referenceImportUploadSchema.safeParse({
-    voiceReferenceId: row.voice_source_id,
-    referenceId: row.reference_id,
-    partBytes: resumed.partBytes,
-    parts: resumed.signed,
-  });
-  return upload.success
-    ? upload.data
-    : refuseCommand('STORE_REFUSED', [], ['Try the reference upload again.']);
-}
 async function startCopy(
   tx: TenantQuery,
   context: ImportContext,
   file: ReferenceExportFile,
   tally: Tally,
 ): Promise<void> {
-  const store = deploymentMediaStore(tx.businessId);
+  const store = deploymentReferenceStore(tx.businessId);
   if (store === undefined) {
     tally.refused.push({ voiceReferenceId: file.voiceReferenceId, code: storeOff().code });
     return;
@@ -187,10 +147,10 @@ async function prepareFile(
       [tx.businessId, row.reference_id],
     );
     if (exists.length > 0) {
-      const upload = await alreadyStaged(tx, context, row);
-      if ('refused' in upload)
-        tally.refused.push({ voiceReferenceId: file.voiceReferenceId, code: upload.code });
-      else tally.uploads.push(upload);
+      const staged = await alreadyStaged(tx, context, row);
+      if ('refused' in staged)
+        tally.refused.push({ voiceReferenceId: file.voiceReferenceId, code: staged.code });
+      else tallyStaged(tally, file.voiceReferenceId, staged);
       return;
     }
   }
@@ -212,7 +172,7 @@ async function completeFile(
     tally.skipped.push(sourceId);
     return;
   }
-  const store = deploymentMediaStore(tx.businessId);
+  const store = deploymentReferenceStore(tx.businessId);
   if (store === undefined) {
     tally.refused.push({ voiceReferenceId: sourceId, code: storeOff().code });
     return;
@@ -222,14 +182,13 @@ async function completeFile(
     row.reference_id,
     context.session.personId,
     store,
-    referenceScanner(),
     importJudge(tx, context),
   );
-  if ('refused' in result) {
-    tally.refused.push({ voiceReferenceId: sourceId, code: result.code });
-    return;
-  }
-  tally.copied.push(sourceId);
+  if ('refused' in result) tally.refused.push({ voiceReferenceId: sourceId, code: result.code });
+  else if (result.status === 'refused')
+    tally.refused.push({ voiceReferenceId: sourceId, code: fileRefused(result.refusal) });
+  // Whole is not copied: only a file that passed its check is.
+  else tally[result.status === 'ready' ? 'copied' : 'waiting'].push(sourceId);
 }
 
 export async function importReferences(

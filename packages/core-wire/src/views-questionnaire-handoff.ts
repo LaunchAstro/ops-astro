@@ -25,6 +25,17 @@ export interface HandoffReference {
   };
 }
 
+/**
+ * A ready file the hand-over gives no link for, by its name: the store holds another object than the
+ * one that was checked. One such file never holds up the answers and the other files. A store that
+ * is off or does not answer refuses the whole hand-over instead.
+ */
+export interface HandoffLeftOut {
+  readonly referenceId: string;
+  readonly originalName: string;
+  readonly code: 'REFERENCE_NOT_READY';
+}
+
 export interface QuestionnaireHandoffResult {
   readonly ok: true;
   readonly handoff: {
@@ -38,5 +49,6 @@ export interface QuestionnaireHandoffResult {
       readonly answers: Readonly<Record<string, VoiceAnswerView>>;
     };
     readonly references: readonly HandoffReference[];
+    readonly leftOut: readonly HandoffLeftOut[];
   };
 }

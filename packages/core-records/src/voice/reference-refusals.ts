@@ -11,6 +11,10 @@ export const referenceArchived = (): CommandRefusal =>
     ['Unarchive the client before changing references.'],
   );
 
+/** The store did not answer, or not as it should: nothing is decided, and trying again is safe. */
+export const referenceStoreRefused = (): CommandRefusal =>
+  refuseCommand('STORE_REFUSED', [], ['Try the reference upload again.']);
+
 /** The store no longer has the upload a reference still names: nothing can be sent to it. */
 export const referenceUploadGone = (): CommandRefusal =>
   refuseCommand(

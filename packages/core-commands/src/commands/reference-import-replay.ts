@@ -14,7 +14,24 @@ import {
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
 import type { CommandHandle, CommandResult } from './register-store.ts';
-import { sourceRow, alreadyStaged, importJudge, type ImportContext } from './reference-import.ts';
+import { sourceRow } from './reference-import.ts';
+import {
+  alreadyStaged,
+  importJudge,
+  tallyStaged,
+  type ImportContext,
+} from './reference-import-staged.ts';
+
+/** What a prepare's receipt kept: which uploads it staged, and what it said of the other files. */
+const keptSchema = z.object({
+  uploads: z.array(
+    z.object({ voiceReferenceId: referenceExportIdSchema, referenceId: referenceExportIdSchema }),
+  ),
+  skipped: z.array(referenceExportIdSchema),
+  // A receipt written before files waited for a check names none.
+  waiting: z.array(referenceExportIdSchema).default([]),
+  refused: z.array(z.object({ voiceReferenceId: referenceExportIdSchema, code: z.string() })),
+});
 
 /** Store identities, then sign fresh upload capabilities only after current authority is checked. */
 export function keepImportReceipt(handle: CommandHandle): CommandHandle {
@@ -35,15 +52,12 @@ export async function replayReferenceImport(
   const denied = (await lockReferenceClient(tx, client.data)) ?? (await importJudge(tx, context)());
   if (denied !== undefined) return denied;
   if (stored.detail['phase'] !== 'prepare') return stored;
-  const identities = z
-    .array(
-      z.object({ voiceReferenceId: referenceExportIdSchema, referenceId: referenceExportIdSchema }),
-    )
-    .safeParse(stored.detail['uploads']);
-  const skipped = z.array(referenceExportIdSchema).safeParse(stored.detail['skipped']);
-  if (!identities.success || !skipped.success) return referenceMissing();
-  const uploads: ReferenceImportUpload[] = [];
-  for (const identity of identities.data) {
+  const kept = keptSchema.safeParse(stored.detail);
+  if (!kept.success) return referenceMissing();
+  // Each staged file where it stands now, beside what the first answer said of the others.
+  const { uploads: staged, ...others } = kept.data;
+  const now = { ...others, uploads: [] as ReferenceImportUpload[] };
+  for (const identity of staged) {
     // oxlint-disable-next-line no-await-in-loop -- hold the client's source identities in a stable order
     const source = await sourceRow(tx, identity.voiceReferenceId);
     if (
@@ -53,17 +67,17 @@ export async function replayReferenceImport(
     )
       return referenceMissing();
     if (source.copied_at !== null) {
-      skipped.data.push(source.voice_source_id);
+      now.skipped.push(source.voice_source_id);
       continue;
     }
     try {
       // oxlint-disable-next-line no-await-in-loop -- sign only the currently owned pending upload
       const resumed = await alreadyStaged(tx, context, source);
       if ('refused' in resumed) return resumed;
-      uploads.push(resumed);
+      tallyStaged(now, source.voice_source_id, resumed);
     } catch {
       return refuseCommand('STORE_REFUSED', [], ['Try the reference upload again.']);
     }
   }
-  return { ...stored, detail: { ...stored.detail, skipped: skipped.data, uploads } };
+  return { ...stored, detail: { ...stored.detail, ...now } };
 }

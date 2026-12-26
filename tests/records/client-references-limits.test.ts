@@ -7,7 +7,6 @@
 
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
-import { withMediaStore } from '../../packages/core-commands/src/index.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import {
@@ -18,7 +17,7 @@ import {
 } from '../../packages/core-records/src/identity/quota.ts';
 import { advisoryLock } from '../../packages/core-records/src/tenancy/database.ts';
 import { declarationOf } from '../../packages/core-wire/src/index.ts';
-import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
+import { MEDIA_STORE, withStores } from '../acceptance/media-envelope.ts';
 import { grantReferenceMaker } from '../acceptance/reference-bodies.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { createClient, harness, member, useClientsWorld } from '../authority/c32-clients-world.ts';
@@ -26,7 +25,7 @@ import { enrol, grantTo, WHOLE_BUSINESS, type Member } from '../commands/fixture
 import { hold } from '../support/lock-waits.ts';
 import { sendOwn } from './brand-voice-submit-racers.ts';
 import { file } from './client-references-import-world.ts';
-import { PDF, startBody } from './client-references-world.ts';
+import { PDF, scan, send as sendParts, startBody } from './client-references-world.ts';
 
 useClientsWorld();
 const test = it.skipIf(serverUrl === undefined);
@@ -52,10 +51,7 @@ async function sendUnder(
   return await withQuotaScope(
     gate,
     async () =>
-      await withMediaStore(
-        MEDIA_STORE,
-        async () => await sendOwn(harness.world.db.appUrl, business, who, body),
-      ),
+      await withStores(async () => await sendOwn(harness.world.db.appUrl, business, who, body)),
   );
 }
 
@@ -158,6 +154,22 @@ test('a removed reference still counts, and its charge is shown to nobody', asyn
   expect(answerOf(await sendUnder({ person: 1, windowMs: 1 }, who, startOf(clientId)))).toBe(
     'applied',
   );
+});
+
+test('a file the check refused still counts, and goes on counting once it is removed', async () => {
+  const clientId = await createClient('Refused uploads');
+  const who = await uploader([clientId]);
+  const started = detailOf(await sendUnder({}, who, startOf(clientId)));
+  sendParts(started);
+  const { referenceId } = started;
+  const finish = { command: 'reference.upload_complete', operationId: randomUUID(), referenceId };
+  expect(detailOf(await sendUnder({}, who, finish))['status']).toBe('waiting');
+  await scan(String(referenceId), 'virus');
+  expect(answerOf(await sendUnder({ person: 1 }, who, startOf(clientId)))).toEqual(over('person'));
+  const removal = { command: 'reference.remove', operationId: randomUUID(), referenceId };
+  expect(answerOf(await sendUnder({}, member(harness.world.ada), removal))).toBe('applied');
+  expect(await rowsOf(who)).toBe(0);
+  expect(answerOf(await sendUnder({ person: 1 }, who, startOf(clientId)))).toEqual(over('person'));
 });
 
 test('two starts at once at two clients cannot pass a limit together', async () => {

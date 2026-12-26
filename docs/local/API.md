@@ -5374,13 +5374,22 @@ method: "PUT", expiresAt }] }`. Explicit resume uses a new operation ID. A trans
   retry can reuse its operation ID. Both start and resume retries renew URLs after
   checking current uploader authority. Durable receipts never contain signed URLs.
   An upload the store no longer has is refused `UPLOAD_GONE` before any URL is signed.
-- `reference.upload_complete { operationId, referenceId }` compares the stored size
-  and SHA-256 digest with the declaration, checks the stored type through the upload
-  contract, then scans every byte. It returns `{ referenceId, status: "ready" }` only
-  after a passing scan. Missing scanner configuration refuses
-  `REFERENCE_SCAN_UNAVAILABLE`; this build deliberately has no production scanner
-  wiring pending #2127. A mismatch or failed scan removes the object and keeps the
-  reference pending. Remove that pending reference before starting again.
+- `reference.upload_complete { operationId, referenceId }` compares every part's size
+  with the declaration before the store joins them, then the stored size and type. It
+  scans nothing: it returns `{ referenceId, status: "waiting" }`, and the file is
+  checked by the scanner (DATA.md, "Client reference files"). Asked again it answers
+  where the file stands: `waiting`, `ready`, or `refused` with `refusal` (`virus`,
+  `unreadable`, `mismatch` or `missing`). A mismatch, `UPLOAD_MISMATCH` or
+  `TYPE_MISMATCH`, leaves no object and keeps the reference pending; remove it before
+  starting again. Where the store no longer knows the upload, the object itself is
+  asked for: a finish whose answer was lost goes on from it, `UPLOAD_GONE` says there
+  is none, and `STORE_REFUSED` that the store did not say, so it can be asked again.
+- Uploads have one switch, off as installed, and pause by themselves once the scanner
+  has not been seen for 24 hours. Off, a start, a resume, the replay of either and an
+  import's staging answer `MEDIA_STORE_OFF`. Paused, a start and an import's new file
+  answer `UPLOADS_PAUSED` 409, and an upload that was begun can go on. Finishing,
+  checking, listing, downloading and removing ask neither.
+- A start sent again for a file that is whole answers its state and signs nothing.
 - `reference.annotate { operationId, referenceId, field, value }` updates one field.
   `kind` takes `writing`, `visual`, `brand_asset` or `other`; `direction` takes `keep`,
   `partly`, `move_away` or `unsure`; `currentFit` takes `current`, `dated`, `moved_on`
@@ -5403,17 +5412,19 @@ Upload start, parts, completion and import wait at most five seconds for each da
 lock. One that lapses is a fault (503), not a refusal: nothing is changed, no lock is
 kept, and the same operation ID can be sent again.
 
-Brand voice submission refuses `REFERENCES_PENDING` while any reference on that
-client is pending. It names a pending ID only when the submitter uploaded it.
+No reference holds up a brand voice submission, whatever its state: a submission
+holds the answers, not the files.
 List, signed read (`reference.sign_read`) and remove are described below. There is no fingerprint dependency on #2739. Storage activation remains the
 operator's #2045 step; these commands do not provision a bucket or scanner.
 
 ### Reference lists and removal
 
-`reference.list { clientId }` returns `{ ok: true, clientId, references }` under
-`questionnaire:read` at that client. Each reference has its identifier, filename,
-type, byte count, digest, status, notes, uploader and timestamps. The uploader sees
-its pending uploads and references awaiting removal; teammates see ready files,
+`reference.list { clientId }` returns `{ ok: true, clientId, uploads, references }`
+under `questionnaire:read` at that client. `uploads` is `open`, `paused` or `off`. Each
+reference has its identifier, filename, type, byte count, digest, status, notes,
+uploader and timestamps; a waiting one also `waitingSince`, a refused one `refusal`. A
+reader leaves a status it does not know standing beside the others. The uploader sees
+its own files in every state; teammates see ready files,
 and one who holds `questionnaire:manage` there also sees every reference awaiting
 removal, to retry it. An outside login sees only its
 own uploads. `record.get` includes `referenceCount` for the same readable files,
@@ -5421,9 +5432,11 @@ or zero when the caller does not hold questionnaire read authority.
 
 `reference.sign_read { referenceId }` returns `{ ok: true, referenceId, url,
 method: "GET", expiresAt }` for a ready, scanned reference. The link is an
-attachment download valid for 60 seconds and scoped to that stored object.
-Pending files return `REFERENCE_NOT_READY`. Storage which cannot provide a
-signed attachment refuses the read. URLs are response-only.
+attachment download valid for 60 seconds, for exactly the object that was checked.
+Every other file returns `REFERENCE_NOT_READY`, and so does a ready one whose object
+at the store is another than the one checked, or gone; the operator is told of that
+once (`stored-file-changed`). Storage which cannot provide a signed attachment
+refuses the read. URLs are response-only.
 
 `reference.remove { operationId, referenceId }` returns the usual write envelope
 with detail `{ referenceId, clientId, removed: true }`. An outside login may remove its own
@@ -5473,12 +5486,15 @@ answers differ from the latest snapshot. Foreign and out-of-scope clients
 are indistinguishable from missing clients.
 
 The answer is `{ ok: true, handoff:
-{ clientId, form, submission, references } }`. `submission` carries its id,
+{ clientId, form, submission, references, leftOut } }`. `submission` carries its id,
 version, author, submission time and answers. The typed reference manifest
 carries ready files, their notes and digests, and a short-lived attachment
-download per file. Each file must belong to the requested client. A failed
-reference read or signature withholds the whole handoff; an empty manifest
-means that the client has no ready references. Submission fields are explicit,
+download per file. Each file must belong to the requested client. A ready file whose
+object at the store is no longer the one that was checked never holds up the rest:
+`leftOut` names it, `{ referenceId, originalName, code: "REFERENCE_NOT_READY" }`. A
+store that is off or does not answer (`MEDIA_STORE_OFF`, `STORE_REFUSED`) and a right
+that ended withhold the whole handoff. Two empty lists mean that the client has no
+ready references. Submission fields are explicit,
 without internal copy metadata. The source fingerprint is deferred with #2739.
 
 The existing CLI sends this same read:
@@ -5557,8 +5573,12 @@ Bytes go directly to those URLs, without API credentials, and redirects are
 refused. The CLI then sends each client's source IDs in one
 `reference.import { operationId, phase: 'complete', clientId,
 voiceReferenceIds, apply: true }`. Completion uses the References upload
-contract's size, type, streamed digest and scanner checks. Each client's
-successful copies and six notes commit together. A client of another
+contract's size and type checks and leaves each file waiting for its own check, so it
+counts it under `waiting`, not `copied`: a file is copied once it was found clean. Run
+the import again, as a new run, to see how the waiting files went. One that was
+refused is named under `refused` as `FILE_VIRUS`, `FILE_UNREADABLE`, `FILE_MISMATCH`
+or `FILE_MISSING`, and is staged anew once its reference is removed. Each client's
+finished files and six notes commit together. A client of another
 business, an unknown client, an archived client or missing authority refuses
 that client's whole call with its fixed code, as every identifier-bearing
 command does; the CLI names each of that client's source IDs with the code.
@@ -5569,7 +5589,7 @@ file is refused `QUOTA_EXCEEDED` by its source ID and nothing is opened for it;
 running the import again later stages it. Staging a pending copy again counts
 nothing.
 
-The printed receipt contains `applied`, `copied`, `skipped`, `planned`,
+The printed receipt contains `applied`, `copied`, `waiting`, `skipped`, `planned`,
 `refused` and their totals. Entries contain source reference IDs and fixed
 fault codes, never names, notes, bytes or signed URLs. Operation receipts
 retain source identities and regenerate upload URLs after current authority
@@ -5577,7 +5597,7 @@ checks. `reference.list` includes `copiedFromVoice` with the source ID,
 original upload time and copy date for completed imports.
 
 A source identity stays bound to its original client. A pending copy also
-binds its manifest digest and can resume. Every successful upload completion
+binds its manifest digest and can resume. The clean verdict of its check
 records the copy date atomically. A completed identity is skipped,
 even if later source notes change or someone removes its Ops Astro file, so
 another import cannot replace their notes or restore a file they removed.

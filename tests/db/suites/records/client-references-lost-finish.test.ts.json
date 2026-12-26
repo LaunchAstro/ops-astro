@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "#4004: a finish whose answer was lost, asked again under a new operation id, goes on from the object the store holds, says to upload again only where the store says there is none, and decides nothing while the store does not answer."
+}

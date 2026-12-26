@@ -11,7 +11,7 @@ import { READY_AT, fill, filledCodes, submit } from './brand-voice-submit-world.
 const manifest = vi.hoisted(() => new Map<string, readonly HandoffReference[]>());
 vi.mock('../../packages/core-commands/src/reads/handoff-references.ts', () => ({
   readHandoffReferences: (_tx: unknown, _session: unknown, clientId: string) =>
-    Promise.resolve(manifest.get(clientId) ?? []),
+    Promise.resolve({ references: manifest.get(clientId) ?? [], leftOut: [] }),
 }));
 
 useClientsWorld();

@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
-import { refuseCommand, type CommandRefusal } from '../register.ts';
+import type { CommandRefusal } from '../register.ts';
 import type { UploadCharge } from '../review/media-quota.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { clientOf } from './voice-records.ts';
 import { referenceArchived, referenceMissing } from './reference-refusals.ts';
-import type { ReferenceDeclaration, ReferenceNote, ReferenceSummary } from './reference-types.ts';
+import type {
+  ReferenceDeclaration,
+  ReferenceNote,
+  ReferenceRefusal,
+  ReferenceState,
+  ReferenceSummary,
+} from './reference-types.ts';
 
 export interface ReferenceOwner {
   readonly personId: string;
@@ -30,7 +36,8 @@ export interface ReferenceRow {
   readonly likes: string;
   readonly dislikes: string;
   readonly desired_changes: string;
-  readonly status: 'pending' | 'ready' | 'removing';
+  readonly status: ReferenceState;
+  readonly refusal: ReferenceRefusal | null;
   readonly created_at: Date;
   readonly updated_at: Date;
 }
@@ -151,24 +158,25 @@ export async function annotateReference(
   return { changed: true };
 }
 
-/** The submitter learns only its own pending ids, never another person's id or count. */
-export async function pendingReferenceRefusal(
-  tx: TenantQuery,
-  clientId: string,
-  actorId: string,
-): Promise<CommandRefusal | undefined> {
-  const rows = await tx.query<{ readonly id: string | null }>(
-    `select case when uploaded_by_actor_id = $3 then id end as id from public.client_references
-      where business_id = $1 and client_id = $2
-        and status = 'pending' order by created_at, id limit 1`,
-    [tx.businessId, clientId, actorId],
-  );
-  return rows[0] === undefined
-    ? undefined
-    : refuseCommand('REFERENCES_PENDING', rows[0].id === null ? [] : [rows[0].id], [
-        'Finish or remove the pending reference before submitting.',
-      ]);
-}
+const summaryOf = (row: ReferenceRow): ReferenceSummary => ({
+  referenceId: row.id,
+  clientId: row.client_id,
+  originalName: row.original_name,
+  type: row.declared_type,
+  byteCount: Number(row.declared_bytes),
+  digest: row.declared_digest,
+  status: row.status,
+  ...(row.refusal === null ? {} : { refusal: row.refusal }),
+  uploadedBy: row.uploaded_by_person_id,
+  kind: row.kind,
+  direction: row.direction,
+  currentFit: row.current_fit,
+  likes: row.likes,
+  dislikes: row.dislikes,
+  desiredChanges: row.desired_changes,
+  createdAt: row.created_at.toISOString(),
+  updatedAt: row.updated_at.toISOString(),
+});
 
 /** Owner-only record read for the later list command and the upload proofs. */
 export async function readOwnedReferences(
@@ -182,22 +190,5 @@ export async function readOwnedReferences(
       order by created_at, id`,
     [tx.businessId, clientId, personId],
   );
-  return rows.map((row) => ({
-    referenceId: row.id,
-    clientId: row.client_id,
-    originalName: row.original_name,
-    type: row.declared_type,
-    byteCount: Number(row.declared_bytes),
-    digest: row.declared_digest,
-    status: row.status,
-    uploadedBy: row.uploaded_by_person_id,
-    kind: row.kind,
-    direction: row.direction,
-    currentFit: row.current_fit,
-    likes: row.likes,
-    dislikes: row.dislikes,
-    desiredChanges: row.desired_changes,
-    createdAt: row.created_at.toISOString(),
-    updatedAt: row.updated_at.toISOString(),
-  }));
+  return rows.map((row) => summaryOf(row));
 }

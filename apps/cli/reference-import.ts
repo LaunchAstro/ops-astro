@@ -16,11 +16,13 @@ import {
 } from '../../packages/core-wire/src/reference-import.ts';
 export type ReferenceImportReceipt = Pick<
   ReferenceImportDetail,
-  'copied' | 'skipped' | 'planned' | 'refused'
+  'copied' | 'waiting' | 'skipped' | 'planned' | 'refused'
 > & {
   readonly applied: boolean;
   readonly totals: {
     readonly copied: number;
+    /** At the store and still being checked: neither copied yet nor refused. */
+    readonly waiting: number;
     readonly skipped: number;
     readonly planned: number;
     readonly refused: number;
@@ -54,12 +56,14 @@ async function call(run: Run, payload: Readonly<Record<string, unknown>>) {
 type Refusal = ReferenceImportDetail['refused'][number];
 interface Tally {
   copied: string[];
+  waiting: string[];
   skipped: string[];
   planned: string[];
   refused: Refusal[];
 }
 function add(tally: Tally, result: ReferenceImportDetail): void {
   tally.copied.push(...result.copied);
+  tally.waiting.push(...result.waiting);
   tally.skipped.push(...result.skipped);
   tally.planned.push(...result.planned);
   tally.refused.push(...result.refused);
@@ -105,8 +109,8 @@ async function stage(
     files: [file],
     apply,
   });
-  if (!apply || result.skipped.includes(file.voiceReferenceId) || result.refused.length > 0)
-    return { result, staged: false };
+  const settled = [...result.skipped, ...result.waiting].includes(file.voiceReferenceId);
+  if (!apply || settled || result.refused.length > 0) return { result, staged: false };
   const upload = result.uploads.find((one) => one.voiceReferenceId === file.voiceReferenceId);
   if (upload === undefined) throw new ReferenceExportError('IMPORT_UNAVAILABLE');
   await putParts(upload, bytes, transfer);
@@ -133,6 +137,7 @@ function receiptOf(tally: Tally, apply: boolean): ReferenceImportReceipt {
     ...tally,
     totals: {
       copied: tally.copied.length,
+      waiting: tally.waiting.length,
       skipped: tally.skipped.length,
       planned: tally.planned.length,
       refused: tally.refused.length,
@@ -147,7 +152,7 @@ export async function importReferenceExport(
   transfer: typeof fetch = globalThis.fetch,
 ): Promise<{ readonly exit: number; readonly receipt: ReferenceImportReceipt }> {
   const source = openReferenceExport(directory);
-  const tally: Tally = { copied: [], skipped: [], planned: [], refused: [] };
+  const tally: Tally = { copied: [], waiting: [], skipped: [], planned: [], refused: [] };
   const clients = new Map<string, string[]>();
   for (const entry of source.entries) {
     if (entry.kind === 'refused') {

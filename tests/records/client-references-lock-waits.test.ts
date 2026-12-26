@@ -6,7 +6,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
-import { withMediaStore, withReferenceScanner } from '../../packages/core-commands/src/index.ts';
+import { withReferenceStore } from '../../packages/core-commands/src/index.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
 import { advisoryLock } from '../../packages/core-records/src/tenancy/database.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
@@ -14,14 +14,7 @@ import { serverUrl } from '../acceptance/world.ts';
 import { harness, tia, useClientsWorld } from '../authority/c32-clients-world.ts';
 import { hold } from '../support/lock-waits.ts';
 import { holdClient, sendOwn } from './brand-voice-submit-racers.ts';
-import {
-  PASS_SCAN,
-  referenceClient,
-  rows,
-  send,
-  start,
-  startBody,
-} from './client-references-world.ts';
+import { referenceClient, rows, send, start, startBody } from './client-references-world.ts';
 
 useClientsWorld();
 const test = it.skipIf(serverUrl === undefined);
@@ -29,10 +22,8 @@ const test = it.skipIf(serverUrl === undefined);
 type Body = Readonly<Record<string, unknown>> & { readonly operationId: string };
 
 const sendAsTia = async (body: Body): Promise<CommandResult> =>
-  await withReferenceScanner(PASS_SCAN, () =>
-    withMediaStore(MEDIA_STORE, () =>
-      sendOwn(harness.world.db.appUrl, harness.world.alpha, tia, body),
-    ),
+  await withReferenceStore(MEDIA_STORE, () =>
+    sendOwn(harness.world.db.appUrl, harness.world.alpha, tia, body),
   );
 
 /** What the business keeps of an operation: its audit outcomes, and its register rows. */
@@ -69,7 +60,7 @@ test('a completion queued on its client lapses with the reference pending, then 
   expect(MEDIA_STORE.calls).toHaveLength(calls);
   expect((await rows(clientId))[0]?.status).toBe('pending');
   expect(await kept(body.operationId)).toEqual({ outcomes: 'failed', receipts: 0 });
-  expect(await sendAsTia(body)).toMatchObject({ detail: { status: 'ready' } });
+  expect(await sendAsTia(body)).toMatchObject({ detail: { status: 'waiting' } });
 });
 
 test("a start queued on the business's lock lapses, letting its client go, and opens no upload", async () => {

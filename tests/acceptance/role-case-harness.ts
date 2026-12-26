@@ -3,13 +3,11 @@
 // The world the role-and-case matrix is driven against, and everything the
 // cases ask it.
 //
-// Three files rather than one, for T1h's reason: about 400 lines is the
-// guide for a readable file, and the repository's answer is to split the
-// file rather than the change or the comments. The seams are real ones —
-// `role-case-ledger.ts` knows only about rows, `role-case-bodies.ts` (with
-// `role-case-positive-body.ts`) knows only about tasks, and this (with its
-// shape in `role-case-harness-shape.ts`) knows about callers — so
-// `role-case-matrix.test.ts` is left reading as the cases themselves.
+// Three files rather than one, for T1h's reason: about 400 lines is the guide for a readable file,
+// and the repository's answer is to split the file rather than the change or the comments. The
+// seams are real ones: `role-case-ledger.ts` knows only about rows, `role-case-bodies.ts` (with
+// `role-case-positive-body.ts`) only about tasks, and this (with its shape in
+// `role-case-harness-shape.ts`) about callers, so `role-case-matrix.test.ts` reads as its cases.
 //
 // **What this file is careful not to be.** It is not a second world. Every
 // call goes through `world.ts`'s `call` against the real Hono application, and
@@ -41,6 +39,7 @@ import { plainRows, seedFixtureClients } from './role-case-clients.ts';
 import { pairFor, targetKeyOf, type Harness } from './role-case-harness-shape.ts';
 import { heldByWithAdminTopUp } from './role-case-admin-grants.ts';
 import { seedBrokenConnection, seedReadyClass } from '../connections/fixture.ts';
+import { scanReference } from './reference-bodies.ts';
 
 export { pairFor, targetKeyOf, type Harness } from './role-case-harness-shape.ts';
 
@@ -256,6 +255,7 @@ export async function createHarness(part: string, kept: WorldOptions = {}): Prom
       freshFactorMember: async () => await factorMember(world.db.app, world.alpha),
       ...gateContext(world.db.admin, world.alpha, world.ada.personId as string),
       brokenConnection: async () => await seedBrokenConnection(world.db.admin, world.alpha),
+      scanReference: async (referenceId) => await scanReference(world.db.admin, referenceId),
       readyClass: async () =>
         await seedReadyClass(world.db.admin, world.alpha, world.ada.actorId as string),
       launchableTask: async (author) => {
