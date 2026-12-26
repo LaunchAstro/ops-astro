@@ -14,7 +14,7 @@ which `main.tsx` reads from `GET /api/sign-in` before the first render (G3).
 ## Start it
 
 ```
-export PATH=<toolchain>/node-v24.21.0-darwin-arm64/bin:$PATH
+export PATH=<toolchain>/node-v24.24.0-darwin-arm64/bin:$PATH
 pnpm install
 scripts/local/web-up.sh
 ```
