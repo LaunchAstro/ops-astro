@@ -19,7 +19,7 @@
 import { randomUUID } from 'node:crypto';
 import { effectOperationId } from '../../packages/core-wire/src/index.ts';
 import type { Transport } from '../cli/client.ts';
-import { agentCall, type Unanswered } from './agent-call.ts';
+import { agentCall, settlesNothing, type Unanswered } from './agent-call.ts';
 import type { Asked, Held, Link } from './held.ts';
 import { halfway, keptAlive } from './keep-alive.ts';
 import type { Bearer } from './sign-in.ts';
@@ -72,7 +72,8 @@ export const EFFECT_BODY =
  * comment, observe. A pickup leaves the queue whether or not its answer
  * arrives, so a pickup with no answer is kept and asked again under its own
  * identity, which replays it with its credential; work picked up and not yet
- * observed is kept too, and the next pass resumes it. Dispatch, the effect
+ * observed is kept too, and the next pass resumes it. A refusal that settles
+ * nothing (`settlesNothing`, `agent-call.ts`) counts as no answer. Dispatch, the effect
  * and observe each replay; the provider is called once per attempt, and its
  * answer is kept with the work for the comment and observe a resume sends.
  */
@@ -91,9 +92,9 @@ async function applyOnce(
     if (!('operationId' in asked)) return asked;
     kept.set(taskId, asked);
     const picked = await pickUp(options, asked);
-    // A fault may be a lost answer to a committed pickup, so it is asked again.
+    // An answer that settles nothing may follow a committed pickup, so it is asked again.
     if (!('held' in picked)) {
-      if (!('fault' in picked)) kept.delete(taskId);
+      if (!settlesNothing(picked)) kept.delete(taskId);
       return picked;
     }
     work = picked.held;
@@ -102,13 +103,13 @@ async function applyOnce(
   const outcome = await effectOnce(options, taskId, work, (dropped) => {
     kept.set(taskId, dropped);
   });
-  // A fault may be a lost answer, and a resume refused until sign-off clears
-  // keeps its provider answer for a later pass: anything else ends it here.
+  // An answer that settles nothing leaves the work held, and a resume refused until
+  // sign-off clears keeps its provider answer for a later pass: anything else ends it here.
   const signOff = 'refused' in outcome && outcome.refused.code === 'CLIENT_SIGNOFF_REQUIRED';
   // What the pass kept, not what it began with: a first pass keeps its provider answer too (#1312).
   const now = kept.get(taskId);
   const answered = now !== undefined && 'credential' in now && now.effected !== undefined;
-  if (!('fault' in outcome) && !(signOff && answered)) kept.delete(taskId);
+  if (!settlesNothing(outcome) && !(signOff && answered)) kept.delete(taskId);
   return outcome;
 }
 

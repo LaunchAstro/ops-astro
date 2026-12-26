@@ -38,6 +38,7 @@ import { admitMadeUp, bindSeed, markMadeUp, SEED_TAG } from './ops/made-up-only.
 import { GRANTS_BY_ROLE } from './local-seed-roles.ts';
 import { PEOPLE, BUSINESS_KEYS, agentAddress, externalAddress } from './local/synthetic-logins.mjs';
 import { vouchSignIns } from './ops/made-up-sign-ins.ts';
+import { keep } from './ops/owner-only-file.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 // The staging reset names a new owner-only folder of its own (OPS_SEED_DIR), so
@@ -87,7 +88,7 @@ function readUsers() {
     return { users: JSON.parse(readFileSync(usersFile, 'utf8')), placeholder: false };
   }
   const users = placeholderUsers();
-  writeFileSync(usersFile, `${JSON.stringify(users, undefined, 2)}\n`, { mode: 0o600 });
+  keep(usersFile, `${JSON.stringify(users, undefined, 2)}\n`);
   return { users, placeholder: true };
 }
 
@@ -317,7 +318,7 @@ async function seedGrants(tx, member, person) {
   // `revokeGrant` only stamps `revoked_at`. So the seed refuses a revocation
   // that would strand a live lease, before it revokes anything, and says what
   // to do instead (final review R1 #60).
-  const keep = new Set(wanted.map(([collection, action]) => `${collection}:${action}`));
+  const wantedKeys = new Set(wanted.map(([collection, action]) => `${collection}:${action}`));
   //
   // Business grants only. A record share is not the role's to take back: it is
   // `shareRecord`'s, and a seed rerun that revoked the external party's share
@@ -333,7 +334,7 @@ async function seedGrants(tx, member, person) {
         and scope_kind = 'business' and not (collection || ':' || action = any($2::text[]))
       order by id
         for update`,
-    [person.personId, [...keep]],
+    [person.personId, [...wantedKeys]],
   );
   for (const grant of dropped) {
     // oxlint-disable-next-line no-await-in-loop
@@ -457,7 +458,7 @@ function readAgents() {
     return { agents: JSON.parse(readFileSync(agentsFile, 'utf8')), fresh: false };
   }
   const agents = Object.values(BUSINESS_KEYS).map((key) => agentFor(key));
-  writeFileSync(agentsFile, `${JSON.stringify(agents, undefined, 2)}\n`, { mode: 0o600 });
+  keep(agentsFile, `${JSON.stringify(agents, undefined, 2)}\n`);
   return { agents, fresh: true };
 }
 
@@ -472,31 +473,54 @@ function readAgents() {
  * table the application role can read.
  */
 function ensureGateKey() {
-  const { GATE_SIGNING_KEY_ID: heldId, GATE_SIGNING_SECRET: heldSecret } = readEnvFile(gateFile);
-  if (heldId && heldSecret) return { id: heldId, secret: heldSecret, fresh: false };
-  const id = 'local/gate-decisions@1';
+  // Its helpers stay inside it: the tests read this one function out of the file.
+  // oxlint-disable-next-line unicorn/consistent-function-scoping
+  const held = (file) => {
+    const { GATE_SIGNING_KEY_ID: id, GATE_SIGNING_SECRET: secret } = readEnvFile(file);
+    return id && secret ? { id, secret } : undefined;
+  };
+  const write = (key) => {
+    const file = `${gateFile}.${randomUUID()}`;
+    writeFileSync(
+      file,
+      `# Written by scripts/local-seed.mjs. Local only, gitignored, not a secret store.\n` +
+        `GATE_SIGNING_KEY_ID=${key.id}\nGATE_SIGNING_SECRET=${key.secret}\n`,
+      { mode: 0o600, flag: 'wx' },
+    );
+    return file;
+  };
+  // Hard-linked into place, which fails if the file exists and never shows it half written.
+  // oxlint-disable-next-line unicorn/consistent-function-scoping
+  const linked = (from, to) => {
+    try {
+      linkSync(from, to);
+    } catch (cause) {
+      if (cause.code === 'EEXIST') return false;
+      throw cause;
+    }
+    return true;
+  };
+  const kept = held(gateFile);
+  if (kept) return { ...kept, fresh: false };
   const secret = randomUUID().replaceAll('-', '') + randomUUID().replaceAll('-', '');
-  // Written aside and hard-linked into place, which fails if the file exists:
-  // of two first seeds at once, the second reads back the first one's key.
-  const staging = `${gateFile}.${randomUUID()}`;
-  writeFileSync(
-    staging,
-    `# Written by scripts/local-seed.mjs. Local only, gitignored, not a secret store.\n` +
-      `GATE_SIGNING_KEY_ID=${id}\nGATE_SIGNING_SECRET=${secret}\n`,
-    { mode: 0o600, flag: 'wx' },
-  );
+  const mine = { id: 'local/gate-decisions@1', secret };
+  const staging = write(mine);
   try {
-    linkSync(staging, gateFile);
-  } catch (cause) {
-    if (cause.code !== 'EEXIST') throw cause;
-    const { GATE_SIGNING_KEY_ID: keptId, GATE_SIGNING_SECRET: kept } = readEnvFile(gateFile);
-    if (keptId && kept) return { id: keptId, secret: kept, fresh: false };
-    // A file there that holds no key is replaced, as it always was.
-    renameSync(staging, gateFile);
+    // Of two first seeds at once, the second reads back the first one's key.
+    if (linked(staging, gateFile)) return { ...mine, fresh: true };
+    // The file there may hold no key, left by an interrupted run. The key claimed first
+    // replaces it: a claim is linked whole and never moved, rewritten or removed, so every
+    // seed recovering this file puts the same key in it, in whatever order they finish.
+    const claim = `${gateFile}.recover`;
+    const claimed = linked(staging, claim) ? mine : held(claim);
+    const written = held(gateFile);
+    if (written) return { ...written, fresh: false };
+    if (!claimed) throw new Error(`${claim} holds no key: remove it and seed again`);
+    renameSync(write(claimed), gateFile);
+    return { ...claimed, fresh: true };
   } finally {
     rmSync(staging, { force: true });
   }
-  return { id, secret, fresh: true };
 }
 
 /** The agent's actor, found through its login's subject or inserted. */
@@ -808,7 +832,7 @@ try {
       );
     });
   }
-  writeFileSync(agentsFile, `${JSON.stringify(agents, undefined, 2)}\n`, { mode: 0o600 });
+  keep(agentsFile, `${JSON.stringify(agents, undefined, 2)}\n`);
   console.log(
     `local-seed: ${agents.length} agent credential(s) ` +
       `${agentsFresh ? 'written to' : 'refreshed in'} .local/synthetic-agents.json ` +
@@ -821,7 +845,7 @@ try {
   const externalUser = await seedAgentUser(auth, external.entry);
   if (externalUser.created) await vouchSignIns(admin, [externalUser.subject]);
   external.entry.subject = externalUser.subject;
-  writeFileSync(usersFile, `${JSON.stringify(users, undefined, 2)}\n`, { mode: 0o600 });
+  keep(usersFile, `${JSON.stringify(users, undefined, 2)}\n`);
   console.log(
     `local-seed: external party ${external.entry.email} ` +
       `${external.fresh ? 'added to' : 'read back from'} .local/synthetic-users.json ` +

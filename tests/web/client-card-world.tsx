@@ -9,6 +9,8 @@ import { ClientsScreen } from '../../apps/web/src/screens/Clients.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
 import { json } from './mp-2-1-support.tsx';
+import type { FakeRealtime } from '../support/fake-realtime.ts';
+import { hostedStandIn } from '../support/hosted-stand-in.ts';
 
 export const CLIENT = { clientId: '7a3c1f0e-0000-4000-8000-000000000021', name: 'Meridian Dental' };
 export const XERO_ID = '6d0f1c3a-1b2c-4d5e-8f90-0a1b2c3d4e5f';
@@ -79,7 +81,7 @@ export const MERIDIAN = {
   ],
 };
 
-const todo = (key: string, title: string, due: string | null) => ({
+export const todo = (key: string, title: string, due: string | null) => ({
   id: `t-${key}`,
   key,
   title,
@@ -105,13 +107,20 @@ export const TODOS = [
 export interface Stand {
   readonly client: OperationsClient;
   readonly sent: { readonly path: string; readonly body: Record<string, unknown> }[];
+  /** The tab's first Realtime join (and its first re-read) landed. */
+  joined(): Promise<void>;
+  /** One committed change on `topic`, heard as a hosted tab hears it. */
+  changed(topic: string): Promise<void>;
 }
+
+/** A read refused with this code. */
+export type RefusalCode = 'SCOPE_NOT_GRANTED' | 'QUOTA_EXCEEDED';
 
 export interface StandOptions {
   readonly record: () => unknown;
   readonly onUpdate?: (body: Record<string, unknown>) => Response | Promise<Response>;
   /** The client's open tasks, or a refusal when null. */
-  readonly todos?: readonly unknown[] | null;
+  readonly todos?: readonly unknown[] | null | (() => readonly unknown[] | RefusalCode);
   /** The reader's keys as `collection:action`. */
   readonly keys?: readonly string[];
   /** The book's clients, beside this one, by name and industry. */
@@ -120,7 +129,7 @@ export interface StandOptions {
 
 const REFUSED = { refused: true, code: 'SCOPE_NOT_GRANTED', names: [], fixes: ['Not yours.'] };
 
-export function standIn(options: StandOptions): Stand {
+export function standIn(options: StandOptions, realtime?: FakeRealtime): Stand {
   const sent: Stand['sent'] = [];
   const book = [
     { ...CLIENT, industry: 'Dental' },
@@ -135,9 +144,11 @@ export function standIn(options: StandOptions): Stand {
     if (path.endsWith('/record/get')) return json(options.record());
     if (path.endsWith('/team/list')) return json({ ok: true, you: 'p-ada', people: [] });
     if (path.endsWith('/task/todos')) {
-      return options.todos === null
-        ? json(REFUSED, 403)
-        : json({ ok: true, todos: options.todos ?? TODOS });
+      const todos = typeof options.todos === 'function' ? options.todos() : options.todos;
+      if (todos === null) return json(REFUSED, 403);
+      if (typeof todos === 'string')
+        return json({ ...REFUSED, code: todos }, todos === 'QUOTA_EXCEEDED' ? 429 : 403);
+      return json({ ok: true, todos: todos ?? TODOS });
     }
     if (path.endsWith('/session/capabilities')) {
       const grants = (options.keys ?? ['record:read']).map((key) => {
@@ -149,18 +160,22 @@ export function standIn(options: StandOptions): Stand {
     if (path.endsWith('/record/update')) return options.onUpdate?.(body) ?? json({ ok: true });
     return new Response('{}', { status: 404 });
   };
+  const hosted = hostedStandIn(async (url, init) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+    return await answer(new URL(String(url)).pathname, body);
+  }, realtime);
   const client = new OperationsClient({
     origin: 'http://api.test',
     businessKey: 'alpha',
     signedIn: true,
-    fetch: (url, init) => {
+    fetch: async (url, init) => {
       const path = new URL(String(url)).pathname;
       const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
       sent.push({ path, body });
-      return Promise.resolve(answer(path, body));
+      return await hosted.fetch(url, init);
     },
   });
-  return { client, sent };
+  return { client, sent, joined: hosted.joined, changed: hosted.changed };
 }
 
 /** The Clients panel with the client's card open. */

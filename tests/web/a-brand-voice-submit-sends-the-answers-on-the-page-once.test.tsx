@@ -88,6 +88,7 @@ function server() {
     /** What a save of this answer waits for before the server stores it. */
     holds: new Map<unknown, Promise<void>>(),
     losesSubmitAnswer: false,
+    readsFail: false,
   };
   const save = async (body: Body): Promise<Response> => {
     const value = body['value'] as { main: string; followup: string; note: string };
@@ -97,10 +98,11 @@ function server() {
     answers.set(String(body['questionCode']), value);
     return json({ ok: true, recordId: null, revision: null });
   };
-  const submit = (body: Body): Response => {
+  const submit = async (body: Body): Promise<Response> => {
     const { operationId } = body;
     if (!submissions.some((each) => each.operationId === operationId))
       submissions.push({ operationId, line: answers.get(LINE)?.main });
+    await on.holds.get('submit');
     if (on.losesSubmitAnswer) throw new TypeError('Failed to fetch');
     return json({ ok: true, recordId: null, revision: null });
   };
@@ -109,10 +111,10 @@ function server() {
     const body = JSON.parse(String(init?.body ?? '{}')) as Body;
     if (path.endsWith('/session/capabilities'))
       return json({ ok: true, grants: [{ collection: 'questionnaire', action: 'write' }] });
-    if (path.endsWith('/questionnaire/get'))
+    if (path.endsWith('/questionnaire/get') && !on.readsFail)
       return json(questionnaireOf(answers, submissions.length > 0));
     if (path.endsWith('/questionnaire/answer')) return await save(body);
-    if (path.endsWith('/questionnaire/submit')) return submit(body);
+    if (path.endsWith('/questionnaire/submit')) return await submit(body);
     return new Response('{}', { status: 404 });
   }, realtime.fake);
   const client = new OperationsClient({
@@ -188,6 +190,23 @@ describe('submitting the brand voice questionnaire', () => {
     await submit(view);
     expect(api.submissions.map((each) => each.line)).toEqual(['First name', 'Changed since']);
   });
+});
+
+it.each(['lost', 'on its way'])('a submit %s when a read fails keeps its id', async (end) => {
+  const api = server();
+  const view = await visit(api);
+  await api.joined();
+  api.on.losesSubmitAnswer = end === 'lost';
+  if (end !== 'lost') api.on.holds.set('submit', new Promise(() => {}));
+  await submit(view);
+  Object.assign(api.on, { readsFail: true, losesSubmitAnswer: false, holds: new Map() });
+  await api.changed(`questionnaire:${CLIENT}`);
+  expect(view.host.querySelector(SUBMIT)).toBeNull();
+  api.on.readsFail = false;
+  await view.click('[data-outcome="unavailable"] button');
+  await wait(20);
+  await submit(view);
+  expect(api.submissions).toHaveLength(1);
 });
 
 describe('an answer changed by somebody else', () => {

@@ -6,7 +6,7 @@
 // first message as a marked quotation. `conversation-lifecycle.ts` writes
 // them at quiet and reads the work again before a purge.
 
-import type { ReadableScope, TenantQuery } from '../../../core-records/src/index.ts';
+import type { TenantQuery } from '../../../core-records/src/index.ts';
 import {
   minorDigits,
   type ConversationPointerView,
@@ -55,7 +55,7 @@ export type ReadsAddress = (address: string) => boolean;
  * escapes, trailing slashes, query and hash aside. `undefined` reaches no
  * task; `null` mentions one in a way this cannot pin down, and fails closed.
  */
-function taskOfAddress(address: string): string | null | undefined {
+export function taskOfAddress(address: string): string | null | undefined {
   let url: URL;
   let path: string;
   try {
@@ -73,13 +73,14 @@ function taskOfAddress(address: string): string | null | undefined {
 
 /**
  * The reader's `task:read` reach, as a check on an address: one reaching a
- * task under any spelling passes only when a business grant or a grant on
- * that task covers it, as `task.read` admits it; any other address passes.
+ * task under any spelling passes only when the reader reads the whole business
+ * or that task is among `tasks`, those of the addresses asked about that they
+ * may read (`conversation-task-reach.ts`); any other address passes.
  */
-export function addressReader(tasks: ReadableScope): ReadsAddress {
+export function addressReader(whole: boolean, tasks: ReadonlySet<string>): ReadsAddress {
   return (address) => {
     const task = taskOfAddress(address);
-    return task === undefined || tasks.business || (task !== null && tasks.records.includes(task));
+    return task === undefined || whole || (task !== null && tasks.has(task));
   };
 }
 

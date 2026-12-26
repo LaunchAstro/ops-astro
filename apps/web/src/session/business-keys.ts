@@ -24,11 +24,41 @@ export const voiceDraftKey = (businessKey: string): string =>
 export const referenceDraftKey = (businessKey: string): string =>
   `ops-astro.reference-drafts.${businessKey}`;
 
-/** What the tab keeps for one business: its confirmed settings, dock, layout and answer drafts. */
+/**
+ * Team chat's unsent words, one slot for the tab, kept under the sign-in that wrote them
+ * (`screens/team/outbox.ts`): its `owner` is that sign-in's grant key, business first.
+ */
+export const chatUnsentKey = 'ops-astro.chat-unsent';
+
+const unsentSlot = (storage: StorageLike | null) => jsonSlot(storage, chatUnsentKey, isRecord);
+
+/** What the tab keeps for one business: its confirmed settings, dock, layout, drafts and unsent chat. */
 export function forgetBusiness(storage: StorageLike | null, businessKey: string): void {
   for (const key of [settingsCacheKey, dockKey, layoutKey, voiceDraftKey, referenceDraftKey]) {
     jsonSlot(storage, key(businessKey), isRecord).remove();
   }
+  const owner = unsentSlot(storage).read()?.['owner'];
+  if (typeof owner === 'string' && owner.startsWith(`${businessKey}:`))
+    unsentSlot(storage).remove();
+}
+
+/**
+ * An idle end keeps the same person's unsent chat words, as it keeps brand voice: the outbox's
+ * owner moves from the ending session's grant key to the next one's. Anyone else's go.
+ */
+export function carryUnsent(
+  storage: StorageLike | null,
+  kept: { readonly businessKey: string; readonly email: string },
+  from: number,
+  to: number,
+): void {
+  const slot = unsentSlot(storage);
+  const record = slot.read();
+  if (record === null || record === undefined) return;
+  const person = `${kept.businessKey}:${kept.email}:`;
+  if (record['owner'] === `${person}${String(from)}`)
+    slot.write({ ...record, owner: `${person}${String(to)}` });
+  else slot.remove();
 }
 
 /**

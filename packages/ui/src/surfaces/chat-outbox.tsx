@@ -16,6 +16,8 @@ const SAID: Readonly<Record<Unsent['state'], string>> = {
   refused: 'Not sent: refused.',
   unanswered: 'Not sent: no answer yet.',
 };
+/** Where nothing can be sent again, nothing will settle a send that got no answer. */
+const UNSETTLED = 'No answer came back. It may have been sent.';
 
 function needsChat(waiting: Waiting, one: Unsent): boolean {
   return (
@@ -49,21 +51,27 @@ function correction(waiting: Waiting, edit: Edit | null, one: Unsent): ReactElem
   );
 }
 
-/** `edit` is null where nothing can be written: a group the reader has left. */
+/**
+ * `edit` is null where nothing can be written: a group the reader has left.
+ * `resend` is false where the words are only there to copy or discard.
+ */
 export function UnsentList(props: {
   readonly waiting: Waiting;
   readonly edit: Edit | null;
+  readonly resend?: boolean;
 }): ReactElement | null {
   const { unsent, onResend, onDiscard } = props.waiting;
-  const { edit } = props;
+  const { edit, resend = true } = props;
   if (unsent.length === 0) return null;
   return (
     <ul className="tmc__unsent" aria-label="Not sent">
       {unsent.map((one) => (
         <li key={one.id} data-unsent={one.state}>
           <p data-unsent-words>{one.body}</p>
-          <span className="tmc__why">{SAID[one.state]}</span>
-          {one.state === 'unanswered' ? (
+          <span className="tmc__why">
+            {!resend && one.state === 'unanswered' ? UNSETTLED : SAID[one.state]}
+          </span>
+          {resend && one.state === 'unanswered' ? (
             <button
               type="button"
               className="btn btn--sm"

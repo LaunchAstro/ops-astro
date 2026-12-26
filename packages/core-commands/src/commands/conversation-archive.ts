@@ -47,8 +47,8 @@ async function setArchived(
   const own = await lockOwn(tx, context, fields.conversationId);
   if (isCommandRefusal(own)) return refused(own);
   if (own.archived === archive) return refused(archive ? ALREADY_ARCHIVED : NOT_ARCHIVED);
-  const conversationId = fields.conversationId as string;
-  // Stamped at the transaction's clock: after the row lock, under it.
+  const { conversationId } = own;
+  // Stamped at the statement's clock: after the row lock, under it.
   await tx.query(
     `update conversations set archived_at = case when $3 then statement_timestamp() end
       where business_id = $1 and id = $2`,

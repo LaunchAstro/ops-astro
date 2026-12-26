@@ -11,8 +11,8 @@
 // A Stop refused because its entry no longer runs (#1443: it was ended in another
 // tab) asks the same question, so Start is offered only once nothing is known to run.
 import type { TimeRunningResult } from '../../../../../packages/core-wire/src/index.ts';
-import type { OperationsClient } from '../../operations/client.ts';
-import type { Failure, Settlement } from '../../records/use-command.ts';
+import type { CommandOutcome, OperationsClient } from '../../operations/client.ts';
+import { settle, type Failure, type Settlement } from '../../records/use-command.ts';
 import type { Attempt, TimerBinding, TimerState } from './task-timer-types.ts';
 
 /** The timer `time.running` finds, bound by its ids alone; null when none runs, undefined with no answer. */
@@ -63,6 +63,31 @@ export function refusedAttempt(attempt: Attempt, current: Attempt, outcome: Fail
     because: outcome.because,
     foundNothing: stopFoundNothing(attempt, outcome) ? true : undefined,
   };
+}
+
+/** A Start on this task that has not answered yet, so there is no entry to stop. */
+export const startingOn = (attempt: Attempt | null, taskId: string): boolean =>
+  attempt?.command === 'time.start' && attempt.status === 'pending' && attempt.task.id === taskId;
+
+/** What the server said to this exact write; a call that broke is an outcome not known. */
+export async function answerTo(
+  client: OperationsClient,
+  { command, payload, operationId }: Attempt,
+): Promise<Settlement<CommandOutcome>> {
+  try {
+    return settle(await client.mutate(command, payload, { operationId }));
+  } catch (error) {
+    const because = error instanceof Error ? error.message : 'No answer came back.';
+    return { kind: 'unknown', because };
+  }
+}
+
+/** The entry a write's answer names, or null. */
+export function entryIn(outcome: CommandOutcome): TimerBinding['running'] {
+  const { entryId, startedAt } = outcome.detail ?? {};
+  return typeof entryId === 'string' && typeof startedAt === 'string'
+    ? { entryId, startedAt }
+    : null;
 }
 
 /** What is bound once `attempt` applied: its own entry and no other's. */

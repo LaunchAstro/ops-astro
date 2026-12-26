@@ -21,7 +21,7 @@ interface CarryRow {
   readonly anchor: Anchor | null;
 }
 
-/** Everything about a review a carry reads: its revisions, pins, carries and landed pages. */
+/** What says which pins are carried where: a review's revisions, carries and pins. */
 async function reviewState(tx: TenantQuery, review: CarriedReview) {
   const revisions = await tx.query<{ readonly id: string; readonly number: number }>(
     'select id, number from public.review_revisions where business_id = $1 and review_id = $2',
@@ -34,6 +34,15 @@ async function reviewState(tx: TenantQuery, review: CarriedReview) {
       where p.business_id = $1 and p.review_id = $2`,
     [tx.businessId, review.reviewId],
   );
+  const numbers = new Map(revisions.map((one) => [one.id, one.number]));
+  return { numbers, carries, pins: await readPins(tx, review.taskId, revisions) };
+}
+
+/** The review's landed pages by revision and width, each with its text and HTML: a carry's alone. */
+async function landedPages(
+  tx: TenantQuery,
+  reviewId: string,
+): Promise<ReadonlyMap<string, Observation>> {
   const landed = await tx.query<{
     readonly revision_id: string;
     readonly width: number;
@@ -42,11 +51,20 @@ async function reviewState(tx: TenantQuery, review: CarriedReview) {
     `select k.revision_id, k.width, k.observation from public.review_captures k
        join public.review_revisions v on v.business_id = k.business_id and v.id = k.revision_id
       where k.business_id = $1 and v.review_id = $2 and k.state = 'landed'`,
-    [tx.businessId, review.reviewId],
+    [tx.businessId, reviewId],
   );
-  const numbers = new Map(revisions.map((one) => [one.id, one.number]));
-  const pages = new Map(landed.map((one) => [`${one.revision_id}/${one.width}`, one.observation]));
-  return { numbers, carries, pages, pins: await readPins(tx, review.taskId, revisions) };
+  return new Map(landed.map((one) => [`${one.revision_id}/${one.width}`, one.observation]));
+}
+
+/** Whether a revision has landed at every width. */
+async function landedAtEveryWidth(tx: TenantQuery, revisionId: string): Promise<boolean> {
+  const landed = await tx.query<{ readonly width: number }>(
+    `select width from public.review_captures
+      where business_id = $1 and revision_id = $2 and state = 'landed'`,
+    [tx.businessId, revisionId],
+  );
+  const widths = new Set(landed.map((one) => one.width));
+  return CAPTURE_WIDTHS.every((width) => widths.has(width));
 }
 
 export interface CarriedReview {
@@ -101,15 +119,7 @@ export async function landedCarryTarget(
       where v.business_id = $1 and v.id = $2`,
     [tx.businessId, revisionId],
   );
-  const landed = await tx.query<{ readonly width: number }>(
-    `select width from public.review_captures
-      where business_id = $1 and revision_id = $2 and state = 'landed'`,
-    [tx.businessId, revisionId],
-  );
-  const widths = new Set(landed.map((one) => one.width));
-  if (row === undefined || !CAPTURE_WIDTHS.every((width) => widths.has(width))) {
-    return undefined;
-  }
+  if (row === undefined || !(await landedAtEveryWidth(tx, revisionId))) return undefined;
   return {
     review: { reviewId: row.review_id, taskId: row.task_id },
     to: { revisionId, number: row.number },
@@ -161,11 +171,12 @@ export async function planCarries(
   to: CarryTarget,
 ): Promise<CarryPlan> {
   const state = await reviewState(tx, review);
+  const landed = await landedPages(tx, review.reviewId);
   const carries = notYetCarried(state, to).map((pin) => {
     const from = lastFound(state, pin, to);
     const pages = {
-      from: state.pages.get(`${from.source}/${from.width}`),
-      to: state.pages.get(`${to.revisionId}/${from.width}`),
+      from: landed.get(`${from.source}/${from.width}`),
+      to: landed.get(`${to.revisionId}/${from.width}`),
     };
     return { commentId: pin.commentId, from, anchor: refind(from, pages, to.revisionId) };
   });
@@ -243,6 +254,7 @@ export async function readCarried(
   to: CarryTarget | null,
 ): Promise<{ readonly carried: readonly CarriedPinView[]; readonly carryDue: boolean }> {
   if (to === null) return { carried: [], carryDue: false };
+  const landed = await landedAtEveryWidth(tx, to.revisionId);
   const state = await reviewState(tx, review);
   const onto = new Map(
     state.carries
@@ -264,7 +276,6 @@ export async function readCarried(
       },
     ];
   });
-  const landed = CAPTURE_WIDTHS.every((width) => state.pages.has(`${to.revisionId}/${width}`));
   return {
     carried: carried.toSorted((a, b) => Number(b.lost) - Number(a.lost)),
     carryDue: landed && notYetCarried(state, to).length > 0,

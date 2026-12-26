@@ -24,7 +24,7 @@ const kept = (): StorageLike => {
 function Form({
   client,
   storage,
-  owner = 'alpha:me',
+  owner = 'alpha:me:0',
 }: {
   client: OperationsClient;
   storage: StorageLike;
@@ -67,7 +67,7 @@ it('a reply reload retains its parent and operation id, and another reader canno
   expect(bodies).toHaveLength(2);
   expect(bodies[1]).toEqual(bodies[0]);
   expect(bodies[1]?.['parentId']).toBe('root');
-  await again.render(<Form client={client} storage={storage} owner="alpha:other" />);
+  await again.render(<Form client={client} storage={storage} owner="alpha:other:0" />);
   expect(again.find('[data-retry]')).toBeNull();
 });
 it('reply links carry the conversation, root and reply; closing keeps the conversation only', () => {
@@ -90,7 +90,7 @@ it('a malformed stored mention list is never submitted on retry', () => {
     'ops-astro.chat-unsent',
     JSON.stringify({
       version: 1,
-      owner: 'alpha:me',
+      owner: 'alpha:me:0',
       entries: [
         {
           id: '11111111-1111-4111-8111-111111111111',
@@ -103,7 +103,7 @@ it('a malformed stored mention list is never submitted on retry', () => {
       ],
     }),
   );
-  expect(new ChatOutbox('alpha:me', storage).snapshot()).toEqual([]);
+  expect(new ChatOutbox('alpha:me:0', storage).snapshot()).toEqual([]);
 });
 
 async function settleChat(ready: () => boolean, deadline = Date.now() + 1000): Promise<void> {
@@ -123,7 +123,7 @@ async function pendingReply(
   HTMLElement.prototype.scrollIntoView = () => {};
   const s = server();
   const storage = kept();
-  const grantKey = 'alpha:me';
+  const grantKey = 'alpha:me:0';
   const id = s.client.newOperationId();
   const entry = {
     id,

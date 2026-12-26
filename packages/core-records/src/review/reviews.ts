@@ -15,8 +15,15 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { shareClientSite } from '../site/party-sites.ts';
-import { COVERED, EFFECTIVE_AT, coveringParameters, holdCoveringGrants } from '../site/covering.ts';
-import type { Covering, GrantWait } from '../site/covering.ts';
+import {
+  COVERED,
+  EFFECTIVE_AT,
+  coveringParameters,
+  holdCoveringGrants,
+  type Covering,
+  type GrantWait,
+} from '../site/covering.ts';
+import { stillCovered } from './still-covered.ts';
 
 export const REVIEW_COLLECTION = 'review';
 /** The two widths a revision is captured at: a laptop and a phone. */
@@ -279,20 +286,14 @@ export async function lockCoveredReview(
   covering: Covering,
   wait: GrantWait = 'wait',
 ): Promise<Review | undefined> {
-  const parameters = [tx.businessId, ...coveringParameters(covering), id];
   const [row] = await tx.query<ReviewRow>(
     `${EFFECTIVE_AT}
      select ${REVIEW_COLUMNS} from public.reviews c
       where c.business_id = $1 and c.id = $6 and ${COVERED}
       for update of c`,
-    parameters,
+    [tx.businessId, ...coveringParameters(covering), id],
   );
   if (row === undefined) return undefined;
   await holdCoveringGrants(tx, covering, wait);
-  const still = await tx.query<{ readonly id: string }>(
-    `${EFFECTIVE_AT}
-     select c.id from public.reviews c where c.business_id = $1 and c.id = $6 and ${COVERED}`,
-    parameters,
-  );
-  return still.length === 0 ? undefined : reviewFrom(row);
+  return (await stillCovered(tx, covering, id)) ? reviewFrom(row) : undefined;
 }

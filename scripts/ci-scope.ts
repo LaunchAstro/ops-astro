@@ -189,7 +189,9 @@ export const checkRuns = (
 export const shardInScope = (scoped: readonly string[], root: string, shard: Part): string[] => {
   const plan = readPlan(join(root, 'tests/db/shard-plan.json'));
   return (
-    assignShards(planItems(scoped, plan.parts), plan.seconds, shard.count)[shard.index - 1] ?? []
+    assignShards(planItems(scoped, plan.parts), plan.seconds, shard.count, plan.together)[
+      shard.index - 1
+    ] ?? []
   );
 };
 

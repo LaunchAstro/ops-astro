@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+/* eslint-disable max-lines -- one database world, and the cases that share it */
 //
 // Owner line 72 for a question kept on a client's task: it is marked refused
 // in the transaction that keeps it, so it asks no model though no exchange
@@ -7,6 +8,8 @@
 // A question kept by a sender who could not read the page, marked for that
 // and not for the client the page had then, stays refused once the read is
 // granted again and the client cleared (SEC2-3).
+// A question that starts a conversation on one task with another task's page
+// added is judged on the page too, and marked for it.
 // Through a fresh Postgres and the replay stand-in on loopback, the exchange
 // called directly so the test decides when it reads the page.
 
@@ -31,7 +34,7 @@ import { createApiFixture, type Answer } from './fixture.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
-// eslint-disable-next-line max-lines-per-function -- one world, its polling and the four cases
+// eslint-disable-next-line max-lines-per-function -- one world, its polling and its cases
 describe.skipIf(serverUrl === undefined)('a question kept on a client’s task', () => {
   let w: ConversationWorld;
   let model: LocalModel;
@@ -185,6 +188,71 @@ describe.skipIf(serverUrl === undefined)('a question kept on a client’s task',
       await Promise.allSettled([holder, reader].map(async (one) => await one.close()));
     }
   });
+
+  /** Why the message was marked refused, once per mark. */
+  const marksOn = async (messageId: string): Promise<readonly string[]> =>
+    (
+      await w.fixture.db.admin.execute<{ readonly code: string }>(
+        `select refusal_code as code from public.audit_events
+          where command = 'model.call_refused' and attempted ->> 'messageId' = $1`,
+        [messageId],
+      )
+    ).map((mark) => mark.code);
+
+  const internalTask = async (title: string): Promise<string> =>
+    String(
+      (await w.as(w.owner, 'task.create', { fields: { title: `${title} ${randomUUID()}` } })).body[
+        'recordId'
+      ],
+    );
+
+  /** A conversation `who` starts on `cited`, with the page of `added` beside it. */
+  async function startedOn(cited: string, added: string, who = w.owner) {
+    const opened = await w.as(who, 'conversation.start', {
+      body: `CANARY-${randomUUID()} on two tasks`,
+      scope: { kind: 'task', id: cited },
+      page: { address: `/task/${added}`, shows: 'The added task' },
+    });
+    expect(opened.status, JSON.stringify(opened.body)).toBe(200);
+    return {
+      conversationId: String(detail(opened)['conversationId']),
+      messageId: String(detail(opened)['messageId']),
+    };
+  }
+
+  it('started on an internal task with a client’s page added, is marked when kept and stays refused once the client is cleared', async () => {
+    const { db, business } = w.fixture;
+    const { taskId, linked } = await clientTask();
+    const asked = await startedOn(await internalTask('Cited'), taskId);
+    expect(await marksOn(asked.messageId)).toEqual(['CLIENT_MODEL_USE_OFF']);
+    await unlink(taskId, linked);
+    const before = model.provider.seen.length;
+    const answer = await model.exchange(db.app, business, w.owner.presented, asked);
+    expect(answer).toMatchObject({ answered: false, code: 'CLIENT_MODEL_USE_OFF' });
+    expect(model.provider.seen.length).toBe(before);
+  });
+
+  it('started on a task its sender reads with the page of one they may not, is kept and marked for that', async () => {
+    const { db, business } = w.fixture;
+    const [cited, added] = [await internalTask('Read'), await internalTask('Unread')];
+    const person = await enrol(db.app, business, `half-${randomUUID().slice(0, 8)}`);
+    await db.app.withBusiness(business, async (tx) => {
+      await grantTo(tx, person, 'write', undefined, false, CONVERSATION);
+      await grantTo(tx, person, 'read', { kind: 'record', id: cited });
+    });
+    const asked = await startedOn(cited, added, person);
+    expect(await marksOn(asked.messageId)).toEqual(['SCOPE_NOT_GRANTED']);
+  });
+
+  it('started on an internal task with another internal task’s page, is not marked and asks the model', async () => {
+    const { db, business } = w.fixture;
+    const asked = await startedOn(await internalTask('Cited'), await internalTask('Added'));
+    expect(await marksOn(asked.messageId)).toEqual([]);
+    const before = model.provider.seen.length;
+    await model.exchange(db.app, business, w.owner.presented, asked);
+    expect(model.provider.seen.length).toBe(before + 1);
+  });
+
   /** A task in a conversation, and a client the owner may link it to. */
   async function linkable() {
     const { db, business } = w.fixture;

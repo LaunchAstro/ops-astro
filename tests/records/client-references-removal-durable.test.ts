@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
+import { tokenFor } from '../acceptance/cast.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
 import { as, harness, tia, tiaToken, useClientsWorld } from '../authority/c32-clients-world.ts';
+import { enrol } from '../commands/fixture.ts';
 import { clientPerson, grantAtClient } from './brand-voice-world.ts';
 import { READY_AT, fill, submit } from './brand-voice-submit-world.ts';
 import { getRecord } from './client-record-world.ts';
@@ -81,8 +83,9 @@ async function withheld(file: { readonly clientId: string; readonly referenceId:
   expect((await as('/reference/list', { clientId: file.clientId }, tiaToken)).body).toMatchObject({
     references: [{ referenceId: file.referenceId, status: 'removing' }],
   });
+  // The owner, who may remove it, still finds it to retry; nobody can read its bytes.
   expect((await as('/reference/list', { clientId: file.clientId })).body).toMatchObject({
-    references: [],
+    references: [{ referenceId: file.referenceId, status: 'removing' }],
   });
   expect((await getRecord(file.clientId)).body).toHaveProperty('referenceCount', 0);
   expect((await as('/reference/sign_read', { referenceId: file.referenceId })).code).toBe(
@@ -228,4 +231,55 @@ test('a pending multipart removal cannot resume or complete, and a cleanup retry
   expect(await committed(upload.referenceId, request.operationId)).toBeUndefined();
   const signed = upload.detail['parts'] as readonly { readonly url: string }[];
   expect(MEDIA_STORE.send('PUT', String(signed[0]?.url), PDF).status).toBe(404);
+});
+
+test("an owner finds a removal that stopped part way on another person's upload and finishes it", async () => {
+  const clientId = await referenceClient();
+  await grantAtClient(tia, clientId, 'questionnaire', 'read');
+  const upload = await start(clientId);
+  send(upload.detail);
+  expect((await scannedComplete(upload.referenceId)).status).toBe(200);
+  const first = { operationId: randomUUID(), referenceId: upload.referenceId };
+  const erase = vi
+    .spyOn(MEDIA_STORE, 'remove')
+    .mockImplementationOnce(async () => await Promise.reject(new Error('PRIVATE_REMOVE_CANARY')));
+  let refused: Awaited<ReturnType<typeof as>>;
+  try {
+    refused = await as('/reference/remove', first);
+  } finally {
+    erase.mockRestore();
+  }
+  expect(refused.code).toBe('STORE_REFUSED');
+  expect(refused.text).not.toContain('PRIVATE_REMOVE_CANARY');
+
+  const listed = { references: [{ referenceId: upload.referenceId, status: 'removing' }] };
+  expect((await as('/reference/list', { clientId })).body).toMatchObject(listed);
+  expect((await as('/reference/list', { clientId }, tiaToken)).body).toMatchObject(listed);
+  // Reading another client finds nothing here; reading this one shows no removal under way.
+  const teammate = await enrol(harness.world.db.app, harness.world.alpha, 'removal-teammate');
+  const teammateToken = await tokenFor(teammate.presented.subject);
+  await grantAtClient(teammate, await referenceClient(), 'questionnaire', 'read');
+  const outside = await as('/reference/list', { clientId }, teammateToken);
+  expect(outside.code).toBe('NOT_FOUND');
+  expect(outside.text).not.toContain(upload.referenceId);
+  await grantAtClient(teammate, clientId, 'questionnaire', 'read');
+  const reading = await as('/reference/list', { clientId }, teammateToken);
+  expect(reading.status).toBe(200);
+  expect(reading.body).toHaveProperty('references', []);
+  expect((await getRecord(clientId)).body).toHaveProperty('referenceCount', 0);
+  expect((await as('/reference/sign_read', { referenceId: upload.referenceId })).code).toBe(
+    'REFERENCE_NOT_READY',
+  );
+
+  const calls = MEDIA_STORE.calls.length;
+  expect((await as('/reference/remove', first)).body).toEqual(refused.body);
+  expect(MEDIA_STORE.calls).toHaveLength(calls);
+
+  const fresh = await as('/reference/remove', {
+    operationId: randomUUID(),
+    referenceId: upload.referenceId,
+  });
+  expect(fresh.status).toBe(200);
+  expect(fresh.body).toHaveProperty('detail.removed', true);
+  expect((await as('/reference/list', { clientId })).body).toMatchObject({ references: [] });
 });

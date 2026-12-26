@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { TaskReadResult } from '../../../../../packages/core-wire/src/index.ts';
-import type { CallResult, CommandOutcome, OperationsClient } from '../../operations/client.ts';
-import { settle, type Settlement } from '../../records/use-command.ts';
+import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import {
   initialTimerState,
   type Attempt,
@@ -12,10 +11,13 @@ import {
   type TimerTask,
 } from './task-timer-types.ts';
 import {
+  answerTo,
+  entryIn,
   refusedAsRunning,
   refusedAttempt,
   runningNow,
   settledBinding,
+  startingOn,
   stopFoundNothing,
   unheld,
 } from './task-timer-recover.ts';
@@ -32,6 +34,8 @@ export class TaskTimer {
   private readonly listeners = new Set<() => void>();
   /** A binding a current read found idle while an attempt was held. */
   private idle: { readonly binding: TimerBinding; readonly version: number } | null = null;
+  /** The Start whose task the person left before it answered (#3797): its entry is stopped once known. */
+  private left: string | null = null;
   private client: OperationsClient;
   private readonly ownerOn: () => boolean;
   private readonly custody: TimerCustody | undefined;
@@ -92,6 +96,11 @@ export class TaskTimer {
     if (binding.running === null) return;
     this.begin('time.stop', binding.task, binding.running.entryId);
   };
+  /** The person left this task: its timer stops, or its Start's entry does once that has answered. */
+  readonly leave = (taskId: string): void => {
+    if (startingOn(this.state.attempt, taskId)) this.left = this.state.attempt?.operationId ?? null;
+    else this.stop(taskId);
+  };
   readonly recover = async (): Promise<void> => {
     const [transport, version] = [this.client, this.version];
     if (!this.ownerOn() || !unheld(this.state)) return;
@@ -106,6 +115,7 @@ export class TaskTimer {
     const attempt = this.state.attempt;
     if (!this.ownerOn() || (attempt?.status !== 'unknown' && attempt?.status !== 'refused')) return;
     this.version += 1;
+    this.left = null;
     const same = attempt.uncertain || attempt.foundNothing === true;
     const operationId = same ? attempt.operationId : this.client.newOperationId();
     this.dispatch({ ...attempt, operationId, status: 'pending', because: null, refusal: false });
@@ -141,19 +151,7 @@ export class TaskTimer {
   }
   private async answer(attempt: Attempt, dispatchVersion: number): Promise<void> {
     const transport = this.client;
-    let outcome: Settlement<CommandOutcome>;
-    try {
-      outcome = settle(
-        await transport.mutate(attempt.command, attempt.payload, {
-          operationId: attempt.operationId,
-        }),
-      );
-    } catch (error) {
-      outcome = {
-        kind: 'unknown',
-        because: error instanceof Error ? error.message : 'No answer came back.',
-      };
-    }
+    const outcome = await answerTo(transport, attempt);
     if (!this.ownerOn() || transport !== this.client || this.dispatchVersion !== dispatchVersion)
       return;
     const current = this.state.attempt;
@@ -174,11 +172,7 @@ export class TaskTimer {
       else if (refusedAsRunning(attempt, outcome)) void this.recover();
       return;
     }
-    const detail = outcome.value.detail ?? {};
-    const running =
-      typeof detail['entryId'] === 'string' && typeof detail['startedAt'] === 'string'
-        ? { entryId: detail['entryId'], startedAt: detail['startedAt'] }
-        : null;
+    const running = entryIn(outcome.value);
     this.version += 1;
     this.put({
       ...this.state,
@@ -187,6 +181,8 @@ export class TaskTimer {
       stopDenied: false,
       binding: settledBinding(this.state.binding, current, running),
     });
+    const landed = this.left === attempt.operationId && running !== null;
+    if (landed && this.state.binding?.running?.entryId === running.entryId) this.stop();
   }
   /** The entry this Stop names does not run: show what does, or keep the Stop while that is unknown. */
   private async endedElsewhere(stop: Attempt): Promise<void> {

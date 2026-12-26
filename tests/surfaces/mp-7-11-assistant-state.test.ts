@@ -160,6 +160,12 @@ describe('MP-7-11 drawer state', () => {
     expect(chooseModel(one, 'no-such-tab', 'claude-sonnet-5-5')).toBe(one);
   });
 
+  it('MP-7-11 naming or giving a page to a tab that is not there changes nothing', () => {
+    const one = initial();
+    expect(rename(one, 'no-such-tab', 'Booking form')).toBe(one);
+    expect(addPage(one, 'no-such-tab', { address: '/task/T-1', shows: 'Task' })).toBe(one);
+  });
+
   it('MP-7-11 page scope replaces: a second pointer replaces the first', () => {
     const one = initial();
     const first = addPage(one, one.selected, { address: '/task/T-1', shows: 'Task' });
