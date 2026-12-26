@@ -82,6 +82,8 @@ const NOT_NAMED: Readonly<Record<string, string>> = {
     'pure: the console capture only, counter 0',
   'tests/tenancy/migration-reach-supersedes.test.ts':
     'pure: prefix-harness synthetic migrations and the on-disk ledger, counter 0',
+  'tests/tenancy/hosted-migrations.test.ts':
+    'runs its own hosted Postgres, as tests/ci/container-suites.json lists it; takes only a synthetic migration from prefix-harness',
 };
 
 const manifest = readNamedSuites(root);
