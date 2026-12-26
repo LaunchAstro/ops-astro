@@ -126,12 +126,13 @@ export const GRANT_LETTER: Readonly<Record<Operation, string>> = {
   delete: 'd',
 };
 
+/** A checksum of the whole table aliased `t`, as SQL. */
+export const TABLE_SUM = `count(*)::text || ':' ||
+            md5(coalesce(string_agg(t::text, '|' order by t::text), ''))`;
+
 /** The whole table as the owner sees it, which row security does not filter for a superuser. */
 export async function fingerprint(admin: AdminConnection, table: string): Promise<string> {
-  const rows = await admin.execute<{ h: string }>(
-    `select count(*)::text || ':' ||
-            md5(coalesce(string_agg(t::text, '|' order by t::text), '')) as h from ${table} t`,
-  );
+  const rows = await admin.execute<{ h: string }>(`select ${TABLE_SUM} as h from ${table} t`);
   return rows[0]?.h ?? '';
 }
 

@@ -28,6 +28,9 @@
 // reached 0008 it exists at every prefix and is called there; where it does
 // not exist it is not called, and the tally says which.
 //
+// Every table is watched while the calls are made (restricted-calls-every-table.ts).
+// The rows after one prefix of part 1 (`WATCH_ROWS`) each plant a write and find it.
+//
 // The suite runs in PREFIX_PARTS parts, one test file each
 // (restricted-calls-prefixes.test.ts for part 1, then -2, -3 and -4), so a
 // runner that runs files side by side runs the parts side by side, each on a
@@ -64,6 +67,7 @@ import { APPLICATION_EXECUTES, WORKER_ROLE, describeOutcome } from './restricted
 import {
   catalogueFunctions,
   catalogueTables,
+  reached,
   type CatalogueTable,
 } from './restricted-calls-catalogue.ts';
 import {
@@ -84,6 +88,7 @@ import {
   type Callers,
 } from './restricted-calls-callers.ts';
 import { columnUpdateFindings } from './restricted-calls-columns.ts';
+import { watchEveryTable } from './restricted-calls-every-table.ts';
 import { SET_ANSWERS } from './restricted-calls-live-links.ts';
 import { CLIENT_RECORD_PREFIX_SEEDS } from './restricted-calls-client-records.ts';
 import {
@@ -933,6 +938,86 @@ const CALLERS: readonly CallerName[] = [
   'worker',
 ];
 
+/** An update of `on`, by anyone and of any number of rows, that also deletes the other business's row of `into`. */
+const plantedTrigger = (on: string, into: string, other: string): readonly string[] => [
+  `create function planted.also_writes() returns trigger language plpgsql
+     security definer set session_replication_role = replica as $$
+     begin delete from ${into} where business_id = '${other}'; return null; end $$`,
+  `create trigger planted_also_writes before update on ${on}
+     for each statement execute function planted.also_writes()`,
+];
+
+/** A function refused to all but the owner that answers one row, as expected, and does `write`. */
+const plantedFunction = (write: string): readonly string[] => [
+  `create function ops.a_planted_function() returns boolean language sql as $$ ${write}; select true $$`,
+  'revoke execute on function ops.a_planted_function() from public',
+];
+
+/** 0086 grants the first column update; the tables and the stamp the rows name are older. */
+const WATCH_ROWS_FROM = '0086';
+
+/** The rows: a write planted beside a call that answers as expected, and the line that finds it. */
+const WATCH_ROWS: readonly {
+  readonly name: string;
+  readonly plant: (other: string) => readonly string[];
+  readonly tables: readonly string[];
+  readonly functions: readonly string[];
+  readonly wrong: readonly string[];
+}[] = [
+  {
+    name: 'by a table call, into a table before it',
+    plant: (other) => plantedTrigger('public.records', 'public.actors', other),
+    tables: ['public.actors', 'public.records', 'public.time_entries'],
+    functions: [],
+    wrong: ['public.actors changed over the table calls'],
+  },
+  {
+    name: 'by a table call, into a table after it',
+    plant: (other) => plantedTrigger('public.records', 'public.time_entries', other),
+    tables: ['public.actors', 'public.records', 'public.time_entries'],
+    functions: [],
+    wrong: ['public.time_entries changed over the table calls'],
+  },
+  {
+    name: 'by a column update',
+    plant: (other) => plantedTrigger('public.planned_runs', 'public.actors', other),
+    tables: [],
+    functions: [],
+    wrong: ['public.actors changed over the column updates'],
+  },
+  {
+    name: 'by a function',
+    plant: (other) => plantedFunction(`delete from public.actors where business_id = '${other}'`),
+    tables: [],
+    functions: ['ops.a_planted_function'],
+    wrong: ['public.actors changed over the function calls'],
+  },
+  {
+    name: 'by a function, into the table another is meant to write',
+    plant: () =>
+      plantedFunction(`insert into ops.last_tested_restore as t (one, at) values (true, 'epoch')
+        on conflict (one) do update set at = t.at - interval '1 minute'`),
+    tables: [],
+    functions: ['ops.a_planted_function', 'ops.record_tested_restore'],
+    wrong: [
+      'ops.last_tested_restore changed over the function calls before ops.record_tested_restore by the owner',
+    ],
+  },
+  {
+    name: 'by the function that is meant to write it, for a caller who is not the owner',
+    plant: () => [
+      `grant usage on schema ops to ${WORKER_ROLE}`,
+      `grant execute on function ops.record_tested_restore() to ${WORKER_ROLE}`,
+    ],
+    tables: [],
+    functions: ['ops.record_tested_restore'],
+    wrong: [
+      'ops.record_tested_restore() call worker: rows 1, expected denied',
+      'ops.last_tested_restore changed over the function calls before ops.record_tested_restore by the owner',
+    ],
+  },
+];
+
 /** That the parts share the prefixes out whole: run once, in part 1. */
 function everyPrefixOnce(): void {
   it('every prefix is proved in exactly one of the parts and the parts the shard plan names', () => {
@@ -1034,8 +1119,8 @@ function proveThePart(part: { readonly index: number; readonly count: number }):
     await db?.drop();
   });
 
-  /** The contract's answers to every caller once `migration`, the index-th on disk, is applied. */
-  const proveAfter = async (index: number, migration: (typeof onDisk)[number]): Promise<void> => {
+  /** Applies `migration`, the index-th on disk, holds the prefix to the harness's rules and opens the callers. */
+  const standAt = async (index: number, migration: (typeof onDisk)[number]): Promise<void> => {
     // The runner refuses while this database has other sessions, and the
     // callers hold some from the prefix before. Closed for the migration and
     // opened again on the new prefix.
@@ -1048,7 +1133,17 @@ function proveThePart(part: { readonly index: number; readonly count: number }):
     expect(proof?.version).toBe(migration.version);
     if (proof !== undefined && proof.findings.length > 0) expect(describePrefix(proof)).toBe('');
     if (migration.version.startsWith('0001')) await openBusinesses();
+  };
 
+  /**
+   * The contract's answers to every caller at the prefix `migration` ends, on every table and
+   * function, with nothing wrong. A row asks `only` some of them and expects `only.wrong`; every
+   * table is watched either way.
+   */
+  const answersAt = async (
+    migration: (typeof onDisk)[number],
+    only?: { tables: readonly string[]; functions: readonly string[]; wrong: readonly string[] },
+  ): Promise<void> => {
     // Roles belong to the cluster; the full-schema suite classifies all of them.
     const workerExists =
       (await db.admin.execute('select 1 from pg_roles where rolname = $1', [WORKER_ROLE]))
@@ -1059,10 +1154,12 @@ function proveThePart(part: { readonly index: number; readonly count: number }):
     const tables = (await catalogueTables(db.admin)).filter((table) => table.kind === 'r');
     const functions = await catalogueFunctions(db.admin);
     const wrong: string[] = [...(await seedPrefix(db.admin, tables, reference, [alpha, bravo]))];
+    const asked = tables.filter((table) => only?.tables.includes(table.qualified) ?? true);
+    const watch = await watchEveryTable(db.admin, tables);
     let calls = 0;
     let populated = 0;
 
-    for (const table of tables) {
+    for (const table of asked) {
       // oxlint-disable-next-line no-await-in-loop
       const own = await ownRows(db.admin, table, alpha);
       if (table.tenant && own > 0) populated += 1;
@@ -1106,13 +1203,21 @@ function proveThePart(part: { readonly index: number; readonly count: number }):
     }
 
     wrong.push(
+      ...(await watch.look('table calls')),
       ...(await columnUpdateFindings(db.admin, callers, activeCallers, alpha, migration.version)),
+      ...(await watch.look('column updates')),
     );
 
     for (const fn of functions) {
+      if (only?.functions.includes(fn.qualified) === false) continue;
       for (const caller of [...activeCallers, 'owner'] as const) {
         // oxlint-disable-next-line no-await-in-loop
+        const unmeantBefore = await watch.before(fn.qualified, caller);
+        // oxlint-disable-next-line no-await-in-loop
         const outcome = await callers.call(caller, callFor(fn));
+        // oxlint-disable-next-line no-await-in-loop
+        const unmeantAfter = await watch.after(fn.qualified, caller);
+        wrong.push(...unmeantBefore, ...unmeantAfter);
         calls += 1;
         const runs =
           caller === 'owner' ||
@@ -1127,9 +1232,11 @@ function proveThePart(part: { readonly index: number; readonly count: number }):
       }
     }
 
+    wrong.push(...(await watch.look('function calls')));
+
     counts.push(
       [
-        migration.version,
+        only === undefined ? migration.version : `${migration.version} row`,
         `tables=${String(tables.length)}`,
         `tenant=${String(tables.filter((table) => table.tenant).length)}`,
         `populated=${String(populated)}`,
@@ -1148,10 +1255,37 @@ function proveThePart(part: { readonly index: number; readonly count: number }):
         [alpha, bravo],
       ]);
     }
-    expect(wrong).toStrictEqual([]);
+    expect(wrong).toStrictEqual(only?.wrong ?? []);
     // Every tenant table holds an own row, so no tenancy read was asked of nothing.
-    expect(populated).toBe(tables.filter((table) => table.tenant).length);
+    expect(populated).toBe(asked.filter((table) => table.tenant).length);
     expect(tables.length).toBeGreaterThan(0);
+  };
+
+  const proveAfter = async (index: number, migration: (typeof onDisk)[number]): Promise<void> => {
+    await standAt(index, migration);
+    await answersAt(migration);
+  };
+
+  /** A row's prefix, stood at already or, when its own case was left out, now; `plant` goes after. */
+  const proveRow = async (
+    index: number,
+    migration: (typeof onDisk)[number],
+    { plant, ...only }: (typeof WATCH_ROWS)[number],
+  ): Promise<void> => {
+    if (applied <= index) await standAt(index, migration);
+    try {
+      await db.admin.execute('create schema planted');
+      for (const text of plant(bravo)) {
+        // oxlint-disable-next-line no-await-in-loop
+        await db.admin.execute(text);
+      }
+      await answersAt(migration, only);
+    } finally {
+      await db.admin.execute(`drop schema planted cascade;
+        drop function if exists ops.a_planted_function();
+        revoke all on function ops.record_tested_restore() from ${WORKER_ROLE};
+        revoke all on schema ops from ${WORKER_ROLE}`);
+    }
   };
 
   // A case past its timeout is failed but not stopped: its body still holds
@@ -1162,6 +1296,7 @@ function proveThePart(part: { readonly index: number; readonly count: number }):
   const mine = onDisk.flatMap((migration, index) =>
     inPart(index, part) ? [{ index, migration }] : [],
   );
+  let rowsPlaced = false;
   for (const [rank, { index, migration }] of mine.entries()) {
     if (!inPart(rank, SUB_PART)) continue;
     it(
@@ -1169,5 +1304,16 @@ function proveThePart(part: { readonly index: number; readonly count: number }):
       () => inTurn(() => proveAfter(index, migration)),
       PREFIX_TIMEOUT,
     );
+    // The rows run once, in the first part, at its first prefix that has what they need.
+    if (part.index !== 1 || SUB_PART.index !== 1 || rowsPlaced) continue;
+    if (!reached(migration.version, WATCH_ROWS_FROM)) continue;
+    rowsPlaced = true;
+    for (const row of WATCH_ROWS) {
+      it(
+        `finds a write to any table: ${row.name}`,
+        () => inTurn(() => proveRow(index, migration, row)),
+        PREFIX_TIMEOUT,
+      );
+    }
   }
 }
