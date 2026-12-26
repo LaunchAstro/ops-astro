@@ -16,11 +16,20 @@
 // still noted. It is only ever sent as a parameter, and an error from a
 // statement that sends it is replaced by one that names only the SQLSTATE,
 // since the driver's error holds the statement's parameters.
+//
+// The guard's watch runs with its owner's rights, and a server that has the
+// hosted API roles counts that as a route to those rights: the API-role checks
+// the run ends with then refuse every migration, whatever the grants, as
+// Postgres asks none for an event trigger's routine. So inside each of the
+// run's transactions the watch runs as its caller, which is that same owner,
+// and it is put back before the commit. No other session ever sees it changed,
+// and a run that fails rolls it back. The checks still judge everything else.
 import { createHash, randomBytes } from 'node:crypto';
 import type { AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
 
 /** The guard's table of admitted sessions' tag digests (made-up-install.ts). */
 const SEEDS = 'ops_astro_made_up.seeds';
+const WATCH = 'ops_astro_made_up.watch()';
 
 /**
  * The connection to migrate through: on a database the guard stands on, each
@@ -45,7 +54,14 @@ export async function vouchForMigrations(admin: AdminConnection): Promise<AdminC
     transaction: async (run, options) =>
       await admin.transaction(async (execute) => {
         await withTag(execute, `select set_config('ops_astro.writer', $1, true)`, secret);
-        return await run(execute);
+        const [watch] = await execute<{ definer: boolean }>(
+          `select prosecdef as definer from pg_proc where oid = to_regprocedure('${WATCH}')`,
+        );
+        if (watch?.definer !== true) return await run(execute);
+        await execute(`alter function ${WATCH} security invoker`);
+        const result = await run(execute);
+        await execute(`alter function ${WATCH} security definer`);
+        return result;
       }, options),
   };
 }

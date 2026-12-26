@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "a marked database on a server with the hosted API roles takes a migration: inside a migrate run the guard's watch runs as its caller, so the API-role checks pass, still refuse any other route, and the watch is put back before the commit"
+}
