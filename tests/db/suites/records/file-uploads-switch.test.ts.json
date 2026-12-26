@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4004: uploads are off as installed, go on by the database's owner alone and only while the scanner is seen, its signatures are fresh and its self-test is good, and go off with the scanner dead."
+}

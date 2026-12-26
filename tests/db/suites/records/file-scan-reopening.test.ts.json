@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#4004: only the database's owner has a restored file checked again, only one that was ready or missing, with one receipt of the verdict that stood before; another business's file is not found and its receipts are not read."
+}
