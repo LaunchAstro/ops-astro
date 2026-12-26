@@ -14,7 +14,8 @@
 import { readContainerCount, readContainerIds } from './daemon-reply.ts';
 import { fault, type SandboxResult } from './refusal.ts';
 
-type Reply = { readonly status: number; readonly body: Uint8Array };
+/** One daemon answer. */
+export type Reply = { readonly status: number; readonly body: Uint8Array };
 /** The three daemon calls a sweep makes, each answered with its status and body. */
 export type SweepDaemon = {
   /** `GET /containers/json?all=1` */

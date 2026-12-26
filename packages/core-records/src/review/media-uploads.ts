@@ -13,9 +13,9 @@
 import type { TenantQuery } from '../tenancy/database.ts';
 import type { Covering } from '../site/covering.ts';
 import { addRevision, lockCoveredReview, type Review, type ReviewWriter } from './reviews.ts';
+import { stillCovered } from './still-covered.ts';
 import type { ObjectTransfers, StoredPart } from './storage.ts';
 import { admitCompleted, HostileStoreAnswer, type Admission } from './upload-contract.ts';
-import { stillCovered } from './review-reads.ts';
 import {
   mediaRefusal,
   type Judge,
@@ -153,17 +153,12 @@ export async function completeMediaUpload<R>(
   const stored = await completeAtStore(asset, store);
   if ('code' in stored) return stored;
   if (stored.byteCount !== declared.byteCount || stored.digest !== asset.declared_digest) {
-    // Here and on a hostile answer below: abandoned only once the store no longer holds the
-    // object; otherwise the upload stays open, so abandoning it later can still remove it.
-    if ((await store.remove(asset.object_key)) !== true) return mediaRefusal('STORE_REFUSED');
-    await abandonUpload(tx, asset.id);
-    return mediaRefusal(stored.digest === null ? 'UPLOAD_UNVERIFIED' : 'UPLOAD_MISMATCH');
+    const code = stored.digest === null ? 'UPLOAD_UNVERIFIED' : 'UPLOAD_MISMATCH';
+    return await discardUpload(tx, store, asset, code);
   }
   const admission = await admitted(store, asset.object_key, declared);
   if (admission === undefined) {
-    if ((await store.remove(asset.object_key)) !== true) return mediaRefusal('STORE_REFUSED');
-    await abandonUpload(tx, asset.id);
-    return mediaRefusal('STORE_ANSWER_REFUSED');
+    return await discardUpload(tx, store, asset, 'STORE_ANSWER_REFUSED');
   }
   if (admission.verdict === 'refused' && (await store.remove(asset.object_key)) !== true)
     return mediaRefusal('STORE_REFUSED');
@@ -181,6 +176,22 @@ export async function completeMediaUpload<R>(
     digest: revision.digest,
     admission,
   };
+}
+
+/**
+ * A completed upload that becomes no revision: its object removed, the upload abandoned, and
+ * `code` answered. It is abandoned only once the store no longer holds the object; otherwise it
+ * stays open, so abandoning it later can still remove it.
+ */
+async function discardUpload(
+  tx: TenantQuery,
+  store: ObjectTransfers,
+  asset: AssetRow,
+  code: MediaRefusal['code'],
+): Promise<MediaRefusal> {
+  if ((await store.remove(asset.object_key)) !== true) return mediaRefusal('STORE_REFUSED');
+  await abandonUpload(tx, asset.id);
+  return mediaRefusal(code);
 }
 
 const declaredOf = (asset: AssetRow) => ({

@@ -5,8 +5,8 @@
 // the launcher sent. A load's head carries the length of the archive the
 // proxy rebuilt, so the daemon reads exactly that archive.
 
-import { fixedCreateBody } from './create-body.ts';
-import { ATTACH_QUERY, CONTAINER_ID, IMAGE_ID, type ProxyOp } from './proxy-request.ts';
+import { fixedCreateBody, IMAGE_ID } from './create-body.ts';
+import { ATTACH_QUERY, CONTAINER_ID, type ProxyOp } from './proxy-request.ts';
 
 const LINES: Readonly<
   Record<Exclude<ProxyOp['kind'], 'load'>, (op: never) => readonly [string, string]>

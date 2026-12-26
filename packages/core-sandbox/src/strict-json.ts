@@ -33,7 +33,10 @@ export const isJsonObject = (value: Json | undefined): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** True when `value` is an object holding exactly `keys`, no more and no fewer. */
-export const hasExactKeys = (value: Json | undefined, keys: readonly string[]): boolean =>
+export const hasExactKeys = (
+  value: Json | undefined,
+  keys: readonly string[],
+): value is JsonObject =>
   isJsonObject(value) &&
   Object.keys(value).length === keys.length &&
   keys.every((key) => Object.hasOwn(value, key));

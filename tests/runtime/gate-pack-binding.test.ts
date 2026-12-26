@@ -62,9 +62,10 @@ const THROUGH_0029 = (version: string): boolean => version.slice(0, 4) <= '0029'
 // And the agent record's columns (20261011115838): that runtime's inbox raise
 // asks who the task is assigned to, joining an agent's owner. They add only
 // two columns to actors, so the runner still applies the rest onto these rows.
+// And API-2's 0054 agent credentials: that runtime's four eyes asks who issued one.
 const SEEDED = (version: string): boolean =>
   THROUGH_0029(version) ||
-  ['0105', '0108'].includes(version.slice(0, 4)) ||
+  ['0054', '0105', '0108'].includes(version.slice(0, 4)) ||
   version.startsWith('20261011115838');
 
 const PACK_OF_VERSION = { code: '23503', constraint_name: 'gates_pack_in_same_version' };

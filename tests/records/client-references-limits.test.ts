@@ -6,7 +6,7 @@
 // is the business's, so no case counts another's uploads.
 
 import { randomUUID } from 'node:crypto';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { withMediaStore } from '../../packages/core-commands/src/index.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
@@ -59,10 +59,7 @@ async function sendUnder(
   );
 }
 
-const startOf = (clientId: string, bytes: Uint8Array = PDF): Body => ({
-  command: 'reference.upload_start',
-  ...startBody(clientId, bytes),
-});
+const startOf = (id: string): Body => ({ command: 'reference.upload_start', ...startBody(id) });
 
 const answerOf = (result: CommandResult): unknown =>
   isCommandRefusal(result) ? [result.code, ...result.names] : 'applied';
@@ -72,6 +69,13 @@ function detailOf(result: CommandResult): Readonly<Record<string, unknown>> {
   if (isCommandRefusal(result)) throw new Error(`refused ${result.code}`);
   return result.detail;
 }
+
+/** A removal of the reference `started` made, as an operation of its own. */
+const removalOf = (started: CommandResult) => ({
+  command: 'reference.remove',
+  operationId: randomUUID(),
+  referenceId: detailOf(started)['referenceId'],
+});
 
 const over = (holder: string): readonly string[] => ['QUOTA_EXCEEDED', 'mediaUploads', holder];
 
@@ -140,11 +144,7 @@ test('a removed reference still counts, and its charge is shown to nobody', asyn
   const clientId = await createClient('Removed uploads');
   const who = await uploader([clientId]);
   const started = await sendUnder({}, who, startOf(clientId));
-  const removal = {
-    command: 'reference.remove',
-    operationId: randomUUID(),
-    referenceId: detailOf(started)['referenceId'],
-  };
+  const removal = removalOf(started);
   const ada = member(harness.world.ada);
   const removed = await sendUnder({}, ada, removal);
   expect(answerOf(removed)).toBe('applied');
@@ -158,6 +158,35 @@ test('a removed reference still counts, and its charge is shown to nobody', asyn
   expect(answerOf(await sendUnder({ person: 1, windowMs: 1 }, who, startOf(clientId)))).toBe(
     'applied',
   );
+});
+
+test("a removal the store failed and another person's operation finished counts its start once", async () => {
+  const { world } = harness;
+  const clientId = await createClient('Interrupted removal');
+  const who = await uploader([clientId]);
+  const teammate = await uploader([clientId]);
+  await world.db.app.withBusiness(world.alpha, (tx) =>
+    grantTo(tx, teammate, 'manage', { kind: 'party', id: clientId }, false, 'questionnaire'),
+  );
+  const started = await sendUnder({}, who, startOf(clientId));
+  const [failed, finished] = [removalOf(started), removalOf(started)];
+  const erase = vi.spyOn(MEDIA_STORE, 'remove').mockRejectedValueOnce(new Error('made up'));
+  const stopped = await sendUnder({}, teammate, failed);
+  erase.mockRestore();
+  expect(answerOf(stopped)).toEqual(['STORE_REFUSED']);
+  // Its row stays, and counts.
+  expect(answerOf(await sendUnder({ person: 1 }, who, startOf(clientId)))).toEqual(over('person'));
+  expect(answerOf(await sendUnder({}, member(world.ada), finished))).toBe('applied');
+  expect(await rowsOf(who)).toBe(0);
+  const prepared = await world.db.admin.execute(
+    "select 1 from public.audit_events where command = 'reference.remove_prepared' and operation_id in ($1, $2)",
+    [failed.operationId, finished.operationId],
+  );
+  expect(prepared).toHaveLength(2);
+  // Two preparations and one charge: the first place is taken, the second is not.
+  expect(answerOf(await sendUnder({ person: 1 }, who, startOf(clientId)))).toEqual(over('person'));
+  expect(answerOf(await sendUnder({ person: 2 }, who, startOf(clientId)))).toBe('applied');
+  expect(answerOf(await sendUnder({ person: 2 }, who, startOf(clientId)))).toEqual(over('person'));
 });
 
 test('two starts at once at two clients cannot pass a limit together', async () => {

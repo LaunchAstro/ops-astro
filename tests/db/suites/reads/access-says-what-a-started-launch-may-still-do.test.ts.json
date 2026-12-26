@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "Access says of a launched agent, before and after it starts, what task.read, task.comment and task.update answer under its credential, and the read waits on no lock a command holds"
+}

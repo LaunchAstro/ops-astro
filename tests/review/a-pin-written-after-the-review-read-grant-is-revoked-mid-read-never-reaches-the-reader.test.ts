@@ -47,7 +47,7 @@ describe.skipIf(serverUrl === undefined)('the team review read under revocation'
                 const rows = await tx.query(sql, params);
                 // After the covered review query, before the pins are read: neither the
                 // revocation nor the pin is in that statement's snapshot.
-                if (!crossed && sql.includes('select c.task_id, c.party_id, c.kind')) {
+                if (!crossed && sql.includes('c.task_id, c.party_id, c.kind')) {
                   crossed = true;
                   const revoked = await w.world.db.admin.execute(
                     `update public.grants set revoked_at = clock_timestamp()

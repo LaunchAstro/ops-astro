@@ -8,15 +8,22 @@
 // when a client's first record of it is made (`voice-records.ts`).
 
 import type { TenantQuery } from '../tenancy/database.ts';
-import { VOICE_V5, type VoiceDefinition } from './definition.ts';
+import type { VoiceDefinition } from './definition.ts';
+import {
+  installQuestionnaireType,
+  questionnaireFields,
+  type QuestionnaireRecords,
+} from './questionnaire-type.ts';
+import { BRAND_VOICE_FORM, currentQuestionnaireRelease } from './releases.ts';
 
-export const BRAND_VOICE_TYPE_KEY = 'brand_voice';
-/** The link type from a client's record to its one brand voice record. */
-export const BRAND_VOICE_LINK = 'brand_voice';
-/** The field holding the questionnaire version the answers were given against. */
-export const VOICE_VERSION_FIELD = 'questionnaire_version';
-/** The command that owns every field of the type. */
-export const VOICE_ANSWER_OPERATION = 'questionnaire.answer';
+export { VOICE_ANSWER_OPERATION, VOICE_VERSION_FIELD } from './questionnaire-type.ts';
+
+/** The brand voice records: their release registry form, type and link key, and type name. */
+export const BRAND_VOICE_RECORDS: QuestionnaireRecords = {
+  form: BRAND_VOICE_FORM,
+  key: 'brand_voice',
+  name: 'Brand voice',
+};
 /**
  * The field holding a copied client's voice app answers that have no question in the current
  * questionnaire. Only `questionnaire.import` writes it, so it reads and never changes.
@@ -31,57 +38,22 @@ export interface VoiceUnmapped {
   readonly answer: string;
 }
 
-/** The release this build ships as current; the registry (`releases.ts`) says which is current. */
-export const CURRENT_VOICE: VoiceDefinition = VOICE_V5;
+/** The release a new client starts on, asked of the registry each time (`releases.ts`). */
+export const currentVoice = (): VoiceDefinition =>
+  currentQuestionnaireRelease(BRAND_VOICE_FORM).definition;
 
-/** The type's fields: the version, then one per question, each with its label. */
-export function brandVoiceFields(
-  definition: VoiceDefinition = CURRENT_VOICE,
-): readonly { readonly key: string; readonly label: string }[] {
-  return [
-    { key: VOICE_VERSION_FIELD, label: 'Questionnaire version' },
-    ...definition.questions.map((question) => ({ key: question.code, label: question.prompt })),
-  ];
-}
+/** The type's fields for one release: the version, then one per question. */
+export const brandVoiceFields = (
+  definition: VoiceDefinition = currentVoice(),
+): ReturnType<typeof questionnaireFields> => questionnaireFields(definition);
 
 /**
- * The preset's brand voice type and the fields of one release, written once per business: a
- * business that has them already, or makes them at the same moment, changes nothing (a second
- * writer waits on the type's key, then finds it). The fields go in by key, so two releases
- * first installed at once take their keys in one order and never deadlock. For v5 the rows are the ones the migration
- * writes; a later release adds the fields of its new question codes.
+ * The brand voice type and the fields of one release, written once per business. For v5 the rows
+ * are the ones the migration writes; a later release adds the fields of its new question codes.
  */
-export async function installBrandVoiceType(
+export const installBrandVoiceType = async (
   tx: TenantQuery,
-  definition: VoiceDefinition = CURRENT_VOICE,
-): Promise<void> {
-  await tx.query(
-    `insert into public.record_types (business_id, id, key, name, origin, retention_class)
-     values ($1, gen_random_uuid(), $2, 'Brand voice', 'preset', 'work')
-     on conflict (business_id, key) do nothing`,
-    [tx.businessId, BRAND_VOICE_TYPE_KEY],
-  );
-  const fields = brandVoiceFields(definition);
-  await tx.query(
-    `insert into public.field_defs
-       (business_id, id, record_type_id, key, label, value_type, slot, write_mode,
-        owning_operation, escalating_operation, visibility_class, searchable,
-        unique_value, origin)
-     select t.business_id, gen_random_uuid(), t.id, f.key, f.label,
-            case when f.key = $5 then 'text' else 'json' end, null, 'operation',
-            array[$6]::text[], null, 'internal', false, false, 'preset'
-       from public.record_types t
-       cross join unnest($3::text[], $4::text[]) as f (key, label)
-      where t.business_id = $1 and t.key = $2
-      order by f.key
-     on conflict (business_id, record_type_id, key) do nothing`,
-    [
-      tx.businessId,
-      BRAND_VOICE_TYPE_KEY,
-      fields.map((field) => field.key),
-      fields.map((field) => field.label),
-      VOICE_VERSION_FIELD,
-      VOICE_ANSWER_OPERATION,
-    ],
-  );
-}
+  definition: VoiceDefinition = currentVoice(),
+): Promise<void> => {
+  await installQuestionnaireType(tx, BRAND_VOICE_RECORDS, definition);
+};

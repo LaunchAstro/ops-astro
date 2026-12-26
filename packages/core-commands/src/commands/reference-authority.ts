@@ -1,22 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
+  refuseCommand,
   subjectsOf,
+  type CommandRefusal,
   type TenantQuery,
   type ReferenceJudge,
 } from '../../../core-records/src/index.ts';
 import type { CommandContext } from './context.ts';
-import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
+import { endedAfterWaits } from './live-correction-standing.ts';
+
+/** The refusal of a reference command on an installation with no media store. */
+export const storeOff = (): CommandRefusal =>
+  refuseCommand('MEDIA_STORE_OFF', [], ['The operator must configure reference storage.']);
 
 export const referenceJudge =
   (tx: TenantQuery, context: CommandContext): ReferenceJudge =>
-  async (clientId) => {
-    const stood = await standsAfterWaits(tx, {
+  async (clientId) =>
+    (await endedAfterWaits(tx, {
       partyId: clientId,
       covering: {
         subjects: subjectsOf(context.session),
         collection: 'questionnaire',
         action: 'write',
       },
-    });
-    return stood === 'stands' ? await context.standsNow?.() : endedRefusal(stood, false);
-  };
+    })) ?? (await context.standsNow?.());

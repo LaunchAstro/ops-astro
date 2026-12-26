@@ -48,8 +48,11 @@ const THROUGH_0033 = (version: string): boolean => version.slice(0, 4) <= '0033'
 // with the seed and the runner applies whatever is pending after it.
 // And the agent record's columns (20261011115838): that runtime's inbox raise
 // asks who the task is assigned to, joining an agent's owner.
+// And API-2's 0054 agent credentials: that runtime's four eyes asks who issued one.
 const SEEDED = (version: string): boolean =>
-  THROUGH_0033(version) || version.startsWith('0105') || version.startsWith('20261011115838');
+  THROUGH_0033(version) ||
+  ['0054', '0105'].includes(version.slice(0, 4)) ||
+  version.startsWith('20261011115838');
 const BACKSTOP_0026 = '28554fabfe72a262c5344f6bc22885a646b959c44982137b373d441e9c9be97e';
 
 /** One approved piece of work: its held reservation and its attempt. */

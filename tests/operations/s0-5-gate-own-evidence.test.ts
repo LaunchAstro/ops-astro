@@ -5,9 +5,9 @@
 // real API on a throwaway database. `tested-backups` is recorded only while a
 // passed restore drill is stamped inside the restore window
 // (`ops.last_tested_restore`, 0070) and its link is the operations page, where
-// that date is shown; `second-factor` only while the person recording it has a
-// verified factor of their own, on their row here or on their own login
-// through any business (0064). Both are read after the installation's row
+// that date is shown; `second-factor` only while the login recording it has a
+// verified factor of its own, through any business (0064), another login of the
+// same person not counting (#2422). Both are read after the installation's row
 // lock, in the command's own transaction, so a stamp that is not committed when
 // the lock is taken does not count, and one committed while the command waits
 // on the lock does. Ada is alpha's owner, and alpha operates the installation.
@@ -25,6 +25,7 @@ import {
   createWorld,
   personPath,
   serverUrl,
+  tokenFor,
   type Answer,
   type Caller,
   type World,
@@ -243,6 +244,31 @@ async function secondFactor(): Promise<void> {
   expect(await gateRows()).toStrictEqual([{ item: 'second-factor', evidence: link }]);
 }
 
+/**
+ * Ada reached by a second login of her own, which has no factor: her person
+ * row says verified, by the first login's, and the second login records nothing.
+ */
+async function secondFactorOtherLogin(): Promise<void> {
+  const link = 'https://ops.example/settings';
+  const subject = `ada-second-${randomUUID()}`;
+  await world.db.app.withBusiness(world.alpha, async (tx) => {
+    const login = await insertLogin(tx, subject);
+    await insertMapping(tx, login, world.ada.personId as string, world.ada.actorId as string);
+  });
+  const [ada] = await admin<{ verified: boolean }>(
+    'select second_factor_verified as verified from public.people where business_id = $1 and id = $2',
+    [world.alpha, world.ada.personId],
+  );
+  expect(ada?.verified).toBe(true);
+  const second: Caller = { ...world.ada, subject, token: await tokenFor(subject) };
+  const tries = [
+    ['her other login', async () => await send('second-factor', link, second)],
+  ] as const;
+  expect(await refusedNaming('second-factor', tries, 'item')).toStrictEqual([]);
+  const own = await send('second-factor', link);
+  expect({ status: own.status, code: own.code }).toStrictEqual({ status: 200, code: 'ok' });
+}
+
 async function race(): Promise<void> {
   await stampAged(null);
   await reopen('tested-backups');
@@ -302,15 +328,16 @@ async function staleAfterTheWait(): Promise<void> {
   expect((await gateRows()).map((row) => row.item)).not.toContain('tested-backups');
 }
 
+beforeAll(async () => {
+  if (serverUrl === undefined) return;
+  world = await createWorld('s05_gate_own_evidence');
+}, 180_000);
+
+afterAll(async () => {
+  await world?.close();
+});
+
 describe.skipIf(serverUrl === undefined)('S0-5 gate items on their own evidence', () => {
-  beforeAll(async () => {
-    world = await createWorld('s05_gate_own_evidence');
-  }, 180_000);
-
-  afterAll(async () => {
-    await world?.close();
-  });
-
   it(
     'S0-5 tested backups, no drill: with no restore stamped, tested-backups is refused naming evidence and writes nothing',
     noDrill,
@@ -339,6 +366,11 @@ describe.skipIf(serverUrl === undefined)('S0-5 gate items on their own evidence'
   it(
     "S0-5 second factor: refused naming item while the recording person has no verified factor, another person's included; recorded once they have one",
     secondFactor,
+  );
+
+  it(
+    'S0-5 second factor, another login of the same person: refused naming item though her row says verified; her enrolled login still records it',
+    secondFactorOtherLogin,
   );
 
   it(
