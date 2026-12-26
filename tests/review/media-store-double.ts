@@ -13,6 +13,7 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import type {
   ObjectTransfers,
   SignedTransfer,
+  StoredHead,
   StoredPart,
   TransferRefusal,
 } from '../../packages/core-records/src/index.ts';
@@ -50,6 +51,7 @@ export interface RangeAsked {
 
 const digestOf = (body: Uint8Array): string =>
   `sha256:${createHash('sha256').update(body).digest('hex')}`;
+const tagOf = (body: Uint8Array): string => `${createHash('md5').update(body).digest('hex')}-1`;
 
 const UNKNOWN: TransferRefusal = { refused: 'UPLOAD_UNKNOWN' };
 const DATED = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/u;
@@ -148,14 +150,30 @@ export class MediaStoreDouble implements ObjectTransfers {
     return Promise.resolve(true);
   }
 
+  /** What is held under a key now; the tag follows the bytes, so another object has another tag. */
+  head(key: string): Promise<StoredHead | { readonly absent: true }> {
+    this.calls.push('head');
+    const object = this.objects.get(key);
+    return Promise.resolve(
+      object === undefined
+        ? { absent: true }
+        : { byteCount: object.byteLength, tag: tagOf(object) },
+    );
+  }
+
+  /** As the hosted media gate signs: with an expected tag, only for the object that carries it. */
   signRead(
     key: string,
     lifeSeconds: number,
     _deadlineAt?: number,
     disposition?: 'attachment',
+    expectedTag?: string,
   ): Promise<SignedTransfer | TransferRefusal> {
     this.calls.push('signRead');
-    if (!this.objects.has(key)) return Promise.resolve(UNKNOWN);
+    const object = this.objects.get(key);
+    if (expectedTag !== undefined && (object === undefined || tagOf(object) !== expectedTag))
+      return Promise.resolve({ refused: 'OBJECT_CHANGED' });
+    if (object === undefined) return Promise.resolve(UNKNOWN);
     const now = new Date(Math.floor(this.clock.now.getTime() / 1000) * 1000);
     const url = signTransfer(DOUBLE_CREDENTIAL, {
       method: 'GET',

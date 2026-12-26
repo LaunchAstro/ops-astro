@@ -65,7 +65,10 @@ it('an upload opens, takes presigned parts, lists, completes and reads back the 
   expect(answerOf(await call('complete', { key, uploadId, parts: [1, 2] }))).toEqual({
     completed: true,
   });
-  expect(answerOf(await call('head', { key }))).toEqual({ byteCount: 1_000 });
+  expect(answerOf(await call('head', { key }))).toEqual({
+    byteCount: 1_000,
+    tag: expect.stringMatching(/^[0-9a-f]{32}-1$/u) as string,
+  });
   const range = answerOf(await call('range', { key, from: 650, length: 100 }));
   const whole = Buffer.concat([first, second]);
   expect(Buffer.from(String(range['bytes']), 'base64')).toEqual(whole.subarray(650, 750));

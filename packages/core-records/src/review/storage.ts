@@ -36,8 +36,19 @@ export interface StoredPart {
 }
 
 export type TransferRefusal = {
-  readonly refused: 'TRANSFERS_UNSUPPORTED' | 'UPLOAD_UNKNOWN' | 'STORE_UNAVAILABLE';
+  readonly refused:
+    | 'TRANSFERS_UNSUPPORTED'
+    | 'UPLOAD_UNKNOWN'
+    | 'STORE_UNAVAILABLE'
+    /** The store holds another object under this key than the one the caller named by its tag, or none. */
+    | 'OBJECT_CHANGED';
 };
+
+/** A completed object as the store has it now: its length and its tag, the store's own ETag. */
+export interface StoredHead {
+  readonly byteCount: number;
+  readonly tag: string;
+}
 
 export interface StoreReadBack {
   readonly bucket: string;
@@ -77,12 +88,22 @@ export interface ObjectTransfers {
   abort(key: string, uploadId: string, deadlineAt?: number): Promise<boolean | TransferRefusal>;
   /** A completed object removed, as a refused completion leaves none. */
   remove(key: string, deadlineAt?: number): Promise<boolean | TransferRefusal>;
-  /** A GET of one completed object signed for `lifeSeconds`: playback or delivery. */
+  /** What the store holds under a key now, or its word that it holds nothing there. */
+  head(
+    key: string,
+    deadlineAt?: number,
+  ): Promise<StoredHead | { readonly absent: true } | TransferRefusal>;
+  /**
+   * A GET of one completed object signed for `lifeSeconds`: playback or delivery. With
+   * `expectedTag`, signed only while the store still holds the object of that tag, else
+   * `OBJECT_CHANGED`. The hosted media gate signs no read for the API without one.
+   */
   signRead(
     key: string,
     lifeSeconds: number,
     deadlineAt?: number,
     disposition?: 'attachment',
+    expectedTag?: string,
   ): Promise<SignedTransfer | TransferRefusal>;
   /**
    * At most `length` bytes of a completed object from `from`, through a GET signed for that
@@ -122,6 +143,7 @@ export const DATABASE_STORAGE: StorageProvider = {
   complete: unsupported,
   abort: unsupported,
   remove: unsupported,
+  head: unsupported,
   signRead: unsupported,
   readRange: unsupported,
   async put(tx, body) {
