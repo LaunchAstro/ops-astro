@@ -32,7 +32,7 @@ import {
 } from './fields.ts';
 import { isRecordsRefusal } from './refusals.ts';
 import { refuseCommand, type CommandRefusal } from '../register.ts';
-import { invalidFields } from './preset-fields.ts';
+import { invalidFields, unkeyedFields } from './preset-fields.ts';
 import { readSlotTable, type Slot } from './slots.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 
@@ -223,6 +223,13 @@ export async function planPresetSync(
       [request.recordTypeKey],
       ['This business has no record type by that key. Install the type before syncing a preset.'],
     );
+  }
+
+  // First, because every refusal below names its fields by key.
+  const unkeyed = unkeyedFields(request.fields);
+  if (unkeyed.length > 0) {
+    const fix = 'Give each field a lowercase key, as text. Nothing of this plan was applied.';
+    return refuse('PRESET_FIELD_INVALID', unkeyed, [fix]);
   }
 
   // Before any action is built, and before the model is read: two entries
