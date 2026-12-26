@@ -182,6 +182,10 @@ create table ops.file_scanner (
   signatures_at timestamptz,
   self_test_at timestamptz,
   self_test_good boolean,
+  -- When the operator was last told that the scanner is silent, and that its
+  -- signatures are old. The application's to write; a heartbeat leaves both.
+  silence_told_at timestamptz,
+  signatures_told_at timestamptz,
   check ((self_test_at is null) = (self_test_good is null))
 );
 insert into ops.file_scanner (singleton) values (true);
@@ -236,6 +240,7 @@ create policy authority_file_scan_reopenings on ops.file_scan_reopenings as perm
 
 grant select on ops.file_scanner, ops.file_uploads, ops.file_scan_reopenings to ops_astro_app;
 grant update (was_audited_at, audited_at) on ops.file_scan_reopenings to ops_astro_app;
+grant update (silence_told_at, signatures_told_at) on ops.file_scanner to ops_astro_app;
 
 -- 5. The guard. It runs as whoever makes the change, never as its owner, and
 -- has no way past it: `current_user` is the login's own name for the
@@ -677,11 +682,13 @@ begin
 end;
 $$;
 
--- 10. The API's outbox takes two more signals. `stored-file-changed`: a checked
+-- 10. The API's outbox takes five more signals. `stored-file-changed`: a checked
 -- file was asked for and the store held another object, so no link was signed.
 -- `stored-file-stuck`: a refused file's object, or a file being removed, is
--- still at the store after a day. Each is its kind alone and names no file,
--- client or person. `password-refused` is 20261223070000's, which sorts before this one; every
+-- still at the store after a day. `stored-file-waiting`: a file has waited over
+-- an hour for its check. `file-scanner-silent`: the scanner was not seen for a
+-- quarter of an hour. `file-scanner-signatures-old`: its signatures are over a
+-- day old. Each is its kind alone and names no file, client or person. `password-refused` is 20261223070000's, which sorts before this one; every
 -- other kind and column is as it was.
 
 alter table ops.api_events drop constraint api_events_kind_check;
@@ -689,7 +696,8 @@ alter table ops.api_events add constraint api_events_kind_check check (kind in (
   'sign-in-failed', 'authority-changed', 'secret-scan-failed', 'cross-scope-refusal',
   'webhook-signature-failed', 'export', 'login-in-two-businesses',
   'renewal-cookie-replayed', 'password-refused', 'stored-file-changed',
-  'stored-file-stuck')) not valid;
+  'stored-file-stuck', 'stored-file-waiting', 'file-scanner-silent',
+  'file-scanner-signatures-old')) not valid;
 alter table ops.api_events validate constraint api_events_kind_check;
 
 -- 11. What each role may touch, and nothing more.

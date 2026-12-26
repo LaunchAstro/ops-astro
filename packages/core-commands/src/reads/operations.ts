@@ -52,6 +52,12 @@ const ALERT_CONCERNS: ReadonlyMap<string, string> = new Map(
       'A stored file is no longer the file that was checked, so nobody was given a link to it.',
     'stored-file-stuck':
       'A stored file that should be gone is still there after a day; nobody can open it.',
+    'stored-file-waiting':
+      'A file has waited over an hour to be checked; look whether the file scanner runs.',
+    'file-scanner-silent':
+      'The file scanner has not been seen for 15 minutes; new files wait unchecked.',
+    'file-scanner-signatures-old':
+      'The file scanner checks with signatures over 24 hours old; look whether it can fetch its updates.',
     'signals-dropped':
       'The forwarder dropped security signals it did not handle in time, so some were not counted.',
   }),

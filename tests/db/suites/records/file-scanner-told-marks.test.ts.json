@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4004: the application writes the two marks of what the operator was told of the file scanner and nothing else on its row; the scanner's login writes neither, and a heartbeat leaves both."
+}

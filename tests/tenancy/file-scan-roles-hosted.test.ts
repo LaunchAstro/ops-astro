@@ -202,6 +202,21 @@ describe.skipIf(serverUrl === undefined)('the roles of the file scan, hosted-sha
       expect(await callAs(scanner, `select 1 from ${table}`), table).toBe('denied');
   });
 
+  it('lets the application write what it told of the scanner and nothing else of it', async () => {
+    const rows = await db.admin.execute<{ line: string }>(
+      `select r.name || ' ' || t.attname as line
+         from (values ('insert'), ('update')) r (name) cross join pg_attribute t
+        where t.attrelid = 'ops.file_scanner'::regclass and t.attnum > 0 and not t.attisdropped
+          and has_column_privilege($1::name, t.attrelid, t.attname, r.name) order by 1`,
+      [db.loginRole],
+    );
+    expect(rows.map((row) => row.line)).toEqual([
+      'update signatures_told_at',
+      'update silence_told_at',
+    ]);
+    expect(await callAs(db.loginRole, 'delete from ops.file_scanner')).toBe('denied');
+  });
+
   it('gives the API roles nothing on the new tables', async () => {
     const wrong: string[] = [];
     for (const role of ['anon', 'authenticated', 'service_role'])

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The two alerts about a client's stored files, end to end (#4004): the
-// application appends the signal as the read or the clean-up that finds one
+// The alerts about clients' stored files and their scanner, end to end (#4004):
+// the application appends the signal as the read or the clean-up that finds one
 // does, its kind alone; the real forwarder raises one alert of that kind with
 // the catalogue's words at the sink; and the operations view lists it for the
 // business that operates the installation and for no other. Neither the row, nor
 // the event, nor the view says which file, client or person it is about.
 //
-// Red before this change: the events table takes neither kind.
+// Red before this change: the events table takes none of the kinds.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -56,6 +56,9 @@ describe.skipIf(serverUrl === undefined)('the alerts about stored files', () => 
   it.each([
     ['stored-file-changed', /^A stored file is no longer the file that was checked/u],
     ['stored-file-stuck', /^A stored file that should be gone is still there after a day/u],
+    ['stored-file-waiting', /^A file has waited over an hour to be checked/u],
+    ['file-scanner-silent', /^The file scanner has not been seen for 15 minutes/u],
+    ['file-scanner-signatures-old', /^The file scanner checks with signatures over 24 hours old/u],
   ] as const)(
     '%s goes out once, with its words and nothing of the file',
     async (kind, concerns) => {

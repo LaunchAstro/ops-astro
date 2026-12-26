@@ -57,6 +57,11 @@ export const CLIENT_REFERENCE_UPDATES: readonly {
     from: FILE_SCANS,
     columns: ['was_audited_at', 'audited_at'],
   },
+  {
+    table: 'ops.file_scanner',
+    from: FILE_SCANS,
+    columns: ['silence_told_at', 'signatures_told_at'],
+  },
 ];
 
 const STATE = ['status', 'refusal', 'scan_engine', 'scanned_at'];

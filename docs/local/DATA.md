@@ -1627,8 +1627,12 @@ reads it. `waiting_since` says since when a file is being checked. The row goes 
 its reference.
 
 `ops.api_events` also takes `stored-file-stuck`: the object of a refused file, or of
-a file being removed, is still at the store after a day. Both signals are their kind
-alone and name no file, client or person.
+a file being removed, is still at the store after a day; `stored-file-waiting`: a file
+has waited over an hour for its check; `file-scanner-silent`: the scanner was not seen
+for 15 minutes; and `file-scanner-signatures-old`: its signatures are over 24 hours
+old. Each is its kind alone and names no file, client or person. When the operator was
+told of the last two stands in `silence_told_at` and `signatures_told_at` on
+`ops.file_scanner`, the only columns there the application writes.
 
 A scanner on another machine calls four functions in `ops` through a login that is
 a member of `ops_astro_scanner` alone, and reads no table:
