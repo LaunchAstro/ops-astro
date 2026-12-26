@@ -40,10 +40,13 @@ import { PROPOSE_CHANGE } from './review-change.ts';
 import { recordRunReview } from './review-run-verdict.ts';
 import { MAKE_CHANGE_TASK } from './review-change-task.ts';
 
-/** A review row: checked on the task its body names, and served under that delegation. */
-export interface ReviewAgentRow {
+/**
+ * A row served under its delegation, checked on one task: the one a review's body names, or the
+ * one the lease a worker's body names is on.
+ */
+interface ReviewAgentRow<Subject extends 'review' | 'lease'> {
   readonly authority: 'record';
-  readonly subjectTask: 'review';
+  readonly subjectTask: Subject;
   readonly replay: 'reauthorise';
   readonly operands: () => NoOperands;
   readonly serve: (
@@ -93,7 +96,7 @@ const agentActing = async (
 });
 
 // The envelope has parsed the body against its surface row before `serve` (`agent-envelope.ts`).
-const OPEN: ReviewAgentRow = {
+const OPEN: ReviewAgentRow<'review'> = {
   authority: 'record',
   subjectTask: 'review',
   replay: 'reauthorise',
@@ -108,7 +111,7 @@ const OPEN: ReviewAgentRow = {
   ),
 };
 
-const CAPTURE: ReviewAgentRow = {
+const CAPTURE: ReviewAgentRow<'review'> = {
   ...OPEN,
   serve: serveDelegated(
     async (tx, { session, request }, _operands, delegation) =>
@@ -120,27 +123,18 @@ const CAPTURE: ReviewAgentRow = {
   ),
 };
 
-/** A worker's row: the lease the body names is the task the check asks of. */
-export interface UnderLease {
-  readonly authority: 'record';
-  readonly subjectTask: 'lease';
-  readonly replay: 'reauthorise';
-  readonly operands: () => NoOperands;
-  readonly serve: (
-    tx: TenantQuery,
-    call: AgentCall,
-    operands: NoOperands,
-    delegation: Delegation,
-  ) => Promise<JudgedLast>;
-}
-
-const underLease = (
-  serve: typeof claimCapture | typeof landCapture | typeof carryPins,
-): UnderLease => ({
+/** What every worker's row shares. */
+const LEASE_ROW: Omit<ReviewAgentRow<'lease'>, 'serve'> = {
   authority: 'record',
   subjectTask: 'lease',
   replay: 'reauthorise',
   operands: () => ({}),
+};
+
+const underLease = (
+  serve: typeof claimCapture | typeof landCapture | typeof carryPins,
+): ReviewAgentRow<'lease'> => ({
+  ...LEASE_ROW,
   serve: serveDelegated(
     async (tx, { session, request }, _, delegation) =>
       await serve(
@@ -170,7 +164,7 @@ type ReviewAgentName =
   | 'review.record_run_review'
   | 'review.make_change_task';
 
-type JudgedRow<R> = Omit<R, 'serve'> & { readonly serve: ReviewAgentRow['serve'] };
+type JudgedRow<R> = Omit<R, 'serve'> & { readonly serve: ReviewAgentRow<'review'>['serve'] };
 const PIN_ROW: JudgedRow<typeof PIN_COMMENT> = {
   ...PIN_COMMENT,
   serve: serveDelegated(PIN_COMMENT.serve),
@@ -179,11 +173,8 @@ const CHANGE_ROW: JudgedRow<typeof PROPOSE_CHANGE> = {
   ...PROPOSE_CHANGE,
   serve: serveDelegated(PROPOSE_CHANGE.serve),
 };
-const RUN_REVIEW: UnderLease = {
-  authority: 'record',
-  subjectTask: 'lease',
-  replay: 'reauthorise',
-  operands: () => ({}),
+const RUN_REVIEW: ReviewAgentRow<'lease'> = {
+  ...LEASE_ROW,
   serve: serveDelegated(recordRunReview),
 };
 
@@ -195,7 +186,10 @@ const CHANGE_TASK_ROW: JudgedRow<typeof MAKE_CHANGE_TASK> = {
 export const reviewAgentRows = <T>(
   close: (
     typed:
-      ReviewAgentRow | UnderLease | typeof PIN_ROW | typeof CHANGE_ROW | typeof CHANGE_TASK_ROW,
+      | ReviewAgentRow<'review' | 'lease'>
+      | typeof PIN_ROW
+      | typeof CHANGE_ROW
+      | typeof CHANGE_TASK_ROW,
   ) => T,
 ): readonly (readonly [ReviewAgentName, T])[] => [
   ['review.record_run_review', close(RUN_REVIEW)],
