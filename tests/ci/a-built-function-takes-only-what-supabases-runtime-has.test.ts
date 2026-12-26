@@ -9,7 +9,8 @@
 // which also holds the record to it.
 
 import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   buildFunction,
@@ -30,6 +31,9 @@ describe.each([...builders.keys()])('%s', (name) => {
   let built: BuiltFunction;
   beforeAll(() => {
     built = buildFunction(name);
+    // Supabase's runtime starts this file alone, as the module its imports make it. Node asks the
+    // nearest package.json, which may be one that lies above the machine's temporary folder.
+    writeFileSync(join(dirname(built.file), 'package.json'), '{"type":"module"}');
   }, 120_000);
   afterAll(() => {
     built?.remove();
