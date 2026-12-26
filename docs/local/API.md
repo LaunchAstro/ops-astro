@@ -3751,6 +3751,14 @@ other businesses keep their ended sessions (`ended_sessions`) and no audit
 row, so a failure anywhere, in any business's ending, at the provider or in
 that last transaction, audits nothing anywhere (ORCH81 C40AUDIT).
 
+A sign-in is stamped by the provider's clock, which may run up to 60 seconds
+ahead. So the window settles no earlier than the whole second after the
+provider set the password, read from its answer's `updated_at`
+(20261223080000), and the reset answers once that second has passed. When the
+answer carries no such time, or one more than 60 seconds from the database's
+clock, the reset ends the login's sessions as a failed one does, and a sign-in
+in the following minute is refused.
+
 The answer is 200 `{ passwordSet: true }`. A token that is not live
 (unknown, out of shape, spent, past its 30 minutes, of a login no business
 maps) is 401 `RESET_LINK_INVALID`. A password outside 12 to 72 bytes is

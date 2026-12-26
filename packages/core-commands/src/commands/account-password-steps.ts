@@ -9,6 +9,7 @@ import {
   endSeenSessions,
   lockAccess,
   openResetWindow,
+  providerTimeTrusted,
   type BusinessId,
   type Database,
   type Session,
@@ -64,6 +65,19 @@ export const endIn = async (tx: TenantQuery, session: Session, subject?: string)
   await (subject === undefined
     ? endSeenSessions(tx, session.personId, undefined, 'end_others')
     : endOtherSeenSessions(tx, session.personId, undefined, 'end_others', subject));
+
+/**
+ * Step 6 in the token's business. With no provider time to trust, set or not,
+ * an old password's session on a fast provider clock cannot be told from a
+ * new one, so the login ends to the skew minute (#1042).
+ */
+export const endInOwn = async (
+  tx: TenantQuery,
+  session: Session,
+  subject: string,
+  providerAt: Date | undefined,
+): Promise<number> =>
+  await endIn(tx, session, (await providerTimeTrusted(tx, providerAt)) ? undefined : subject);
 
 /** Step 6's one audit row, in the token's business. */
 export const audited = async (tx: TenantQuery, session: Session): Promise<WrittenAuditEvent> =>

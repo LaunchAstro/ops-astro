@@ -607,6 +607,7 @@
         "apps/api/refused-password-report.ts",
         "apps/api/refused-password-room.ts",
         "tests/api/a-reset-settles-in-the-provider-time.test.ts",
+        "tests/api/a-reset-waits-its-turn-at-the-login-provider.test.ts",
         "tests/api/the-hosted-reset-carries-the-provider-time.test.ts",
         "tests/operations/scan-login-manager.ts",
         "tests/web/mp-3-1-isolation-world.tsx",

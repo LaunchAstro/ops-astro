@@ -24,6 +24,8 @@ import {
   type VerifiedSubject,
 } from './verified-subject.ts';
 
+export { settleResetWindow } from './reset-settle.ts';
+
 export type SessionEndReason = 'sign_out' | 'end_others' | 'factor_change';
 
 export interface SeenSession {
@@ -140,6 +142,18 @@ export async function endSeenSessions(
 }
 
 /**
+ * Whether one more reset may open its window (#1037): at most `most` across the
+ * installation, as all go to its one login provider. Held to commit; a dead reset
+ * counts until its bound.
+ */
+export async function resetHasRoom(tx: TenantQuery, most: number): Promise<boolean> {
+  await advisoryLock(tx, 'password-reset-room');
+  const [open] = await tx.query<{ n: number }>(`select count(*)::int as n
+    from ops.subject_resets where settled_at is null and open_until > clock_timestamp()`);
+  return (open?.n ?? most) < most;
+}
+
+/**
  * Open a reset's window (C40, 20261005144947): every session of the login, in
  * every business, is ended up to the moment the window settles, and until
  * then up to its bound, so a session opened while the reset is in flight is
@@ -165,30 +179,28 @@ export async function openResetWindow(tx: TenantQuery, subject: string): Promise
  * rounded down) is a whole second before the settle and refused, and one with
  * the new password is served; one checked against the old password but
  * stamped after the set is not covered (#752). The wait holds no connection;
- * `run`'s transaction waits on the clock first, normally not at all.
+ * `run`'s transaction waits on the clock first, normally not at all. With the
+ * provider's clock ahead (`providerAt`, when it set the password), the wait
+ * also covers the rest of its second, so a new sign-in is stamped past it
+ * (#1042); either way it is no more than a second.
  */
 export async function waitForNextSecond<T>(
   database: Database,
   businessId: string,
   run: (tx: TenantQuery) => Promise<T>,
+  providerAt?: Date,
 ): Promise<T> {
   const clock = 'extract(epoch from clock_timestamp())::float8';
   const read = async (tx: TenantQuery) => await tx.query<{ at: number }>(`select ${clock} as at`);
   const at = (await database.withBusiness(businessId, read))[0]?.at ?? 0;
-  await delay((1 - (at % 1)) * 1000);
+  const next = Math.floor(at) + 1;
+  const provider = (providerAt?.getTime() ?? 0) / 1000;
+  const ahead = Math.floor(provider) + 1 > next;
+  await delay(Math.max(next - at, ahead ? 1 - (provider % 1) : 0) * 1000);
   return await database.withBusiness(businessId, async (tx) => {
-    await tx.query(`select pg_sleep(greatest(0, $1 - ${clock}))`, [Math.floor(at) + 1]);
+    await tx.query(`select pg_sleep(greatest(0, $1 - ${clock}))`, [next]);
     return await run(tx);
   });
-}
-
-/** Settle the window: a sign-in from this moment is served. */
-export async function settleResetWindow(tx: TenantQuery, id: string): Promise<void> {
-  await tx.query(
-    `update ops.subject_resets set settled_at = clock_timestamp()
-      where id = $1::uuid and settled_at is null`,
-    [id],
-  );
 }
 
 /**
