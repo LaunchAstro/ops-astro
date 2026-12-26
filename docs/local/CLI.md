@@ -18,7 +18,7 @@ repository root, with the pinned Node on the path and the API running
 ([API.md](API.md) says where `TOOLCHAIN` points):
 
 ```sh
-export PATH="$TOOLCHAIN/node-v24.21.0-darwin-arm64/bin:$PATH"
+export PATH="$TOOLCHAIN/node-v24.24.0-darwin-arm64/bin:$PATH"
 pnpm cli --help                       # the operations, from the command registry
 pnpm cli login --email ada@alpha.local   # prompts for the password (echo off), or reads OPS_ASTRO_PASSWORD or piped stdin
 pnpm cli login --email ada@alpha.local --second-factor   # then the authenticator code, from stdin or a hidden prompt
