@@ -8,6 +8,8 @@
 // other.
 
 import { spawnSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { GATE_SETTINGS } from '../../apps/media-gate/settings.ts';
 import { buildGate, environmentOf, PLANTED, type BuiltGate } from './built-media-gate.ts';
@@ -21,6 +23,9 @@ const secrets = {
 let built: BuiltGate;
 beforeAll(() => {
   built = buildGate();
+  // Supabase's runtime starts this file alone, as the module its imports make it. Node asks the
+  // nearest package.json, which may be one that lies above the machine's temporary folder.
+  writeFileSync(join(dirname(built.file), 'package.json'), '{"type":"module"}');
 });
 afterAll(() => {
   built?.remove();
