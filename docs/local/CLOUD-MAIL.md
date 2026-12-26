@@ -181,9 +181,8 @@ then send again the few that matter.
 ### The first release, step by step
 
 1. Finish [Build and deployment](#build-and-deployment) to the end, with the
-   owner test `delivered` and the mode back to off. Have passwords settled
-   ([AUTH-ADMIN.md](AUTH-ADMIN.md)): someone who accepts an invitation while they
-   are off cannot set one.
+   owner test `delivered` and the mode back to off. An invitation needs password
+   setting to be on ([AUTH-ADMIN.md](AUTH-ADMIN.md)).
 2. `status`. Bring the staff counts to the owner.
 3. `release staff`. Every missing part must be gone.
 4. With the owner's yes, `release staff --apply`.

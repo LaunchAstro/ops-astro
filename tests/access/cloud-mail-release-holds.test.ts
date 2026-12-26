@@ -21,6 +21,7 @@ import { noDatabase, transport, w } from './cloud-mail-world.ts';
 import {
   anotherAdmin,
   control,
+  hostedAdmin,
   pass,
   release,
   scheduleOn,
@@ -89,14 +90,15 @@ describe.skipIf(noDatabase)('mail that waited, without the choice', () => {
     const done = await release('staff');
     expect(done.status, done.printed).toBe(0);
     for (const kind of Object.keys(EACH)) expect(done.printed).toContain(`${kind}: 1 waiting`);
+    await tick(provider);
+    await tick(provider);
+    expect(to(heard)).toEqual([]);
     expect(await waits('staff')).toEqual({});
-    await tick(provider);
-    await tick(provider);
     await pauseCloudMail(w.db.admin);
     await scheduleOn();
     expect((await release('staff')).status).toBe(0);
     await tick(provider);
-    expect(heard).toEqual([]);
+    expect(to(heard)).toEqual([]);
     expect(
       await w.db.admin.execute("select id from ops.mail_jobs where kind <> 'owner_test'"),
     ).toEqual([]);
@@ -144,10 +146,23 @@ describe.skipIf(noDatabase)('mail that waited, without the choice', () => {
     expect(newest).toEqual({ mailed: true });
   });
 
-  it("what an earlier release prepared goes no more, and the other class's mail is as it was", async () => {
+  it("staff alone lets no client's mail go, and leaves it waiting for a release of its own", async () => {
     const client = await placed();
     expect(codeOf(await inviteLogin(c.admin, client))).toBe('applied');
+    const { provider, heard } = transport();
+    expect((await release('staff')).status).toBe(0);
+    const teammate = addressFor('teammate');
+    await invite(c.admin, teammate);
+    await tick(provider);
+    await tick(provider);
+    expect(to(heard)).toEqual([teammate]);
     expect(await waits('client')).toEqual({ invitation: '1/0' });
+    expect((await release('client', { sendWaiting: true })).status).toBe(0);
+    await tick(provider);
+    expect(to(heard)).toEqual([teammate, client.address].toSorted());
+  });
+
+  it('what an earlier release prepared goes no more', async () => {
     expect((await release('staff')).status).toBe(0);
     await invite(c.admin);
     // The provider is out of reach, so the message stays prepared, to be tried again.
@@ -166,8 +181,27 @@ describe.skipIf(noDatabase)('mail that waited, without the choice', () => {
     ).toEqual([{ state: 'cancelled', ciphertext: null, needs_attention: false }]);
     const { provider, heard } = transport();
     await tick(provider);
-    expect(heard).toEqual([]);
-    expect(await waits('client')).toEqual({ invitation: '1/0' });
+    expect(to(heard)).toEqual([]);
+  });
+
+  it("is held in every business, by an owner's login that is no superuser, as when hosted", async () => {
+    const both = [await invite(c.admin), await invite(c.bravoAdmin)];
+    expect(await waits('staff')).toEqual({ invitation: '2/0' });
+    const own = await hostedAdmin();
+    try {
+      const done = await release('staff', { admin: own.admin });
+      expect(done.status, done.printed).toBe(0);
+      expect(await waits('staff')).toEqual({});
+      const kept = `select business_id, state, evidence from invitation_delivery_attempts
+        where invitation_id = any($1::uuid[]) order by business_id = $2 desc`;
+      const held = { state: 'failed', evidence: WITHHELD };
+      expect(await w.db.admin.execute(kept, [both, w.alpha])).toEqual([
+        { business_id: w.alpha, ...held },
+        { business_id: w.bravo, ...held },
+      ]);
+    } finally {
+      await own.close();
+    }
   });
 });
 
@@ -223,25 +257,27 @@ describe.skipIf(noDatabase)('a worker beside the release', () => {
     const [notice] = (await oneOfEach()).notices;
     const own = anotherAdmin();
     const { provider, heard } = transport();
+    // The release stops on the notice, the last thing it holds back, with the gate in its hands.
+    const held = await hold(
+      w.db.appUrl,
+      w.alpha,
+      async (tx) =>
+        await tx.query('select id from public.inbox_items where id = $1 for update', [notice]),
+    );
+    const releasing = release('staff', { admin: own });
+    let beside: Promise<void> | undefined;
     try {
-      // The release stops on the notice, the last thing it holds back, with the gate in its hands.
-      const held = await hold(
-        w.db.appUrl,
-        w.alpha,
-        async (tx) =>
-          await tx.query('select id from public.inbox_items where id = $1 for update', [notice]),
-      );
-      const releasing = release('staff', { admin: own });
       await waitingOn(w.db.admin, 'transactionid', 'inbox_delivery_attempts');
-      const beside = pass(provider);
-      await held.letGo();
-      expect((await releasing).status).toBe(0);
-      await beside;
-      await tick(provider);
-      expect(heard).toEqual([]);
+      beside = pass(provider);
     } finally {
+      // Let go whatever happened, or the next case waits on this one's lock.
+      await held.letGo();
+      await Promise.allSettled([releasing, beside]);
       await own.close();
     }
+    expect((await releasing).status).toBe(0);
+    await tick(provider);
+    expect(to(heard)).toEqual([]);
   });
 
   it('holds the release off while its pass has the lease, since it may be past its check', async () => {

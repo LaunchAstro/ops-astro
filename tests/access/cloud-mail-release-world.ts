@@ -4,6 +4,7 @@
 // anew before each case with nothing left waiting: the release as alpha's operator, one pass of
 // the worker, what waits, and what the audit chain and the switch hold.
 
+import { randomBytes, randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach } from 'vitest';
 import { connectAsAdmin, type AdminConnection } from '../../packages/core-records/src/index.ts';
 import { runCloudMail } from '../../packages/core-custody/src/mail-run.ts';
@@ -76,6 +77,34 @@ export function anotherAdmin(): AdminConnection {
   const url = new URL(databaseUrlFromEnvironment() ?? '');
   url.pathname = `/${w.db.name}`;
   return connectAsAdmin(url.toString());
+}
+
+/**
+ * An owner connection as a hosted database gives one: no superuser, past row security, holding
+ * every right on the objects. Its login is this case's alone and goes with `close`.
+ */
+export async function hostedAdmin(): Promise<{
+  readonly admin: AdminConnection;
+  close(): Promise<void>;
+}> {
+  const [login, password] = [`mail_owner_${randomBytes(4).toString('hex')}`, randomUUID()];
+  const schemas = 'public, ops, cron, net';
+  await w.db.admin.execute(
+    `create role ${login} login nosuperuser bypassrls password '${password}';
+     grant usage on schema ${schemas} to ${login};
+     grant all on all tables in schema ${schemas} to ${login};
+     grant execute on all functions in schema ${schemas} to ${login}`,
+  );
+  const url = new URL(databaseUrlFromEnvironment() ?? '');
+  Object.assign(url, { pathname: `/${w.db.name}`, username: login, password });
+  const admin = connectAsAdmin(url.toString());
+  return {
+    admin,
+    close: async () => {
+      await admin.close();
+      await w.db.admin.execute(`drop owned by ${login}; drop role ${login}`);
+    },
+  };
 }
 
 /** One pass of the worker, as the sending function runs it. */
