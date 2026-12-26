@@ -9,7 +9,7 @@
 // itself refuses to check out (any case, trailing dots, or `git~1`). The character set is ASCII only, so
 // every accepted name is NFC by construction.
 
-import type { Refused, SandboxResult, Why } from './refusal.ts';
+import { refuseInput, type SandboxResult, type Why } from './refusal.ts';
 
 /** One entry of a git tree listing: its full path, git mode and blob size. */
 export type TreeEntry = {
@@ -43,8 +43,6 @@ const CONFIG: ReadonlySet<string> = new Set([
   '.pnpmfile.cjs',
 ]);
 
-const refusal = (why: Why): Refused => ({ ok: false, reason: 'input refused', why });
-
 /** True for `.git` as git's checkout refuses it: any case, its 8.3 short name, either with trailing dots. */
 function isGitDirectory(segment: string): boolean {
   const lower = segment.toLowerCase();
@@ -64,18 +62,18 @@ function nameClause(path: string): Why | null {
 }
 
 export function checkTree(entries: readonly TreeEntry[]): SandboxResult<object> {
-  if (entries.length > MAX_ENTRIES) return refusal('tree entries');
+  if (entries.length > MAX_ENTRIES) return refuseInput('tree entries');
   const folded = new Set<string>();
   let bytes = 0;
   for (const entry of entries) {
-    if (!MODES.has(entry.mode)) return refusal('tree type');
-    if (!Number.isSafeInteger(entry.size) || entry.size < 0) return refusal('tree size');
+    if (!MODES.has(entry.mode)) return refuseInput('tree type');
+    if (!Number.isSafeInteger(entry.size) || entry.size < 0) return refuseInput('tree size');
     bytes += entry.size;
-    if (bytes > MAX_BYTES) return refusal('tree size');
+    if (bytes > MAX_BYTES) return refuseInput('tree size');
     const clause = nameClause(entry.path);
-    if (clause !== null) return refusal(clause);
+    if (clause !== null) return refuseInput(clause);
     const key = entry.path.toLowerCase();
-    if (folded.has(key)) return refusal('tree duplicate');
+    if (folded.has(key)) return refuseInput('tree duplicate');
     folded.add(key);
   }
   return { ok: true };
