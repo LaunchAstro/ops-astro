@@ -45,6 +45,8 @@ env_file="$repo_root/.local/db.env"
 mkdir -p "$repo_root/.local"
 
 say() { printf 'db-up: %s\n' "$1"; }
+# A start under a limit of its own: a frozen Docker is named within a minute (#3752).
+docker_start() { node "$repo_root/scripts/ops/docker-ready.mjs" --start "$@"; }
 
 docker volume inspect "$VOLUME" >/dev/null 2>&1 || docker volume create "$VOLUME" >/dev/null
 
@@ -65,7 +67,7 @@ case "$state" in
   running) say "$CONTAINER is already running" ;;
   absent)
     say "starting $CONTAINER on $HOST:$PORT from the pinned digest"
-    docker run -d \
+    docker_start run -d \
       --name "$CONTAINER" \
       -p "$HOST:$PORT:5432" \
       -v "$VOLUME:$DATA_MOUNT" \
@@ -73,7 +75,7 @@ case "$state" in
       -e "POSTGRES_DB=$DATABASE" \
       "$IMAGE" >/dev/null
     ;;
-  *) say "starting the stopped $CONTAINER"; docker start "$CONTAINER" >/dev/null ;;
+  *) say "starting the stopped $CONTAINER"; docker_start start "$CONTAINER" >/dev/null ;;
 esac
 
 say 'waiting for the server to accept connections'

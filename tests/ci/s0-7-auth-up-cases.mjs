@@ -23,6 +23,11 @@ function runWith(container) {
     mkdirSync(scriptDir, { recursive: true });
     mkdirSync(bin);
     copyFileSync(join(root, 'scripts/local/auth-up.sh'), join(scriptDir, 'auth-up.sh'));
+    mkdirSync(join(scratch, 'scripts/ops'));
+    copyFileSync(
+      join(root, 'scripts/ops/docker-ready.mjs'),
+      join(scratch, 'scripts/ops/docker-ready.mjs'),
+    );
     const calls = join(scratch, 'calls');
     const present = container !== null;
     writeFileSync(
@@ -124,6 +129,11 @@ function runToEnd(pg, authEnv = CURRENT_AUTH) {
     mkdirSync(bin);
     mkdirSync(local);
     copyFileSync(join(root, 'scripts/local/auth-up.sh'), join(scriptDir, 'auth-up.sh'));
+    mkdirSync(join(scratch, 'scripts/ops'));
+    copyFileSync(
+      join(root, 'scripts/ops/docker-ready.mjs'),
+      join(scratch, 'scripts/ops/docker-ready.mjs'),
+    );
     writeFileSync(join(local, 'auth-signing-key.json'), 'synthetic-test-key');
     writeFileSync(join(local, 'db.env'), 'DATABASE_URL=synthetic-test-url\n');
     const label = spawnSync(

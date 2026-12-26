@@ -19,6 +19,11 @@ test('replacing Postgres restarts GoTrue on the new cluster', () => {
     mkdirSync(bin);
     mkdirSync(local);
     copyFileSync(join(root, 'scripts/local/auth-up.sh'), join(scriptDir, 'auth-up.sh'));
+    mkdirSync(join(scratch, 'scripts/ops'));
+    copyFileSync(
+      join(root, 'scripts/ops/docker-ready.mjs'),
+      join(scratch, 'scripts/ops/docker-ready.mjs'),
+    );
     const key = 'synthetic-test-key';
     writeFileSync(join(local, 'auth-signing-key.json'), key);
     writeFileSync(join(local, 'db.env'), 'DATABASE_URL=synthetic-test-url\n');

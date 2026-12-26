@@ -8,12 +8,13 @@ import { expect, it } from 'vitest';
 it('auth-up recovers an existing empty signing-key file', () => {
   const scratch = mkdtempSync(join(tmpdir(), 'proof-empty-key-'));
   try {
-    const scripts = join(scratch, 'scripts/local');
+    const scripts = join(scratch, 'scripts');
     const local = join(scratch, '.local');
     const bin = join(scratch, 'bin');
-    for (const dir of [scripts, local, bin]) mkdirSync(dir, { recursive: true });
-    for (const file of ['auth-up.sh', 'signing-key.mjs'])
-      copyFileSync(join(import.meta.dirname, '../../scripts/local', file), join(scripts, file));
+    for (const dir of [join(scripts, 'local'), join(scripts, 'ops'), local, bin])
+      mkdirSync(dir, { recursive: true });
+    for (const file of ['local/auth-up.sh', 'local/signing-key.mjs', 'ops/docker-ready.mjs'])
+      copyFileSync(join(import.meta.dirname, '../../scripts', file), join(scripts, file));
     writeFileSync(join(local, 'auth-signing-key.json'), '');
     writeFileSync(join(local, 'db.env'), 'DATABASE_URL=synthetic-test-url\n');
     writeFileSync(
@@ -34,7 +35,7 @@ exit 0
     writeFileSync(join(bin, 'openssl'), '#!/bin/sh\nprintf synthetic-test-secret\n', {
       mode: 0o755,
     });
-    const done = spawnSync('bash', [join(scripts, 'auth-up.sh')], {
+    const done = spawnSync('bash', [join(scripts, 'local/auth-up.sh')], {
       env: { ...process.env, PATH: `${bin}:${process.env['PATH'] ?? ''}` },
       encoding: 'utf8',
     });
