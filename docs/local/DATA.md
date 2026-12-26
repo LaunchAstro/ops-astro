@@ -1593,10 +1593,66 @@ the restrictive policy.
 
 `client_references` holds each uploaded reference on one business and client, with
 its uploader person and actor, original name, declaration, six note fields and
-pending or ready state. Composite foreign keys keep the client and uploader in the
+state. Composite foreign keys keep the client and uploader in the
 same business. The uploader identity, client, declaration and object key are fixed
-after insertion. The application can update only notes, multipart state and scan
-state, or delete the row for the later removal command.
+after insertion.
+
+A reference is `pending` until its upload is whole, `waiting` while it is checked,
+then `ready` or `refused` with one reason: `virus`, `unreadable`, `mismatch` or
+`missing`. From any state it can be `removing`. `client_reference_guard`
+(20261226030000, #4004) holds the steps, by who takes them:
+
+| Who                     | May do                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| The application         | Insert `pending` with no upload; name the upload once; `pending` to `waiting`; any state to `removing`; delete from there |
+| `ops_astro_scan_path`   | `waiting` to `ready`, with an engine and a time, or to `refused`, with a reason                                           |
+| `ops_astro_reopen_path` | `ready`, or `refused` as `missing`, back to `waiting`                                                                     |
+| The database's owner    | Any state to `removing`, and delete from there                                                                            |
+
+Everything else is refused, to the owner too, and the declared size, digest and
+key never change. The guard is no definer function: it judges `current_user`,
+which is the login's own name for the application and the mail worker, so it names
+the other three and holds everybody else as the application. Notes and
+`updated_at` are outside it. "Upload again" is always a new row with a new key.
+
+`file_scans` holds one row per checked reference. The trigger `file_scan_made`
+writes it as the reference becomes `waiting`, taking the key, size and digest from
+the reference itself; the application has no insert, and stamps only
+`object_removed_at`, `audited_at` and `found_changed_at`. The last is set once, when
+a download finds that the store holds another object than the one scanned, with one
+`stored-file-changed` signal in `ops.api_events` beside it. `waiting_since` says
+since when a file is being checked. The row goes with its reference.
+
+A scanner on another machine calls four functions in `ops` through a login that is
+a member of `ops_astro_scanner` alone, and reads no table:
+
+- `claim_file_scan(business)` gives the oldest due scan and a claim that lasts ten
+  minutes.
+- `land_file_scan(business, scan, claim, verdict, reason, seen_bytes, seen_digest,
+seen_tag, engine, signatures_at)` lands one verdict once, under the live claim.
+  `clean` needs the declared bytes and digest, the store's tag of what was scanned
+  and signatures under 48 hours old. A late or second call answers false and
+  changes nothing.
+- `defer_file_scan(business, scan, claim, reason)` puts a failed scan off for 1, 5
+  and 15 minutes, then an hour each time. The reason is `absent`, `time_out`,
+  `link_lost`, `engine_gone` or `other`; any other word changes nothing. `absent`,
+  the store has no such object, ends at the fifth time as `missing`.
+- `file_scanner_beat(engine, signatures_at, self_test)` keeps the heartbeat in
+  `ops.file_scanner`.
+
+A landing locks an imported file's row in `client_reference_copies` first, then
+the reference, then the scan, and waits for neither the client nor the business.
+
+`ops.file_uploads` says whether uploads are on. They are off as installed.
+`ops.set_file_uploads(turn_on, by_whom, bucket_answer)` is granted to no role, so
+only the database's owner calls it. It refuses `on` unless the scanner was seen in
+the last 10 minutes, its signatures are under 48 hours old and its last self-test,
+under 2 hours old, was good.
+
+`ops.reopen_file_scan(business, reference, reason)` is the owner's step after
+files were restored from a copy: a `ready` file, or one refused as `missing`, is
+checked again. A file refused for any other reason is uploaded anew. Each
+reopening leaves the verdict that stood before in `ops.file_scan_reopenings`.
 
 The object key is exactly four UUIDs: business/client/reference/object. The database
 checks that shape against its row IDs. Original names and note values stay in this
