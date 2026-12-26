@@ -17,6 +17,9 @@ export type HandoffReferencesReader = (
   clientId: string,
 ) => Promise<HandoffFiles | CommandRefusal>;
 
+const CHANGED =
+  'This file changed after it was checked, so it is not handed over. Ask for it to be uploaded again.';
+
 export const readHandoffReferences: HandoffReferencesReader = async (tx, session, clientId) => {
   const listed = await serveReferenceList(tx, session, clientId, 'manage');
   if ('refused' in listed) return listed;
@@ -32,7 +35,7 @@ export const readHandoffReferences: HandoffReferencesReader = async (tx, session
       // a right that ended or a store that is off or silent: it passes, or it holds for every file,
       // and an answer without them could be taken for whole.
       if (signed.code !== 'REFERENCE_NOT_READY') return signed;
-      leftOut.push({ referenceId, originalName, code: signed.code });
+      leftOut.push({ referenceId, originalName, code: signed.code, reason: CHANGED });
       continue;
     }
     references.push({

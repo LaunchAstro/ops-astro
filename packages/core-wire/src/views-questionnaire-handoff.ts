@@ -26,14 +26,16 @@ export interface HandoffReference {
 }
 
 /**
- * A ready file the hand-over gives no link for, by its name: the store holds another object than the
- * one that was checked. One such file never holds up the answers and the other files. A store that
- * is off or does not answer refuses the whole hand-over instead.
+ * A ready file the hand-over gives no link for, by its name and with the reason in words: the store
+ * holds another object than the one that was checked. While one stands here, `references` is not
+ * every ready file. One such file never holds up the answers and the other files. A store that is
+ * off or does not answer refuses the whole hand-over instead.
  */
 export interface HandoffLeftOut {
   readonly referenceId: string;
   readonly originalName: string;
   readonly code: 'REFERENCE_NOT_READY';
+  readonly reason: string;
 }
 
 export interface QuestionnaireHandoffResult {

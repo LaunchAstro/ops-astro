@@ -32,8 +32,8 @@
 //   business-wide, the owner's and administrators', never an agent's. A client
 //   that already has answers, of another business or archived is refused.
 // - `questionnaire.handoff` reads a client's submitted answers and reference files
-//   for the work that follows. Under `questionnaire:manage` at the client, a
-//   staff member's only.
+//   for the work that follows, and names each file it leaves out, with why.
+//   Under `questionnaire:manage` at the client, a staff member's only.
 
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';
