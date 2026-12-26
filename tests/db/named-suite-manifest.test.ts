@@ -49,6 +49,12 @@ const NOT_NAMED: Readonly<Record<string, string>> = {
     'imports a harness module for a pure part and opens no database',
   'tests/custody/custody-pieces-stay-with-their-own-request.test.ts':
     'imports a harness module for a pure part and opens no database',
+  'tests/commands/import-dates-are-real-days.test.ts':
+    'imports a harness module for a pure part and opens no database',
+  'tests/records/questionnaire-copies-keep-every-change.test.ts':
+    'imports a harness module for a pure part and opens no database',
+  'tests/records/questionnaire-stores-refuse-an-unknown-client-alike.test.ts':
+    'imports a harness module for a pure part and opens no database',
   'tests/acceptance/restart-http.test.ts':
     'skips without L5_RESTART_CONTAINER_NAME and L5_RESTART_API_PORT',
   'tests/pickup/pickup-replay-restart.test.ts':

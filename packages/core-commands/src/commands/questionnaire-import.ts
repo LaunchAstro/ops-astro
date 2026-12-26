@@ -14,6 +14,7 @@
 import {
   isUuid,
   importVoiceSpace,
+  pastInstantOf,
   type TenantQuery,
   type VoiceUnmapped,
 } from '../../../core-records/src/index.ts';
@@ -39,7 +40,6 @@ const FIXES = {
 
 const SPACE_CODE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/u;
 const VOICE_VERSION = /^voice-\d{4}-\d{2}-\d{2}-v\d{1,3}$/u;
-const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/u;
 const MAX_UNMAPPED = 500;
 const MAX_TEXT = 20_000;
 
@@ -69,9 +69,7 @@ function unmappedOf(value: unknown): readonly VoiceUnmapped[] | undefined {
 /** The voice app's submission time: a real instant, not after now; null for none. */
 function instantOf(value: unknown): string | null | undefined {
   if (value === null || value === undefined) return null;
-  if (typeof value !== 'string' || !ISO_INSTANT.test(value)) return undefined;
-  const at = Date.parse(value);
-  return Number.isFinite(at) && at <= Date.now() ? new Date(at).toISOString() : undefined;
+  return pastInstantOf(value)?.toISOString();
 }
 
 interface Space {
