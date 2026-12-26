@@ -341,8 +341,9 @@ the task panel", "Start the timer in the task panel", and the conversation's
 "Reply in the task panel") call the screen's `onOpenPanel`, the reply door with
 the conversation tab showing; with none given they are drawn disabled.
 The time section (`screens/task/Time.tsx`, MP-4-6) draws a burn bar of the
-logged total against the task's estimate, full at the estimate and danger past
-it; with no estimate it draws none. Its entries are the reader's own, and each
+logged total against the estimate, full at the estimate and danger past it;
+with no estimate it draws none. Both figures count the task and the subtasks
+the reader may read under it (`time.rollup`), as the board does. Its entries are the reader's own, and each
 names the signed-in person: the name `usePersonName` read (C23), provided by
 the application as `SignedInName` (`app-state.ts`), never a fixed name; none
 until the server names the person.
