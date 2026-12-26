@@ -5382,6 +5382,7 @@ partBytes, held: [{ partNumber, byteCount }], signed: [{ partNumber, url,
 method: "PUT", expiresAt }] }`. Explicit resume uses a new operation ID. A transport
   retry can reuse its operation ID. Both start and resume retries renew URLs after
   checking current uploader authority. Durable receipts never contain signed URLs.
+  An upload the store no longer has is refused `UPLOAD_GONE` before any URL is signed.
 - `reference.upload_complete { operationId, referenceId }` compares the stored size
   and SHA-256 digest with the declaration, checks the stored type through the upload
   contract, then scans every byte. It returns `{ referenceId, status: "ready" }` only
@@ -5395,6 +5396,21 @@ method: "PUT", expiresAt }] }`. Explicit resume uses a new operation ID. A trans
   or `unsure`. `likes`, `dislikes` and `desiredChanges` take up to 10,000 characters.
   Each field uses last-write-wins. Responses contain the reference ID, field name
   and whether it changed, never the note value.
+
+Every start, an import's among them, counts against the upload limits review media
+has (`QUOTAS.mediaUploads`), in one pool with it: starts an hour for the actor, the
+person and the business, and the business's declared bytes a day. The count is of
+committed starts, taken under the business's lock before the store is asked. One past
+a limit is refused `QUOTA_EXCEEDED` 429 with names `["mediaUploads", <holder>]`, where
+the holder is `actor`, `person`, `business` or `businessBytes`. The caller's own limits
+say how many seconds are left; the business's do not, as that would tell when somebody
+else uploaded. That refusal is kept under its operation ID, so a later try is a new
+start. A replay or a refused start counts nothing, and removing a reference does not
+give its start back: the removal's receipt keeps the charge, and no answer shows it.
+
+Upload start, parts, completion and import wait at most five seconds for each database
+lock, once the caller's sign-in is resolved. One that lapses is a fault (503), not a refusal: nothing is changed, no lock is
+kept, and the same operation ID can be sent again.
 
 Brand voice submission refuses `REFERENCES_PENDING` while any reference on that
 client is pending. It names a pending ID only when the submitter uploaded it.
@@ -5556,6 +5572,12 @@ business, an unknown client, an archived client or missing authority refuses
 that client's whole call with its fixed code, as every identifier-bearing
 command does; the CLI names each of that client's source IDs with the code.
 Another client's refusal does not stop the rest.
+
+Each file staged is an upload start and meets the upload limits. Past one, the
+file is refused `QUOTA_EXCEEDED` by its source ID and nothing is opened for it.
+Run the import again later as a new run, with a new operation ID, to stage it:
+the same operation sent again repeats its first answer. Staging a pending copy
+again counts nothing.
 
 The printed receipt contains `applied`, `copied`, `skipped`, `planned`,
 `refused` and their totals. Entries contain source reference IDs and fixed

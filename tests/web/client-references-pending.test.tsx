@@ -25,6 +25,7 @@ it.each([
   { action: 'new', code: 'UPLOAD_MISMATCH' },
   { action: 'new', code: 'REFERENCE_SCAN_FAILED' },
   { action: 'resume', code: 'UPLOAD_MISMATCH' },
+  { action: 'resume', code: 'UPLOAD_GONE' },
   { action: 'Finish', code: 'REFERENCE_SCAN_FAILED' },
 ] as const)(
   'offers removal after $code on $action instead of retrying',

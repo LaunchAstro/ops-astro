@@ -8,7 +8,7 @@
 // two shapes are separate types rather than one union with a flag so that a
 // handler cannot return a half-filled result and have it read as applied.
 
-import type { DataWrite } from '../../../core-records/src/index.ts';
+import type { DataWrite, UploadCharge } from '../../../core-records/src/index.ts';
 import type { CommandName } from '../../../core-wire/src/index.ts';
 import type { CommandRefusal } from './refusal.ts';
 
@@ -82,6 +82,11 @@ export interface Applied {
    * audit event names the mandate it filed or revoked (MP-14-10a).
    */
   readonly auditSubjectId?: string;
+  /**
+   * What a removed reference's start still counts for against the upload limits (#3187). The
+   * register keeps it beside the answer; neither the answer nor a replay of it carries it.
+   */
+  readonly uploadCharge?: UploadCharge;
   /** Set only by a field writer: what its write changed (`appliedWrite`), or none (`appliedUnwritten`). */
   readonly fieldChanges?: FieldChanges;
   /**
