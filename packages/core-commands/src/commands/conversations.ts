@@ -20,7 +20,12 @@ import { checkAuthority, subjectsOf } from '../../../core-records/src/index.ts';
 import type { Session, TenantQuery } from '../../../core-records/src/index.ts';
 import { checkAuthorityAt, lockedInstant } from '../../../core-runtime/src/index.ts';
 import type { CommandContext } from './context.ts';
-import { markRefusedForPage, waitsFirst, type PageRefusal } from './conversation-context.ts';
+import {
+  bothWaitFirst,
+  markRefusedForPage,
+  waitsFirst,
+  type PageRefusal,
+} from './conversation-context.ts';
 import type { Page } from './conversation-page.ts';
 import {
   BODY_LIMIT,
@@ -79,13 +84,15 @@ export async function holdsOwnConversations(
  * Then the row is read `for share`, the page's client with it, which covers
  * the `for key share` the scope's foreign key takes, and both grants are
  * asked again at the instant after that wait and the audit chain's
- * (`waitsFirst`, #444): one that lapsed or was ended in either wait no longer
- * counts.
+ * (`bothWaitFirst`, #444): one that lapsed or was ended in either wait no longer
+ * counts. A page added beside it is judged there too, as the exchange judges
+ * it: refused, the message is kept and marked, as one on no cited task is.
  */
 async function citable(
   tx: TenantQuery,
   context: CommandContext,
   scope: Scope,
+  page: Page | null,
 ): Promise<{ readonly at: string; readonly pageRefused: PageRefusal | null } | CommandRefusal> {
   const subjects = subjectsOf(context.session);
   const read = {
@@ -104,11 +111,12 @@ async function citable(
   if (!(await checkAuthorityAt(tx, subjects, read, await lockedInstant(tx))).ok) {
     return refuseNotFound(['scope']);
   }
-  const pageRefused = await waitsFirst(tx, context.session, scope.id);
+  const judged = await bothWaitFirst(tx, context.session, scope.id, page?.address ?? null);
   // Refused here, so no row lock is waited on once the chain is held (SEC2-2).
-  if (pageRefused === 'SCOPE_NOT_GRANTED' || pageRefused === 'NOT_FOUND') {
+  if (judged.cited === 'SCOPE_NOT_GRANTED' || judged.cited === 'NOT_FOUND') {
     return refuseNotFound(['scope']);
   }
+  const pageRefused = judged.page ?? judged.cited;
   if ((await live('for key share')).length === 0) return refuseNotFound(['scope']);
   const at = await lockedInstant(tx);
   // The door's grant first, as the door asked it.
@@ -119,9 +127,9 @@ async function citable(
 }
 
 /**
- * The start's waits, then its grants asked after them: a cited task's through
- * `citable`; with none, the added page's task as a message judges it, and the
- * audit chain (SEC2-1).
+ * The start's waits, then its grants asked after them: a cited task's and a page
+ * beside it through `citable`; with none cited, the added page's task as a
+ * message judges it, and the audit chain (SEC2-1).
  */
 async function startAdmitted(
   tx: TenantQuery,
@@ -129,7 +137,7 @@ async function startAdmitted(
   scope: Scope | null,
   page: Page | null,
 ): Promise<{ readonly pageRefused: PageRefusal | null } | CommandRefusal> {
-  if (scope !== null) return await citable(tx, context, scope);
+  if (scope !== null) return await citable(tx, context, scope, page);
   const pageTask = await pageTaskOf(tx, null, page?.address ?? null);
   const pageRefused = await waitsFirst(tx, context.session, pageTask);
   const subjects = subjectsOf(context.session);

@@ -20,7 +20,7 @@
 //
 // Each refusal is decided before any title, subject or message is selected.
 // A scope task the reader may not read is decided by the live grants inside
-// the statement (`SHOWN`): neither its subject nor a title taken from the
+// the statement (`scopeShown`): neither its subject nor a title taken from the
 // subject leaves Postgres, and the scope is not returned (catalogue #412). A
 // wrap-up's pointers (`contentsForReader`) and the page are served per reader.
 
@@ -29,7 +29,7 @@ import {
   coveredOwnSitePages,
   EFFECTIVE_GRANTS,
   isUuid,
-  readableScope,
+  readableTaskParams,
   subjectsOf,
 } from '../../../core-records/src/index.ts';
 import type { Session, TenantQuery } from '../../../core-records/src/index.ts';
@@ -48,8 +48,8 @@ import {
 } from '../commands/conversations.ts';
 import { targetsFor } from '../commands/conversation-targets.ts';
 import { doorOf, mayRead } from './conversation-door.ts';
+import { addressesRead, scopeShown } from './conversation-task-reach.ts';
 import {
-  addressReader,
   wrapUpView,
   type ReadsAddress,
   type WrapUpRow,
@@ -113,25 +113,17 @@ async function messagesOf(
 }
 
 /**
- * Whether the reader's subjects ($3 kinds, $4 ids) may read the row's scope
- * task, asked as `task.read` asks of the live grants (`EFFECTIVE_GRANTS`
- * opens the statement) at the statement's own snapshot, so a revocation
- * committed before it is honoured. A title taken from an unreadable task's
- * subject leaves as the default ($5).
+ * `scopeShown`: whether the reader's subjects ($3 kinds, $4 ids) may read the
+ * row's scope task, asked as `task.read` asks it, at the
+ * statement's own snapshot, so a revocation committed before it is honoured. A
+ * title taken from an unreadable task's subject leaves as the default ($5).
  */
-const SHOWN = `(conversations.scope_record_id is null or exists (
-    select 1 from effective e
-     where e.collection = 'task'
-       and e.action = 'read'
-       and exists (select 1 from unnest($3::text[], $4::uuid[]) as s (kind, id)
-                    where s.kind = e.subject_kind and s.id = e.subject_id)
-       and (e.scope_kind = 'business'
-            or (e.scope_kind = 'record' and e.scope_id = conversations.scope_record_id))))`;
-const TITLE = `case when ${SHOWN} or title is distinct from subject then title else $5 end as title`;
-function reader(session: Session): readonly unknown[] {
-  const asked = askedFor(subjectsOf(session), { collection: 'task', action: 'read' });
-  return [asked.map((subject) => subject.kind), asked.map((subject) => subject.id), DEFAULT_TITLE];
-}
+const titleTo = (shown: string): string =>
+  `case when ${shown} or title is distinct from subject then title else $5 end as title`;
+const reader = (session: Session): readonly unknown[] => [
+  ...readableTaskParams(subjectsOf(session)),
+  DEFAULT_TITLE,
+];
 
 /** The conversation's own fields; its page names a task only to a reader who may read it. */
 function conversationView(
@@ -165,11 +157,11 @@ async function served(
 ): Promise<ConversationReadResult> {
   // Before the row: a purge committing between them reads as purged, not as an empty body.
   const body = await messagesOf(tx, session, conversationId);
+  const shown = scopeShown(session);
   const rows = await tx.query<ConversationRow>(
-    `${EFFECTIVE_GRANTS}
-     select id, ${TITLE}, case when ${SHOWN} then subject end as subject,
-            case when ${SHOWN} then scope_kind end as scope_kind,
-            case when ${SHOWN} then scope_record_id end as scope_record_id,
+    `select id, ${titleTo(shown)}, case when ${shown} then subject end as subject,
+            case when ${shown} then scope_kind end as scope_kind,
+            case when ${shown} then scope_record_id end as scope_record_id,
             page_address, page_shows, created_at, last_activity_at, body_purged_at, archived_at
        from conversations where business_id = $1 and id = $2`,
     [tx.businessId, conversationId, ...reader(session)],
@@ -186,7 +178,7 @@ async function served(
     [tx.businessId, conversationId],
   );
   const current = wrapUps[0];
-  const reads = addressReader(await readableScope(tx, subjectsOf(session), 'task', 'read'));
+  const reads = await addressesRead(tx, session, row.page_address, current);
   const sitePages = await coveredOwnSitePages(tx, subjectsOf(session), SITE_PAGE_LIMIT);
   return {
     ok: true,
@@ -272,8 +264,7 @@ export async function listConversations(
   const rows = await tx.query<
     Pick<ConversationRow, 'id' | 'title' | 'last_activity_at' | 'body_purged_at'>
   >(
-    `${EFFECTIVE_GRANTS}
-     select id, ${TITLE}, last_activity_at, body_purged_at from conversations
+    `select id, ${titleTo(scopeShown(session))}, last_activity_at, body_purged_at from conversations
       where business_id = $1 and owner_actor_id = $2 and archived_at is null
       order by last_activity_at desc, id
       limit ${String(LIST_LIMIT)}`,
