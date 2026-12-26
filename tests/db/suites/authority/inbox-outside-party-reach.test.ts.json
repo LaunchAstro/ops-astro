@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#3032: a party task:read grant reaches a client's tasks in the inbox, inbox email and live digest for staff only; an outside person is withheld an unshared task of that client and still reads the one shared with them"
+}
