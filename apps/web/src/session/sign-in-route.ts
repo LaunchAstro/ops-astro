@@ -7,8 +7,13 @@
 // own bearer, never a cookie, and each answer is read into a closed set, so
 // anything the page did not expect reads as unavailable, never as success.
 
-import { CSRF_HEADER, SIGN_IN_PATHS } from '../../../../packages/core-wire/src/index.ts';
+import {
+  CSRF_HEADER,
+  SIGN_IN_PATHS,
+  SIGN_IN_REFUSED_PATH,
+} from '../../../../packages/core-wire/src/index.ts';
 import { isWireRefusal, type WireRefusal } from '../operations/results.ts';
+import type { SignInResult } from './password-grant.ts';
 import type { ApiRoute } from './sign-in.ts';
 
 /** The `business` step's answer, read into a closed set. */
@@ -137,4 +142,25 @@ export async function abandonSignIn(
 ): Promise<boolean> {
   const sent = await toStep(route, SIGN_IN_PATHS.abandon, token, {}, keepalive);
   return sent?.status === 200;
+}
+
+/**
+ * Tells the API the provider refused this email's password (#1452), so
+ * repeated ones raise the failed sign-in alert. Only the provider's 400 is a
+ * refused password. Nothing waits for it and nothing reads its answer, and it
+ * outlives the page: what the person sees is the same whether it lands or not.
+ */
+export function reportRefused(route: ApiRoute, email: string, granted: SignInResult): void {
+  if (granted.ok || granted.status !== 400) return;
+  void send(
+    route,
+    SIGN_IN_REFUSED_PATH,
+    { 'content-type': 'application/json' },
+    {
+      body: JSON.stringify({ email }),
+      credentials: 'omit',
+      keepalive: true,
+      signal: AbortSignal.timeout(STEP_TIMING.answerWithinMs),
+    },
+  );
 }
