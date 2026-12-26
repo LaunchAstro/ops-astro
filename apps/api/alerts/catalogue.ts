@@ -119,13 +119,13 @@ const WORDS = {
     'The owner looks whether the file scanner runs; the file is checked by itself once it does',
   ],
   'file-scanner-silent': [
-    "{Place}'s file scanner has not been seen for 15 minutes",
+    "{Place}'s file scanner has not been seen for a quarter of an hour",
     'New files wait unchecked and nobody can open them; after a day without it new uploads pause by themselves',
     'The owner looks whether the file scanner runs and reaches the database; waiting files are checked by themselves once it does',
   ],
   'file-scanner-signatures-old': [
-    "{Place}'s file scanner checks with signatures over 24 hours old",
-    'Files are still checked; once the signatures are 48 hours old none passes until they are new',
+    "{Place}'s file scanner checks with signatures over a day old",
+    'Files are still checked; once the signatures are two days old none passes until they are new',
     'The owner looks whether the file scanner can fetch its updates',
   ],
   'maintenance-on': [
