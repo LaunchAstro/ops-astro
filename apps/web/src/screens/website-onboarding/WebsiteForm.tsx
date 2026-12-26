@@ -5,14 +5,11 @@
 import { useMemo, useState, type ReactElement } from 'react';
 import { Banner } from '@launchastro/ui';
 import { WEBSITE_V1 } from '../../../../../packages/core-records/src/voice/website-definition.ts';
-import type { VoiceAnswers } from '../../../../../packages/core-records/src/voice/rules.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import type { WebsiteData } from './model.ts';
 import { WebsiteOverview } from './overview.tsx';
 import { WebsiteSectionPage } from './section-page.tsx';
-import { useWebsiteSaves } from './use-website-saves.ts';
-import { useWebsiteOwner } from './use-website-owner.ts';
-import { useWebsiteActions } from './use-website-actions.ts';
+import { useWebsiteHold, type WebsiteHold, type WebsiteHoldOptions } from './use-website-hold.ts';
 import { matchingSources, websiteSources } from './accepted-sources.ts';
 
 export interface WebsiteFormProps {
@@ -22,8 +19,15 @@ export interface WebsiteFormProps {
   readonly storage: Storage | null;
   readonly questionnaire: WebsiteData;
   readonly writes: boolean | null;
-  readonly reload: () => void;
+  /** The open section, the save queue and Submit, held above the read. */
+  readonly hold: WebsiteHold;
 }
+
+/** What the screen holds above its read, for the questionnaire this form draws. */
+export function useWebsiteFormHold(options: Omit<WebsiteHoldOptions, 'definition'>): WebsiteHold {
+  return useWebsiteHold({ ...options, definition: WEBSITE_V1 });
+}
+
 function HeldBanner(props: WebsiteFormProps): ReactElement | null {
   if (props.writes === null) return null;
   if (props.questionnaire.archived)
@@ -47,20 +51,7 @@ function HeldBanner(props: WebsiteFormProps): ReactElement | null {
 // oxlint-disable-next-line max-lines-per-function -- one questionnaire's state and its overview/section choice
 function WebsiteAnswering(props: WebsiteFormProps): ReactElement {
   const { questionnaire, client, clientId } = props;
-  const writable =
-    props.writes === true &&
-    !questionnaire.archived &&
-    questionnaire.version === WEBSITE_V1.version;
-  const current = useWebsiteOwner();
-  const saves = useWebsiteSaves({
-    client,
-    grantKey: props.grantKey,
-    clientId,
-    version: questionnaire.version,
-    storage: props.storage,
-    enabled: writable,
-  });
-  const [edits, setEdits] = useState<VoiceAnswers>({});
+  const { open, setOpen, saves, actions, answers, writable, current } = props.hold;
   const sources = useMemo(
     () =>
       websiteSources(
@@ -73,18 +64,6 @@ function WebsiteAnswering(props: WebsiteFormProps): ReactElement {
     [props.storage, client, props.grantKey, clientId, questionnaire.version],
   );
   const [accepted, setAccepted] = useState(sources.read);
-  const answers = { ...questionnaire.answers, ...saves.confirmed, ...saves.drafts, ...edits };
-  const [open, setOpen] = useState<number | null>(null);
-  const actions = useWebsiteActions({
-    client,
-    clientId,
-    version: questionnaire.version,
-    answers,
-    writable,
-    current,
-    flush: saves.flush,
-    reload: props.reload,
-  });
   const go = (index: number | null): void => {
     void saves.flush().then(() => {
       if (current()) setOpen(index);
@@ -99,6 +78,7 @@ function WebsiteAnswering(props: WebsiteFormProps): ReactElement {
       {section === undefined ? (
         <WebsiteOverview
           answers={answers}
+          undecided={new Set(saves.choices.keys())}
           submittedAt={questionnaire.submissions[0]?.submittedAt ?? null}
           writes={writable}
           busy={actions.busy}
@@ -121,7 +101,6 @@ function WebsiteAnswering(props: WebsiteFormProps): ReactElement {
           onAnswer={(code, answer, from) => {
             if (!writable || !current()) return;
             setAccepted(sources.change(code, answer, from));
-            setEdits((now) => ({ ...now, [code]: answer }));
             saves.edit(code, answer);
           }}
         />

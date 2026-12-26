@@ -202,7 +202,11 @@ describe('questionnaire draft lifetime', () => {
       voice.put('client-a', 'name', value('Before'));
       const website = () => websiteDrafts(sessionStorage, 'alpha', owner, 'client-a', 'v1');
       const sources = () => websiteSources(sessionStorage, 'alpha', owner, 'client-a', 'v1');
-      const pending = { answer: value('Unsent website answer'), operationId: 'op-12345678' };
+      const pending = {
+        answer: value('Unsent website answer'),
+        operationId: 'op-12345678',
+        over: [value('Typed over')],
+      };
       website().write(new Map([['q1', pending]]));
       sources().change('q2', value('Accepted answer'), ['brand_voice']);
       const key = voiceDraftKey('alpha');
