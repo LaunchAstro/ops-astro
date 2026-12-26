@@ -112,6 +112,10 @@ const SETTINGS = [
   // page's Realtime token, like GATE_SIGNING_SECRET; it signs no one in and is never a worker's.
   'LIVE_REALTIME_KEY_ID',
   'LIVE_REALTIME_SIGNING_KEY',
+  // #4003: the media gate's store key and its scanner's secret, read only to reject their presence.
+  'MEDIA_GATE_SCANNER_SECRET',
+  'MEDIA_R2_KEY_ID',
+  'MEDIA_R2_SECRET',
   'MODEL_BROKER_CARRIER',
   'OPS_ASTRO_CRASH_POINT',
   'OPS_ENVIRONMENT',

@@ -11,7 +11,7 @@ Each workspace package folder (and its name) and the packages it depends on: thr
 manifest or through an import in its source.
 
 - `apps/agent-tests` → `packages/core-agent`, `packages/core-connectors`, `packages/core-custody`, `packages/core-wire`
-- `apps/api` → `apps/auth-admin`, `apps/worker`, `packages/core-commands`, `packages/core-connectors`, `packages/core-custody`, `packages/core-digest`, `packages/core-records`, `packages/core-runtime`, `packages/core-wire`
+- `apps/api` → `apps/auth-admin`, `apps/media-gate`, `apps/worker`, `packages/core-commands`, `packages/core-connectors`, `packages/core-custody`, `packages/core-digest`, `packages/core-records`, `packages/core-runtime`, `packages/core-wire`
 - `apps/auth-admin` → `apps/api`, `packages/core-commands`, `packages/core-custody`, `packages/core-records`
 - `apps/automations` → `apps/api`, `packages/core-records`
 - `apps/cli` → `apps/web`, `packages/core-digest`, `packages/core-wire`
@@ -19,6 +19,7 @@ manifest or through an import in its source.
 - `apps/forwarder` → `apps/api`, `packages/core-records`
 - `apps/local-agent` → `packages/core-connectors`, `packages/core-custody`
 - `apps/mail` → `apps/api`, `packages/core-connectors`, `packages/core-custody`, `packages/core-records`
+- `apps/media-gate` → `packages/core-custody`
 - `apps/model-agent` → `apps/worker`, `packages/core-connectors`, `packages/core-custody`
 - `apps/site-runner` → `apps/cli`, `apps/worker`, `packages/core-commands`, `packages/core-connectors`, `packages/core-custody`, `packages/core-records`
 - `apps/trace-export` → `apps/api`, `packages/core-records`, `packages/core-runtime`

@@ -821,7 +821,12 @@
         "tests/rich-text/impact-report.test.tsx",
         "apps/api/held-elsewhere.ts",
         "apps/web/connection-policy.ts",
-        "apps/web/page-function.ts"
+        "apps/web/page-function.ts",
+        "apps/media-gate/**",
+        "apps/api/media-gate-client.ts",
+        "packages/core-custody/src/media-gate.ts",
+        "scripts/build-media-gate.mjs",
+        "tests/custody/*media-gate*"
       ]
     },
     {
