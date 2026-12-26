@@ -156,6 +156,7 @@ const ROLE_COLUMN_GRANTS: readonly { readonly from: string; readonly line: strin
   // 20261114112100) and second-factor code rows are granted column by column.
   { from: '0069', line: 'ops_astro_forwarder INSERT ops.security_alert_log.kind' },
   { from: '20261114112100', line: 'ops_astro_forwarder SELECT ops.security_alert_log.at' },
+  { from: '20261223070000', line: 'ops_astro_forwarder SELECT ops.security_alert_log.kind' },
   ...['at', 'kind'].map((column) => ({
     from: '0069',
     line: `ops_astro_app SELECT ops.security_alert_log.${column}`,

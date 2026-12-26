@@ -79,8 +79,10 @@ describe.skipIf(serverUrl === undefined)('every refusal before landing reads the
       ONE_MESSAGE,
       ONE_MESSAGE,
     ]);
-    // None of them reached the API: the provider refused first.
-    expect(using.answered).toEqual([]);
+    // The provider refused first, so the API heard only that it did (#1452), and said the same to each.
+    const told = { path: '/api/session/refused', status: 204, text: '' };
+    await until(() => using.answered.length >= 3, 'each refusal is reported');
+    expect(using.answered).toEqual([told, told, told]);
   });
 
   it('26. a login in no business, in two, and one its business no longer admits take one path to the one message, and no answer names a business', async () => {

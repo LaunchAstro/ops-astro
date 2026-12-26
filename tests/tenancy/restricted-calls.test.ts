@@ -1028,6 +1028,7 @@ const DEFINERS: readonly string[] = [
   'live_public_legal_emit()',
   'live_scope_left()',
   'live_settings_emit()',
+  'live_timing_changed()',
   // #2717: the address check the commands that make logins call (#2718), and the sign-in's one
   // read across businesses, each proved in tests/tenancy/sign-in-definers.test.ts.
   'login_address_held_elsewhere(text)',

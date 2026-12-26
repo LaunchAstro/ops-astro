@@ -196,7 +196,10 @@ describe.skipIf(serverUrl === undefined)('attack: the cleanup and its edges', ()
     grant.release();
     await pause(50);
     await settle();
-    expect(using.answered).toEqual([]);
+    // Only the six refusals reported (#1452), the cancelled attempt's included: no step was asked.
+    await until(() => using.answered.length >= 6, 'each refusal is reported');
+    const told = { path: '/api/session/refused', status: 204, text: '' };
+    expect(using.answered).toEqual(Array.from({ length: 6 }, () => told));
     expect(cleanupsOwed() - before, 'attempts with no duty kept in the tab’s cleanup map').toBe(0);
   });
 

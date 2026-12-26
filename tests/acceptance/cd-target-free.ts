@@ -86,6 +86,7 @@ export const TARGET_FREE: readonly (readonly [CommandName, Body])[] = [
   ['preference.dismiss_tip', { page: 'agency:inbox', tip: 'triage', version: 1 }],
   // The caller's own running timer (#636): it names no task.
   ['time.running', {}],
+  ['time.team', {}],
   ['access.read', {}],
   ['operations.read', {}],
   ['client.list', {}],

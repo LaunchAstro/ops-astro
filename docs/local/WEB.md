@@ -79,6 +79,9 @@ which answers from the business that operates the installation and no other.
 A failed sign-in marks the password field `aria-invalid`, points at the
 message with `aria-describedby` (`signin-password-error`, from `FieldError`),
 and announces it in a `role="alert"` region (`apps/web/src/screens/SignIn.tsx`).
+When the provider refused the password, the page also reports the email, never
+the password, to `/api/session/refused` (#1452). It does not wait for an answer,
+and the page reads the same whether or not the report arrives.
 
 The synthetic credentials live in the gitignored `.local/synthetic-users.json`,
 which `auth:seed` writes.

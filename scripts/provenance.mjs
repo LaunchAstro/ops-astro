@@ -7,13 +7,10 @@ const placeholder =
   /<[^>]*>|\[[^\]]*\]|\{[^}]*\}|^(?:todo|tbd|unknown|placeholder|n\/a|none|null|actual[- ](?:model(?:[- ]id)?|tool)|the model|the tool)$/iu;
 
 // Git owns footer parsing in both the local hook and the range checker.
-export function messageProvenanceErrors(message) {
-  const trailers = execFileSync('git', ['interpret-trailers', '--parse'], {
-    input: message,
-    encoding: 'utf8',
-  });
-  return validateProvenance(trailers);
-}
+export const messageTrailers = (message) =>
+  execFileSync('git', ['interpret-trailers', '--parse'], { input: message, encoding: 'utf8' });
+
+export const messageProvenanceErrors = (message) => validateProvenance(messageTrailers(message));
 
 // Pure validation of Git's parsed trailers. Values are declarations, not proof
 // of the model used or of who typed a human sign-off.

@@ -68,6 +68,12 @@ export const LIVE_DEFINERS: readonly {
     path: 'search_path=pg_catalog, public',
   },
   {
+    signature: 'live_timing_changed()',
+    reason: 'a timer moved: each owner and admin of its business, on their own topic (#3660)',
+    firedBy: ['public.time_entries insert update'],
+    path: 'search_path=pg_catalog, public',
+  },
+  {
     signature: 'live_scope_left()',
     reason: 'a task leaving a client or a map: those readers re-read',
     firedBy: ['public.records update'],

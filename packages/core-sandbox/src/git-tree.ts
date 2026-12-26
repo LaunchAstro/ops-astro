@@ -20,7 +20,8 @@
 
 import { createHash } from 'node:crypto';
 import { checkTree, MAX_BYTES, MAX_ENTRIES, type TreeEntry } from './input-tree.ts';
-import type { Refused, SandboxResult, Why } from './refusal.ts';
+import { COMMIT } from './pin-list.ts';
+import { refuseInput, type SandboxResult, type Why } from './refusal.ts';
 
 /** The broker's read: the raw bytes of one git object, at most `maxBytes` of them. */
 export type GitRead = (oid: string, maxBytes: number) => Promise<Uint8Array>;
@@ -30,7 +31,6 @@ const OBJECT_CAP = 6_000_000;
 const MAX_NAME = 255;
 const MAX_PATH = 4096;
 const OID_BYTES = 20;
-const REVISION = /^[0-9a-f]{40}$/u;
 /** Git's raw modes for a regular file, an executable and a directory, spelt as I3 reads them. */
 const MODES: ReadonlyMap<string, string> = new Map([
   ['100644', '100644'],
@@ -43,8 +43,6 @@ const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 type Blob = { readonly path: string; readonly mode: string; readonly oid: string };
 type Walk = { readonly directories: TreeEntry[]; readonly blobs: Blob[] };
-
-const refusal = (why: Why): Refused => ({ ok: false, reason: 'input refused', why });
 
 /** The object's bytes when they hash to `oid` as a `type` object, else the clause refused. */
 async function readObject(
@@ -65,7 +63,7 @@ async function readObject(
 function commitTree(commit: Uint8Array): string | null {
   const head = Buffer.from(commit.subarray(0, 46)).toString('latin1');
   const oid = head.slice(5, 45);
-  return head.startsWith('tree ') && head.endsWith('\n') && REVISION.test(oid) ? oid : null;
+  return head.startsWith('tree ') && head.endsWith('\n') && COMMIT.test(oid) ? oid : null;
 }
 
 /** One tree object's entries into `walk`; the subtrees to read next, or the clause refused. */
@@ -120,20 +118,20 @@ export async function assembleTree(
 ): Promise<
   SandboxResult<{ files: ReadonlyMap<string, Uint8Array>; entries: readonly TreeEntry[] }>
 > {
-  if (!REVISION.test(baseRevision)) return refusal('request value');
+  if (!COMMIT.test(baseRevision)) return refuseInput('request value');
   const commit = await readObject(read, baseRevision, 'commit', OBJECT_CAP);
-  if (typeof commit === 'string') return refusal(commit);
+  if (typeof commit === 'string') return refuseInput(commit);
   const root = commitTree(commit);
-  if (root === null) return refusal('tree listing');
+  if (root === null) return refuseInput('tree listing');
   const walk = await walkTrees(read, root);
-  if (typeof walk === 'string') return refusal(walk);
+  if (typeof walk === 'string') return refuseInput(walk);
   const files = new Map<string, Uint8Array>();
   const entries: TreeEntry[] = [...walk.directories];
   let left = MAX_BYTES;
   for (const blob of walk.blobs) {
     // eslint-disable-next-line no-await-in-loop -- one blob at a time, each read with what is left of the cap
     const bytes = await readObject(read, blob.oid, 'blob', left);
-    if (typeof bytes === 'string') return refusal(bytes);
+    if (typeof bytes === 'string') return refuseInput(bytes);
     left -= bytes.length;
     const replaced = blob.path === edit.path ? edit.content : bytes;
     files.set(blob.path, replaced);
@@ -141,6 +139,6 @@ export async function assembleTree(
   }
   const tree = checkTree(entries);
   if (!tree.ok) return tree;
-  if (!walk.blobs.some((blob) => blob.path === edit.path)) return refusal('request path');
+  if (!walk.blobs.some((blob) => blob.path === edit.path)) return refuseInput('request path');
   return { ok: true, files, entries };
 }

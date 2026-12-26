@@ -24,7 +24,8 @@ interface Draft {
   readonly value: string;
   readonly operationId: string;
   failed: boolean;
-  due: number;
+  /** Set by the timer, never judged by a clock: a timer may fire a moment before `Date.now()` agrees. */
+  ready: boolean;
 }
 
 type Drafts = Partial<Record<NoteField, Draft>>;
@@ -104,7 +105,7 @@ export function useReferenceNotes(options: NoteOptions) {
     const run = async (): Promise<void> => {
       while (owned() && current.current.enabled) {
         const next = Object.entries(pending.current).find(
-          ([, draft]) => !draft.failed && draft.due <= Date.now(),
+          ([, draft]) => !draft.failed && draft.ready,
         );
         if (next === undefined) break;
         const [field, draft] = next;
@@ -143,19 +144,23 @@ export function useReferenceNotes(options: NoteOptions) {
       value,
       operationId: options.newOperationId(),
       failed: false,
-      due: Date.now() + 650,
+      ready: false,
     };
     setNotes((before) => ({ ...before, [field]: value }));
     persist();
     if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void send(), 650);
+    // Every edit starts the wait again, so all that is pending has waited when it ends.
+    timer.current = setTimeout(() => {
+      for (const draft of Object.values(pending.current)) draft.ready = true;
+      void send();
+    }, 650);
   };
   const flush = async (): Promise<boolean> => {
     if (timer.current !== null) clearTimeout(timer.current);
     if (!owned() || !current.current.enabled) return false;
     for (const draft of Object.values(pending.current)) {
       draft.failed = false;
-      draft.due = 0;
+      draft.ready = true;
     }
     await send();
     return owned() && Object.keys(pending.current).length === 0;

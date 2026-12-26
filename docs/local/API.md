@@ -440,6 +440,14 @@ query or a header, and every answer is `private, no-store`
   for no bearer, a bad one and a good one alike, and a good one's session is
   ended in every business and signed out at the provider.
 
+The page also posts `{ email }` to `/api/session/refused` when the provider
+refuses a password (#1452), under the same own-pages check, with no bearer. It
+counts one refused password for that address towards the `refused-passwords`
+alert, apart from the failed sign-ins the API sees itself. These reports are
+limited. No login is looked up. Every well-formed report gets the same empty
+204, counted or not. Any other body, or one over 512 bytes, is
+`COMMAND_BODY_INVALID` 400.
+
 An unknown login, a login admitted nowhere, a login its business refuses and a
 login held in two businesses all get the wrong-password answer:
 `AUTH_UNKNOWN_LOGIN` 401, byte for byte the door's. Before sign-in, no answer
@@ -2237,6 +2245,13 @@ start, elapsed time or total. An owner or admin of the business is also sent
 each `startedAt`. Agents, the shared view and anyone outside the business are
 sent none of it. A start or stop invalidates the task's live topic; the message
 carries no time and no person.
+
+The owner's decision Q77 (22 December 2026) adds `time.team` for an owner or
+admin of the business alone: who is timing what now, each running entry on a
+task they may read, with the person, the task and the start. Anyone else is
+refused it, an external client with `NOT_FOUND`. A start or stop tells each
+active owner and admin of the business on their own `account` live topic; the
+message carries no time and no person, and staff are told nothing.
 
 The five `time.*` commands take `time:write`, asked of the business, and
 `time.start` and `time.log` then ask `task:read` on the task

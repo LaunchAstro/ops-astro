@@ -6,3 +6,4 @@
 
 export type * from './time-mine.ts';
 export type * from './time-running.ts';
+export type * from './time-team.ts';

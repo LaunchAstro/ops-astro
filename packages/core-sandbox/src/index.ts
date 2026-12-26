@@ -13,10 +13,8 @@ export {
   dropCandidateImage,
   EMPTY_BOOK,
   holdsCandidateImage,
-  readBook,
   readDeployed,
   recordCandidateWait,
-  writeBook,
 } from './candidate-book.ts';
 export {
   admitContainerCreate,
@@ -29,9 +27,7 @@ export {
   noteAttachClosed,
   noteAttachEnded,
   noteWaitReturned,
-  readContainerBook,
   recordContainer,
-  writeContainerBook,
 } from './container-book.ts';
 export { readBuildRequest, type BuildRequest, type SiteOf } from './build-request.ts';
 export {

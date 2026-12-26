@@ -344,6 +344,11 @@ jobs:
           CONTAINER_SUITES: apart
           CHECK_SCOPE: local checks
           CHECK_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+      # The upgrade drill's suites seed through older commits, each on the packages
+      # its own lockfile names. The drill never downloads, so they come here first
+      # (#3739): from the public registry, hash checked, no install script run.
+      - name: The packages the upgrade drill's older versions are locked to
+        run: node scripts/ci-scope.ts 'local checks' -- node scripts/local/upgrade-drill-fetch.mjs
       # CI-SPEED: every step below is queue-only (`queueOnly`,
       # scripts/ci-scope.json). On a pull request each says it runs in the
       # merge queue and passes; on a merge group or a push each runs in full,
@@ -593,6 +598,9 @@ jobs:
       # the gate holds one (CQ-16).
       - name: What the timing-failure rule lets this run re-run and leave out
         run: node scripts/timing-rule.ts prepare --out "$RUNNER_TEMP/timing-rule.json"
+      # As in `local checks`: the drill never downloads (#3739).
+      - name: The packages the upgrade drill's older versions are locked to
+        run: node scripts/ci-scope.ts 'database conformance' -- node scripts/local/upgrade-drill-fetch.mjs
       # --without-isolation: the `isolation tests` shards run the isolation suites.
       - run: node scripts/ci-scope.ts 'database conformance' --shard "$SHARD" -- pnpm run db:conformance --shard "$SHARD" --without-isolation --timing-rule "$RUNNER_TEMP/timing-rule.json"
         env:
@@ -617,6 +625,7 @@ jobs:
           added=$(git diff --name-only --diff-filter=A "$BASE_SHA" HEAD -- migrations/)
           if [ -z "$added" ]; then echo "upgrade-drill: no migration added; not run"; exit 0; fi
           from=$(git ls-tree --name-only "$BASE_SHA" migrations/ | grep '\.sql$' | sort | tail -1)
+          node scripts/local/upgrade-drill-fetch.mjs --commit "$BASE_SHA"
           pnpm run verify:upgrade-drill --from "$(basename "$from" .sql)" --base "$BASE_SHA"
 
   database:

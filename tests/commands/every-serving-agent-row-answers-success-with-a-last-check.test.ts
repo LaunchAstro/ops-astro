@@ -12,7 +12,7 @@ import type { Applied, JudgedLast } from '../../packages/core-commands/src/comma
 type Serving = Extract<TypedOperation<object>, { readonly serve: unknown }>;
 type Answered = Awaited<ReturnType<Serving['serve']>>;
 
-const source = readFileSync('packages/core-commands/src/commands/agent-operations.ts', 'utf8');
+const source = readFileSync('packages/core-commands/src/commands/agent-row.ts', 'utf8');
 const parsed = parseSync(source, { syntax: 'typescript' });
 const contract = parsed.body.find(
   (node) =>

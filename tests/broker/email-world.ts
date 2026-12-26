@@ -2,9 +2,10 @@
 //
 // The world the AW-07b email cases share, one per test file: a migrated
 // database with two businesses, a recipient in the first with a confirmed
-// planted address and read on one client's task only, the fake email provider
-// on loopback, custody's real process holding the mail credential for the
-// `email` destination alone, and a broker over them.
+// planted address and one client's task shared with them (an outside person's
+// party grant reaches no task, #3032), the fake email provider on loopback,
+// custody's real process holding the mail credential for the `email`
+// destination alone, and a broker over them.
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -155,14 +156,13 @@ async function seed(): Promise<void> {
     const actor = await insertActor(tx, w.person);
     w.task = await createTask(tx, spine, { title: 'client A work', parentId: null });
     w.otherTask = await createTask(tx, spine, { title: 'client B work', parentId: null });
-    const clientA = randomUUID();
     const set = `update public.records set data = data || jsonb_build_object('client', $2::text)
                   where business_id = $1 and id = $3`;
-    await tx.query(set, [tx.businessId, clientA, w.task]);
+    await tx.query(set, [tx.businessId, randomUUID(), w.task]);
     await tx.query(set, [tx.businessId, randomUUID(), w.otherTask]);
     const granted = await issueGrant(tx, [], {
       subject: { kind: 'person', id: w.person },
-      scope: { kind: 'party', id: clientA },
+      scope: { kind: 'record', id: w.task },
       collection: 'task',
       action: 'read',
       parentGrantId: null,

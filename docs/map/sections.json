@@ -1,6 +1,7 @@
 {
   "schema": "repo-map/1",
   "about": "Every tracked path belongs to one section, to shared, or to no one. The matching glob with the most literal characters owns a path; on a tie the earlier rule wins (shared first, then sections in this order). The Work Map reads this file. Check with: pnpm map:check.",
+  "repositories": ["LaunchAstro/ops-astro", "LaunchAstro/code-factory", "LaunchAstro/work-map"],
   "shared": [
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
@@ -489,6 +490,7 @@
         "tests/browser/n6-revocation.mjs",
         "tests/browser/r4-shared-page.mjs",
         "tests/operations/a-pinned-legal-evidence-link-shows-the-version-it-names.test.ts",
+        "tests/operations/a-secret-file-is-owner-only-and-never-a-links-target.test.ts",
         "tests/operations/actor-login-cleanup-migration.test.ts",
         "tests/operations/an-older-legal-version-cannot-be-published-over-a-newer-one.test.ts",
         "tests/operations/audit-proof-956-PRV-oa-956-R2-1.test.ts",
@@ -510,9 +512,10 @@
         "tests/operations/c81-legal-documents-access.test.ts",
         "tests/operations/c81-legal-documents-world.ts",
         "tests/operations/c81-legal-documents.test.ts",
+        "tests/operations/c81-privacy-backup-leg.test.ts",
         "tests/operations/c81-privacy-find-copies-links.test.ts",
         "tests/operations/c81-privacy-runbook-finder.ts",
-        "tests/operations/c81-privacy-runbook-held.test.ts",
+        "tests/operations/c81-privacy-runbook-plant.ts",
         "tests/operations/c81-privacy-runbook.test.ts",
         "tests/operations/c81-register-isolation.test.ts",
         "tests/operations/c81-register-world.ts",
@@ -605,6 +608,7 @@
         "tests/web/mp-3-1-isolation-api.test.tsx",
         "apps/api/business-turns.ts",
         "apps/api/refused-password-report.ts",
+        "apps/api/refused-password-room.ts",
         "tests/api/a-reset-settles-in-the-provider-time.test.ts",
         "tests/api/a-reset-waits-its-turn-at-the-login-provider.test.ts",
         "tests/api/the-hosted-reset-carries-the-provider-time.test.ts",
@@ -813,6 +817,7 @@
         "tests/operations/demo-data-manifest-and-removal-hold-without-a-database.test.ts",
         "tests/operations/demo-data-safeguards-refuse-before-sending.test.ts",
         "tests/operations/demo-data-seeds-over-the-api-and-removes-only-its-own.test.ts",
+        "tests/operations/an-alert-this-version-has-no-words-for-holds-back-no-other.test.ts",
         "tests/operations/deployed-journeys-run-against-a-named-origin.test.ts",
         "tests/api/function-outbox-before-response.test.ts",
         "tests/api/function-outbox-waits-for-own-events.test.ts",
@@ -847,7 +852,9 @@
         "scripts/m5/**",
         "scripts/local/upgrade-drill-errors.ts",
         "scripts/local/upgrade-drill-changes.mjs",
-        "scripts/local/upgrade-drill-seed.mjs"
+        "scripts/local/upgrade-drill-seed.mjs",
+        "scripts/local/upgrade-drill-packages.ts",
+        "scripts/local/upgrade-drill-fetch.mjs"
       ]
     },
     {

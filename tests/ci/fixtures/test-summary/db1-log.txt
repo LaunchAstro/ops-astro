@@ -1,0 +1,21 @@
+--- step: database conformance 1/12
+ci-scope: database conformance: runs
+$ node scripts/db-conformance.mjs --shard 1/12 --without-isolation
+db-conformance: failed assertion in tests/operations/s0-5-effect-metadata.test.ts
+  S0-5 gate coverage: each command changes only the record kinds it declares
+AssertionError: expected [ Array(1) ] to strictly equal []
+    at tests/operations/s0-5-effect-metadata.test.ts:193:19
+db-conformance: failed assertion in tests/ci/staging-reset-keeps-ended-session-times.test.ts
+  staging reset puts each carried subject-session ending back with the time it had
+AssertionError: precondition: the first reset finishes
+staging-reset: emptied
+db-conformance: tests/acceptance/d06-generated.test.ts#15/18 moved the database counter by 52 in 1190.9s.
+db-conformance: tests/operations/s0-5-effect-metadata.test.ts moved the database counter by 15 in 6.8s.
+db-conformance: tests/ci/staging-reset-keeps-ended-session-times.test.ts moved the database counter by 15 in 4.0s.
+db-conformance: verdict ok tests/acceptance/d06-generated.test.ts#15/18: 40 test(s) passed, the counter moved by 52
+db-conformance: verdict failed tests/operations/s0-5-effect-metadata.test.ts: vitest exited with status 1; the report says the run failed; failed assertion
+db-conformance: verdict failed tests/ci/staging-reset-keeps-ended-session-times.test.ts: vitest exited with status 1; the report says the run failed; failed assertion
+STEP FAIL db1 2460s database conformance 1/12
+--- step: upgrade drill
+upgrade-drill: no migration added; not run
+STEP PASS db1 0s upgrade drill

@@ -29,6 +29,7 @@ export {
   abandonSignIn,
   askBusiness,
   giveCode,
+  reportRefused,
   STEP_TIMING,
   type BusinessAnswer,
   type CodeAnswer,
