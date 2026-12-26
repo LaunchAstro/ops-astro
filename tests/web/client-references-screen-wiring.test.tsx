@@ -26,7 +26,7 @@ import { mount, settle } from '../surfaces/mount.tsx';
 
 it.each([
   ['MEDIA_STORE_OFF', 'start', 'Uploads are not available yet.'],
-  ['REFERENCE_SCAN_UNAVAILABLE', 'start', 'Uploads are not available yet.'],
+  ['UPLOADS_PAUSED', 'start', 'Uploads are paused. Your files so far are safe.'],
   ['SCOPE_NOT_GRANTED', 'start', "You don't have permission to upload reference files."],
   ['CLIENT_ARCHIVED', 'start', 'This client is archived.'],
   ['NOT_FOUND', 'start', 'The upload or its client could not be found.'],

@@ -23,10 +23,9 @@ import { mount } from '../surfaces/mount.tsx';
 it.each([
   { action: 'new', code: 'TYPE_MISMATCH' },
   { action: 'new', code: 'UPLOAD_MISMATCH' },
-  { action: 'new', code: 'REFERENCE_SCAN_FAILED' },
   { action: 'resume', code: 'UPLOAD_MISMATCH' },
   { action: 'resume', code: 'UPLOAD_GONE' },
-  { action: 'Finish', code: 'REFERENCE_SCAN_FAILED' },
+  { action: 'Finish', code: 'TYPE_MISMATCH' },
 ] as const)(
   'offers removal after $code on $action instead of retrying',
   async ({ action, code }) => {
@@ -38,11 +37,11 @@ it.each([
     if (action !== 'Finish') await selectFile(page, pdf());
     await press(page, action === 'Finish' ? 'Finish' : 'Upload');
     const card = page.find('[data-reference]');
-    expect(card?.textContent).toContain('Pending');
+    expect(card?.textContent).toContain('Upload not finished');
     expect(card?.textContent).toContain('Remove this pending file and upload a new copy.');
     expect(page.text()).not.toContain(code);
     expect(page.text()).not.toMatch(
-      /operator|not available yet|interrupted|retry|Resume upload|Finish|Download/iu,
+      /operator|not available yet|interrupted|retry|Resume upload|Finish\b|Download/iu,
     );
     expect(api.complete).toHaveBeenCalledOnce();
     expect(api.remove).not.toHaveBeenCalled();
@@ -59,7 +58,7 @@ it('keeps each refused file unavailable while a third file can still resume', as
   const { api: uploads, props: screen } = world(true);
   const [a, b, c] = [pendingFile('a'), pendingFile('b'), pendingFile('c')];
   vi.mocked(uploads.list).mockResolvedValue(list(a, b, c));
-  vi.mocked(uploads.complete).mockResolvedValue({ ...refusal, code: 'REFERENCE_SCAN_UNAVAILABLE' });
+  vi.mocked(uploads.complete).mockResolvedValue({ ...refusal, code: 'MEDIA_STORE_OFF' });
   const page = await mount(<ReferencesScreen {...screen} />);
   await page.click('[data-reference="a"] [data-reference-finish] button');
   await page.click('[data-reference="b"] [data-reference-finish] button');
@@ -164,7 +163,7 @@ it('keeps a refused resume blocked when the selection changes or clears', async 
   const { api: uploads, props: screen } = world(true, 'pending');
   vi.mocked(uploads.complete).mockResolvedValueOnce({
     ...refusal,
-    code: 'REFERENCE_SCAN_UNAVAILABLE',
+    code: 'MEDIA_STORE_OFF',
   });
   const page = await mount(<ReferencesScreen {...screen} />);
   await resumeFile(page);
@@ -192,7 +191,7 @@ it('checks a listed retry after a lost completion and keeps the replacement sele
   const { uploads, page, put } = await listedRetry();
   vi.mocked(uploads.complete).mockResolvedValueOnce(offline);
   await press(page, 'Retry upload');
-  expect(page.find('[data-reference]')?.textContent).toContain('Pending');
+  expect(page.find('[data-reference]')?.textContent).toContain('Upload not finished');
   vi.mocked(uploads.list).mockResolvedValue(list(reference));
   const replacement = pdf('replacement.pdf');
   await selectFile(page, replacement);
@@ -208,11 +207,11 @@ it('withdraws the panel retry when Finish refuses the same newly listed upload',
   const { uploads, page } = await listedRetry();
   vi.mocked(uploads.complete).mockResolvedValueOnce({
     ...refusal,
-    code: 'REFERENCE_SCAN_UNAVAILABLE',
+    code: 'MEDIA_STORE_OFF',
   });
   await press(page, 'Finish');
   expect(page.text()).toContain('Uploads are not available yet.');
-  expect(page.text()).not.toMatch(/interrupted|retry|Finish|Resume upload|Leave file pending/iu);
+  expect(page.text()).not.toMatch(/interrupted|retry|Finish\b|Resume upload|Leave file pending/iu);
   expect(buttonNamed(page, 'Clear file')).toHaveProperty('disabled', false);
   await selectFile(page, pdf('different.pdf'));
   expect(buttonNamed(page, 'Upload')).toHaveProperty('disabled', false);
@@ -228,7 +227,7 @@ it('keeps a newly refused file unavailable through a failed list refresh and rec
   await press(page, 'Upload');
   expect(page.find('[data-reference]')).toBeNull();
   await press(page, 'Try again');
-  expect(page.find('[data-reference]')?.textContent).toContain('Upload unavailable');
+  expect(page.find('[data-reference]')?.textContent).toContain('Uploads are off');
   expect(page.text()).not.toMatch(/Finish|Resume upload|Retry upload/u);
   expect(buttonNamed(page, 'Remove')).toHaveProperty('disabled', false);
   expect(uploads.start).toHaveBeenCalledOnce();
@@ -271,7 +270,7 @@ it('keeps a panel refusal after cancellation and reconciles only the files that 
   vi.mocked(uploads.complete)
     .mockResolvedValueOnce(offline)
     .mockResolvedValueOnce({ ...refusal, code: 'UPLOAD_INCOMPLETE' })
-    .mockResolvedValueOnce({ ...refusal, code: 'REFERENCE_SCAN_UNAVAILABLE' });
+    .mockResolvedValueOnce({ ...refusal, code: 'MEDIA_STORE_OFF' });
   vi.mocked(uploads.parts).mockResolvedValueOnce({ ...refusal, code: 'MEDIA_STORE_OFF' });
   const page = await mount(<ReferencesScreen {...screen} />);
   await press(page, 'Finish');
@@ -291,7 +290,7 @@ it('keeps a panel refusal after cancellation and reconciles only the files that 
   await press(page, 'Remove file');
   expect(page.find('[data-reference="b"]')?.textContent).toContain('Download');
   expect(page.find('[data-reference="b"]')?.textContent).not.toMatch(/unavailable|not available/iu);
-  expect(page.find('[data-reference="a"]')?.textContent).toContain('Upload unavailable');
+  expect(page.find('[data-reference="a"]')?.textContent).toContain('Uploads are off');
   expect(page.text()).not.toMatch(/Finish|Resume upload/u);
   vi.mocked(uploads.list).mockResolvedValue(list(b));
   await page.click('[data-reference="a"] [data-reference-remove] button');

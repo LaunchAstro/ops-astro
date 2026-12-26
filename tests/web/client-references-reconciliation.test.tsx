@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import * as fixtures from './client-references-screen-world.ts';
 import { ReferencesScreen } from '../../apps/web/src/screens/brand-voice/references/Screen.tsx';
 import { mount } from '../surfaces/mount.tsx';
-const { buttonNamed, delay, holdList, press, resumeFile, selectFile, world } = fixtures;
+const { buttonNamed, delay, holdList, press, resumeFile, selectFile, storeOff, world } = fixtures;
 const { list, missingPart, offline, pdf, pendingFile, reference, refusal, started } = fixtures;
 const other = pendingFile('other');
 const pending = { ...reference, status: 'pending' } as const;
@@ -150,7 +150,7 @@ it.each([
       await press(page, 'Try again');
       expect(api.list).toHaveBeenCalledTimes(3);
     }
-    expect(page.find('[data-reference]')?.textContent).toContain('Pending');
+    expect(page.find('[data-reference]')?.textContent).toContain('Upload not finished');
     expect(buttonNamed(page, 'Resume upload')).toHaveProperty('disabled', false);
     expect(buttonNamed(page, 'Retry upload')).toBeUndefined();
     expect(api.start).toHaveBeenCalledOnce();
@@ -216,7 +216,7 @@ it.each(['start', 'parts'] as const)(
     await press(page, 'Resume upload');
     expect(page.text()).toContain('Resume other.pdf');
     expect(api.list).toHaveBeenCalledTimes(2);
-    expect(page.find(`[data-reference="${referenceId}"]`)?.textContent).toContain('Pending');
+    expect(page.find(`[data-reference="${referenceId}"]`)?.textContent).toContain('not finished');
     expect(api.start).toHaveBeenCalledOnce();
     expect(api.parts).toHaveBeenCalledTimes(step === 'parts' ? 1 : 0);
     expect(api.complete).not.toHaveBeenCalled();
@@ -224,53 +224,55 @@ it.each(['start', 'parts'] as const)(
 );
 
 it.each([
-  { action: 'Upload', step: 'parts', code: 'MEDIA_STORE_OFF' },
-  { action: 'Upload', step: 'complete', code: 'REFERENCE_SCAN_UNAVAILABLE' },
-  { action: 'Resume upload', step: 'parts', code: 'MEDIA_STORE_OFF' },
-  { action: 'Resume upload', step: 'complete', code: 'REFERENCE_SCAN_UNAVAILABLE' },
-  { action: 'Finish', step: 'complete', code: 'REFERENCE_SCAN_UNAVAILABLE' },
+  { action: 'Upload', step: 'parts', storage: 'gone' },
+  { action: 'Upload', step: 'complete', storage: 'there' },
+  { action: 'Resume upload', step: 'parts', storage: 'gone' },
+  { action: 'Resume upload', step: 'complete', storage: 'there' },
+  { action: 'Finish', step: 'complete', storage: 'there' },
 ] as const)(
-  'stops $action on $code at $step and removes the file only with storage available',
-  async ({ action, step, code }) => {
+  'stops $action when uploads are off at $step and removes the file only with storage $storage',
+  async ({ action, step, storage }) => {
     const { api, props } = world(true, 'pending');
     if (action === 'Upload') vi.mocked(api.list).mockResolvedValueOnce(list());
-    vi.mocked(api[step]).mockResolvedValue({ ...refusal, code });
-    if (code === 'MEDIA_STORE_OFF') vi.mocked(api.remove).mockResolvedValue({ ...refusal, code });
+    vi.mocked(api[step]).mockResolvedValue(storeOff);
+    if (storage === 'gone') vi.mocked(api.remove).mockResolvedValue(storeOff);
     const page = await mount(<ReferencesScreen {...props} />);
     if (action !== 'Upload') await press(page, 'Resume upload');
     await selectFile(page, pdf());
     await press(page, action === 'Finish' ? 'Finish' : 'Upload');
     expect(api[step]).toHaveBeenCalledOnce();
     expect(page.text()).toContain('Uploads are not available yet.');
-    expect(page.text()).not.toMatch(/interrupted|retry|try again|operator|Resume upload|Finish/iu);
+    expect(page.text()).not.toMatch(
+      /interrupted|retry|try again|operator|Resume upload|Finish\b/iu,
+    );
     expect(buttonNamed(page, 'Upload')).toBeUndefined();
     if (action === 'Finish') {
       await press(page, 'Clear file');
       expect(page.text()).not.toContain('Uploads are not available yet.');
     }
     if (action === 'Resume upload' && step === 'parts') await press(page, 'Cancel resume');
-    if (code === 'MEDIA_STORE_OFF') {
+    if (storage === 'gone') {
       await press(page, 'Remove');
       await press(page, 'Remove file');
       expect(api.remove).toHaveBeenCalledOnce();
-      expect(page.find('[data-reference]')?.textContent).toContain('Pending');
+      expect(page.find('[data-reference]')?.textContent).toContain('Upload not finished');
       expect(page.text()).toContain('File not removed.');
       expect(page.text()).toContain('File storage is unavailable.');
       expect(page.text()).not.toMatch(
-        /retry|try again|operator|MEDIA_STORE_OFF|Finish|Resume upload/iu,
+        /retry|try again|operator|MEDIA_STORE_OFF|Finish\b|Resume upload/iu,
       );
       expect(api.list).toHaveBeenCalledTimes(action === 'Upload' ? 2 : 1);
       // Storage returns. The server still replays the first removal's recorded refusal.
       const refusedId = vi.mocked(api.remove).mock.calls[0]?.[1];
       vi.mocked(api.remove).mockImplementation((_, id) =>
-        Promise.resolve(id === refusedId ? { ...refusal, code } : { ok: true, value: {} }),
+        Promise.resolve(id === refusedId ? storeOff : { ok: true, value: {} }),
       );
     }
     await press(page, 'Remove');
     vi.mocked(api.list).mockResolvedValue(list());
     await press(page, 'Remove file');
     expect(api.remove).toHaveBeenCalledWith(reference.referenceId, expect.any(String));
-    expect(api.remove).toHaveBeenCalledTimes(code === 'MEDIA_STORE_OFF' ? 2 : 1);
+    expect(api.remove).toHaveBeenCalledTimes(storage === 'gone' ? 2 : 1);
     expect(page.find('[data-reference]')).toBeNull();
     expect(buttonNamed(page, 'Cancel resume')).toBeUndefined();
   },

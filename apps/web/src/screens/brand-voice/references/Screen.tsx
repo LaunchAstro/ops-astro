@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 import { Banner, DoorCard } from '@launchastro/ui';
 import { useHeldKeys } from '../../../data/held-keys.ts';
 import { useLiveRefresh } from '../../../data/live-refresh.ts';
@@ -9,6 +17,7 @@ import { pathTo } from '../../../routes.ts';
 import { referenceDraftKey } from '../../../session/token.ts';
 import { RecordState } from '../../../views/record-state.tsx';
 import { referencesApi, type ReferenceListResult, type ReferencesApi } from './api.ts';
+import { countWrites, useAskAgain, type Writes } from './checking.tsx';
 import { ReferencesList } from './References.tsx';
 import { UploadPanel } from './UploadPanel.tsx';
 import { nextUploadAttempt, type UploadAttempt, type UploadStatus } from './upload.ts';
@@ -99,18 +108,28 @@ function usePendingUploads({ state, client, reload }: FilesProps) {
   return { onAbandon, attemptFor, keepAttempt, uploadStatus, onStatus, onChanged, newOperationId };
 }
 
+/** The one upload panel: a pending file's to resume, or a new file's, with its control focused if asked. */
+function usePanel(onAbandon: (id?: string | null) => void) {
+  const [panelId, setPanelId] = useState<string | null>(null);
+  const [focusAsked, setFocusAsked] = useState(false);
+  const onFocused = useCallback(() => setFocusAsked(false), []);
+  const openPanel = (id: string | null): void => {
+    onAbandon(panelId);
+    setPanelId(id);
+    setFocusAsked(id === null);
+  };
+  return { panelId, openPanel, onDone: () => setPanelId(null), focus: { focusAsked, onFocused } };
+}
+
 function Files(props: FilesProps): ReactElement {
   const active = useActiveOwner();
   const { onAbandon, keepAttempt, ...pending } = usePendingUploads(props);
-  const [panelId, setPanelId] = useState<string | null>(null);
+  const { panelId, openPanel, onDone, focus } = usePanel(onAbandon);
   const [otherFiles, setOtherFiles] = useState<ReadonlySet<string> | null>(null);
-  const uploads = {
-    api: props.api,
-    refreshing: props.state.outcome === 'loading',
-    ...pending,
-  };
+  const uploads = { api: props.api, refreshing: props.state.outcome === 'loading', ...pending };
   const { state } = props;
-  const references = (state.outcome === 'loading' ? state.previous : state.value)?.references;
+  const list = state.outcome === 'loading' ? state.previous : state.value;
+  const references = list?.references;
   const resume = references?.find((row) => row.referenceId === panelId && row.status === 'pending');
   return (
     <div className="stack">
@@ -120,10 +139,12 @@ function Files(props: FilesProps): ReactElement {
           {...uploads}
           references={references ?? null}
           resume={resume ?? null}
+          uploads={list?.uploads ?? 'open'}
+          {...focus}
           onUploading={setOtherFiles}
           keepAttempt={keepAttempt}
           onAbandon={onAbandon}
-          onDone={() => setPanelId(null)}
+          onDone={onDone}
         />
       ) : null}
       <RecordState state={state} subject="reference files" onRetry={pending.onChanged} keep>
@@ -138,10 +159,9 @@ function Files(props: FilesProps): ReactElement {
             storage={props.storage}
             storageKey={referenceDraftKey(props.client.businessKey)}
             ownerKey={`${props.grantKey}:${props.clientId}`}
-            onResume={(row) => {
-              onAbandon(panelId);
-              setPanelId(row.referenceId);
-            }}
+            onResume={(row) => openPanel(row.referenceId)}
+            onChooseAnother={() => openPanel(null)}
+            uploads={value.uploads}
             resumeId={resume?.referenceId ?? null}
           />
         )}
@@ -151,16 +171,19 @@ function Files(props: FilesProps): ReactElement {
 }
 
 export function ReferencesScreen(props: ReferencesScreenProps): ReactElement {
+  const [writes] = useState<Writes>(() => ({ open: 0, ended: 0 }));
   const api = useMemo(
-    () => referencesApi(props.client, props.clientId),
-    [props.client, props.clientId],
+    () => countWrites(referencesApi(props.client, props.clientId), writes),
+    [props.client, props.clientId, writes],
   );
   const keys = useHeldKeys(props.client, true);
-  const { state, reload } = useRead<ReferenceListResult>({
+  const read = useRead<ReferenceListResult>({
     grantKey: props.grantKey,
     run: api.list,
     deps: [props.client, props.clientId],
   });
+  useAskAgain(read, api.list, writes);
+  const { state, reload } = read;
   const editable = keys?.has('questionnaire:write') === true;
   return (
     <section className="page stack reference-files" data-screen="brand-voice-references">
