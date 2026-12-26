@@ -15,7 +15,14 @@
 // else: not into state, storage, a log or an error string. The token is read
 // from the answer, traded and dropped, as step-up's is.
 
-import { signIn, signOutOf, tradeForCookie, type ApiRoute, type RenewAsk } from './sign-in.ts';
+import {
+  reportRefused,
+  signIn,
+  signOutOf,
+  tradeForCookie,
+  type ApiRoute,
+  type RenewAsk,
+} from './sign-in.ts';
 import type { StepUpResult } from './step-up.ts';
 
 export interface SignInAgainRequest {
@@ -50,6 +57,7 @@ export async function signInAgainSession(request: SignInAgainRequest): Promise<S
     fetch: route.fetch,
     ...(request.renew === undefined ? {} : { withRefreshToken: true as const }),
   });
+  reportRefused(route, request.email, signedIn);
   if (!signedIn.ok) return signedIn;
   // Until the tab holds it, a refusal signs the new provider session out with its own token.
   const drop = async (result: StepUpResult): Promise<StepUpResult> => {
