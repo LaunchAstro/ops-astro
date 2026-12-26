@@ -7,7 +7,7 @@
 // commits.
 
 import { EFFECTIVE, askedFor, checkAuthority, type Subject } from '../authority/grants.ts';
-import type { TenantQuery } from '../tenancy/database.ts';
+import type { TenantQuery, TransactionQuery } from '../tenancy/database.ts';
 
 /**
  * The effective grants, and the instant the statement reads the clock:
@@ -46,6 +46,9 @@ export const coveringParameters = (covering: Covering): readonly unknown[] => {
   ];
 };
 
+/** Whether a hold waits for a grant being changed, or fails there and then (55P03). */
+export type GrantWait = 'wait' | 'nowait';
+
 /**
  * Share-lock, in id order, every grant the covering subjects hold on this key
  * and each grant it descends from, for the rest of the transaction. A
@@ -55,6 +58,7 @@ export const coveringParameters = (covering: Covering): readonly unknown[] => {
 export async function holdCoveringGrants(
   tx: TenantQuery,
   covering: Covering,
+  wait: GrantWait = 'wait',
 ): Promise<readonly string[]> {
   const held = await tx.query<{ readonly id: string }>(
     `with recursive chain as (
@@ -70,10 +74,44 @@ export async function holdCoveringGrants(
      select g.id from public.grants g
       where g.business_id = $1 and g.id in (select id from chain)
       order by g.id
-      for share`,
+      for share${wait === 'nowait' ? ' nowait' : ''}`,
     [tx.businessId, ...coveringParameters(covering)],
   );
   return held.map((row) => row.id);
+}
+
+/**
+ * `work`, which locks its task and holds its grants after it, never waiting on a grant while it
+ * holds the task (#3822). `access.end` and `grant.revoke` take the grants and then the task, so
+ * waiting there could close a ring with them.
+ *
+ * `work` runs in a savepoint and holds its grants `nowait`. When one is being changed (55P03),
+ * the savepoint is rolled back, which lets the task go and undoes what `work` wrote; `hold` waits
+ * for the grants with no task held; and `work` runs once more, on grants it already has. That
+ * second run is the last. Any other fault leaves as it came, so the command entry still retries a
+ * deadlock.
+ */
+export async function withGrantsAfterTask<T>(
+  tx: TenantQuery,
+  hold: () => Promise<unknown>,
+  work: (tx: TenantQuery, wait: GrantWait) => Promise<T>,
+): Promise<T> {
+  const held = tx as Partial<TransactionQuery>;
+  if (typeof held.savepoint !== 'function') throw new Error('grants after a task need a savepoint');
+  const ran: { value?: T; fault?: unknown } = {};
+  const done = await held.savepoint(async (inner) => {
+    try {
+      ran.value = await work(inner, 'nowait');
+    } catch (error) {
+      ran.fault = error;
+      throw error;
+    }
+  });
+  if (done) return ran.value as T;
+  const fault = ran.fault ?? new Error('the write failed with no fault named');
+  if ((fault as { readonly code?: unknown }).code !== '55P03') throw fault;
+  await hold();
+  return await work(tx, 'wait');
 }
 
 /**

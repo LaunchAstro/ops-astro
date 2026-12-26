@@ -53,7 +53,7 @@ export function stub(
   over: Readonly<Record<string, unknown>> = {},
 ): { readonly tx: TenantQuery; readonly asked: { delegation: number; grant: number } } {
   const asked = { delegation: 0, grant: 0 };
-  const tx = {
+  const tx: TenantQuery = {
     businessId: ID,
     query: (sql: string) => {
       if (/ as live from public\.delegations/u.test(sql)) {
@@ -65,6 +65,11 @@ export function stub(
         return Promise.resolve(authority.grant ? [{ covered: true }] : []);
       }
       return Promise.resolve(sql.includes('from record_types') ? SPINE : [{ ...ROW, ...over }]);
+    },
+    // It holds when the work does; a fault leaves as it came.
+    savepoint: async (work: (inner: TenantQuery) => Promise<unknown>) => {
+      await work(tx);
+      return true;
     },
   } as unknown as TenantQuery;
   return { tx, asked };

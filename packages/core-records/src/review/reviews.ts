@@ -21,6 +21,7 @@ import {
   coveringParameters,
   holdCoveringGrants,
   type Covering,
+  type GrantWait,
 } from '../site/covering.ts';
 import { stillCovered } from './still-covered.ts';
 
@@ -236,15 +237,15 @@ export async function addRevision(
 
 /**
  * Ask both widths' captures of a revision whose review the caller's grant covers at its holder.
- * The page is held bound first (site, then page), then the review is locked and the grant judged
- * in that statement and again once the covering grants are held, so a grant revoked while the
- * ask waited covers nothing. A media review, or a revision asked already, stores nothing.
+ * Held in turn: the live task, as an open does (#3822), the site, its bound page, the review. The
+ * grant is judged as the review locks and again after. A media or already asked one stores nothing.
  */
 export async function askCaptures(
   tx: TenantQuery,
   revisionId: string,
   covering: Covering,
   writer: ReviewWriter,
+  wait: GrantWait,
 ): Promise<{ readonly review: Review; readonly captureIds: readonly string[] } | ReviewRefusal> {
   const [named] = await tx.query<ReviewRow>(
     `select ${REVIEW_COLUMNS} from public.reviews c
@@ -255,9 +256,10 @@ export async function askCaptures(
   if (named === undefined || named.page_url === null || named.path === null) {
     return { code: 'NOT_FOUND' };
   }
+  if ((await holderOfTask(tx, named.task_id)) === undefined) return { code: 'NOT_FOUND' };
   const page = { partyId: named.party_id, pageUrl: named.page_url, path: named.path };
   const bound = await holdBoundPage(tx, page);
-  const review = await lockCoveredReview(tx, named.id, covering);
+  const review = await lockCoveredReview(tx, named.id, covering, wait);
   if (review === undefined) return { code: 'NOT_FOUND' };
   if (!bound) return { code: 'PAGE_OUTSIDE_HOLDER_SITE' };
   const asked = await tx.query<{ readonly id: string }>(
@@ -275,12 +277,14 @@ export async function askCaptures(
 /**
  * One review the caller's grant covers at its holder, locked for the caller's write, or
  * undefined: absent, in another business, or not covered are one answer. Judged in the locking
- * read and again in a fresh statement once the covering grants are held.
+ * read and again in a fresh statement once the covering grants are held. A caller that holds the
+ * task takes them `nowait` (`withGrantsAfterTask`).
  */
 export async function lockCoveredReview(
   tx: TenantQuery,
   id: string,
   covering: Covering,
+  wait: GrantWait = 'wait',
 ): Promise<Review | undefined> {
   const [row] = await tx.query<ReviewRow>(
     `${EFFECTIVE_AT}
@@ -290,6 +294,6 @@ export async function lockCoveredReview(
     [tx.businessId, ...coveringParameters(covering), id],
   );
   if (row === undefined) return undefined;
-  await holdCoveringGrants(tx, covering);
+  await holdCoveringGrants(tx, covering, wait);
   return (await stillCovered(tx, covering, id)) ? reviewFrom(row) : undefined;
 }

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#3822: an agent's review.open, review.capture and review.record_run_review never wait for the delegating person's grants while they hold the task, so each and access.end of that person settle with no deadlock and the write is refused."
+}

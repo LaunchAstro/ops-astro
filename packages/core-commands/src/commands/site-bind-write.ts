@@ -9,13 +9,14 @@
 // Every field is checked here as the site runner reads its configured site
 // (`apps/site-runner/settings.ts`), so a binding the runner could never match
 // is refused before anything is written. The client is read in this business
-// first: another business's client answers as a made-up one. The store's own
+// first and held: another business's client, or an archived one, answers as a
+// made-up one, and an archive under way is waited for (`isClientLive`). The store's own
 // refusals come back by their codes and name only the field sent, never the
 // holder: a repository or project is bound once in the installation.
 
 import {
   bindPartySite,
-  isClientHere,
+  isClientLive,
   isUuid,
   type SiteWrite,
   type TenantQuery,
@@ -129,7 +130,7 @@ export async function bindClientSite(
   const pages = pagesOf(request.pages);
   if (pages === undefined) return invalid('pages');
   const clientId = request.clientId.toLowerCase();
-  if (!(await isClientHere(tx, clientId))) return refused(refuseNotFound());
+  if (!(await isClientLive(tx, clientId))) return refused(refuseNotFound());
   const written = await bindPartySite(
     asTransaction(tx),
     { partyId: clientId, repository: `${owner}/${name}`, defaultBranch, project, pages },

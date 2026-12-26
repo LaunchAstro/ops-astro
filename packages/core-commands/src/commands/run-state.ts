@@ -85,10 +85,13 @@ export async function reviseRunState(
   const { taskId, runId } = target as { readonly taskId: string; readonly runId: string };
   if (!isUuid(taskId)) return refused(refuseNotFound());
   const task = taskId.toLowerCase();
-  // A task in the trash is gone from the work surface, and so is its run.
+  // A task in the trash is gone from the work surface, and so is its run. The task is held
+  // from here, before the run: a bin under way is waited for and then seen, and one that comes
+  // while this waits for the run waits for this revision (#3822).
   const tasks = await tx.query<{ readonly id: string }>(
     `select id from public.records
-      where business_id = $1 and record_type_id = $2 and id = $3 and deleted_at is null`,
+      where business_id = $1 and record_type_id = $2 and id = $3 and deleted_at is null
+        for share`,
     [tx.businessId, taskTypeId, task],
   );
   if (tasks[0] === undefined) return refused(refuseNotFound());

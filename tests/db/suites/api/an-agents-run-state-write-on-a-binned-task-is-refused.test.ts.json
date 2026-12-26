@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#3822: an agent's run.revise_state on a task in the trash is NOT_FOUND and appends no version, its lease and delegation still live; once the task is restored it lands."
+}

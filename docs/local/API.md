@@ -1959,7 +1959,8 @@ It answers `detail: { runId, version }`. `knowledge` and `unknowns` are lists of
 up to 50 non-empty texts of at most 2,000 characters; anything else is
 `COMMAND_BODY_INVALID` naming the field. A version other than the newest is
 `VERSION_STALE`, and a run not on the named task answers as a made-up one
-(`reviseStateOnRun`, `commands/run-state.ts`).
+(`reviseStateOnRun`, `commands/run-state.ts`). A task in the trash is
+`NOT_FOUND`, and so is one binned while the revision waited for it.
 
 The handlers are `topUpOnRun` and `endOnRun` (`commands/run-answers.ts`), over
 `topUpAtBudgetStop` (`core-runtime/src/budget-answer.ts`) and `endAtBudgetStop`
@@ -4102,7 +4103,8 @@ another site in the installation is `SITE_BOUND_ELSEWHERE` 409, a page bound to
 another site of the business `PAGE_BOUND_ELSEWHERE` 409, and new providers while an
 open correction holds the site `SITE_UNDER_CORRECTION` 409; none names the
 other holder. A client of another business answers as a made-up one, as
-`client.set_privacy`'s does. Nothing reaches a client: the site runner acts
+`client.set_privacy`'s does, and so does an archived client (`NOT_FOUND` 404,
+#3822): send `client.unarchive` first. Nothing reaches a client: the site runner acts
 only on the site it is configured for, and captures no client page until the
 capture pool's reviews are recorded.
 
@@ -4118,8 +4120,8 @@ none, sets `clients.archived_at` and `archived_by_actor_id`; with any it is
 client leaves `client.list`; `access.read` still carries it, marked
 `archived: true`, and Settings ▸ Access offers it in neither picker; a task
 already linked to it still names it. No task is linked to an archived client:
-a client-field write, `task.duplicate` and `onboarding.start` answer it as
-`NOT_FOUND`, as they do a made-up client, and `task.create` under a parent
+a client-field write, `task.duplicate`, `onboarding.start` and
+`client.bind_site` answer it as `NOT_FOUND`, as they do a made-up client, and `task.create` under a parent
 linked to it is `NOT_FOUND` on `client` (a subtask carries its parent's client). `client.unarchive` clears both columns. Archiving an archived
 client is `CLIENT_ALREADY_ARCHIVED` 409 and unarchiving a live one
 `CLIENT_NOT_ARCHIVED` 409. A client of another business answers as a made-up

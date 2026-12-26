@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#3822: an agent's review write that meets a grant being changed lets its task go, waits, and lands once, with one audit event, one register row and nothing of its first try."
+}
