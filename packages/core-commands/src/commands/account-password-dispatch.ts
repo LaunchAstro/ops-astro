@@ -4,6 +4,7 @@ import {
   setLoginPassword,
   type Broker,
   type LoginPasswordSet,
+  type PasswordHeard,
 } from '../../../core-custody/src/index.ts';
 import { whileUnended } from './account-password-steps.ts';
 
@@ -11,12 +12,16 @@ export type ResetDependencies =
   | { readonly broker: Broker; readonly dispatchPassword?: never }
   | {
       readonly broker?: never;
-      readonly dispatchPassword: (request: {
-        readonly business: string;
-        readonly id: string;
-        readonly token: string;
-        readonly password: string;
-      }) => Promise<LoginPasswordSet | 'invalid'>;
+      readonly dispatchPassword: (
+        request: {
+          readonly business: string;
+          readonly id: string;
+          readonly token: string;
+          readonly password: string;
+        },
+        /** Where a set answer leaves the provider's time (#1042), when it carries one. */
+        heard: PasswordHeard,
+      ) => Promise<LoginPasswordSet | 'invalid'>;
     };
 
 /** The API never holds a provider key: dispatch through Edge or local custody. */
@@ -25,7 +30,7 @@ export async function dispatchPassword(
   dependencies: ResetDependencies,
   found: { business: string; tokenId: string; subject: string },
   reset: { token: string; password: string },
-  seen: { ended?: boolean; invalid?: boolean },
+  seen: { ended?: boolean; invalid?: boolean; providerAt?: Date },
   deadlineAt: number,
 ): Promise<LoginPasswordSet> {
   if (dependencies.dispatchPassword === undefined) {
@@ -36,13 +41,17 @@ export async function dispatchPassword(
       reset.password,
       admit,
       deadlineAt,
+      seen,
     );
   }
-  const result = await dependencies.dispatchPassword({
-    business: found.business,
-    id: found.tokenId,
-    ...reset,
-  });
+  const result = await dependencies.dispatchPassword(
+    {
+      business: found.business,
+      id: found.tokenId,
+      ...reset,
+    },
+    seen,
+  );
   if (result === 'invalid') {
     seen.invalid = true;
     return 'fault';

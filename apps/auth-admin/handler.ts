@@ -4,6 +4,7 @@ import { readBounded } from '../api/auth/factors.ts';
 import {
   adminRequest,
   ADMIN_UNAVAILABLE,
+  PROVIDER_TIME_HEADER,
   type AuthAdminAnswer,
   type AuthAdminRequest,
 } from './protocol.ts';
@@ -14,11 +15,16 @@ export interface AuthAdminHandlerOptions {
 }
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
-const answer = (body: AuthAdminAnswer, status: number) =>
-  Response.json(body, {
+const answer = (result: AuthAdminAnswer, status: number) => {
+  const { at, ...body } = 'at' in result ? result : { ...result, at: undefined };
+  return Response.json(body, {
     status,
-    headers: { 'cache-control': 'private, no-store' },
+    headers: {
+      'cache-control': 'private, no-store',
+      ...(at === undefined ? {} : { [PROVIDER_TIME_HEADER]: at }),
+    },
   });
+};
 
 /** The Edge Function's complete HTTP boundary. Neither failures nor logs carry request values. */
 export function createAuthAdminHandler(

@@ -13,6 +13,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createGoTrueFactors } from '../../apps/api/auth/factors.ts';
 import { composeApi } from '../../apps/api/server.ts';
@@ -272,4 +273,23 @@ REAL('a pinned GoTrue sign-in after reset is served in the same second', async (
     status: 200,
     code: undefined,
   });
+});
+
+REAL("the pinned GoTrue's answer to the update tells when it set the password", async () => {
+  const email = `sol-${randomUUID()}@example.test`;
+  const signed = await post('/signup', { email, password: `old-password-${randomUUID()}` });
+  const user = signed['user'] as Record<string, unknown>;
+  const subject = field(user, 'id');
+  await mapped(subject, 'sol-real-time');
+  const token = await mintToken(subject);
+  // Long enough after the sign-up that a stale `updated_at` reads apart from a fresh one.
+  await delay(1500);
+  const password = `new-password-${randomUUID()}`;
+  expect((await call(realApi(), '/api/password/set', { token, password })).status).toBe(200);
+  const [row] = await world.db.admin.execute<{ later: boolean }>(
+    `select provider_at > $2::timestamptz + interval '1 second' as later from ops.subject_resets
+      where subject_digest = encode(sha256(convert_to($1, 'UTF8')), 'hex')`,
+    [subject, field(user, 'updated_at')],
+  );
+  expect(row?.later).toBe(true);
 });
