@@ -193,6 +193,10 @@ describe('authenticator set-up', () => {
     expect(field?.getAttribute('autocomplete')).toBe('one-time-code');
     expect(field?.getAttribute('inputmode')).toBe('numeric');
     expect(field?.maxLength).toBe(6);
+    // Said before the code: completing it ends the person's other sessions.
+    expect(view.find(PANEL)?.textContent).toContain(
+      'Your other tabs and devices are signed out when you finish, so save your work there first.',
+    );
     // The uri is never drawn: the QR and the secret carry it.
     expect(document.body.innerHTML).not.toContain('otpauth');
   });
@@ -234,6 +238,10 @@ describe('authenticator set-up', () => {
     expect(view.find(`${PANEL} [data-step-up="code"]`)).toBeNull();
     expect(view.find(`${PANEL} [data-factor="done"]`)?.textContent).toContain(
       'Your authenticator app is set up.',
+    );
+    // A sign-in elsewhere is refused for up to a minute after the change (`sessionEnded`).
+    expect(view.find(`${PANEL} [data-factor="done"]`)?.textContent).toContain(
+      'Wait a minute before you sign in on another device.',
     );
     expectNothingKept(opened);
   });
