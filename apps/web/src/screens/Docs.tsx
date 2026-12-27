@@ -133,11 +133,13 @@ function ActPanel(props: {
 }): ReactElement {
   const { act, state, setAct } = props;
   const noFolder = useNoFolder(state);
+  // The last answer fills the list while the next is read (#3870); a refusal or outage holds none.
+  const tree = state.outcome === 'loading' ? state.previous : state.value;
   return (
     <DocsActForm
       key={JSON.stringify(act)}
       act={act}
-      folders={state.outcome === 'ready' ? state.value.folders : []}
+      folders={tree?.folders ?? []}
       send={props.writing.send}
       onDone={() => {
         setAct((open) => (open === act ? null : open));

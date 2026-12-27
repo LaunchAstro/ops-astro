@@ -4,9 +4,17 @@
 // #2581 (owner, register 31): with no folder yet, New document says "Make a folder first" with
 // the button that makes one beside it, and sends nothing (no raw NOT_FOUND code). A refresh of
 // the tree never swaps an open New document for that message.
+//
+// #3870: nor does a refresh empty an open form's folder list. The tree's last answer fills it
+// until the new one lands; a refusal, or another person or business, leaves none of it.
 
+import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { open, json, settle } from './mp-2-1-support.tsx';
+import { mount, type Mounted } from '../surfaces/mount.tsx';
+import { DocsScreen } from '../../apps/web/src/screens/Docs.tsx';
+import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { tabRollupFloor } from '../../apps/web/src/data/rollup-floor.ts';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -137,4 +145,144 @@ it('a refresh of the tree while New document is open keeps what was typed', asyn
   expect((page.view.find('input[data-docs-field="title"]') as HTMLInputElement | null)?.value).toBe(
     'Unsaved document title',
   );
+});
+
+const TWO_FOLDERS = {
+  ok: true,
+  folders: [
+    { id: 'f-top', name: 'Handbook', parentId: null },
+    { id: 'f-other', name: 'Policies', parentId: null },
+  ],
+  pages: [{ id: 'p-one', folderId: 'f-top', title: 'First week', version: 2 }],
+};
+
+/** A fetch whose next `docs.tree` waits, once `hold` is called, for the answer `answer` gives it. */
+function heldTree(sent: Sent[]) {
+  const plain = docsFetch(sent, TWO_FOLDERS);
+  let waiting: Promise<Response> | null = null;
+  let give: ((response: Response) => void) | undefined;
+  const fetch = async (input: unknown, init?: RequestInit) => {
+    const path = String(input instanceof Request ? input.url : input);
+    if (waiting !== null && path.endsWith('/docs/tree')) return (await waiting).clone();
+    return plain(input, init);
+  };
+  return {
+    fetch: fetch as typeof globalThis.fetch,
+    hold: () => {
+      waiting = new Promise((resolve) => {
+        give = resolve;
+      });
+    },
+    answer: async (response: Response) => {
+      give?.(response);
+      await settle();
+    },
+  };
+}
+
+/** Read the tree again, as the tab does on coming back online. */
+async function reread(): Promise<void> {
+  act(() => {
+    window.dispatchEvent(new Event('online'));
+  });
+  await settle();
+}
+
+const folderSelect = (view: Mounted) =>
+  view.find('select[data-docs-field="folder"]') as HTMLSelectElement | null;
+const offered = (view: Mounted) =>
+  [...(folderSelect(view)?.options ?? [])].map((option) => option.textContent);
+
+it.each([
+  ['New document', '[data-docs-act="new-page"]', ['Handbook', 'Policies']],
+  ['Move document', '[data-docs-act="move-page"]', ['Handbook', 'Policies']],
+  [
+    'Move folder',
+    '[data-docs-act="move-folder"][data-folder-id="f-top"]',
+    ['Top level', 'Policies'],
+  ],
+] as const)('an open %s keeps its folders and its choice through a reread', async (...row) => {
+  const [, button, folders] = row;
+  const tree = heldTree([]);
+  const { view } = await open('/docs/', { fetch: tree.fetch });
+  await settle();
+  await view.click('[data-page-id="p-one"]');
+  await settle();
+  await view.click(button);
+  await view.choose('select[data-docs-field="folder"]', 'f-other');
+  tree.hold();
+  await reread();
+  expect(offered(view)).toEqual(folders);
+  expect(folderSelect(view)?.value).toBe('f-other');
+  await tree.answer(json(TWO_FOLDERS));
+  expect(offered(view)).toEqual(folders);
+  expect(folderSelect(view)?.value).toBe('f-other');
+});
+
+it('New document opened during a reread starts with a folder and is sent', async () => {
+  const sent: Sent[] = [];
+  const tree = heldTree(sent);
+  const { view } = await open('/docs/', { fetch: tree.fetch });
+  await settle();
+  tree.hold();
+  await reread();
+  await view.click('[data-docs-act="new-page"]');
+  expect(folderSelect(view)?.value).toBe('f-top');
+  await view.type('input[data-docs-field="title"]', 'Leave');
+  await view.click('[data-docs-act="send"]');
+  await settle();
+  expect(named(sent, 'docs.create_page')[0]?.body).toMatchObject({
+    folderId: 'f-top',
+    title: 'Leave',
+  });
+});
+
+it('a refused reread leaves an open form none of the old folders, the next read included', async () => {
+  const tree = heldTree([]);
+  const { view } = await open('/docs/', { fetch: tree.fetch });
+  await settle();
+  await view.click('[data-docs-act="new-page"]');
+  tree.hold();
+  await reread();
+  await tree.answer(
+    json({ refused: true, code: 'PERMISSION_DENIED', names: ['docs:read'], fixes: [] }, 403),
+  );
+  expect(folderSelect(view)).not.toBeNull();
+  expect(offered(view)).toEqual([]);
+  tree.hold();
+  await reread();
+  expect(offered(view)).toEqual([]);
+  expect(view.text()).not.toContain('Policies');
+});
+
+it.each([
+  ['person', 'alpha', 'alpha:noah'],
+  ['business', 'bravo', 'bravo:mia'],
+] as const)('after a change of %s, none of the old folders shows', async (...row) => {
+  const [, businessKey, grantKey] = row;
+  const tree = heldTree([]);
+  const screen = (business: string, grant: string) => (
+    <DocsScreen
+      client={
+        new OperationsClient({
+          origin: '',
+          businessKey: business,
+          signedIn: true,
+          fetch: tree.fetch,
+        })
+      }
+      grantKey={grant}
+      rollup={tabRollupFloor()}
+    />
+  );
+  const view = await mount(screen('alpha', 'alpha:mia'));
+  await settle();
+  await view.click('[data-docs-act="new-page"]');
+  expect(offered(view)).toEqual(['Handbook', 'Policies']);
+  tree.hold();
+  await view.render(screen(businessKey, grantKey));
+  await settle();
+  expect(offered(view)).toEqual([]);
+  expect(view.text()).not.toContain('Handbook');
+  expect(view.text()).not.toContain('Policies');
 });
