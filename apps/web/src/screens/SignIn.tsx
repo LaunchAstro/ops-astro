@@ -61,7 +61,8 @@ function CodeStep(props: {
   return (
     <>
       <p className="card__sub" data-sign-in="code">
-        Enter the six-digit code from your authenticator app to finish signing in.
+        Enter the six-digit code from your authenticator app to finish signing in. Lost your phone?
+        Ask your administrator for help.
       </p>
       <CodeField code={props.code} onCode={props.onCode} ask={{ because: codeSaid, checking }} />
       <div className="signin__foot btnrow">
