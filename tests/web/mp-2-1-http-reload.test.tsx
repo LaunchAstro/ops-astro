@@ -23,6 +23,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'vite';
 import { PAGES } from '../../apps/web/src/manifest.ts';
@@ -37,7 +38,7 @@ interface DevServer {
 }
 
 async function startDevServer(): Promise<DevServer> {
-  const cacheDir = mkdtempSync(join(resolve('apps/web/node_modules'), '.vite-reload-'));
+  const cacheDir = mkdtempSync(join(tmpdir(), 'vite-reload-'));
   const server = await createServer({
     configFile: resolve('apps/web/vite.config.ts'),
     cacheDir,

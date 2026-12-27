@@ -103,6 +103,8 @@ const config: ViteUserConfig = defineConfig({
       'tests/**/*.test.tsx',
       'packages/**/*.test.ts',
       'apps/**/*.test.ts',
+      // The suites a test wrote for the run it starts (tests/support/scratch-suites.ts).
+      ...(process.env['SCRATCH_SUITES'] ? [`${process.env['SCRATCH_SUITES']}/**/*.test.ts`] : []),
     ],
     // The browser proofs build `apps/web/dist`, which other suites rebuild (an
     // emptied folder mid-run), so they run alone: CI's `local checks` step with

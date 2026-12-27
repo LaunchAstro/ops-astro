@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createEmptyDatabase, databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { makeScratchSuites, scratchSuitesEnv } from '../support/scratch-suites.ts';
 
 const root = resolve(import.meta.dirname, '../..');
 const serverUrl = databaseUrlFromEnvironment();
@@ -86,7 +87,7 @@ function runner(
   plan: Plan | 'none' | string,
   extra: readonly string[],
 ): Outcome {
-  const directory = mkdtempSync(join(root, 'tests/ci/tmp-timing-rule-'));
+  const directory = makeScratchSuites(root, 'timing-rule');
   const scratch = mkdtempSync(join(tmpdir(), 'timing-rule-'));
   try {
     const paths: Record<string, string> = {};
@@ -104,10 +105,11 @@ function runner(
     const summary = join(scratch, 'summary.md');
     writeFileSync(summary, '');
     const env = { DATABASE_URL: appUrl, TMPDIR: scratch, TIMING_RULE_COUNTER: scratch };
+    const suitesEnv = scratchSuitesEnv(root, directory);
     const result = spawnSync(process.execPath, args, {
       cwd: root,
       encoding: 'utf8',
-      env: { ...process.env, ...env, GITHUB_STEP_SUMMARY: summary },
+      env: { ...process.env, ...env, ...suitesEnv, GITHUB_STEP_SUMMARY: summary },
       timeout: 180_000,
       maxBuffer: 4 * 1024 * 1024,
     });
