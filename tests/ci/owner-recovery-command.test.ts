@@ -241,7 +241,7 @@ it('it tries again only while the one connection is taken, and says so', async (
   const always = opening(Array.from({ length: 40 }, () => '53300'));
   const taken = await run('check', { world: { open: always.open } });
   expect([taken.code, always.tries()]).toEqual([1, 16]);
-  expect(taken.words).toContain('somebody else has the recovery password');
+  expect(taken.words).toContain('somebody else may have the recovery password');
   for (const code of ['28P01', 'XX000', 'CONNECT_TIMEOUT']) {
     const other = opening([code]);
     // oxlint-disable-next-line no-await-in-loop -- one run after another
@@ -252,11 +252,12 @@ it('it tries again only while the one connection is taken, and says so', async (
 
 it('an old paper is shut only when the database refuses its password; let in, it is said in red', async () => {
   const PAPER = 'abcde-fghjk-mnpqr-stuvw-xyz23-45678';
-  const tried = async (code: string | undefined, typed = PAPER) => {
+  const tried = async (code: string | undefined, ...typed: readonly string[]) => {
     let opened = 0;
+    const words = [...typed];
     const answer = await run('old', {
       world: {
-        askHidden: async () => await Promise.resolve(typed),
+        askHidden: async () => await Promise.resolve(words.shift() ?? PAPER),
         open: async () => {
           opened += 1;
           if (code !== undefined) throw Object.assign(new Error('made up'), { code });
@@ -270,11 +271,14 @@ it('an old paper is shut only when the database refuses its password; let in, it
   const shut = await tried('28P01');
   expect(shut.code).toBe(0);
   expect(shut.words).toContain('Refused, as it should be');
-  for (const code of [undefined, '53300']) {
+  for (const [code, words] of [
+    [undefined, 'IS STILL LET IN.'],
+    ['53300', 'MAY STILL BE LET IN: it was not refused.'],
+  ] as const) {
     // oxlint-disable-next-line no-await-in-loop -- one run after another
     const still = await tried(code);
     expect(still.code).toBe(1);
-    expect(still.words).toContain('\u001B[31mTHE OLD PASSWORD IS STILL LET IN.');
+    expect(still.words).toContain(`\u001B[31mTHE OLD PASSWORD ${words}`);
     expect(still.words).toContain('run "old" again');
     expect(still.words).toContain('run the set-up with "renew"');
   }
@@ -282,4 +286,7 @@ it('an old paper is shut only when the database refuses its password; let in, it
   expect([unknown.code, unknown.words]).toEqual([1, expect.stringContaining('Not known')]);
   const mistyped = await tried('28P01', 'made-up');
   expect([mistyped.code, mistyped.opened]).toEqual([1, 0]);
+  const slip = await tried('28P01', PAPER, PAPER.replace('abcde', 'abcdf'));
+  expect([slip.code, slip.opened]).toEqual([1, 0]);
+  expect(slip.words).toContain('Not the same twice');
 });

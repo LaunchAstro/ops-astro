@@ -5,13 +5,16 @@
 
 import type { RecoveryCalls, RecoveryWorld } from './owner-recovery.ts';
 
-/** What Postgres answers when the login's one connection is in use, and when a password is wrong. */
+/**
+ * What Postgres answers when the login's one connection is in use, or the whole server is full,
+ * which it says before it looks at the password; and when a password is wrong.
+ */
 export const TAKEN = '53300';
 const WRONG = '28P01';
 export const NOT_LET_IN =
   'The database did not let the recovery login in. Check the password and the network.';
 export const STILL_TAKEN =
-  'The recovery login\'s one connection is still taken. If it is not you, somebody else has the recovery password: run the set-up with "renew".';
+  'The recovery login\'s one connection is still taken, or the database is full. If neither is so by your doing, somebody else may have the recovery password: run the set-up with "renew".';
 const TRIES = 15;
 
 export const codeOf = (error: unknown): unknown =>
@@ -49,6 +52,9 @@ export async function oldIsShut(world: RecoveryWorld): Promise<number> {
   const password = await world.askHidden('The OLD recovery password');
   if (!PAPER.test(password))
     return stopped(world, 'That is not written as a paper password is. Nothing was tried.');
+  // A slip would be refused too, and the paper then destroyed.
+  if ((await world.askHidden('The same once more')) !== password)
+    return stopped(world, 'Not the same twice. Nothing was tried.');
   const answer = await world.open(password).then(
     async (calls) => {
       await calls.close().catch(() => null);
@@ -56,15 +62,16 @@ export async function oldIsShut(world: RecoveryWorld): Promise<number> {
     },
     (error: unknown) => codeOf(error),
   );
-  if (answer === WRONG)
-    return stopped(
-      world,
-      'Refused, as it should be. If you typed it right, destroy that paper.',
-      0,
-    );
+  if (answer === WRONG) return stopped(world, 'Refused, as it should be. Destroy that paper.', 0);
   if (answer !== 'in' && answer !== TAKEN)
     return stopped(world, 'Not known: the database gave no clear answer. Run "old" again.');
-  world.say(red('THE OLD PASSWORD IS STILL LET IN.'));
+  world.say(
+    red(
+      answer === TAKEN
+        ? 'THE OLD PASSWORD MAY STILL BE LET IN: it was not refused. Or the database is full.'
+        : 'THE OLD PASSWORD IS STILL LET IN.',
+    ),
+  );
   world.say(red('Whoever has that paper can still ask for a reset. Keep it locked away, wait ten'));
   world.say(
     red('minutes and run "old" again. If it is let in then too, run the set-up with "renew"'),

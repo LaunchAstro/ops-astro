@@ -60,8 +60,9 @@ const sum = (name) =>
     .digest('hex');
 console.log(`Built in ${root}. Nothing was installed.
 
-Fill in settings.json: "database" the pooler's in session mode, port 5432, with the
-recovery login's name, no password and ?sslmode=verify-full at its end; "issuer" https; "subjectDigest" as the set-up's
+Fill in settings.json: "database" the pooler's in session mode, port 5432, with
+ops_astro_owner_recovery_login.<project reference> as the name, no password and
+?sslmode=verify-full at its end; "issuer" https; "subjectDigest" as the set-up's
 "name" printed it. Save the database's certificate, from the provider's own page,
 as ${root}/database-ca.crt. Then by hand:
 

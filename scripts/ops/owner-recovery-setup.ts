@@ -122,7 +122,8 @@ export async function renew(
       'It is not known whether the new password stands: the database refused or did not answer.',
     );
     tell('KEEP BOTH PAPERS, one of them works. Run "check" with the new one: let in, it stands.');
-    tell('Refused, the old one still stands: destroy the new one and run "renew" again.');
+    tell('Refused proves nothing yet, as the pooler may lag behind: destroy neither. Run "renew"');
+    tell('again until it says "Made". Both of these are then old papers: try each with "old".');
     return 1;
   }
   tell('Made: the new password stands. Now run "check" with the new paper in your hand.');
