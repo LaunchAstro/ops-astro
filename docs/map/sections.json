@@ -421,6 +421,7 @@
         "tests/api/admin-user-response-settles-access-ending.test.ts",
         "tests/api/admission-enumeration.test.ts",
         "tests/api/agent-quota-door-flood.test.ts",
+        "tests/api/an-authenticator-set-up-left-unfinished-can-be-started-again.test.ts",
         "tests/api/an-ending-admitted-before-its-manager-grant-was-revoked-is-refused.test.ts",
         "tests/api/api-2-review.test.ts",
         "tests/api/auth-admin-boundary.test.ts",

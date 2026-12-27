@@ -18,6 +18,7 @@ import type {
   ProviderAnswer,
   ProviderFault,
 } from '../../../packages/core-commands/src/index.ts';
+import { enrolAgain } from './enrol-again.ts';
 import { qrImage } from './factor-qr.ts';
 import { orSlow } from './or-slow.ts';
 
@@ -84,8 +85,12 @@ export function createGoTrueFactors(options: GoTrueFactorOptions): FactorProvide
   const readUser = callGoTrue(request, { ...limits, maxBytes: USER_MAX_BYTES });
   const readEnrol = callGoTrue(request, { ...limits, maxBytes: ENROL_MAX_BYTES });
   return {
-    verifiedFactors: (accessToken) => verifiedFactors(readUser, accessToken),
-    enrol: (accessToken) => enrol(readEnrol, accessToken),
+    verifiedFactors: (accessToken) => factorsOf(readUser, accessToken, 'verified'),
+    enrol: enrolAgain({
+      enrol: (accessToken) => enrol(readEnrol, accessToken),
+      unfinished: (accessToken) => factorsOf(readUser, accessToken, 'unverified'),
+      remove: (accessToken, factorId) => remove(call, accessToken, factorId),
+    }),
     verify: (accessToken, factorId, code) => verify(call, accessToken, factorId, code),
     remove: (accessToken, factorId) => remove(call, accessToken, factorId),
     signOut: (accessToken, scope) => signOut(request, limits, accessToken, scope),
@@ -145,25 +150,25 @@ function callGoTrue(request: Request, limits: Limits): Call {
   };
 }
 
-// GoTrue lists a login's factors on its user (`GET /user`, `factors`, left
-// out when there are none). Only the ids of verified ones are kept; any entry
-// not shaped as a factor refuses the whole answer.
-async function verifiedFactors(
+// GoTrue lists a login's factors on its user (`factors`, left out when none).
+// Only `wanted` ones' ids are kept; an entry not shaped as a factor refuses all.
+async function factorsOf(
   call: Call,
   accessToken: string,
+  wanted: 'verified' | 'unverified',
 ): Promise<ProviderAnswer<readonly string[]>> {
   const answer = await call('GET', '/user', accessToken);
   if (!answer.ok) return answer;
   const factors = answer.value['factors'] ?? [];
   if (!Array.isArray(factors)) return { ok: false, fault: 'malformed' };
-  const verified: string[] = [];
+  const ids: string[] = [];
   for (const factor of factors as unknown[]) {
     if (typeof factor !== 'object' || factor === null) return { ok: false, fault: 'malformed' };
     const { id, status } = factor as Json;
     if (!isFactorId(id) || typeof status !== 'string') return { ok: false, fault: 'malformed' };
-    if (status === 'verified') verified.push(id);
+    if (status === wanted) ids.push(id);
   }
-  return { ok: true, value: verified };
+  return { ok: true, value: ids };
 }
 
 // A factor id the answer carries is kept when the rest is refused: the
