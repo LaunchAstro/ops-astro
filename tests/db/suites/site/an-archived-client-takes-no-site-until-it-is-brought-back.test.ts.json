@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#3822: client.bind_site on an archived client answers as on a made-up one and writes no site or page, an archive under way included; once the client is brought back it binds as before."
+}
