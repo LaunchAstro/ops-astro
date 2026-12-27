@@ -53,6 +53,11 @@ const WORDS = {
     'Someone may be guessing a password or using a sign-in that no longer works',
     'Nothing is locked automatically; the owner checks the sign-in record and resets the password if needed',
   ],
+  'refused-passwords': [
+    'Repeated refused passwords on our sign-in page on {place}',
+    "Someone may be guessing a password; this is the page's own report, and repeats are limited",
+    'Nothing is locked automatically; the owner checks the sign-in record and resets the password if needed',
+  ],
   'authority-changed': [
     'A permission, grant or custody changed on {place}',
     'Who can see or change some records may be different now',

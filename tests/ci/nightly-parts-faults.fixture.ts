@@ -37,6 +37,23 @@ export const HANG = (name: string): string => `case "${name} $*" in
 esac
 `;
 
+// scripts/ops/docker-ready.mjs: a start goes to the stand-in docker; a look is recorded and
+// answers as the night's `docker` option says.
+export const LOOK = (calls: string): string => `case "$1" in */scripts/ops/docker-ready.mjs)
+  shift
+  if [ "$1" = --start ]; then
+    shift
+    case "$DOCKER_STATE $(grep -c '^RUN' "${calls}")" in "freezes "[1-9]*) exit 75 ;; esac
+    exec docker "$@"
+  fi
+  seen="$(grep -c '^LOOK' "${calls}" 2>/dev/null) $(grep -c '^RUN' "${calls}" 2>/dev/null)"
+  echo "LOOK $*" >>"${calls}"
+  case "$DOCKER_STATE $seen" in "frozen "* | "wakes 0 "* | "freezes "*" "[1-9]*)
+    echo 'docker-ready: DOCKER FROZEN: a stand-in' >&2; exit 75 ;;
+  esac
+  exit 0 ;;
+esac`;
+
 // The checkout's scripts/gate/full-history.sh: records the step and the lock it ran under.
 export const SCAN = (calls: string, clock: string): string => `step=\${3:-both}
 echo "SCAN $step" >>"${calls}"

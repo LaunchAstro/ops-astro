@@ -13,7 +13,7 @@ toolchain lives outside the repository; `TOOLCHAIN` below is wherever the run's
 machine.
 
 ```sh
-export PATH="$TOOLCHAIN/node-v24.21.0-darwin-arm64/bin:$PATH"
+export PATH="$TOOLCHAIN/node-v24.24.0-darwin-arm64/bin:$PATH"
 bash scripts/local/db-up.sh   # SLICE-DATA: Postgres on 127.0.0.1:54390
 bash scripts/local/auth-up.sh # GoTrue on 127.0.0.1:54391, writes .local/auth.env
 node scripts/db-migrate.mjs   # SLICE-DATA: migrations
@@ -439,6 +439,14 @@ query or a header, and every answer is `private, no-store`
 - `/api/session/abandon` ends a half-made sign-in. It answers `{ ok: true }`
   for no bearer, a bad one and a good one alike, and a good one's session is
   ended in every business and signed out at the provider.
+
+The page also posts `{ email }` to `/api/session/refused` when the provider
+refuses a password (#1452), under the same own-pages check, with no bearer. It
+counts one refused password for that address towards the `refused-passwords`
+alert, apart from the failed sign-ins the API sees itself. These reports are
+limited. No login is looked up. Every well-formed report gets the same empty
+204, counted or not. Any other body, or one over 512 bytes, is
+`COMMAND_BODY_INVALID` 400.
 
 An unknown login, a login admitted nowhere, a login its business refuses and a
 login held in two businesses all get the wrong-password answer:
@@ -1959,7 +1967,8 @@ It answers `detail: { runId, version }`. `knowledge` and `unknowns` are lists of
 up to 50 non-empty texts of at most 2,000 characters; anything else is
 `COMMAND_BODY_INVALID` naming the field. A version other than the newest is
 `VERSION_STALE`, and a run not on the named task answers as a made-up one
-(`reviseStateOnRun`, `commands/run-state.ts`).
+(`reviseStateOnRun`, `commands/run-state.ts`). A task in the trash is
+`NOT_FOUND`, and so is one binned while the revision waited for it.
 
 The handlers are `topUpOnRun` and `endOnRun` (`commands/run-answers.ts`), over
 `topUpAtBudgetStop` (`core-runtime/src/budget-answer.ts`) and `endAtBudgetStop`
@@ -2227,8 +2236,16 @@ disagree. The shared view carries no `adHoc`.
 task, newest first, their running timer on it or null, and `totalMinutes`,
 every person's finished minutes on the task as one number. Another person's
 entries are never sent (RS-VAULT-9: a person sees their own time, never a
-leaderboard); the total is what the burn bar reads. An agent is sent
-`time: null`, and the shared view carries none.
+leaderboard). An agent is sent `time: null`, and the shared view carries none.
+
+`time.rollup` is what the time section and its burn bar draw: `actualMinutes`
+and `estimateMinutes` for the task plus every subtask under it, at every
+level, each counted once. It is one query (`timeFor`, `reads/tasks.ts`) that
+walks down by the board's own readable-task condition. A subtask the reader
+may not read, or one in the bin, ends its branch, so nothing under it is
+counted, as on the board. `estimateMinutes` is null when no task counted has
+an estimate. `totalMinutes` and the task's own `estimateMinutes` stay the
+task's alone. `tests/reads/task-subtask-totals.test.ts` holds this.
 
 The owner's decisions Q76 and Q77 (22 December 2026) make one exception.
 `time.othersWorking` names the other people timing the task now, the reader
@@ -2237,6 +2254,13 @@ start, elapsed time or total. An owner or admin of the business is also sent
 each `startedAt`. Agents, the shared view and anyone outside the business are
 sent none of it. A start or stop invalidates the task's live topic; the message
 carries no time and no person.
+
+The owner's decision Q77 (22 December 2026) adds `time.team` for an owner or
+admin of the business alone: who is timing what now, each running entry on a
+task they may read, with the person, the task and the start. Anyone else is
+refused it, an external client with `NOT_FOUND`. A start or stop tells each
+active owner and admin of the business on their own `account` live topic; the
+message carries no time and no person, and staff are told nothing.
 
 The five `time.*` commands take `time:write`, asked of the business, and
 `time.start` and `time.log` then ask `task:read` on the task
@@ -3613,7 +3637,8 @@ the removal when `enrol` answers `FACTOR_ALREADY_ENROLLED` (`WEB.md`).
 Five wrong codes in fifteen minutes answer `SECOND_FACTOR_LOCKED` 429 on
 `verify` and `remove` without asking the provider, so a caller holding only the
 password cannot walk the six digits. The count is the login's, through every
-business it reaches, since the provider holds one factor per login. The check
+business it reaches, since the provider holds one factor per login. Codes sent before a reset of
+the login's factor (`access.reset_factor`) no longer count. The check
 before a code goes to the provider takes the login's lock (a transaction-scoped
 advisory lock on its subject's digest), counts the codes the login sent in the
 window that the provider has not proved good (wrong ones, ones still at the
@@ -3741,6 +3766,14 @@ password was set and every business's ending committed, audits
 other businesses keep their ended sessions (`ended_sessions`) and no audit
 row, so a failure anywhere, in any business's ending, at the provider or in
 that last transaction, audits nothing anywhere (ORCH81 C40AUDIT).
+
+A sign-in is stamped by the provider's clock, which may run up to 60 seconds
+ahead. So the window settles no earlier than the whole second after the
+provider set the password, read from its answer's `updated_at`
+(20261223080000), and the reset answers once that second has passed. When the
+answer carries no such time, or one more than 60 seconds from the database's
+clock, the reset ends the login's sessions as a failed one does, and a sign-in
+in the following minute is refused.
 
 The answer is 200 `{ passwordSet: true }`. A token that is not live
 (unknown, out of shape, spent, past its 30 minutes, of a login no business
@@ -4108,7 +4141,8 @@ another site in the installation is `SITE_BOUND_ELSEWHERE` 409, a page bound to
 another site of the business `PAGE_BOUND_ELSEWHERE` 409, and new providers while an
 open correction holds the site `SITE_UNDER_CORRECTION` 409; none names the
 other holder. A client of another business answers as a made-up one, as
-`client.set_privacy`'s does. Nothing reaches a client: the site runner acts
+`client.set_privacy`'s does, and so does an archived client (`NOT_FOUND` 404,
+#3822): send `client.unarchive` first. Nothing reaches a client: the site runner acts
 only on the site it is configured for, and captures no client page until the
 capture pool's reviews are recorded.
 
@@ -4124,8 +4158,8 @@ none, sets `clients.archived_at` and `archived_by_actor_id`; with any it is
 client leaves `client.list`; `access.read` still carries it, marked
 `archived: true`, and Settings ▸ Access offers it in neither picker; a task
 already linked to it still names it. No task is linked to an archived client:
-a client-field write, `task.duplicate` and `onboarding.start` answer it as
-`NOT_FOUND`, as they do a made-up client, and `task.create` under a parent
+a client-field write, `task.duplicate`, `onboarding.start` and
+`client.bind_site` answer it as `NOT_FOUND`, as they do a made-up client, and `task.create` under a parent
 linked to it is `NOT_FOUND` on `client` (a subtask carries its parent's client). `client.unarchive` clears both columns. Archiving an archived
 client is `CLIENT_ALREADY_ARCHIVED` 409 and unarchiving a live one
 `CLIENT_NOT_ARCHIVED` 409. A client of another business answers as a made-up

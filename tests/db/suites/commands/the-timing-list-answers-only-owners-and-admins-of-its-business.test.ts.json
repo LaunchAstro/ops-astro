@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Q77 timing list answers owners and admins of the business alone, over the tasks they may read."
+}

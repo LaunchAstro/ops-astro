@@ -6,6 +6,10 @@
 
 import { afterEach, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import {
+  useWebsiteHold,
+  type WebsiteHoldOptions,
+} from '../../apps/web/src/screens/website-onboarding/use-website-hold.ts';
 import { WebsiteForm } from '../../apps/web/src/screens/website-onboarding/WebsiteForm.tsx';
 import { WEBSITE_V1 } from '../../packages/core-records/src/voice/website-definition.ts';
 import { websiteReadiness } from '../../packages/core-records/src/voice/website-rules.ts';
@@ -14,6 +18,14 @@ import type { WebsiteOffer } from '../../apps/web/src/screens/website-onboarding
 import { mount } from '../surfaces/mount.tsx';
 
 afterEach(() => sessionStorage.clear());
+/** The form over what its screen holds above the read, drawn from one good read. */
+function Form(
+  props: WebsiteHoldOptions & { readonly read: NonNullable<WebsiteHoldOptions['read']> },
+) {
+  const { client, grantKey, clientId, storage, read, writes } = props;
+  const form = { client, grantKey, clientId, storage, writes, hold: useWebsiteHold(props) };
+  return <WebsiteForm {...form} questionnaire={read.questionnaire} />;
+}
 function world(
   writes: boolean,
   answers: VoiceAnswers = {},
@@ -35,18 +47,22 @@ function world(
   return {
     calls,
     page: (
-      <WebsiteForm
+      <Form
         {...{ grantKey }}
         client={client}
         clientId="client-a"
+        definition={WEBSITE_V1}
         storage={sessionStorage}
-        questionnaire={{
-          clientId: 'client-a',
-          version: WEBSITE_V1.version,
-          archived: false,
-          answers,
-          offers,
-          submissions: [],
+        read={{
+          questionnaire: {
+            clientId: 'client-a',
+            version: WEBSITE_V1.version,
+            archived: false,
+            answers,
+            offers,
+            submissions: [],
+          },
+          asked: 0,
         }}
         writes={writes}
         reload={() => {}}

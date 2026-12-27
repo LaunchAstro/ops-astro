@@ -91,6 +91,7 @@ import { ISOLATION_STEPS, isolationShards, readShardPlan } from './ci-shards.ts'
 import { manifestPathIn, readIsolationSuites, readNamedSuites, suiteList } from './named-suites.ts';
 import { ensureMigratedTemplate, templateEnabled } from './migrated-template.ts';
 import { readRulePlan, touchedBy } from './timing-rule.ts';
+import { failureDetail } from './db-conformance-detail.ts';
 // One verdict line per run item, the only lines the journey's protected
 // verdicts read. Kept beside its reader; exported here as the runner's own.
 import { verdictLine } from './local/journey-proofs.ts';
@@ -328,7 +329,6 @@ try {
 let ran = { total: 0, passed: 0, failed: 0, skipped: 0, todo: 0 };
 
 const vitestBin = join(repoRoot, 'node_modules/vitest/vitest.mjs');
-let failureDetailRemaining = 16 * 1024;
 const diagnosticSecrets = Object.entries(process.env)
   .filter(([key, value]) => /PASSWORD|TOKEN|SECRET|KEY/iu.test(key) && value)
   .map(([, value]) => value);
@@ -385,23 +385,9 @@ const redactDetail = (detail) => {
   return detail;
 };
 
-/** Print failed assertions within the per-assertion and whole-run detail limits. */
+/** Print each failed test, with detail within its item's budget (scripts/db-conformance-detail.ts). */
 const printFailedAssertions = (report, suite, part) => {
-  for (const file of report.testResults ?? []) {
-    for (const assertion of file.assertionResults ?? []) {
-      if (assertion.status !== 'failed' || failureDetailRemaining === 0) continue;
-      let detail =
-        `db-conformance: failed assertion in ${suite}${part ? ` [${part}]` : ''}\n` +
-        `  ${String(assertion.fullName ?? assertion.title ?? 'unnamed test')}\n` +
-        (assertion.failureMessages ?? []).map(String).join('\n');
-      detail = redactDetail(detail);
-      const bounded = detail.slice(0, Math.min(4000, failureDetailRemaining));
-      console.error(bounded);
-      failureDetailRemaining -= bounded.length;
-      if (bounded.length < detail.length)
-        console.error('db-conformance: assertion detail truncated.');
-    }
-  }
+  for (const line of failureDetail(report, suite, part, redactDetail)) console.error(line);
 };
 
 /** Read and diagnose the report before removing its temporary directory. */
@@ -419,10 +405,27 @@ const readReport = (reportPath, suite, part) => {
 };
 
 /**
+ * A describe block's own hook errors, which the JSON report leaves out
+ * (scripts/vitest-unhandled-errors.mjs), redacted and on one line each for the
+ * verdict. Absent or unreadable is none.
+ */
+const readHookErrors = (path) => {
+  try {
+    const listed = JSON.parse(readFileSync(path, 'utf8'));
+    return (Array.isArray(listed) ? listed : []).map(({ suite, error }) => ({
+      suite: redactDetail(String(suite)).replaceAll(/\s+/gu, ' '),
+      error: redactDetail(String(error)).replaceAll(/\s+/gu, ' '),
+    }));
+  } catch {
+    return [];
+  }
+};
+
+/**
  * vitest over one suite alone: its JSON report to `reportPath`, and the count
  * of errors raised outside any test to `unhandledPath`.
  */
-const vitestRun = (suite, part, reportPath, unhandledPath) =>
+const vitestRun = (suite, part, reportPath, unhandledPath, suiteErrorsPath) =>
   spawnSync(
     process.execPath,
     [
@@ -430,6 +433,11 @@ const vitestRun = (suite, part, reportPath, unhandledPath) =>
       'run',
       '--reporter=json',
       `--reporter=${join(repoRoot, 'scripts/vitest-unhandled-errors.mjs')}`,
+      // With TEST_PROGRESS_FILE set, a line per file and test as it happens:
+      // a shard killed at its limit still names the test it was in.
+      ...(process.env['TEST_PROGRESS_FILE']
+        ? [`--reporter=${join(repoRoot, 'scripts/vitest-progress.mjs')}`]
+        : []),
       `--outputFile=${reportPath}`,
       ...siblingsOf(suite).map((path) => `--exclude=${path}`),
       suite,
@@ -443,6 +451,7 @@ const vitestRun = (suite, part, reportPath, unhandledPath) =>
         CI: 'true',
         SUITE_PART: part ?? '',
         UNHANDLED_ERRORS_FILE: unhandledPath,
+        SUITE_ERRORS_FILE: suiteErrorsPath,
       },
       maxBuffer: 64 * 1024 * 1024,
     },
@@ -459,6 +468,7 @@ const runSuite = async (suite, part) => {
   // is collected from one and removed afterwards.
   const reportPath = join(mkdtempSync(join(tmpdir(), 'hub-db-conformance-')), 'report.json');
   const unhandledPath = join(reportPath, '..', 'unhandled-errors');
+  const suiteErrorsPath = join(reportPath, '..', 'suite-errors.json');
   // A read that fails is not a measurement. Copilot on PR A: substituting
   // zero for a failed pre-suite read turned the cumulative counter into a
   // movement, and a suite that never touched the database passed rule 7.
@@ -470,7 +480,7 @@ const runSuite = async (suite, part) => {
   } catch (error) {
     readError = error;
   }
-  const run = vitestRun(suite, part, reportPath, unhandledPath);
+  const run = vitestRun(suite, part, reportPath, unhandledPath, suiteErrorsPath);
   let after = before;
   if (readError === undefined) {
     try {
@@ -483,8 +493,10 @@ const runSuite = async (suite, part) => {
   const unhandled = existsSync(unhandledPath)
     ? Number(readFileSync(unhandledPath, 'utf8'))
     : undefined;
+  const hookErrors = readHookErrors(suiteErrorsPath);
   const report = readReport(reportPath, suite, part);
   return {
+    hookErrors,
     suite,
     run,
     report,

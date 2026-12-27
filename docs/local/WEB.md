@@ -14,7 +14,7 @@ which `main.tsx` reads from `GET /api/sign-in` before the first render (G3).
 ## Start it
 
 ```
-export PATH=<toolchain>/node-v24.21.0-darwin-arm64/bin:$PATH
+export PATH=<toolchain>/node-v24.24.0-darwin-arm64/bin:$PATH
 pnpm install
 scripts/local/web-up.sh
 ```
@@ -79,6 +79,9 @@ which answers from the business that operates the installation and no other.
 A failed sign-in marks the password field `aria-invalid`, points at the
 message with `aria-describedby` (`signin-password-error`, from `FieldError`),
 and announces it in a `role="alert"` region (`apps/web/src/screens/SignIn.tsx`).
+When the provider refused the password, the page also reports the email, never
+the password, to `/api/session/refused` (#1452). It does not wait for an answer,
+and the page reads the same whether or not the report arrives.
 
 The synthetic credentials live in the gitignored `.local/synthetic-users.json`,
 which `auth:seed` writes.
@@ -351,8 +354,9 @@ the task panel", "Start the timer in the task panel", and the conversation's
 "Reply in the task panel") call the screen's `onOpenPanel`, the reply door with
 the conversation tab showing; with none given they are drawn disabled.
 The time section (`screens/task/Time.tsx`, MP-4-6) draws a burn bar of the
-logged total against the task's estimate, full at the estimate and danger past
-it; with no estimate it draws none. Its entries are the reader's own, and each
+logged total against the estimate, full at the estimate and danger past it;
+with no estimate it draws none. Both figures count the task and the subtasks
+the reader may read under it (`time.rollup`), as the board does. Its entries are the reader's own, and each
 names the signed-in person: the name `usePersonName` read (C23), provided by
 the application as `SignedInName` (`app-state.ts`), never a fixed name; none
 until the server names the person.

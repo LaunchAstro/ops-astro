@@ -14,6 +14,8 @@ import { submittedOn } from '../brand-voice/labels.ts';
 
 export interface WebsiteOverviewProps {
   readonly answers: VoiceAnswers;
+  /** The questions somebody else answered while this person's answer was waiting to be saved. */
+  readonly undecided: ReadonlySet<string>;
   readonly submittedAt: string | null;
   readonly writes: boolean;
   readonly busy: boolean;
@@ -36,6 +38,7 @@ export function WebsiteOverview(props: WebsiteOverviewProps): ReactElement {
       <ol className="stack" aria-label="Sections">
         {WEBSITE_V1.sections.map((section, index) => {
           const line = progress.sections[index]!;
+          const choose = section.questionCodes.filter((code) => props.undecided.has(code)).length;
           return (
             <li key={section.id} data-website-section={section.id}>
               <Card
@@ -51,6 +54,13 @@ export function WebsiteOverview(props: WebsiteOverviewProps): ReactElement {
                 <p>
                   {line.answered} of {line.total} answered
                 </p>
+                {choose === 0 ? null : (
+                  <p data-website-undecided>
+                    {choose === 1
+                      ? '1 answer was changed elsewhere before yours was saved. Open this section to choose which one to keep.'
+                      : `${String(choose)} answers were changed elsewhere before yours were saved. Open this section to choose which ones to keep.`}
+                  </p>
+                )}
               </Card>
             </li>
           );

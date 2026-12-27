@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Reset room (#1037): at most the catalogued number of password resets are with the login provider at once, across businesses and API processes, counted from the reset windows; one more keeps its token, a settled or lapsed window frees its place."
+}

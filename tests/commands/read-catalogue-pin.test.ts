@@ -78,6 +78,7 @@ const PINNED_IDENTIFIERS = {
   'time.mine': [],
   // #636: the caller's own running timer; it names no task.
   'time.running': [],
+  'time.team': [],
   'trace.read': ['recordId'],
 };
 
@@ -94,7 +95,6 @@ const BODIES: readonly (readonly [string, Readonly<Record<string, unknown>>])[] 
   ['plan fields object', { recordTypeKey: 'task', presetKey: 'p', fields: {} }],
   ['plan fields of non-objects', { recordTypeKey: 'task', presetKey: 'p', fields: [1] }],
 ];
-
 const RECORD_ID = {
   code: 'FIELD_VALUE_INVALID',
   names: ['recordId'],
@@ -130,7 +130,6 @@ const PLAN_FIELDS = {
   names: ['fields'],
   fixes: ['Send fields as an array of field objects, which may be empty.'],
 };
-
 /** None of the bodies names a zone, so the ledger refuses each for that first. */
 const LEDGER_ZONE = {
   code: 'FIELD_VALUE_INVALID',
@@ -214,6 +213,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'session.portal': BODIES.map(() => null),
   'preference.read': BODIES.map(() => null),
   'time.running': BODIES.map(() => null),
+  'time.team': BODIES.map(() => null),
   'agent.mine': BODIES.map(() => null),
   'task.search': BODIES.map(() => QUERY),
   'access.read': BODIES.map(() => null),

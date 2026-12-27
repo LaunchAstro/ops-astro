@@ -81,6 +81,7 @@ async function formOn(w: World) {
       writable: true,
       current: () => true,
       flush: saves.flush,
+      undecided: saves.undecided,
       reload: () => {},
     });
     return <p>{JSON.stringify(saves.drafts)}</p>;
