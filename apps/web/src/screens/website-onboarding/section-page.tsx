@@ -13,6 +13,8 @@ import type {
   VoiceAnswer,
   VoiceAnswers,
 } from '../../../../../packages/core-records/src/voice/rules.ts';
+import { ChangedElsewhere } from './changed-elsewhere.tsx';
+import { NO_ANSWER } from './drafts.ts';
 import type { WebsiteOffer } from './model.ts';
 import type { WebsiteSaves } from './use-website-saves.ts';
 import { FilesSummary } from './files-summary.tsx';
@@ -35,7 +37,10 @@ function Questions(props: SectionProps): ReactElement {
     <>
       {props.section.questionCodes.flatMap((code) => {
         const question = WEBSITE_V1.questions.find((q) => q.code === code);
-        if (question === undefined || !websiteQuestionShows(WEBSITE_V1, props.answers, code))
+        if (question === undefined) return [];
+        // A question with a choice still to make stays, though its own show rule no longer holds.
+        const other = props.saves.choices.get(code);
+        if (other === undefined && !websiteQuestionShows(WEBSITE_V1, props.answers, code))
           return [];
         const offer = props.offers[code];
         const filledFrom = props.filledFrom[code];
@@ -52,6 +57,17 @@ function Questions(props: SectionProps): ReactElement {
             onChange={(answer, from) => props.onAnswer(code, answer, from)}
             onRetry={() => props.saves.retry(code)}
           />,
+          other === undefined ? null : (
+            <ChangedElsewhere
+              key={`${code} other`}
+              question={question}
+              mine={props.answers[code] ?? NO_ANSWER}
+              other={other}
+              disabled={props.disabled}
+              onKeep={() => props.saves.keep(code)}
+              onTake={() => props.saves.take(code)}
+            />
+          ),
         ];
       })}
     </>
