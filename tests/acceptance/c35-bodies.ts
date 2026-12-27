@@ -14,7 +14,15 @@ import type { AdminConnection } from '../../packages/core-records/src/tenancy/da
 import type { Caller } from './cast.ts';
 import type { Answer } from './world.ts';
 import { PROPOSAL } from './role-case-bodies.ts';
-import { makeTaskBody } from './c57b-bodies.ts';
+import {
+  approvedChange,
+  askedRevision,
+  claimBoth,
+  landOne,
+  landedRevision,
+  type InReviewStore,
+  type ReviewedPage,
+} from './c35-store-steps.ts';
 import { decisionBody } from './c35-x-seeds.ts';
 
 export const C35_NAMES: ReadonlySet<string> = new Set([
@@ -34,11 +42,14 @@ export const C35_NAMES: ReadonlySet<string> = new Set([
   'review.record_run_review',
 ]);
 
-/** An open's body: a fresh task under a client of the admin's, and that client's bound page. */
-async function openBody(context: BodyContext): Promise<Prepared> {
-  if (context.bindClientSite === undefined) {
-    return { exception: 'this harness binds no client site (C35)' };
-  }
+/**
+ * A page to review: a fresh task under a client of the admin's, that client's bound page, and the
+ * revision the task is at. Undefined where the harness binds no client site.
+ */
+async function pageToReview(
+  context: BodyContext,
+): Promise<{ readonly page: ReviewedPage; readonly taskRevision: unknown } | undefined> {
+  if (context.bindClientSite === undefined) return undefined;
   const task = await context.freshTask('a task a page review is opened on');
   const partyId = await madeClient(context);
   const set = await context.asPerson('task.set_party', {
@@ -49,22 +60,47 @@ async function openBody(context: BodyContext): Promise<Prepared> {
   if (set.code !== 'ok') throw new Error(`matrix: task.set_party refused ${set.code}`);
   const pageUrl = await context.bindClientSite(partyId);
   return {
-    body: { taskId: task.id, pageUrl, path: ABOUT_FILE, sourceRevision: `rev-${randomUUID()}` },
+    page: { taskId: task.id, pageUrl, path: ABOUT_FILE, sourceRevision: `rev-${randomUUID()}` },
+    taskRevision: set.body['revision'],
   };
 }
 
+const NO_SITE = { exception: 'this harness binds no client site (C35)' } as const;
+
+/** An open's body: a page to review. */
+async function openBody(context: BodyContext): Promise<Prepared> {
+  const made = await pageToReview(context);
+  return made === undefined ? NO_SITE : { body: { ...made.page } };
+}
+
+/** A pin on a spot of an asked revision's desktop capture. */
+const pinOn = (revisionId: unknown, xywh: string, body: string): Fields => ({
+  revisionId,
+  width: 1480,
+  selector: [
+    {
+      type: 'FragmentSelector',
+      conformsTo: 'http://www.w3.org/TR/media-frags/',
+      value: `xywh=${xywh}`,
+    },
+  ],
+  body,
+  audience: 'internal',
+});
+
 /** A pin's body (#2012): the revision's captures asked first, then a spot on the desktop one. */
 async function pinBody(context: BodyContext, revisionId: unknown): Promise<Prepared> {
-  const asked = await context.asPerson('review.capture', { revisionId });
-  if (asked.code !== 'ok') throw new Error(`matrix: review.capture refused ${asked.code}`);
-  const spot = {
-    type: 'FragmentSelector',
-    conformsTo: 'http://www.w3.org/TR/media-frags/',
-    value: 'xywh=0,0,9,9',
-  };
-  return {
-    body: { revisionId, width: 1480, selector: [spot], body: 'a pin', audience: 'internal' },
-  };
+  detailOf(await context.asPerson('review.capture', { revisionId }), 'review.capture');
+  return { body: { ...pinOn(revisionId, '0,0,9,9', 'a pin') } };
+}
+
+/** The pin sent, then rewritten as a client's, as client review is off; its comment. */
+async function clientPin(context: BodyContext, pin: Fields): Promise<string> {
+  if (context.asClientPin === undefined) throw new Error('matrix: no client pin seeder');
+  const pinned = detailOf(await context.asPerson('review.pin_comment', pin), 'review.pin_comment');
+  const commentId = String(pinned['commentId']);
+  await context.asClientPin(commentId);
+  return commentId;
 }
 
 /**
@@ -77,18 +113,13 @@ async function changeBody(
 ): Promise<Prepared> {
   const pin = await pinBody(context, revisionId);
   if (!('body' in pin)) return pin;
-  if (context.asClientPin === undefined) throw new Error('matrix: no client pin seeder');
-  // Client review is off: the pin is made for the team and rewritten as a client's.
-  const pinned = await context.asPerson('review.pin_comment', pin.body);
-  if (pinned.code !== 'ok') throw new Error(`matrix: review.pin_comment refused ${pinned.code}`);
-  const { commentId } = pinned.body['detail'] as Readonly<Record<string, unknown>>;
-  await context.asClientPin(String(commentId));
-  const filing = { commentId, text: 'a change asked for' };
+  const filing = { commentId: await clientPin(context, pin.body), text: 'a change asked for' };
   if (name === 'review.propose_change') return { body: filing };
-  const filed = await context.asPerson('review.propose_change', filing);
-  if (filed.code !== 'ok') throw new Error(`matrix: review.propose_change refused ${filed.code}`);
-  const { changeRequestId } = filed.body['detail'] as Readonly<Record<string, unknown>>;
-  return { body: { changeRequestId, decision: 'approve' } };
+  const filed = detailOf(
+    await context.asPerson('review.propose_change', filing),
+    'review.propose_change',
+  );
+  return { body: { changeRequestId: filed['changeRequestId'], decision: 'approve' } };
 }
 
 export async function c35PositiveBody(name: CommandName, context: BodyContext): Promise<Prepared> {
@@ -104,10 +135,6 @@ export async function c35PositiveBody(name: CommandName, context: BodyContext): 
   if (opened.code !== 'ok') throw new Error(`matrix: review.open refused ${opened.code}`);
   const detail = opened.body['detail'] as Readonly<Record<string, unknown>>;
   if (name === 'review.pin_comment') return await pinBody(context, detail['revisionId']);
-  if (name === 'review.make_change_task') {
-    const decision = await changeBody(context, 'review.decide_change', detail['revisionId']);
-    return await makeTaskBody(context, open.body['taskId'], decision);
-  }
   if (name === 'review.propose_change' || name === 'review.decide_change') {
     return await changeBody(context, name, detail['revisionId']);
   }
@@ -154,17 +181,21 @@ export async function seedForeignReview(
   return { reviewId: review.id, revisionId };
 }
 
-/** The worker's claim, land and carry, and the picture read a land leaves behind. */
+/**
+ * What a lease on the review's task lets its holder do: the claim, the land, the carry and an
+ * approved change request's task (#2117). And the picture read a land leaves behind.
+ */
 const WORKER_NAMES: ReadonlySet<string> = new Set([
   'review.capture_claim',
   'review.capture_land',
   'review.carry_pins',
+  'review.make_change_task',
   'review.picture',
 ]);
 
 /** What a land carries at one width: the picture's bytes, base64, and the page observation. */
 export const LANDING: {
-  readonly width: number;
+  readonly width: 1480;
   readonly picture: string;
   readonly observation: Readonly<Record<string, unknown>>;
 } = {
@@ -188,24 +219,19 @@ const detailOf = (answer: Answer, what: string): Fields => {
 };
 
 /**
- * The admin's own lease on a task under a client of its own, with a page review open on it and
- * both widths' captures asked: what a person working their own pickup claims and lands under.
- * The proposal locks the client, so the client is set and its page bound first (P26 low 4).
+ * The admin's own lease on `page`'s task, every step of it through the commands: what a person
+ * working their own pickup claims and lands under. The proposal locks the client, so the client
+ * is set and its page bound first (P26 low 4).
  */
-async function leasedCapture(context: BodyContext): Promise<{
-  readonly leaseId: string;
-  readonly fence: number;
-  readonly revisionId: string;
-  readonly opened: Fields;
-}> {
-  const open = await openBody(context);
-  if (!('body' in open)) throw new Error(`matrix: ${open.exception}`);
-  const taskId = String(open.body['taskId']);
-  const read = await context.asPerson('task.read', { recordId: taskId });
+async function ownLease(
+  context: BodyContext,
+  page: ReviewedPage,
+  taskRevision: unknown,
+): Promise<{ readonly leaseId: string; readonly fence: number }> {
   const proposed = detailOf(
     await context.asPerson('task.propose', {
-      recordId: taskId,
-      expectedRevision: (read.body['task'] as { revision: number }).revision,
+      recordId: page.taskId,
+      expectedRevision: taskRevision,
       ...PROPOSAL,
     }),
     'task.propose',
@@ -215,7 +241,7 @@ async function leasedCapture(context: BodyContext): Promise<{
       gateId: proposed['gateId'],
       versionId: proposed['versionId'],
       decision: 'approve',
-      note: 'approved so its page capture is worked',
+      note: 'approved so its review is worked',
     }),
     'task.decide',
   );
@@ -223,81 +249,60 @@ async function leasedCapture(context: BodyContext): Promise<{
     await context.asPerson('task.pickup', { reservationId: decided['reservationId'] }),
     'task.pickup',
   );
-  const opened = detailOf(await context.asPerson('review.open', open.body), 'review.open');
-  const revisionId = String(opened['revisionId']);
-  detailOf(await context.asPerson('review.capture', { revisionId }), 'review.capture');
-  return {
-    leaseId: String(picked['leaseId']),
-    fence: Number(picked['fence']),
-    revisionId,
-    opened: open.body,
-  };
+  return { leaseId: String(picked['leaseId']), fence: Number(picked['fence']) };
 }
 
-/** Claim a revision under `lease` and land it at both widths. */
-async function landBoth(context: BodyContext, lease: Fields): Promise<void> {
-  detailOf(await context.asPerson('review.capture_claim', lease), 'review.capture_claim');
-  for (const width of [1480, 390]) {
-    // The two widths land one after the other under the lease.
-    // eslint-disable-next-line no-await-in-loop
-    const landed = await context.asPerson('review.capture_land', { ...lease, ...LANDING, width });
-    detailOf(landed, 'review.capture_land');
-  }
+/** What a worker's recipe stands on: the page, the lease on its task, and the records' steps. */
+interface Work {
+  readonly page: ReviewedPage;
+  readonly lease: { readonly leaseId: string; readonly fence: number };
+  readonly inStore: InReviewStore;
 }
 
 /**
  * A carry with a pin to carry: the first revision landed and pinned, the next one opened and
  * landed; the body carries onto the next.
  */
-async function carryBody(context: BodyContext): Promise<Prepared> {
-  const { opened, ...lease } = await leasedCapture(context);
-  await landBoth(context, lease);
-  const pin = await context.asPerson('review.pin_comment', {
-    revisionId: lease.revisionId,
-    width: 1480,
-    selector: [
-      {
-        type: 'FragmentSelector',
-        conformsTo: 'http://www.w3.org/TR/media-frags/',
-        value: 'xywh=0,0,40,40',
-      },
-    ],
-    body: 'a pin the carry takes onward',
-    audience: 'internal',
-  });
-  detailOf(pin, 'review.pin_comment');
-  const next = detailOf(
-    await context.asPerson('review.open', {
-      ...opened,
-      sourceRevision: `${String(opened['sourceRevision'])}-next`,
-    }),
-    'review.open next',
-  );
-  const revisionId = String(next['revisionId']);
-  detailOf(await context.asPerson('review.capture', { revisionId }), 'review.capture next');
-  const onto = { leaseId: lease.leaseId, fence: lease.fence, revisionId };
-  await landBoth(context, onto);
-  return { body: onto };
+async function carryBody(context: BodyContext, work: Work): Promise<Prepared> {
+  const { page, lease, inStore } = work;
+  const first = await inStore((tx, admin) => landedRevision(tx, admin, page, lease, LANDING));
+  const pin = pinOn(first.revisionId, '0,0,40,40', 'a pin the carry takes onward');
+  detailOf(await context.asPerson('review.pin_comment', pin), 'review.pin_comment');
+  const next = { ...page, sourceRevision: `${page.sourceRevision}-next` };
+  return {
+    body: await inStore((tx, admin) => landedRevision(tx, admin, next, lease, LANDING)),
+  };
+}
+
+/** An approved change request on the leased task (#2117): the body makes it a task. */
+async function changeTaskBody(context: BodyContext, work: Work): Promise<Prepared> {
+  const { page, lease, inStore } = work;
+  const revisionId = await inStore((tx, admin) => askedRevision(tx, admin, page));
+  const commentId = await clientPin(context, pinOn(revisionId, '0,0,9,9', 'a pin'));
+  const changeRequestId = await inStore((tx, admin) => approvedChange(tx, admin, commentId));
+  return { body: { ...lease, changeRequestId } };
 }
 
 /**
  * The claim under the admin's own lease, a land of what it claimed, the carry of a pin onto a
- * landed next revision, and the landed picture.
+ * landed next revision, a change request's task, and the landed picture. The review's steps
+ * before the one under test are the records' (`c35-store-steps.ts`).
  */
 async function workerBody(name: CommandName, context: BodyContext): Promise<Prepared> {
-  if (context.bindClientSite === undefined) {
-    return { exception: 'this harness binds no client site (C35)' };
-  }
-  if (name === 'review.carry_pins') return await carryBody(context);
-  const { opened: _opened, ...lease } = await leasedCapture(context);
-  if (name === 'review.capture_claim') return { body: { ...lease } };
-  detailOf(await context.asPerson('review.capture_claim', lease), 'review.capture_claim');
-  if (name === 'review.capture_land') return { body: { ...lease, ...LANDING } };
-  const landed = detailOf(
-    await context.asPerson('review.capture_land', { ...lease, ...LANDING }),
-    'review.capture_land',
-  );
-  return { body: { pictureId: landed['pictureId'] } };
+  const made = await pageToReview(context);
+  if (made === undefined || context.inReviewStore === undefined) return NO_SITE;
+  const { page } = made;
+  const lease = await ownLease(context, page, made.taskRevision);
+  const work = { page, lease, inStore: context.inReviewStore };
+  if (name === 'review.carry_pins') return await carryBody(context, work);
+  if (name === 'review.make_change_task') return await changeTaskBody(context, work);
+  return await work.inStore(async (tx, admin) => {
+    const at = { ...lease, revisionId: await askedRevision(tx, admin, page) };
+    if (name === 'review.capture_claim') return { body: at };
+    await claimBoth(tx, page.taskId, at);
+    if (name === 'review.capture_land') return { body: { ...at, ...LANDING } };
+    return { body: { pictureId: await landOne(tx, page.taskId, at, LANDING) } };
+  });
 }
 
 /** A media review on `taskId` with both widths asked, as the ask writes them; its revision. */
