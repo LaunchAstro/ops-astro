@@ -110,12 +110,6 @@ describe('only core-agent imports the agent stack', () => {
     },
   );
 
-  it('core-agent itself is read, and may name the stack', () => {
-    const agent = sources('packages').filter((file) => file.startsWith('packages/core-agent/'));
-    expect(agent.length, 'core-agent itself is read').toBeGreaterThan(3);
-    expect(faultsIn(agent[0] ?? '', "import { createAgent } from 'langchain';")).toEqual([]);
-  });
-
   it('a stack import outside core-agent is seen however it is written', () => {
     const planted = [
       "import { createAgent } from 'langchain';",
@@ -131,21 +125,6 @@ describe('only core-agent imports the agent stack', () => {
         'apps/worker/planted.ts: @langchain/core/messages',
       ].toSorted(),
     );
-  });
-
-  it('an escape in the name hides nothing', () => {
-    const planted = [
-      String.raw`import '\x6cangchain';`,
-      String.raw`const model = await import('open\u0061i');`,
-      String.raw`require('lang\smith');`,
-      '<Agent from="&#108;angchain" />;',
-    ];
-    expect(planted.map((source) => faultsIn('apps/worker/planted.tsx', source))).toEqual([
-      ['apps/worker/planted.tsx: langchain'],
-      ['apps/worker/planted.tsx: openai'],
-      ['apps/worker/planted.tsx: langsmith'],
-      ['apps/worker/planted.tsx: langchain'],
-    ]);
   });
 
   it('the context writers and a provider SDK are refused, in core-agent too', () => {
@@ -165,5 +144,28 @@ describe('only core-agent imports the agent stack', () => {
         'packages/core-agent/src/planted.ts: registerConfigureHook',
       ].toSorted(),
     );
+  });
+});
+
+describe('how the agent stack is looked for', () => {
+  it('core-agent itself is read, and may name the stack', () => {
+    const agent = sources('packages').filter((file) => file.startsWith('packages/core-agent/'));
+    expect(agent.length, 'core-agent itself is read').toBeGreaterThan(3);
+    expect(faultsIn(agent[0] ?? '', "import { createAgent } from 'langchain';")).toEqual([]);
+  });
+
+  it('an escape in the name hides nothing', () => {
+    const planted = [
+      String.raw`import '\x6cangchain';`,
+      String.raw`const model = await import('open\u0061i');`,
+      String.raw`require('lang\smith');`,
+      '<Agent from="&#108;angchain" />;',
+    ];
+    expect(planted.map((source) => faultsIn('apps/worker/planted.tsx', source))).toEqual([
+      ['apps/worker/planted.tsx: langchain'],
+      ['apps/worker/planted.tsx: openai'],
+      ['apps/worker/planted.tsx: langsmith'],
+      ['apps/worker/planted.tsx: langchain'],
+    ]);
   });
 });
