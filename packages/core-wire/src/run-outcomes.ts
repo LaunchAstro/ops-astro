@@ -83,6 +83,9 @@ export type EndCode =
   | 'SUBSCRIPTION_PLAN_ALLOWANCE'
   | 'SUBSCRIPTION_PLAN_UNAVAILABLE'
   | 'SUBSCRIPTION_SIGN_IN_NEEDED'
+  // The plan's refusals custody judged before any write (#2134, migration 20261224020000).
+  | 'SUBSCRIPTION_REFRESH_FAILED'
+  | 'SUBSCRIPTION_STORE_FAILED'
   | WorkerEndCode;
 
 /** Each end code's outcome. Keyed by every code, so one with no row fails the type check. */
@@ -100,6 +103,8 @@ const OUTCOME_OF: { readonly [Code in EndCode]: RunOutcome } = {
   SUBSCRIPTION_PLAN_ALLOWANCE: 'waiting_plan_allowance',
   SUBSCRIPTION_PLAN_UNAVAILABLE: 'plan_unavailable',
   SUBSCRIPTION_SIGN_IN_NEEDED: 'cancelled',
+  SUBSCRIPTION_REFRESH_FAILED: 'cancelled',
+  SUBSCRIPTION_STORE_FAILED: 'cancelled',
   TASK_CANCELLED: 'cancelled',
   PLAN_SUPERSEDED: 'cancelled',
   DECISION_STALE: 'cancelled',
