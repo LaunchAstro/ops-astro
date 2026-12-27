@@ -46,6 +46,16 @@ describe('a renewing tab warns five minutes before the idle end', () => {
     expect(reported(api)).toStrictEqual([]);
     await pass(MINUTE);
     expect(warning(view.host)?.textContent).toContain('Stay signed in');
+  });
+
+  // A walk of its own: with the 8 hours above in one case, a busy machine ran out of its time.
+  it('the button resets the idle time: 7 h 54 min on, no warning and still signed in', async () => {
+    const api = renewingServer();
+    api.state.activeAt -= (7 * HOUR + 50 * MINUTE) / 1000;
+    const { view } = await open('/projects/', renewingMia, api);
+    expect(warning(view.host)).toBeNull();
+    await pass(5 * MINUTE);
+    expect(warning(view.host)).not.toBeNull();
     await view.click('[data-idle-warning] button');
     expect(reported(api).map((one) => one.body)).toStrictEqual([{ inputSecondsAgo: 0 }]);
     expect(warning(view.host)).toBeNull();
