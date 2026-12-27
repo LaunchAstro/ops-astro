@@ -73,7 +73,7 @@ export async function askedRevision(
   const writer = { ...admin, delegationId: null };
   const { revision } = done('open', await openPageReview(tx, { ...page, writer }));
   const covering = onGrants(admin, REVIEW_COLLECTION, 'write');
-  done('capture', await askCaptures(tx, revision.id, covering, writer));
+  done('capture', await askCaptures(tx, revision.id, covering, writer, 'wait'));
   return revision.id;
 }
 

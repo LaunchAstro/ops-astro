@@ -4,7 +4,8 @@
 // (exact version)`, and `review.record_astra_review`, Astra's review of a revision recorded by
 // a person from Astra's saved review. Each is `gate:decide` at the review's holder, asked at
 // the door and again after the last lock wait, and a person's alone: an agent credential is
-// refused before any review is read. Each locks the review's row, the lock a new revision is
+// refused before any review is read. Each holds the review's task live, so a review whose task
+// is in the trash is not found (#3822), then locks the review's row, the lock a new revision is
 // numbered under, and names the latest revision's exact digest: an earlier one is stale.
 //
 // The decision's author is the revision's author person, read from the revision (for an
@@ -21,7 +22,7 @@ import {
   insertAstraReview,
   isUuid,
   latestRevision,
-  lockCoveredReview,
+  lockReviewOnLiveTask,
   subjectsOf,
 } from '../../../core-records/src/index.ts';
 import type { Covering, DecidableRevision, TenantQuery } from '../../../core-records/src/index.ts';
@@ -90,7 +91,7 @@ async function lockLatest(
   if (session.credentialScope !== undefined) return refused(PERSON_ONLY);
   // An external party, or a malformed id, names no review, as a fabricated one does.
   if (!isInternalReader(session.roleKey) || !isUuid(reviewId)) return refused(NOT_VISIBLE);
-  const review = await lockCoveredReview(tx, reviewId.toLowerCase(), gateAt(context));
+  const review = await lockReviewOnLiveTask(tx, reviewId.toLowerCase(), gateAt(context));
   if (review === undefined) return refused(NOT_VISIBLE);
   const revision = await latestRevision(tx, review.id);
   if (revision === undefined || revision.digest !== digest) return refused(STALE);
