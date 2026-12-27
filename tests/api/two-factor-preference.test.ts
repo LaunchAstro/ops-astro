@@ -71,6 +71,50 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       expect((await told(first))['secondFactor'], 'removed').toBe(false);
     });
 
+    it('says that the second factor was reset, until a new one is verified, and to that login alone', async () => {
+      const finn = await enrol(fixture.db.app, fixture.business, 'Finn Factor');
+      const { subject } = finn.presented;
+      const { personId } = finn;
+      const stood = async (): Promise<string> =>
+        await fixture.db.app.withBusiness(fixture.business, async (tx) => {
+          const provider = { provider: 'supabase', providerFactorId: `factor-${randomUUID()}` };
+          const { id } = await recordFactorEnrolled(tx, { personId, subject, ...provider });
+          await recordFactorVerified(tx, { personId, factorId: id, subject });
+          return id;
+        });
+      const removed = async (factorId: string, reset: boolean): Promise<void> => {
+        await fixture.db.app.withBusiness(fixture.business, async (tx) => {
+          if (reset) {
+            await tx.query(
+              `insert into public.factor_resets
+                 (business_id, person_id, login_id, reset_by_actor_id, provider_factor_id)
+               select $1, $2::uuid, l.id, $3::uuid, 'factor-made-up' from public.logins l
+                where l.business_id = $1 and l.subject = $4`,
+              [tx.businessId, personId, finn.actorId, subject],
+            );
+          }
+          await recordFactorRemoved(tx, { personId, factorId, subject });
+        });
+      };
+      await fixture.db.app.withBusiness(fixture.business, async (tx) => {
+        await grantTo(tx, finn, 'read');
+      });
+      const token = await tokenFor(subject);
+      const says = async () => (await told(token))['secondFactorReset'];
+
+      await removed(await stood(), false);
+      expect(await says(), 'removed by its holder').toBeUndefined();
+      await removed(await stood(), true);
+      expect(await says(), 'reset').toBe(true);
+      expect((await told(adaToken))['secondFactorReset'], 'another person').toBeUndefined();
+      const next = await stood();
+      const signedIn = await told(await tokenFor(subject, { secondFactor: true }));
+      expect(signedIn['secondFactor']).toBe(true);
+      expect(signedIn['secondFactorReset'], 'a new one stands').toBeUndefined();
+      await removed(next, false);
+      expect(await says(), 'the new one removed by its holder').toBeUndefined();
+    });
+
     it('keeps the day the two-factor bar was put away, and takes nothing but a day', async () => {
       expect((await save('twoFactor.putAwayOn', '2026-12-28', benToken)).status).toBe(200);
       expect((await read(benToken))['twoFactor.putAwayOn']).toBe('2026-12-28');

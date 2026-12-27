@@ -9,6 +9,10 @@
 // a new sign-in, whose client asks afresh. Put away, it stays away for the day,
 // on every device, as one of the person's own preferences; a refused save
 // leaves it away in this tab. It can't be put away for good.
+//
+// Behind a reset of the login's second step it can't be put away at all, and a
+// putting-away from before does not count, until a new one stands. It is a
+// reminder.
 
 import { useEffect, useState, type ReactElement } from 'react';
 import { Banner, Button } from '@launchastro/ui';
@@ -37,6 +41,8 @@ interface Told {
   /** The sign-in that was told: a new one is asked afresh. */
   readonly client: OperationsClient;
   readonly missing: boolean;
+  /** The second step was reset for this login, and no new one stands yet. */
+  readonly reset: boolean;
   readonly putAwayOn: unknown;
 }
 
@@ -47,11 +53,12 @@ function useTold(client: OperationsClient, grantKey: string) {
     const tag = desk.read();
     void readOpeningPreferences(client, grantKey).then((answer) => {
       if (!desk.draws(tag) || !('value' in answer)) return answer;
-      const { preferences, secondFactor } = answer.value;
+      const { preferences, secondFactor, secondFactorReset } = answer.value;
       const stored = isRecord(preferences) ? preferences[PUT_AWAY] : undefined;
       setTold((before) => ({
         client,
         missing: secondFactor === false,
+        reset: secondFactorReset === true,
         putAwayOn: savedSince(PUT_AWAY, tag) ? before?.putAwayOn : stored,
       }));
       return answer;
@@ -65,8 +72,9 @@ function useTold(client: OperationsClient, grantKey: string) {
     setTold((before) => before && { ...before, putAwayOn: day });
     void savePreference(client, PUT_AWAY, day, desk.save());
   };
-  const asks = told?.client === client && told.missing && told.putAwayOn !== today();
-  return { asks, putAway };
+  const reset = told?.reset === true;
+  const asks = told?.client === client && told.missing && (reset || told.putAwayOn !== today());
+  return { asks, reset, putAway };
 }
 
 export function TwoFactorBar(props: {
@@ -74,7 +82,7 @@ export function TwoFactorBar(props: {
   readonly grantKey: string;
   readonly navigate: (path: string) => void;
 }): ReactElement | null {
-  const { asks, putAway } = useTold(props.client, props.grantKey);
+  const { asks, reset, putAway } = useTold(props.client, props.grantKey);
   if (!asks) return null;
   const open = (): void => {
     if (!showAuthenticatorCard())
@@ -83,16 +91,18 @@ export function TwoFactorBar(props: {
   return (
     <div data-two-factor-bar>
       <Banner
-        lead="Protect your login:"
+        lead={reset ? 'Your password alone opens your account:' : 'Protect your login:'}
         action={
           <Button size="sm" onClick={open}>
             Set it up
           </Button>
         }
-        onDismiss={putAway}
+        onDismiss={reset ? undefined : putAway}
         dismissLabel="Put away until tomorrow"
       >
-        set up two-factor sign-in.
+        {reset
+          ? 'your second sign-in step was reset. Set up a new one now.'
+          : 'set up two-factor sign-in.'}
       </Banner>
     </div>
   );

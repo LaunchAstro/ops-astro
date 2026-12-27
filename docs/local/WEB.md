@@ -253,7 +253,9 @@ that opens this panel (`two-factor-bar.tsx`). `preference.read` says it, to staf
 alone, in the read the page opening already shares. The line goes when the
 set-up is done, as the tab then asks with its new sign-in. Its cross puts it
 away for that calendar day, as the preference `twoFactor.putAwayOn`; it is back
-the next day. It stops nobody from working, and a client never sees it.
+the next day. Behind a reset of the login's second step it has no cross, and an
+earlier putting-away does not count, until a new one stands. It is a reminder: it
+stops nobody from working, and a client never sees it.
 
 `tests/web/two-factor-bar.test.tsx`,
 `tests/web/money-step-up.test.tsx`, `money-sign-in-again.test.tsx`,

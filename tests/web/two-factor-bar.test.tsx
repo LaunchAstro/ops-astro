@@ -22,6 +22,7 @@ const NOON = new Date(2026, 11, 28, 12);
 
 interface Said {
   secondFactor?: unknown;
+  secondFactorReset?: unknown;
   preferences: Record<string, unknown>;
 }
 
@@ -134,6 +135,28 @@ describe('the two-factor bar, put away', () => {
 
     vi.setSystemTime(new Date(2026, 11, 29, 0, 1));
     expect(barIn(await drawn(bar(api.client()))), 'the next day').not.toBeNull();
+  });
+
+  it('behind a reset it cannot be put away, and an earlier putting-away does not count', async () => {
+    const said: Said = {
+      secondFactor: false,
+      secondFactorReset: true,
+      preferences: { 'twoFactor.putAwayOn': '2026-12-28' },
+    };
+    const api = server(said);
+    const view = await drawn(bar(api.client()));
+    expect(view.find(`${BAR} [role="status"] .banner__body`)?.textContent).toBe(
+      'Your password alone opens your account: your second sign-in step was reset. Set up a new one now.',
+    );
+    expect(view.find(AWAY)).toBeNull();
+    await view.click(OPEN);
+    expect(went).toEqual(['/settings#authenticator']);
+    // The new one stands: it goes by itself, with the sign-in the set-up gave.
+    said.secondFactor = true;
+    delete said.secondFactorReset;
+    await view.render(bar(api.client()));
+    await flushed();
+    expect(barIn(view)).toBeNull();
   });
 
   it('stays away in this tab when the save is refused', async () => {

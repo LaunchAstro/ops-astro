@@ -22,10 +22,11 @@ function together<T>(read: (client: OperationsClient) => Promise<CallResult<T>>)
 }
 
 export const readOpeningPreferences = together((client) =>
-  client.read<{ readonly preferences?: unknown; readonly secondFactor?: unknown }>(
-    'preference.read',
-    {},
-  ),
+  client.read<{
+    readonly preferences?: unknown;
+    readonly secondFactor?: unknown;
+    readonly secondFactorReset?: unknown;
+  }>('preference.read', {}),
 );
 
 export const readOpeningPeople = together((client) =>

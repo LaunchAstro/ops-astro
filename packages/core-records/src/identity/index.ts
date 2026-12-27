@@ -57,6 +57,7 @@ export {
   liveFactor,
   lockLoginFactors,
   loginHasVerifiedFactor,
+  loginResetSince,
   loginVerifiedFactors,
   recordFactorEnrolled,
   recordFactorRemoved,
