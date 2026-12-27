@@ -194,7 +194,7 @@ describe('authenticator set-up', () => {
     expect(field?.getAttribute('inputmode')).toBe('numeric');
     expect(field?.maxLength).toBe(6);
     // Said before the code: completing it ends the person's other sessions.
-    expect(view.find(PANEL)?.textContent).toContain(
+    expect(view.find(`${PANEL} form`)?.textContent).toContain(
       'Your other tabs and devices are signed out when you finish, so save your work there first.',
     );
     // The uri is never drawn: the QR and the secret carry it.
