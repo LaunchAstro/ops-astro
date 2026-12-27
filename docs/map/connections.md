@@ -41,11 +41,11 @@ Each section and the sections its source files import from: relative imports and
 package imports, resolved to files and then to the section that owns each file.
 
 - design → access, chat, checks, conn, crm, docs, engine, live, people, portal, reports, review, runs, tasks, team, wayfinder
-- engine → access, auto, chat, checks, conn, crm, design, docs, hosting, live, people, portal, records, review, runs, sitefix, sitereview, tasks, team, wayfinder
-- access → chat, checks, crm, design, engine, hosting, people, portal, reports, tasks
+- engine → access, auto, chat, conn, crm, design, docs, hosting, live, people, portal, records, review, runs, sitefix, sitereview, tasks, team, wayfinder
+- access → chat, checks, crm, design, engine, hosting, people, portal, reports, tasks, team
 - checks → access, design, engine, hosting, wayfinder
 - hosting → access, chat, conn, engine, live, m5, people, runs, sitefix, tasks, wayfinder
-- m5 → access, chat, engine, hosting, wayfinder
+- m5 → chat, engine, hosting, wayfinder
 - tasks → access, chat, crm, design, engine, live, records, review, runs, team
 - team → access, chat, crm, design, engine, hosting, live, people, runs, tasks
 - wayfinder → access, conn, design, engine, live, sitefix, tasks

@@ -614,7 +614,15 @@
         "tests/api/the-hosted-reset-carries-the-provider-time.test.ts",
         "tests/operations/scan-login-manager.ts",
         "tests/web/mp-3-1-isolation-world.tsx",
-        "tests/web/verified-json-write-boundary.test.ts"
+        "tests/web/verified-json-write-boundary.test.ts",
+        "packages/core-custody/src/broker-login-password.ts",
+        "packages/core-custody/src/broker-password-link.ts",
+        "packages/core-custody/src/password-link-owed.ts",
+        "packages/core-custody/src/password-link-renewal.ts",
+        "packages/core-custody/src/password-link-rows.ts",
+        "packages/core-custody/src/password-reset-login.ts",
+        "packages/core-custody/src/password-reset-request.ts",
+        "packages/core-custody/src/reset-mail-authority.ts"
       ]
     },
     {
@@ -771,7 +779,16 @@
         "scripts/ci/test-summary/**",
         "scripts/vitest-progress.mjs",
         "scripts/repo-map/**",
-        "tests/ci/repo-map-*cases.mjs"
+        "tests/ci/repo-map-*cases.mjs",
+        "scripts/local/upgrade-drill.mjs",
+        "scripts/local/upgrade-drill-errors.ts",
+        "scripts/local/upgrade-drill-changes.mjs",
+        "scripts/local/upgrade-drill-seed.mjs",
+        "scripts/local/upgrade-drill-packages.ts",
+        "scripts/local/upgrade-drill-fetch.mjs",
+        "scripts/ops/nightly-parts.sh",
+        "scripts/db-conformance.mjs",
+        "tests/db/shard-plan.json"
       ]
     },
     {
@@ -845,16 +862,10 @@
         "deploy/staging/*backup*",
         "tests/ci/drill-*",
         "deploy/m5/**",
-        "scripts/local/upgrade-drill.mjs",
         "tests/**/*backup*",
         "tests/**/*restore*",
         "tests/**/*production-unit*",
-        "scripts/m5/**",
-        "scripts/local/upgrade-drill-errors.ts",
-        "scripts/local/upgrade-drill-changes.mjs",
-        "scripts/local/upgrade-drill-seed.mjs",
-        "scripts/local/upgrade-drill-packages.ts",
-        "scripts/local/upgrade-drill-fetch.mjs"
+        "scripts/m5/**"
       ]
     },
     {
