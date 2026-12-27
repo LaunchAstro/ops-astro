@@ -10,6 +10,7 @@ export * from './review-reads.ts';
 export type { MediaView } from './media-view.ts';
 export * from './review-list.ts';
 export * from './storage.ts';
+export * from './live-task-review.ts';
 export * from './pins.ts';
 export * from './carries.ts';
 export * from './media.ts';

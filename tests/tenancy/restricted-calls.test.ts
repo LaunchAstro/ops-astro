@@ -1024,6 +1024,7 @@ const DEFINERS: readonly string[] = [
   'live_client_read_emit()',
   'live_client_read_record(uuid,uuid)',
   'live_conversation_joined()',
+  'live_docs_emit()',
   'live_inbox_emit()',
   'live_public_legal_emit()',
   'live_scope_left()',
