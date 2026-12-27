@@ -62,7 +62,16 @@ export async function oldIsShut(world: RecoveryWorld): Promise<number> {
     },
     (error: unknown) => codeOf(error),
   );
-  if (answer === WRONG) return stopped(world, 'Refused, as it should be. Destroy that paper.', 0);
+  if (answer === WRONG) {
+    world.say(
+      'Refused, as an old paper should be. A good new paper is refused too for a while after',
+    );
+    return stopped(
+      world,
+      'a "renew": destroy this one only if "check" let you in with the NEW paper just before.',
+      0,
+    );
+  }
   if (answer !== 'in' && answer !== TAKEN)
     return stopped(world, 'Not known: the database gave no clear answer. Run "old" again.');
   world.say(

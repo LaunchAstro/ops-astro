@@ -22,7 +22,9 @@ import {
 } from '../../packages/core-records/src/index.ts';
 import { goTrueLogins } from '../api/auth/provider-logins.ts';
 import { retryHostedJobs } from './hosted-pass.ts';
-import { recoverNamedOwner } from './owner-recovery.ts';
+import { hostedAnswers } from './hosted-answers.ts';
+import { wayBackPass, type WayBack } from './owner-recovery.ts';
+import { openWayBack, wayBackStore } from './way-back-store.ts';
 import {
   ACCESS_ENDING_RETRY_SECONDS,
   endingsSettings,
@@ -41,16 +43,33 @@ const owedSteps = async (
     ? retryHostedJobs(owner, settings.authAdmin)
     : retryOwedSteps(owner, app, goTrueLogins(settings.adminKey, issuer)));
 
-/** The named owner's way back, first in the pass. A fault here holds back nobody's ending. */
-async function recovery(owner: AdminConnection, app: Database): Promise<boolean> {
-  try {
-    await recoverNamedOwner(owner, app);
-    return true;
-  } catch {
-    process.stderr.write("endings: the named owner's recovery failed\n");
-    return false;
-  }
+/**
+ * The named owner's way back, first in the pass, on a login of its own and
+ * never on the owner's. It holds back nobody's ending: a missing key is said
+ * here, in a fixed word, and the pass goes on. Without that login it is left
+ * alone, and the owner's `check` finds no word of this worker.
+ */
+async function recovery(
+  login: ReturnType<typeof openWayBack>,
+  app: Database,
+  env: Readonly<Record<string, string | undefined>>,
+  hosted: boolean,
+): Promise<WayBack> {
+  const came =
+    typeof login === 'string'
+      ? login
+      : await wayBackPass(wayBackStore(login), app, {
+          environment: env,
+          // On a loopback this process takes the step itself.
+          helperAnswers: async () =>
+            !hosted ||
+            (await hostedAnswers(env['GOTRUE_URL'] ?? '', env['AUTH_ADMIN_SECRET'] ?? '')),
+        });
+  if (!isWell(came)) process.stderr.write(`endings: the way back is not ready: ${came}\n`);
+  return came;
 }
+
+const isWell = (came: WayBack): boolean => ['ready', 'not-named', 'no-login'].includes(came);
 
 export async function main(
   argv: readonly string[],
@@ -70,14 +89,15 @@ export async function main(
     process.stderr.write('endings: DATABASE_URL or DATABASE_ADMIN_URL could not be opened\n');
     return 2;
   }
+  const back = openWayBack(env);
   try {
     for (;;) {
       // oxlint-disable-next-line no-await-in-loop -- first: a request lives ten minutes
-      const recovered = await recovery(owner, app);
+      const wayBack = await recovery(back, app, env, settings.kind === 'hosted');
       try {
         // oxlint-disable-next-line no-await-in-loop -- one pass at a time, by design
         const pass = await owedSteps(settings, owner, app, env['GOTRUE_URL'] as string);
-        process.stdout.write(`${JSON.stringify({ owed: pass.owed })}\n`);
+        process.stdout.write(`${JSON.stringify({ owed: pass.owed, wayBack })}\n`);
         if (pass.faults > 0 && argv.includes('--once')) {
           process.stderr.write('endings: a step failed and is still owed\n');
           return 1;
@@ -89,11 +109,15 @@ export async function main(
         }
         process.stderr.write('endings: a pass failed; the next one retries\n');
       }
-      if (argv.includes('--once')) return recovered ? 0 : 1;
+      if (argv.includes('--once')) return isWell(wayBack) ? 0 : 1;
       // oxlint-disable-next-line no-await-in-loop -- the retry interval
       await pause(ACCESS_ENDING_RETRY_SECONDS * 1000);
     }
   } finally {
-    await Promise.all([owner.close(), app.close()]);
+    await Promise.all([
+      owner.close(),
+      app.close(),
+      typeof back === 'string' ? undefined : back.close(),
+    ]);
   }
 }

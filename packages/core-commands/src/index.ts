@@ -173,7 +173,10 @@ export { FACTOR_RESET_CLAIM_SECONDS, settleFactorResets } from './commands/facto
 export {
   carryOutOwnerRecovery,
   OWNER_RECOVERY_EVENT,
+  ownerStands,
+  sealOwnerReset,
   type RecoveryRequest,
+  type SealedReset,
 } from './commands/owner-recovery.ts';
 export {
   addressReleaseOwed,

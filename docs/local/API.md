@@ -1374,6 +1374,14 @@ The standalone access-endings loop has a refusal-only audit path for a login
 held elsewhere. It holds no audit keyring and deliberately stores that zero
 digest while retaining the command, actor, login subject and refusal code.
 
+One applied event has a key of its own, `owner.reset_by_recovery_login`, the
+named owner's reset (#4075), which the same loop writes. Its digest is an
+HMAC-SHA256 under a subkey for that event alone (`owner-reset-key.ts`), over the
+person, login, factor, request and reset. The writer refuses the event without
+that key, also in a process that holds the keyring, and refuses the key for any
+other event. The key's id stands on the reset row, so the event can be checked
+after the main key has changed (`scripts/ops/owner-reset-key.ts`).
+
 The operation register keeps its existing replay fingerprint. Audit readers and
 chain verification need no key and accept both old and new rows. Historical
 rows are unchanged. The operation register and historical digests still permit

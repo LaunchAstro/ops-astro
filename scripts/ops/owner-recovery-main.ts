@@ -119,7 +119,7 @@ export async function openRecovery(
   };
   const state = async (): Promise<RecoveryState> => {
     const row = await call<RecoveryState>(
-      'select refusal, last, mail from ops.owner_recovery_state()',
+      'select refusal, last, mail, worker from ops.owner_recovery_state()',
     );
     if (row === undefined) throw new Error('no state');
     return row;

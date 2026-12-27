@@ -14,6 +14,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { TenantQuery, RefusalCode } from '../../../core-records/src/index.ts';
+import type { OwnerResetKey } from '../../../core-records/src/authority/owner-reset-key.ts';
 import type { Applied, FieldChanges } from './outcome.ts';
 import { auditPayloadDigest, type AuditOutcome } from './audit-digest.ts';
 
@@ -31,6 +32,8 @@ export interface AuditEvent {
   readonly subjectRecordId?: string | null;
   /** The request fingerprint; the writer keys it before it enters the audit chain. */
   readonly payloadDigest: string;
+  /** For the owner's reset event alone (`owner-reset-key.ts`), which is refused without it. */
+  readonly ownerResetKey?: OwnerResetKey;
   /** Only the keys a spoof attempt carried. Never the whole payload. */
   readonly attempted?: Readonly<Record<string, unknown>> | null;
   /**

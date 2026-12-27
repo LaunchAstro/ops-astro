@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "the endings worker's own process, with its documented settings alone, carries out the named owner's reset under a key for that one event, changes nothing without it, and says whether it could"
+}

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "the endings worker's part in the way back runs four functions and reads no table, keeps a word only for the owner named now, and can't touch the placed key"
+}

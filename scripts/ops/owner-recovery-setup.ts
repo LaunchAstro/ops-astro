@@ -55,6 +55,8 @@ export async function nameTheOwner(
          person_id = excluded.person_id, login_id = excluded.login_id, named_at = clock_timestamp()`,
       [owner.business_id, owner.person_id, owner.login_id],
     );
+    // What failed for the owner named before says nothing of this one.
+    await execute('update ops.owner_recovery_worker set failed = null');
     return { subjectDigest: createHash('sha256').update(owner.subject, 'utf8').digest('hex') };
   });
 }

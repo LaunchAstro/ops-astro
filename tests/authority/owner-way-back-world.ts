@@ -4,12 +4,27 @@
 // a verified factor whom the installation names, the recovery login's two
 // calls, and readers of what became of a request. Every name is made up.
 
+import { randomBytes } from 'node:crypto';
 import { settleFactorResets } from '../../packages/core-commands/src/index.ts';
-import type { AdminConnection } from '../../packages/core-records/src/index.ts';
+import {
+  ownerResetKey,
+  type AdminConnection,
+  type OwnerResetKey,
+} from '../../packages/core-records/src/index.ts';
 import { harness } from './c58-end-access-world.ts';
 import { factorFake, memberWithFactor, type Enrolled } from './c59-factor-reset-world.ts';
 
 export const ROLE = 'ops_astro_owner_recovery';
+
+/** The key the act is handed here; the worker's own process reads its own from its settings. */
+const KEY_BYTES = randomBytes(32);
+export const KEY: OwnerResetKey = ownerResetKey('made-up/owner-reset', KEY_BYTES);
+export const KEY_SETTINGS: Readonly<
+  Record<'OWNER_RESET_AUDIT_KEY_ID' | 'OWNER_RESET_AUDIT_KEY', string>
+> = {
+  OWNER_RESET_AUDIT_KEY_ID: KEY.keyId,
+  OWNER_RESET_AUDIT_KEY: KEY_BYTES.toString('base64url'),
+};
 
 const admin = (): AdminConnection => harness.world.db.admin;
 
@@ -58,6 +73,11 @@ export async function nameOwner(personId: string, subject: string): Promise<void
 export const mailSaid = async (): Promise<string> =>
   (await asRecovery<{ mail: string }>('select mail from ops.owner_recovery_state()'))[0]?.mail ??
   '';
+
+/** Whether the endings worker, by its own word, would carry a reset out. */
+export const workerSaid = async (): Promise<string> =>
+  (await asRecovery<{ worker: string }>('select worker from ops.owner_recovery_state()'))[0]
+    ?.worker ?? '';
 
 export const setRole = async (personId: string, role: string): Promise<void> => {
   await admin().execute('update public.memberships set role_key = $2 where person_id = $1', [

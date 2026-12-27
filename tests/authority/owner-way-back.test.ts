@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
 import { afterAll, beforeAll, expect, it as test } from 'vitest';
 import { recoverNamedOwner } from '../../apps/endings/owner-recovery.ts';
+import { wayBackStore } from '../../apps/endings/way-back-store.ts';
 import {
   enrolSecondFactor,
   verifySecondFactor,
@@ -24,6 +25,7 @@ import {
   ask,
   asRecovery,
   factorStatus,
+  KEY,
   namedOwner,
   providerRemoves,
   query,
@@ -43,7 +45,8 @@ afterAll(async () => {
   await wide?.close();
 });
 
-const pass = async (): Promise<number> => await recoverNamedOwner(harness.world.db.admin, wide);
+const pass = async (): Promise<number> =>
+  await recoverNamedOwner(wayBackStore(harness.world.db.admin), wide, KEY);
 
 const resetsOf = async (owner: Enrolled): Promise<number> =>
   (
@@ -222,12 +225,12 @@ it('it is refused, with its reason, wherever it may not be', async () => {
 });
 
 it('nobody but the recovery role runs the two functions, and nobody but the owner of the tables touches them', async () => {
-  const tables = ['ops.owner_recovery', 'ops.owner_recovery_requests'];
+  const tables = ['ops.owner_recovery', 'ops.owner_recovery_requests', 'ops.owner_recovery_worker'];
   const calls = ['select * from ops.owner_recovery_state()', 'select ops.ask_owner_recovery()'];
   const touches = tables.flatMap((table) => [
     `select 1 from ${table}`,
     `insert into ${table} default values`,
-    `update ${table} set business_id = business_id`,
+    `update ${table} set person_id = person_id`,
     `delete from ${table}`,
   ]);
   const nobody = harness.world.db.restrictedRole;

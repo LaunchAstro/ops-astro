@@ -52,6 +52,19 @@ it through the installation's secret store; do not put its value in a ticket,
 command history or repository. The API derives the function endpoint from its
 HTTPS auth issuer. No setting accepts a separate destination.
 
+Where an owner is named for the way back, the endings worker holds three settings
+more, which no other process does. `DATABASE_WAY_BACK_URL` is a login that may take
+the role `ops_astro_way_back_worker` and run its four functions; without it, or with
+an address that is not whole, the way back is left alone, and the owner's `check`
+says that it is not ready.
+`OWNER_RESET_AUDIT_KEY_ID` and `OWNER_RESET_AUDIT_KEY` seal the event of that reset
+and no other. Without them, or with a key other than the one whose mark was laid,
+the way back changes nothing and the worker's other jobs go on. It never holds `DELEGATION_CREDENTIAL_*`: with any of
+them set it refuses the way back. At each pass it writes whether it could carry a
+reset out, and the owner's `check` reads that. It asks the function too, with a
+body that names no job, which the function refuses before it reaches a database or
+the provider.
+
 The generated configuration disables Supabase's JWT gateway check for this
 function. Its handler instead requires the caller secret on every request and
 admits only its exact four job shapes. Never put either provider service-key

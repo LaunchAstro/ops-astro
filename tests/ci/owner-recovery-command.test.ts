@@ -33,7 +33,9 @@ interface Options {
   readonly world?: Partial<RecoveryWorld>;
 }
 
-const READY: RecoveryState = { refusal: null, last: 'none', mail: 'on' };
+const READY: RecoveryState = { refusal: null, last: 'none', mail: 'on', worker: 'ready' };
+
+const DONE: readonly RecoveryState[] = [{ ...READY, refusal: 'recovered-lately', last: 'done' }];
 
 /** The recovery login's two calls, answering `options`' states one after another. */
 function callsFor(options: Options, did: string[]): RecoveryCalls {
@@ -102,9 +104,9 @@ it('reset asks once and says done only when the sign-in service is done', async 
   const { code, words, did } = await run('reset', {
     states: [
       READY,
-      { refusal: 'already-asked', last: 'asked', mail: 'on' },
-      { refusal: 'provider-step-owed', last: 'recorded', mail: 'on' },
-      { refusal: 'recovered-lately', last: 'done', mail: 'on' },
+      { refusal: 'already-asked', last: 'asked', mail: 'on', worker: 'ready' },
+      { refusal: 'provider-step-owed', last: 'recorded', mail: 'on', worker: 'ready' },
+      { refusal: 'recovered-lately', last: 'done', mail: 'on', worker: 'ready' },
     ],
   });
   expect(code).toBe(0);
@@ -116,7 +118,10 @@ it('reset asks once and says done only when the sign-in service is done', async 
 
 it('a recorded reset the service has not finished is never called done', async () => {
   const { code, words } = await run('reset', {
-    states: [READY, { refusal: 'provider-step-owed', last: 'recorded', mail: 'on' }],
+    states: [
+      READY,
+      { refusal: 'provider-step-owed', last: 'recorded', mail: 'on', worker: 'ready' },
+    ],
   });
   expect(code).toBe(1);
   expect(words).not.toContain('Done.');
@@ -125,7 +130,7 @@ it('a recorded reset the service has not finished is never called done', async (
 
 it('a request nobody takes is said to be asked and not done', async () => {
   const { code, words } = await run('reset', {
-    states: [READY, { refusal: 'already-asked', last: 'asked', mail: 'on' }],
+    states: [READY, { refusal: 'already-asked', last: 'asked', mail: 'on', worker: 'ready' }],
   });
   expect(code).toBe(1);
   expect(words).toContain('Asked, not done');
@@ -136,10 +141,57 @@ it('check changes nothing', async () => {
   expect(ready.code).toBe(0);
   expect(ready.did).not.toContain('ask');
   const not = await run('check', {
-    states: [{ refusal: 'no-second-step', last: 'none', mail: 'on' }],
+    states: [{ refusal: 'no-second-step', last: 'none', mail: 'on', worker: 'ready' }],
   });
   expect(not.code).toBe(1);
   expect(not.words).toContain('nothing to reset');
+});
+
+it('check is green on the word of the worker alone, and says what is wrong for every other', async () => {
+  const ready = await run('check');
+  expect([ready.code, ready.words]).toEqual([0, expect.stringContaining('Ready: the worker')]);
+  expect(ready.words).toContain('Only a real reset proves the whole way');
+  for (const [worker, words] of [
+    ['silent', 'has said nothing in the last five minutes'],
+    ['lapsed', 'your last request was not carried out'],
+    ['act-failed', 'tried your last request and failed'],
+    ['no-audit-key', 'its key for the record of a reset is missing'],
+    ['wrong-audit-key', 'is not the one placed here'],
+    ['helper-silent', 'the function that takes the second step off'],
+    ['a word of tomorrow', 'a reason this command does not know'],
+  ] as const) {
+    const states = [{ ...READY, last: worker === 'lapsed' ? 'lapsed' : 'none', worker }];
+    // oxlint-disable-next-line no-await-in-loop -- one run after another
+    const { code, words: said } = await run('check', { states });
+    expect(code, worker).toBe(1);
+    expect(said).toContain('NOT READY');
+    expect(said).toContain(words);
+    expect(said).not.toContain('Ready: the worker');
+    // The last door stays open: it is said, and it is asked all the same.
+    // oxlint-disable-next-line no-await-in-loop
+    const reset = await run('reset', { states: [...states, ...DONE] });
+    expect([reset.code, reset.did.includes('ask')], worker).toEqual([0, true]);
+    expect(reset.words).toContain(words);
+    expect(reset.words).toContain('within ten minutes of now it lapses');
+  }
+});
+
+it('with a silent helper it says before the typed word that a reset is done by half', async () => {
+  const half = 'If you still have your old phone, stop here';
+  const harmless = 'a request that is not carried out changes nothing';
+  const stopped = await run('reset', {
+    states: [{ ...READY, worker: 'helper-silent' }],
+    confirm: 'no',
+  });
+  expect(stopped.did).not.toContain('ask');
+  expect(stopped.words).toContain(half);
+  expect(stopped.words).not.toContain(harmless);
+  const keyless = await run('reset', {
+    states: [{ ...READY, worker: 'no-audit-key' }],
+    confirm: 'no',
+  });
+  expect(keyless.words).toContain(harmless);
+  expect(keyless.words).not.toContain(half);
 });
 
 it('nothing is asked for without the owner’s own password, the named login and the typed word', async () => {
@@ -148,7 +200,7 @@ it('nothing is asked for without the owner’s own password, the named login and
     { status: 503 },
     { subject: '00000000-0000-4000-8000-0000000000bb' },
     { confirm: 'yes' },
-    { states: [{ refusal: 'recovered-lately', last: 'done', mail: 'on' }] },
+    { states: [{ refusal: 'recovered-lately', last: 'done', mail: 'on', worker: 'ready' }] },
   ]) {
     // oxlint-disable-next-line no-await-in-loop -- one run after another
     const { code, did } = await run('reset', options);
@@ -207,11 +259,12 @@ it('no password is asked for over a line that is not encrypted to a server that 
 
 it('it says whether a mail will come, in check and before the typed word', async () => {
   for (const [mail, words] of [
-    ['on', 'A mail to your address on record will tell you'],
+    ['on', 'No mail was tried'],
+    ['stalled', 'Do not count on a mail'],
     ['off', 'No mail will come: delivery is switched off'],
     ['no-address', 'No mail will come: you have no confirmed address'],
   ] as const) {
-    const states = [{ refusal: null, last: 'none', mail }];
+    const states = [{ refusal: null, last: 'none', mail, worker: 'ready' }];
     // oxlint-disable-next-line no-await-in-loop -- one run after another
     expect((await run('check', { states })).words).toContain(words);
     // oxlint-disable-next-line no-await-in-loop
@@ -270,7 +323,7 @@ it('an old paper is shut only when the database refuses its password; let in, it
   };
   const shut = await tried('28P01');
   expect(shut.code).toBe(0);
-  expect(shut.words).toContain('Refused, as it should be');
+  expect(shut.words).toContain('only if "check" let you in with the NEW paper');
   for (const [code, words] of [
     [undefined, 'IS STILL LET IN.'],
     ['53300', 'MAY STILL BE LET IN: it was not refused.'],

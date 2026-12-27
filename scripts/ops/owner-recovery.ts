@@ -25,6 +25,7 @@ import {
   stopped,
   TAKEN,
 } from './owner-recovery-open.ts';
+import { askingUnready, inWords, mailInWords, notReady } from './owner-recovery-words.ts';
 
 /** Written at set-up beside the command, by root. Nothing in it is secret. */
 export interface RecoverySettings {
@@ -43,8 +44,10 @@ export interface RecoverySettings {
 export interface RecoveryState {
   readonly refusal: string | null;
   readonly last: string;
-  /** Whether a mail will tell the owner of a reset: `on`, `off` or `no-address`. */
+  /** Whether a mail will tell the owner of a reset: `on`, `off`, `stalled` or `no-address`. */
   readonly mail: string;
+  /** Whether the endings worker, by its own word of the last five minutes, would carry one out. */
+  readonly worker: string;
 }
 
 /** The two calls of the recovery login, over one connection. */
@@ -70,28 +73,6 @@ export interface RecoveryWorld {
   readonly fetch: typeof globalThis.fetch;
   readonly pause: (ms: number) => Promise<void>;
 }
-
-const REFUSALS: Readonly<Record<string, string>> = {
-  'not-named': 'No owner is named here. Run the set-up.',
-  'provider-step-owed':
-    'Your last reset is recorded, but the sign-in service has not taken the second step off yet. It is tried every minute.',
-  'recovered-lately': 'A reset was carried out in the last 24 hours, so none can be asked for now.',
-  'already-asked': 'A reset was asked for in the last ten minutes and is still waiting.',
-  'not-an-active-owner': 'The named login no longer belongs to an active owner. Run the set-up.',
-  'login-in-a-second-business':
-    'The named login is live in a second business, so it cannot be reset here.',
-  'no-second-step': 'The named login has no finished second step, so there is nothing to reset.',
-};
-const inWords = (refusal: string): string =>
-  REFUSALS[refusal] ?? 'The database gave a reason this command does not know.';
-
-const MAIL: Readonly<Record<string, string>> = {
-  on: 'A mail to your address on record will tell you when a reset is carried out.',
-  off: 'No mail will come: delivery is switched off. Nothing will tell you of a reset but this command.',
-  'no-address': 'No mail will come: you have no confirmed address on record.',
-};
-const mailInWords = (mail: string): string =>
-  MAIL[mail] ?? 'Whether a mail will come is not known: do not count on one.';
 
 const CONFIRM = 'RESET';
 const TICK_MS = 5000;
@@ -180,11 +161,17 @@ async function follow(world: RecoveryWorld, calls: RecoveryCalls): Promise<numbe
       return 0;
     }
     if (last === 'lapsed' || (last === 'asked' && tick >= TAKEN_WITHIN)) {
-      world.say('Asked, not done: the worker has not taken it. It lapses ten minutes after it was');
-      world.say('asked for and changes nothing after that. See that the endings worker runs.');
+      world.say('Asked, not done: the worker did not carry it out. It may stand still, or run and');
+      world.say('fail: look at its log. The request lapses ten minutes after it was asked for and');
+      world.say('changes nothing after that. You can then ask again.');
       return 1;
     }
-    if (tick === 0) world.say('Asked. The worker looks once a minute.');
+    if (tick === 0) {
+      world.say('Asked, not done yet. The worker looks once a minute.');
+      world.say(
+        'If it is not carried out within ten minutes of now it lapses and changes nothing.',
+      );
+    }
     // oxlint-disable-next-line no-await-in-loop
     await world.pause(TICK_MS);
   }
@@ -202,14 +189,25 @@ async function proven(
   const email = await world.askPlain('Your sign-in email');
   const proof = await provesOwner(world, email.trim(), await world.askHidden('Your own password'));
   if (proof !== 'yes') return stopped(world, PROOF[proof]);
-  const { refusal, last, mail } = await calls.state();
+  const state = await calls.state();
+  const { refusal, last, mail } = state;
+  const unready = notReady(state);
   if (mode === 'check') {
     if (last === 'done') world.say('The last reset is done.');
     if (refusal !== 'not-named') world.say(mailInWords(mail));
-    if (refusal !== null) return stopped(world, inWords(refusal));
-    return stopped(world, 'Ready: the way back stands. Nothing was changed.', 0);
+    if (refusal !== null) {
+      if (unready !== undefined && refusal !== 'not-named') world.say(unready);
+      return stopped(world, inWords(refusal));
+    }
+    if (unready !== undefined) return stopped(world, `${unready} Nothing was changed.`);
+    world.say('Ready: the worker holds its key, and what takes the second step off answers it.');
+    return stopped(world, 'Only a real reset proves the whole way. Nothing was changed.', 0);
   }
   if (refusal !== null) return stopped(world, inWords(refusal));
+  if (unready !== undefined) {
+    world.say(unready);
+    for (const line of askingUnready(state)) world.say(line);
+  }
   world.say('This takes your second sign-in step off and signs you out everywhere.');
   world.say(mailInWords(mail));
   if ((await world.askPlain(`Type ${CONFIRM} to go on`)).trim() !== CONFIRM)

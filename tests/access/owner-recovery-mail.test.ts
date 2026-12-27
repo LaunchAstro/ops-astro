@@ -62,8 +62,9 @@ async function resetRow(ago: string, ordinary = false): Promise<string> {
   const id = randomUUID();
   await admin.execute(
     `insert into public.factor_resets (business_id, id, person_id, login_id, reset_by_actor_id,
-       provider_factor_id, reset_at, recovery_request_id)
-     values ($1, $2, $3, $4, $5, 'factor-made-up', now() - $6::interval, $7)`,
+       provider_factor_id, reset_at, recovery_request_id, recovery_audit_key_id)
+     values ($1, $2, $3, $4, $5, 'factor-made-up', now() - $6::interval, $7::uuid,
+       case when $7::uuid is not null then 'made-up/key' end)`,
     [w.alpha, id, who?.person, who?.login, who?.actor, ago, ordinary ? null : request],
   );
   return id;

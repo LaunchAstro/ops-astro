@@ -2,7 +2,7 @@
 //
 // The way back for one named owner who has lost their authenticator (#4075),
 // carried out by the endings worker for a request the recovery login made
-// (`ops.ask_owner_recovery`, 20261227110000). It is no command: nothing on the
+// (`ops.ask_owner_recovery`, 20261227113000). It is no command: nothing on the
 // API reaches it, and it takes a request, never a person to choose.
 //
 // Three rules of the ordinary reset (`factor-reset.ts`) are left out ON
@@ -20,19 +20,31 @@
 // `ops.owner_recovery_state` and the owner's mail read, so nobody stamps the
 // request. The event's name says it was asked with the recovery login: the
 // database knows that somebody held that password, not who.
+//
+// The event is sealed under a key of its own (`owner-reset-key.ts`), which the
+// caller hands over: this process holds no keyring, and one that does is not
+// asked for it, so a missing key can never pass unseen. Its id stands on the reset row.
 
+import { randomUUID } from 'node:crypto';
 import {
   endOtherSeenSessions,
   factorLoginLiveElsewhere,
   liveFactor,
   lockAccess,
+  OWNER_RESET_EVENT,
   recordFactorRemoved,
 } from '../../../core-records/src/index.ts';
-import type { BusinessId, Database, TenantQuery } from '../../../core-records/src/index.ts';
+import type {
+  BusinessId,
+  Database,
+  OwnerResetKey,
+  TenantQuery,
+} from '../../../core-records/src/index.ts';
 import { payloadDigest } from '../../../core-digest/src/index.ts';
+import { auditPayloadDigest } from './audit-digest.ts';
 import { writeAuditEvent } from './audit.ts';
 
-export const OWNER_RECOVERY_EVENT = 'owner.reset_by_recovery_login';
+export const OWNER_RECOVERY_EVENT: typeof OWNER_RESET_EVENT = OWNER_RESET_EVENT;
 
 /** A request as the worker reads it. */
 export interface RecoveryRequest {
@@ -45,14 +57,46 @@ export interface RecoveryRequest {
   readonly askedAt: string;
 }
 
+/** What the event of one reset says and is sealed over. All of it stands in the reset's and the request's rows. */
+export interface SealedReset {
+  readonly businessId: string;
+  readonly actorId: string;
+  readonly personId: string;
+  readonly loginId: string;
+  readonly factorId: string;
+  readonly requestId: string;
+  readonly resetId: string;
+}
+
+const sealedEvent = (key: OwnerResetKey, reset: SealedReset) =>
+  ({
+    actorId: reset.actorId,
+    command: OWNER_RECOVERY_EVENT,
+    outcome: 'applied',
+    payloadDigest: payloadDigest({
+      command: OWNER_RECOVERY_EVENT,
+      person: reset.personId,
+      login: reset.loginId,
+      factor: reset.factorId,
+      request: reset.requestId,
+      reset: reset.resetId,
+    }),
+    ownerResetKey: key,
+  }) as const;
+
+/** The digest the event of `reset` holds: made here for the writer's trial and for whoever checks one. */
+export const sealOwnerReset = (key: OwnerResetKey, reset: SealedReset): string =>
+  auditPayloadDigest(reset.businessId, sealedEvent(key, reset));
+
 /** Carries the request out, or does nothing: true when this call did it. */
 export async function carryOutOwnerRecovery(
   database: Database,
   request: RecoveryRequest,
+  key: OwnerResetKey,
 ): Promise<boolean> {
   return await database.withBusiness(request.businessId, async (tx) => {
     await lockAccess(tx);
-    const owner = await activeOwner(tx, request);
+    const owner = await activeOwner(tx, request, 'for update of m');
     if (owner === undefined) return false;
     const { personId } = request;
     const factor = await liveFactor(tx, personId, owner.subject, { lock: true });
@@ -62,10 +106,16 @@ export async function carryOutOwnerRecovery(
     // Last, after every wait for a lock, and on the clock, not the transaction's start.
     if (!(await stillRuns(tx, request))) return false;
 
+    // Sealed before the first write, so a fault in it changes nothing.
+    const resetId = randomUUID();
+    const reset = { ...request, actorId: owner.actorId, requestId: request.id, resetId };
+    const event = sealedEvent(key, reset);
+    sealOwnerReset(key, reset);
     const written = await tx.query(
       `insert into public.factor_resets
-         (business_id, person_id, login_id, reset_by_actor_id, provider_factor_id, recovery_request_id)
-       values ($1, $2::uuid, $3::uuid, $4::uuid, $5, $6::uuid)
+         (business_id, person_id, login_id, reset_by_actor_id, provider_factor_id,
+          recovery_request_id, id, recovery_audit_key_id)
+       values ($1, $2::uuid, $3::uuid, $4::uuid, $5, $6::uuid, $7::uuid, $8)
        on conflict (recovery_request_id) do nothing
        returning id`,
       [
@@ -75,31 +125,34 @@ export async function carryOutOwnerRecovery(
         owner.actorId,
         factor.providerFactorId,
         request.id,
+        resetId,
+        key.keyId,
       ],
     );
     if (written.length === 0) return false;
     await recordFactorRemoved(tx, { personId, factorId: factor.id, subject: owner.subject });
-    await writeAuditEvent(tx, {
-      actorId: owner.actorId,
-      command: OWNER_RECOVERY_EVENT,
-      operationId: request.id,
-      outcome: 'applied',
-      payloadDigest: payloadDigest({
-        command: OWNER_RECOVERY_EVENT,
-        person: personId,
-        request: request.id,
-      }),
-    });
+    await writeAuditEvent(tx, { ...event, operationId: request.id });
     // Last, as in the ordinary reset: its cutoff is then close to the commit.
     await endOtherSeenSessions(tx, personId, undefined, 'factor_change', owner.subject);
     return true;
   });
 }
 
-/** The named person while they are an active owner on the named login, judged under the lock. */
+/** The actor of the named owner, read as the act reads them but with no lock; none when they stand no more. */
+export const ownerStands = async (
+  database: Database,
+  named: Pick<RecoveryRequest, 'businessId' | 'personId' | 'loginId'>,
+): Promise<string | undefined> =>
+  await database.withBusiness(
+    named.businessId,
+    async (tx) => (await activeOwner(tx, named, ''))?.actorId,
+  );
+
+/** The named person while they are an active owner on the named login; the act judges it under the lock. */
 async function activeOwner(
   tx: TenantQuery,
-  request: RecoveryRequest,
+  request: Pick<RecoveryRequest, 'personId' | 'loginId'>,
+  lock: '' | 'for update of m',
 ): Promise<{ readonly subject: string; readonly actorId: string } | undefined> {
   const rows = await tx.query<{ readonly subject: string; readonly actor: string }>(
     `select l.subject, a.id as actor
@@ -114,7 +167,7 @@ async function activeOwner(
         and not exists (select 1 from public.access_endings e
               where e.business_id = l.business_id and e.login_id = l.id)
       order by a.created_at, a.id limit 1
-      for update of m`,
+      ${lock}`,
     [tx.businessId, request.personId, request.loginId],
   );
   const [row] = rows;
