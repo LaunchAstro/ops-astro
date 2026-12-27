@@ -4,10 +4,11 @@ import { emailText } from '../../core-connectors/src/index.ts';
 import { isStaff, type TenantQuery } from '../../core-records/src/index.ts';
 import { resetMailDetails } from './password-reset-login.ts';
 import type { MailCipher } from './mail-payload.ts';
+import { recoveryMailDetails } from './owner-recovery-mail-rows.ts';
 
 export type MailSource =
   | {
-      readonly kind: 'invitation' | 'password' | 'reset';
+      readonly kind: 'invitation' | 'password' | 'reset' | 'recovery';
       readonly sourceId: string;
       readonly tokenId: string;
     }
@@ -33,6 +34,10 @@ export interface MailIdentity {
 export const mailAddressDigest = (address: string): string =>
   createHash('sha256').update(address.trim().toLowerCase()).digest('hex');
 
+/** Told to the named owner after the recovery login took their second step off (#4075). */
+const RECOVERY_TEXT = (link: string): string =>
+  `Your second sign-in step was taken off with the recovery login. Until you set up a new one, your password alone opens your account, so please do it now:\n\n${link}\n\nIf this was not you, change your password at once and tell your team.\n\nOps Astro · Agency Astro`;
+
 /** Only the app's fixed link template, from the approved identity, ever enters the queue. */
 export function cloudMailPayload(identity: MailIdentity, draft: MailDraft): string {
   const link = new URL(draft.address);
@@ -41,7 +46,9 @@ export function cloudMailPayload(identity: MailIdentity, draft: MailDraft): stri
       ? /^\/enrol\/$/u
       : draft.source.kind === 'password' || draft.source.kind === 'reset'
         ? /^\/password\/$/u
-        : /^\/inbox(?:\/[a-f0-9-]{36})?$/u;
+        : draft.source.kind === 'recovery'
+          ? /^\/settings$/u
+          : /^\/inbox(?:\/[a-f0-9-]{36})?$/u;
   if (
     link.origin !== identity.appOrigin ||
     !allowedPath.test(link.pathname) ||
@@ -52,10 +59,11 @@ export function cloudMailPayload(identity: MailIdentity, draft: MailDraft): stri
   ) {
     throw new Error('Mail draft is invalid.');
   }
-  if (draft.source.kind !== 'inbox' && !/^#[A-Za-z0-9_-]{43}$/u.test(link.hash)) {
+  const linked = draft.source.kind !== 'inbox' && draft.source.kind !== 'recovery';
+  if (linked && !/^#[A-Za-z0-9_-]{43}$/u.test(link.hash)) {
     throw new Error('Mail link is invalid.');
   }
-  if (draft.source.kind === 'inbox' && link.hash !== '') throw new Error('Mail link is invalid.');
+  if (!linked && link.hash !== '') throw new Error('Mail link is invalid.');
   return JSON.stringify({
     from: `Ops Astro <${identity.from}>`,
     to: [draft.to],
@@ -63,11 +71,15 @@ export function cloudMailPayload(identity: MailIdentity, draft: MailDraft): stri
     subject:
       draft.source.kind === 'reset'
         ? 'Reset your Ops Astro password'
-        : 'Ops Astro: something is waiting for you',
+        : draft.source.kind === 'recovery'
+          ? 'Your Ops Astro second sign-in step was taken off'
+          : 'Ops Astro: something is waiting for you',
     text:
       draft.source.kind === 'reset'
         ? `Reset your password using this link. It works once and expires after 30 minutes. If you did not request this, you can ignore this email.\n\n${link.href}\n\nOps Astro · Agency Astro`
-        : `${emailText(link.href)}\n\nOps Astro · Agency Astro`,
+        : draft.source.kind === 'recovery'
+          ? RECOVERY_TEXT(link.href)
+          : `${emailText(link.href)}\n\nOps Astro · Agency Astro`,
   });
 }
 
@@ -103,6 +115,11 @@ async function sourceDetails(
     const details = await resetMailDetails(tx, source.sourceId, source.tokenId);
     if (details === undefined) throw new MailQueueStopped();
     return details;
+  }
+  if (source.kind === 'recovery') {
+    const owed = await recoveryMailDetails(tx, source.sourceId, source.tokenId);
+    if (owed === undefined) throw new MailQueueStopped();
+    return { expires: owed.expires, recipientClass: 'staff' };
   }
   const query =
     source.kind === 'invitation'

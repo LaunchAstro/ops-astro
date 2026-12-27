@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "the named owner's way back (#4075): the recovery login opens its two calls and nothing else, and set-up names one owner"
+}

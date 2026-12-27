@@ -617,6 +617,8 @@
         "tests/web/verified-json-write-boundary.test.ts",
         "packages/core-custody/src/broker-login-password.ts",
         "packages/core-custody/src/broker-password-link.ts",
+        "packages/core-custody/src/owner-recovery-mail-rows.ts",
+        "packages/core-custody/src/owner-recovery-mail.ts",
         "packages/core-custody/src/password-link-owed.ts",
         "packages/core-custody/src/password-link-renewal.ts",
         "packages/core-custody/src/password-link-rows.ts",

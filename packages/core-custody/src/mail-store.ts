@@ -105,7 +105,7 @@ export async function claimMailJob(
         and next_at <= clock_timestamp() and expires_at > clock_timestamp()
         and (case when $2 = 'owner_test' then kind = 'owner_test' and id = $3::uuid
              else kind <> 'owner_test' and recipient_class = any($4::text[]) end)
-        order by next_at, case when kind in ('invitation', 'password') then 0 else 1 end, id
+        order by next_at, case when kind in ('invitation', 'password', 'recovery') then 0 else 1 end, id
         limit 1 for update skip locked`,
         [business, control.mode, control.owner_test_job, control.release_classes],
       );

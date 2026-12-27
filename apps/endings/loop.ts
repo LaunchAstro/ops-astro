@@ -14,10 +14,43 @@
 // Nothing here prints a setting's value or a fault's words.
 
 import { setTimeout as pause } from 'node:timers/promises';
-import { connect, connectAsAdmin } from '../../packages/core-records/src/index.ts';
+import {
+  connect,
+  connectAsAdmin,
+  type AdminConnection,
+  type Database,
+} from '../../packages/core-records/src/index.ts';
 import { goTrueLogins } from '../api/auth/provider-logins.ts';
 import { retryHostedJobs } from './hosted-pass.ts';
-import { ACCESS_ENDING_RETRY_SECONDS, endingsSettings, retryOwedSteps } from './pass.ts';
+import { recoverNamedOwner } from './owner-recovery.ts';
+import {
+  ACCESS_ENDING_RETRY_SECONDS,
+  endingsSettings,
+  retryOwedSteps,
+  type PassCount,
+} from './pass.ts';
+
+/** The steps owed at the provider: by the hosted function, or by this process on a loopback. */
+const owedSteps = async (
+  settings: Extract<ReturnType<typeof endingsSettings>, { readonly ok: true }>,
+  owner: AdminConnection,
+  app: Database,
+  issuer: string,
+): Promise<PassCount> =>
+  await (settings.kind === 'hosted'
+    ? retryHostedJobs(owner, settings.authAdmin)
+    : retryOwedSteps(owner, app, goTrueLogins(settings.adminKey, issuer)));
+
+/** The named owner's way back, first in the pass. A fault here holds back nobody's ending. */
+async function recovery(owner: AdminConnection, app: Database): Promise<boolean> {
+  try {
+    await recoverNamedOwner(owner, app);
+    return true;
+  } catch {
+    process.stderr.write("endings: the named owner's recovery failed\n");
+    return false;
+  }
+}
 
 export async function main(
   argv: readonly string[],
@@ -39,15 +72,11 @@ export async function main(
   }
   try {
     for (;;) {
+      // oxlint-disable-next-line no-await-in-loop -- first: a request lives ten minutes
+      const recovered = await recovery(owner, app);
       try {
         // oxlint-disable-next-line no-await-in-loop -- one pass at a time, by design
-        const pass = await (settings.kind === 'hosted'
-          ? retryHostedJobs(owner, settings.authAdmin)
-          : retryOwedSteps(
-              owner,
-              app,
-              goTrueLogins(settings.adminKey, env['GOTRUE_URL'] as string),
-            ));
+        const pass = await owedSteps(settings, owner, app, env['GOTRUE_URL'] as string);
         process.stdout.write(`${JSON.stringify({ owed: pass.owed })}\n`);
         if (pass.faults > 0 && argv.includes('--once')) {
           process.stderr.write('endings: a step failed and is still owed\n');
@@ -60,7 +89,7 @@ export async function main(
         }
         process.stderr.write('endings: a pass failed; the next one retries\n');
       }
-      if (argv.includes('--once')) return 0;
+      if (argv.includes('--once')) return recovered ? 0 : 1;
       // oxlint-disable-next-line no-await-in-loop -- the retry interval
       await pause(ACCESS_ENDING_RETRY_SECONDS * 1000);
     }

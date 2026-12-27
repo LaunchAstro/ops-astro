@@ -14,6 +14,7 @@ import { deliverOwedPasswordLinks } from './broker-password-link.ts';
 import { createMailOutbox, MailQueueStopped, type MailIdentity } from './mail-outbox.ts';
 import type { MailCipher } from './mail-payload.ts';
 import type { EmailTiming } from './email-timing.ts';
+import { prepareOwnerRecoveryMail } from './owner-recovery-mail.ts';
 
 /** Preparation can reserve only. Any accidental attempt to use the old send path fails closed. */
 function queueBroker(): Broker {
@@ -59,7 +60,7 @@ interface MailPreparation {
   readonly classes: readonly string[];
 }
 
-/** Bounded discovery reuses all four existing broker paths and their checks. */
+/** Bounded discovery reuses the existing broker paths and their checks. */
 export async function prepareCloudMail(options: MailPreparation): Promise<number> {
   let count = 0;
   const stop = new AbortController();
@@ -86,6 +87,7 @@ export async function prepareCloudMail(options: MailPreparation): Promise<number
   try {
     // Each class gets room in every pass. A large invitation backlog cannot starve inbox mail.
     for (const run of [
+      async () => await prepareOwnerRecoveryMail(...args, stop.signal),
       async () => await deliverOwedInvitations(...args, stop.signal, 5),
       async () => await deliverOwedPasswordLinks(...args, stop.signal, 5),
       async () => await preparePasswordResets(...args, stop.signal, 5),
