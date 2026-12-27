@@ -3631,7 +3631,8 @@ the removal when `enrol` answers `FACTOR_ALREADY_ENROLLED` (`WEB.md`).
 Five wrong codes in fifteen minutes answer `SECOND_FACTOR_LOCKED` 429 on
 `verify` and `remove` without asking the provider, so a caller holding only the
 password cannot walk the six digits. The count is the login's, through every
-business it reaches, since the provider holds one factor per login. The check
+business it reaches, since the provider holds one factor per login. Codes sent before a reset of
+the login's factor (`access.reset_factor`) no longer count. The check
 before a code goes to the provider takes the login's lock (a transaction-scoped
 advisory lock on its subject's digest), counts the codes the login sent in the
 window that the provider has not proved good (wrong ones, ones still at the
