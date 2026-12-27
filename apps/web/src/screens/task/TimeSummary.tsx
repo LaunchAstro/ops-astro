@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Icon } from '@launchastro/ui';
 import type { ReactElement } from 'react';
+import type { TaskTimeView } from '../../../../../packages/core-wire/src/index.ts';
 import { LATEST_TIME_ENTRIES, minutesText, burnOf } from './time-format.ts';
-export function Totals(props: {
-  readonly total: number;
-  readonly estimate: number | null;
-}): ReactElement {
-  const burn = burnOf(props.total, props.estimate);
+
+type TimeTotals = NonNullable<TaskTimeView['rollup']>;
+
+export function Totals({ actualMinutes, estimateMinutes }: TimeTotals): ReactElement {
+  const burn = burnOf(actualMinutes, estimateMinutes);
   return (
     <>
       <span className="sb__meta" data-time-total>
-        {minutesText(props.total)}
-        {props.estimate === null ? ' logged' : ` of ${minutesText(props.estimate)}`}
+        {minutesText(actualMinutes)}
+        {estimateMinutes === null ? ' logged' : ` of ${minutesText(estimateMinutes)}`}
       </span>
       {burn === null ? null : (
         <div className="sb__burn" data-time-burn data-danger={burn.danger} aria-hidden="true">
@@ -42,15 +43,15 @@ export function Fold(props: {
   );
 }
 
-export function CompactTotals(props: {
-  readonly total: number;
-  readonly estimate: number | null;
-  readonly open: boolean;
-  readonly onOpen: (open: boolean) => void;
-}): ReactElement {
+export function CompactTotals(
+  props: TimeTotals & {
+    readonly open: boolean;
+    readonly onOpen: (open: boolean) => void;
+  },
+): ReactElement {
   return (
     <div className="dchat__sum">
-      <Totals total={props.total} estimate={props.estimate} />
+      <Totals actualMinutes={props.actualMinutes} estimateMinutes={props.estimateMinutes} />
       <button
         className="ibtn"
         type="button"
