@@ -368,7 +368,7 @@ export async function readTaskDetail(
     stage: row.stage,
     clientSet: row.client_set,
     steps: await readTaskSteps(tx, taskTypeId, row.id, rankPool),
-    time: timeReader === null ? null : await readTaskTime(tx, row.id, timeReader),
+    time: await timeFor(tx, taskTypeId, row.id, timeReader, rankPool),
     tags: await tagsOfTask(tx, row.id),
     ...(await readTaskAgents(tx, row.id, timeReader)),
   };
@@ -488,6 +488,38 @@ export async function readBoard(
 const liveReadable = (alias: string): string =>
   `${alias}.business_id = $1 and ${alias}.record_type_id = $2 and ${alias}.deleted_at is null
           and ($4::text[] is null or ${readableTaskCondition(alias, 4)})`;
+
+// Follow the board's readable paths. UNION stops cycles, and summing entries
+// separately keeps multiple logs from multiplying a task's estimate.
+async function timeFor(
+  tx: TenantQuery,
+  taskTypeId: string,
+  taskId: string,
+  personId: string | null,
+  pool: RankPool,
+): Promise<TaskDetail['time']> {
+  if (personId === null || pool.kind === 'task') return null;
+  const own = await readTaskTime(tx, taskId, personId);
+  const rows = await tx.query<{ readonly estimate: number | null; readonly actual: number }>(
+    `with recursive tree as (
+       select r.id, (r.data ->> 'estimated_minutes')::numeric as estimate
+         from public.records r where r.id = $3 and ${liveReadable('r')}
+       union
+       select c.id, (c.data ->> 'estimated_minutes')::numeric
+         from public.records c join tree t on c.uuid_4 = t.id
+        where ${liveReadable('c')})
+     select sum(estimate)::float8 as estimate,
+            (select coalesce(sum(e.minutes), 0)::float8 from public.time_entries e
+              where e.business_id = $1 and e.deleted_at is null
+                and e.task_id in (select id from tree)) as actual
+       from tree`,
+    [tx.businessId, taskTypeId, taskId, ...readableTaskParams(pool.subjects)],
+  );
+  return {
+    ...own,
+    rollup: { estimateMinutes: rows[0]?.estimate ?? null, actualMinutes: rows[0]?.actual ?? 0 },
+  };
+}
 
 /** The statement `readBoardRows` runs; its parameters are listed there. */
 const BOARD_ROWS = `with recursive reach as (
