@@ -61,8 +61,9 @@ export const setRole = async (personId: string, role: string): Promise<void> => 
   ]);
 };
 
-/** A fresh owner of alpha with a verified factor, named; whatever ran before is two days old. */
+/** A fresh owner of alpha with a verified factor, named; whatever ran before is settled and two days old. */
 export async function namedOwner(name: string): Promise<Enrolled> {
+  await providerRemoves();
   await age('2 days');
   const owner = await memberWithFactor(name);
   await setRole(owner.person.personId, 'owner');

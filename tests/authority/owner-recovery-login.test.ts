@@ -82,8 +82,9 @@ it('set-up names one active owner by a confirmed address, and nobody else', asyn
   await admin.execute('delete from ops.owner_recovery');
   const address = 'lea-way-back@example.test';
   await admin.execute(
-    `insert into public.person_identifiers (business_id, id, person_id, kind, value, review_state)
-     values ($1, gen_random_uuid(), $2, 'email', $3, 'confirmed')`,
+    `insert into public.person_identifiers (business_id, id, person_id, kind, value,
+       observed_value, source_system, review_state)
+     values ($1, gen_random_uuid(), $2, 'email', $3, $3, 'entered_by_hand', 'confirmed')`,
     [harness.world.alpha, person.personId, address],
   );
   const named = async () =>

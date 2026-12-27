@@ -57,6 +57,12 @@ create table ops.owner_recovery_requests (
   foreign key (business_id, login_id) references public.logins (business_id, id)
 );
 
+-- Row security forced and no policy: no row for anybody but a role that may
+-- bypass it, as the administrator's connection and the two functions' owner do.
+alter table ops.owner_recovery enable row level security;
+alter table ops.owner_recovery force row level security;
+alter table ops.owner_recovery_requests enable row level security;
+alter table ops.owner_recovery_requests force row level security;
 revoke all on ops.owner_recovery, ops.owner_recovery_requests from public, ops_astro_app;
 
 create function ops.owner_recovery_request_stands() returns trigger
@@ -77,9 +83,9 @@ alter table public.factor_resets
 
 -- Whether a request may be made, and what became of the last one. `refusal`
 -- is null when one may. It runs as its definer with row security off, as
--- `factor_login_live_elsewhere` does: `factor_resets` forces row security, and
--- with no business set its rows would look absent, so a reset that was done
--- would read as lapsed. An owner that may not see past it is refused.
+-- `factor_login_live_elsewhere` does: its own tables and `factor_resets` force
+-- row security, and with no business set their rows would look absent, so a
+-- reset that was done would read as lapsed. An owner that may not see past it is refused.
 create function ops.owner_recovery_state()
   returns table (refusal text, last text, asked_at timestamptz)
   language sql stable security definer

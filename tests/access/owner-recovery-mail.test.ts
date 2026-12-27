@@ -13,6 +13,7 @@ import {
   cloud,
   identity,
   noDatabase,
+  sender,
   transport,
   useCloudMailWorld,
   w,
@@ -22,6 +23,8 @@ useCloudMailWorld();
 
 const it = noDatabase ? test.skip : test;
 const ADDRESS = 'way-back-owner@example.test';
+/** From the approved domain, as the sender gate asks before anything is prepared. */
+const approved = { ...identity, from: `hello@${sender.subdomain}` };
 
 /** A reset of the admin's login `ago`, carried out for a request unless `ordinary`. */
 async function resetRow(ago: string, ordinary = false): Promise<string> {
@@ -34,8 +37,9 @@ async function resetRow(ago: string, ordinary = false): Promise<string> {
     [w.alpha, c.admin.personId],
   );
   await admin.execute(
-    `insert into public.person_identifiers (business_id, id, person_id, kind, value, review_state)
-     select $1, gen_random_uuid(), $2, 'email', $3, 'confirmed'
+    `insert into public.person_identifiers (business_id, id, person_id, kind, value,
+       observed_value, source_system, review_state)
+     select $1, gen_random_uuid(), $2, 'email', $3, $3, 'entered_by_hand', 'confirmed'
       where not exists (select 1 from public.person_identifiers where value = $3)`,
     [w.alpha, who?.person, ADDRESS],
   );
@@ -63,7 +67,7 @@ async function run(mode: 'live' | 'off'): Promise<readonly string[]> {
   const { provider, heard } = transport();
   await runCloudMail({
     cipher,
-    identity,
+    identity: approved,
     provider,
     ownerTestTo: 'owner@example.test',
     database: cloud.database,
