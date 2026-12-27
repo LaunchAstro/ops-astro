@@ -8,9 +8,10 @@
 //
 // `name` names the one active owner with that confirmed address and prints
 // the digest the installed command's settings need. `renew` makes the recovery
-// login, or gives it a new password, and shows that password once, to be
-// written on paper: it is kept nowhere, and the database is sent its SCRAM
-// verifier. `renew` therefore refuses anywhere but at a real terminal.
+// login, or gives it a new password, and shows that password once, before it
+// is set, to be written on paper: it is kept nowhere, and the database is sent its SCRAM
+// verifier. An address off a loopback must ask for TLS, as the verifier crosses it.
+// `renew` therefore refuses anywhere but at a real terminal.
 
 import { createHash, randomBytes } from 'node:crypto';
 import { connectAsAdmin, type AdminConnection } from '../../packages/core-records/src/index.ts';
@@ -36,7 +37,8 @@ export async function nameTheOwner(
           and pl.person_id = m.person_id and pl.active
          join public.logins l on l.business_id = pl.business_id and l.id = pl.login_id
           and l.provider = 'supabase'
-        where i.kind = 'email' and i.review_state = 'confirmed' and lower(i.value) = lower($1)`,
+        where i.kind = 'email' and i.review_state = 'confirmed' and i.retired_at is null
+          and lower(i.value) = lower($1)`,
       [email.trim()],
     )) as readonly {
       readonly business_id: string;
@@ -76,7 +78,60 @@ export async function renewRecoveryLogin(admin: Admin, password: string): Promis
     await execute(`alter role ${RECOVERY_LOGIN} set statement_timeout = '10s'`);
     await execute(`alter role ${RECOVERY_LOGIN} set idle_in_transaction_session_timeout = '10s'`);
     await execute(`grant ${GROUP} to ${RECOVERY_LOGIN} with inherit false`);
+    // A hosted administrator is no superuser and holds a role it made with ADMIN OPTION alone
+    // (20261005063514): to end the login's connections it must have what the login itself has,
+    // which is nothing. Only where that is missing, so a superuser is granted nothing.
+    await execute(
+      `do $$ begin if not pg_catalog.pg_has_role(current_user, '${RECOVERY_LOGIN}', 'USAGE')
+         then execute pg_catalog.format('grant ${RECOVERY_LOGIN} to %I with inherit true, set false',
+           current_user); end if; end $$`,
+    );
   });
+}
+
+/** Whether every connection still open under the old password was ended. Never throws. */
+async function endOldConnections(admin: Admin): Promise<boolean> {
+  try {
+    const rows = await admin.execute<{ readonly ended: boolean }>(
+      'select pg_terminate_backend(pid) as ended from pg_stat_activity where usename = $1',
+      [RECOVERY_LOGIN],
+    );
+    return rows.every((row) => row.ended);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * `renew`, in an order that never leaves the owner without a paper that works:
+ * the new password is shown and written down before anything is changed, and the
+ * old paper is kept until the new one stands. Stopped anywhere, one of the two
+ * works, and what is said names what to do with each.
+ */
+export async function renew(
+  admin: Admin,
+  show: (password: string) => Promise<void>,
+  tell: (line: string) => void,
+): Promise<number> {
+  const password = paperPassword();
+  await show(password);
+  try {
+    await renewRecoveryLogin(admin, password);
+  } catch {
+    tell(
+      'It is not known whether the new password stands: the database refused or did not answer.',
+    );
+    tell('KEEP BOTH PAPERS, one of them works. Run "check" with the new one: let in, it stands.');
+    tell('Refused, the old one still stands: destroy the new one and run "renew" again.');
+    return 1;
+  }
+  tell('Made: the new password stands. Now run "check" with the new paper in your hand.');
+  if (!(await endOldConnections(admin))) {
+    tell('A connection opened with the old password may still stand, and could ask for a reset.');
+    tell('Run "renew" again within the hour; if this comes again, have the database restarted.');
+  }
+  tell('Keep the old paper until the command, run with "old", has said that it is refused.');
+  return 0;
 }
 
 /** Thirty letters and figures in fives, none easily taken for another, about 148 bits. */
@@ -92,7 +147,30 @@ export function paperPassword(random: (size: number) => Buffer = randomBytes): s
   return (picked.join('').match(/.{5}/gu) ?? []).join('-');
 }
 
+/** Whether `address` is a loopback's, or asks for TLS once and in one way. */
+export function asksForTls(address: string): boolean {
+  const url = URL.parse(address);
+  if (url === null) return false;
+  const modes = url.searchParams.getAll('sslmode');
+  if (url.searchParams.has('ssl') || url.searchParams.has('host')) return false;
+  if (modes.length === 0) return ['127.0.0.1', '[::1]'].includes(url.hostname);
+  return modes.length === 1 && ['require', 'verify-ca', 'verify-full'].includes(modes[0] ?? '');
+}
+
 const say = (line: string): void => void process.stderr.write(`${line}\n`);
+
+/** On the terminal's other screen, so nothing of it stays in the window's history; Enter ends it. */
+async function showOnce(password: string): Promise<void> {
+  process.stderr.write(`\u001B[?1049h\u001B[H`);
+  say('The new recovery password. Write it on a new paper for envelope A, and keep the old one.');
+  say('Nothing is changed until you press Enter:\n');
+  say(`    ${password}\n`);
+  await new Promise<void>((resolve) => {
+    process.stdin.once('data', () => resolve());
+  });
+  process.stdin.pause();
+  process.stderr.write('\u001B[2J\u001B[?1049l');
+}
 
 async function main(args: readonly string[]): Promise<number> {
   const [step, email] = args;
@@ -106,6 +184,10 @@ async function main(args: readonly string[]): Promise<number> {
     say('DATABASE_ADMIN_URL is not set.');
     return 2;
   }
+  if (!asksForTls(address)) {
+    say('DATABASE_ADMIN_URL does not require TLS (add ?sslmode=require or stricter).');
+    return 2;
+  }
   if (!naming && !(process.stdin.isTTY && process.stderr.isTTY)) {
     say('Run "renew" at a real terminal: it shows a password once.');
     return 2;
@@ -117,19 +199,7 @@ async function main(args: readonly string[]): Promise<number> {
       say('refused' in named ? named.refused : `Named. subjectDigest: ${named.subjectDigest}`);
       return 'refused' in named ? 1 : 0;
     }
-    const password = paperPassword();
-    await renewRecoveryLogin(admin, password);
-    // The other screen, so nothing of it stays in the window's history.
-    process.stderr.write(`\u001B[?1049h\u001B[H`);
-    say('The new recovery password. Write it on the paper for envelope A, then press Enter:\n');
-    say(`    ${password}\n`);
-    await new Promise<void>((resolve) => {
-      process.stdin.once('data', () => resolve());
-    });
-    process.stdin.pause();
-    process.stderr.write('\u001B[2J\u001B[?1049l');
-    say('Made. The old one no longer works. Now run "check" with the paper in your hand.');
-    return 0;
+    return await renew(admin, showOnce, say);
   } catch {
     // What was thrown can carry the address.
     say('The database refused or did not answer. Nothing is known to have changed; run it again.');

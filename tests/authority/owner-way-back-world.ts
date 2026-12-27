@@ -54,6 +54,11 @@ export async function nameOwner(personId: string, subject: string): Promise<void
   );
 }
 
+/** What the state function says of a mail to the named owner. */
+export const mailSaid = async (): Promise<string> =>
+  (await asRecovery<{ mail: string }>('select mail from ops.owner_recovery_state()'))[0]?.mail ??
+  '';
+
 export const setRole = async (personId: string, role: string): Promise<void> => {
   await admin().execute('update public.memberships set role_key = $2 where person_id = $1', [
     personId,
@@ -79,3 +84,16 @@ export async function providerRemoves(): Promise<readonly string[]> {
   });
   return calls.map((call) => call.factorId);
 }
+
+export const query = async <T>(
+  text: string,
+  values: readonly unknown[] = [],
+): Promise<readonly T[]> => await admin().execute<T & Record<string, unknown>>(text, [...values]);
+
+export const factorStatus = async (owner: Enrolled): Promise<string | undefined> =>
+  (
+    await query<{ status: string }>(
+      'select status from public.second_factors where provider_factor_id = $1',
+      [owner.factorId],
+    )
+  )[0]?.status;

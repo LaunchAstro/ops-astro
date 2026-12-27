@@ -23,6 +23,7 @@ useCloudMailWorld();
 
 const it = noDatabase ? test.skip : test;
 const ADDRESS = 'way-back-owner@example.test';
+const RETIRED = 'way-back-owner-before@example.test';
 /** From the approved domain, as the sender gate asks before anything is prepared. */
 const approved = { ...identity, from: `hello@${sender.subdomain}` };
 
@@ -42,6 +43,15 @@ async function resetRow(ago: string, ordinary = false): Promise<string> {
      select $1, gen_random_uuid(), $2, 'email', $3, $3, 'entered_by_hand', 'confirmed'
       where not exists (select 1 from public.person_identifiers where value = $3)`,
     [w.alpha, who?.person, ADDRESS],
+  );
+  // Seen later than the one in use, so only its being retired keeps the mail from it.
+  await admin.execute(
+    `insert into public.person_identifiers (business_id, id, person_id, kind, value,
+       observed_value, source_system, review_state, last_observed_at, retired_at, retired_by_actor_id)
+     select $1, gen_random_uuid(), $2, 'email', $3, $3, 'entered_by_hand', 'confirmed',
+            now() + interval '1 hour', now(), $4
+      where not exists (select 1 from public.person_identifiers where value = $3)`,
+    [w.alpha, who?.person, RETIRED, who?.actor],
   );
   const request = randomUUID();
   await admin.execute(
@@ -74,7 +84,7 @@ async function run(mode: 'live' | 'off'): Promise<readonly string[]> {
     businesses: [w.alpha],
     pace: async () => {},
   });
-  return heard.filter((each) => each.includes(ADDRESS));
+  return heard.filter((each) => each.includes(ADDRESS) || each.includes(RETIRED));
 }
 
 it('the owner is told once, in words that sign nobody in', async () => {
@@ -89,6 +99,7 @@ it('the owner is told once, in words that sign nobody in', async () => {
   expect(mail.to).toEqual([ADDRESS]);
   expect(mail.subject).toContain('second sign-in step was taken off');
   expect(mail.text).toContain(`${identity.appOrigin}/settings`);
+  expect(mail.text).toMatch(/recovery login at \d{4}-\d\d-\d\d \d\d:\d\d UTC/u);
   expect(mail.text).not.toContain('#');
   expect(await run('live')).toEqual([]);
   expect(

@@ -23,8 +23,10 @@ import {
   age,
   ask,
   asRecovery,
+  factorStatus,
   namedOwner,
   providerRemoves,
+  query,
   ROLE,
   setRole,
   state,
@@ -42,17 +44,6 @@ afterAll(async () => {
 });
 
 const pass = async (): Promise<number> => await recoverNamedOwner(harness.world.db.admin, wide);
-
-const query = async <T>(text: string, values: readonly unknown[] = []): Promise<readonly T[]> =>
-  await harness.world.db.admin.execute<T & Record<string, unknown>>(text, [...values]);
-
-const factorStatus = async (owner: Enrolled): Promise<string | undefined> =>
-  (
-    await query<{ status: string }>(
-      'select status from public.second_factors where provider_factor_id = $1',
-      [owner.factorId],
-    )
-  )[0]?.status;
 
 const resetsOf = async (owner: Enrolled): Promise<number> =>
   (

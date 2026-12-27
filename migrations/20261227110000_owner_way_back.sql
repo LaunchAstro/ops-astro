@@ -12,8 +12,8 @@
 --   * `ops.owner_recovery_requests` holds each request with the factor that
 --     stood. A row is never changed: what became of it is read from the reset
 --     row that carries its number (`factor_resets.recovery_request_id`).
---   * `ops.owner_recovery_state()` says whether one may be asked for, and what
---     became of the last; `ops.ask_owner_recovery()` writes one.
+--   * `ops.owner_recovery_state()` says whether one may be asked for, what
+--     became of the last, and whether a mail will tell the owner; `ops.ask_owner_recovery()` writes one.
 --
 -- A request dies after ten minutes by the database's clock. One carried out
 -- closes the way for 24 hours; one that lapsed closes nothing.
@@ -81,13 +81,15 @@ create trigger owner_recovery_requests_stand
 alter table public.factor_resets
   add column recovery_request_id uuid unique references ops.owner_recovery_requests (id);
 
--- Whether a request may be made, and what became of the last one. `refusal`
+-- Whether a request may be made, what became of the named owner's last one, and
+-- whether a mail will tell them: `on`, `off` with delivery to staff not live or
+-- no worker to send as, `no-address` with none confirmed and in use. `refusal`
 -- is null when one may. It runs as its definer with row security off, as
 -- `factor_login_live_elsewhere` does: its own tables and `factor_resets` force
 -- row security, and with no business set their rows would look absent, so a
 -- reset that was done would read as lapsed. An owner that may not see past it is refused.
 create function ops.owner_recovery_state()
-  returns table (refusal text, last text, asked_at timestamptz)
+  returns table (refusal text, last text, asked_at timestamptz, mail text)
   language sql stable security definer
   set search_path = pg_catalog, public
   set row_security = off
@@ -101,6 +103,8 @@ as $$
     select r.asked_at, r.asked_at > clock_timestamp() - interval '10 minutes' as fresh,
            f.id as reset, f.done_at
       from ops.owner_recovery_requests r
+      join named n on n.business_id = r.business_id and n.person_id = r.person_id
+       and n.login_id = r.login_id
       left join public.factor_resets f on f.recovery_request_id = r.id
      order by r.asked_at desc, r.id limit 1
   ), judged as (
@@ -134,7 +138,16 @@ as $$
                  where e.business_id = l.business_id and e.login_id = l.id)) as elsewhere,
       exists (select 1 from public.factor_resets f
                where f.recovery_request_id is not null
-                 and f.reset_at > clock_timestamp() - interval '24 hours') as lately
+                 and f.reset_at > clock_timestamp() - interval '24 hours') as lately,
+      exists (select 1 from named n
+                join public.person_identifiers p on p.business_id = n.business_id
+                 and p.person_id = n.person_id and p.kind = 'email'
+                 and p.review_state = 'confirmed' and p.retired_at is null) as reachable,
+      exists (select 1 from named n
+                join public.actors w on w.business_id = n.business_id
+                 and w.kind = 'worker' and w.active
+                join ops.mail_control c on c.mode = 'live'
+                 and 'staff' = any(c.release_classes)) as delivers
   )
   select case when not is_named then 'not-named'
               when last = 'recorded' then 'provider-step-owed'
@@ -143,7 +156,8 @@ as $$
               when not stands then 'not-an-active-owner'
               when elsewhere then 'login-in-a-second-business'
               when not enrolled then 'no-second-step'
-         end, coalesce(last, 'none'), asked_at
+         end, coalesce(last, 'none'), asked_at,
+         case when not reachable then 'no-address' when not delivers then 'off' else 'on' end
     from judged
 $$;
 revoke all on function ops.owner_recovery_state() from public;

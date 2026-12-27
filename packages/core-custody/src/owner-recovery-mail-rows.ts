@@ -9,14 +9,17 @@ export interface OwedRecovery {
   readonly id: string;
   readonly login: string;
   readonly address: string;
+  /** When the second step was taken off. */
+  readonly at: Date;
   readonly expires: Date;
 }
 
-/** The recoveries of the last day, each with the owner's confirmed address. */
-export const OWED_RECOVERY_MAIL = `select f.id, f.login_id as login, f.reset_at + interval '24 hours' as expires,
+/** The recoveries of the last day, each with the owner's confirmed address in use. */
+export const OWED_RECOVERY_MAIL = `select f.id, f.login_id as login, f.reset_at as at,
+    f.reset_at + interval '24 hours' as expires,
     (select p.value from public.person_identifiers p
       where p.business_id = f.business_id and p.person_id = f.person_id
-        and p.kind = 'email' and p.review_state = 'confirmed'
+        and p.kind = 'email' and p.review_state = 'confirmed' and p.retired_at is null
       order by p.last_observed_at desc, p.id limit 1) as address
    from public.factor_resets f
   where f.business_id = $1 and f.recovery_request_id is not null

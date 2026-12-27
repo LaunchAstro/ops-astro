@@ -8,9 +8,15 @@ import { recoveryMailDetails } from './owner-recovery-mail-rows.ts';
 
 export type MailSource =
   | {
-      readonly kind: 'invitation' | 'password' | 'reset' | 'recovery';
+      readonly kind: 'invitation' | 'password' | 'reset';
       readonly sourceId: string;
       readonly tokenId: string;
+    }
+  | {
+      readonly kind: 'recovery';
+      readonly sourceId: string;
+      readonly tokenId: string;
+      readonly at: Date;
     }
   | { readonly kind: 'inbox'; readonly itemIds: readonly string[] };
 
@@ -35,8 +41,8 @@ export const mailAddressDigest = (address: string): string =>
   createHash('sha256').update(address.trim().toLowerCase()).digest('hex');
 
 /** Told to the named owner after the recovery login took their second step off (#4075). */
-const RECOVERY_TEXT = (link: string): string =>
-  `Your second sign-in step was taken off with the recovery login. Until you set up a new one, your password alone opens your account, so please do it now:\n\n${link}\n\nIf this was not you, change your password at once and tell your team.\n\nOps Astro · Agency Astro`;
+const RECOVERY_TEXT = (link: string, at: Date): string =>
+  `Your second sign-in step was taken off with the recovery login at ${at.toISOString().slice(0, 16).replace('T', ' ')} UTC. Until you set up a new one, your password alone opens your account, so please do it now:\n\n${link}\n\nIf this was not you, change your password at once, make a new recovery password and tell your team.\n\nOps Astro · Agency Astro`;
 
 /** Only the app's fixed link template, from the approved identity, ever enters the queue. */
 export function cloudMailPayload(identity: MailIdentity, draft: MailDraft): string {
@@ -78,7 +84,7 @@ export function cloudMailPayload(identity: MailIdentity, draft: MailDraft): stri
       draft.source.kind === 'reset'
         ? `Reset your password using this link. It works once and expires after 30 minutes. If you did not request this, you can ignore this email.\n\n${link.href}\n\nOps Astro · Agency Astro`
         : draft.source.kind === 'recovery'
-          ? RECOVERY_TEXT(link.href)
+          ? RECOVERY_TEXT(link.href, draft.source.at)
           : `${emailText(link.href)}\n\nOps Astro · Agency Astro`,
   });
 }

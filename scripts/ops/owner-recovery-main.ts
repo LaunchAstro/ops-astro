@@ -8,7 +8,7 @@
 //   /Library/OpsAstro/owner-recovery/run check
 //   /Library/OpsAstro/owner-recovery/run reset
 
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -77,15 +77,39 @@ async function askPlain(label: string): Promise<string> {
   }
 }
 
-/** The recovery login's one connection; it takes the role by name for each call. */
-export async function openRecovery(address: string, password: string): Promise<RecoveryCalls> {
-  const sql = postgres(address, {
+/**
+ * The one connection. With a `certificate` the server must prove the address's
+ * own name by it, or nothing is sent; without one only a loopback is spoken to.
+ * The address is taken apart here, so the driver reads no setting of its own from it.
+ */
+function dial(address: string, password: string, certificate?: string): postgres.Sql {
+  const url = new URL(address);
+  if (certificate === undefined && !['127.0.0.1', '[::1]'].includes(url.hostname))
+    throw new Error('no certificate');
+  return postgres({
+    host: url.hostname.replaceAll(/[[\]]/gu, ''),
+    port: Number(url.port === '' ? 5432 : url.port),
+    database: decodeURIComponent(url.pathname.slice(1)),
+    username: decodeURIComponent(url.username),
+    ssl:
+      certificate === undefined
+        ? false
+        : { ca: certificate, rejectUnauthorized: true, servername: url.hostname },
     password,
     max: 1,
     prepare: false,
     connect_timeout: 15,
     onnotice: () => {},
   });
+}
+
+/** The recovery login's calls over its one connection (`dial`); it takes the role by name for each. */
+export async function openRecovery(
+  address: string,
+  password: string,
+  certificate?: string,
+): Promise<RecoveryCalls> {
+  const sql = dial(address, password, certificate);
   const call = async <T>(text: string): Promise<T | undefined> => {
     const rows = await sql.begin(async (tx) => {
       await tx.unsafe(`set local role ${ROLE}`);
@@ -94,7 +118,9 @@ export async function openRecovery(address: string, password: string): Promise<R
     return (rows as readonly unknown[])[0] as T | undefined;
   };
   const state = async (): Promise<RecoveryState> => {
-    const row = await call<RecoveryState>('select refusal, last from ops.owner_recovery_state()');
+    const row = await call<RecoveryState>(
+      'select refusal, last, mail from ops.owner_recovery_state()',
+    );
     if (row === undefined) throw new Error('no state');
     return row;
   };
@@ -115,6 +141,10 @@ export async function openRecovery(address: string, password: string): Promise<R
 
 async function main(): Promise<number> {
   const settingsPath = join(HERE, 'settings.json');
+  const certificatePath = join(HERE, 'database-ca.crt');
+  const certificate = existsSync(certificatePath)
+    ? readFileSync(certificatePath, 'utf8')
+    : undefined;
   const settings = JSON.parse(readFileSync(settingsPath, 'utf8')) as RecoverySettings;
   return await ownerRecovery(
     {
@@ -123,15 +153,20 @@ async function main(): Promise<number> {
       terminal: process.stdin.isTTY && process.stderr.isTTY,
       changeable: () => [
         ...new Set(
-          [import.meta.filename, settingsPath, process.execPath].flatMap((path) =>
-            changeableAbove(realpathSync(path)),
-          ),
+          [
+            import.meta.filename,
+            join(HERE, 'run'),
+            settingsPath,
+            process.execPath,
+            ...(certificate === undefined ? [] : [certificatePath]),
+          ].flatMap((path) => changeableAbove(realpathSync(path))),
         ),
       ],
+      certificate: certificate !== undefined,
       say: (line) => void process.stderr.write(`${line}\n`),
       askHidden,
       askPlain,
-      open: async (password) => await openRecovery(settings.database, password),
+      open: async (password) => await openRecovery(settings.database, password, certificate),
       fetch: globalThis.fetch,
       pause: async (ms) => await pause(ms),
     },

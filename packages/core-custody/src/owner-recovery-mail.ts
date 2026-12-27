@@ -4,7 +4,7 @@
 // with the recovery login (#4075). It is owed by the reset row itself
 // (`factor_resets.recovery_request_id`), written in the act's own transaction,
 // so no crash loses it; the job's id is the reset's, so it is made once. It
-// goes to the owner's confirmed address, holds no secret and no link that
+// goes to the owner's confirmed address in use, says when, holds no secret and no link that
 // signs in, and is owed for a day: an older one would tell nobody anything.
 
 import { lockAccess, type BusinessId, type Database } from '../../core-records/src/index.ts';
@@ -49,7 +49,7 @@ export async function prepareOwnerRecoveryMail(
       if (owed === undefined || !(await activeWorker(tx, worker))) return false;
       if (!(await roomFor(tx, route.operation)())) return false;
       await outbox.stage(tx, {
-        source: { kind: 'recovery', sourceId: owed.login, tokenId: owed.id },
+        source: { kind: 'recovery', sourceId: owed.login, tokenId: owed.id, at: owed.at },
         to: owed.address,
         address: new URL('/settings', mail.appOrigin).href,
       });

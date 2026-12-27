@@ -93,6 +93,16 @@ it('set-up names one active owner by a confirmed address, and nobody else', asyn
   expect(await nameTheOwner(admin, address)).toHaveProperty('refused');
   expect(await named()).toEqual([]);
   await setRole(person.personId, 'owner');
+  const retired = async (now: boolean) => {
+    await admin.execute(
+      `update public.person_identifiers set retired_at = case when $2 then now() end,
+         retired_by_actor_id = case when $2 then $3::uuid end where value = $1`,
+      [address, now, person.actorId],
+    );
+  };
+  await retired(true);
+  expect(await nameTheOwner(admin, address)).toHaveProperty('refused');
+  await retired(false);
   expect(await nameTheOwner(admin, 'nobody@example.test')).toHaveProperty('refused');
   expect(await nameTheOwner(admin, address.toUpperCase())).toEqual({
     subjectDigest: createHash('sha256').update(person.presented.subject).digest('hex'),

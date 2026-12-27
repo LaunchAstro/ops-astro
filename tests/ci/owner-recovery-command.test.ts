@@ -12,14 +12,16 @@ import {
   type RecoveryState,
   type RecoveryWorld,
 } from '../../scripts/ops/owner-recovery.ts';
+import { unsafeLine } from '../../scripts/ops/owner-recovery-line.ts';
 
 const SUBJECT = '00000000-0000-4000-8000-0000000000aa';
 const SETTINGS = {
   database: 'postgresql://recovery@127.0.0.1/x',
-  issuer: 'http://identity.invalid/auth/v1',
+  issuer: 'https://identity.invalid/auth/v1',
   projectKey: '',
   subjectDigest: createHash('sha256').update(SUBJECT).digest('hex'),
 };
+const FAR = 'postgresql://recovery@example.test:5432/x';
 const TYPED = { recovery: 'made-up-recovery-word', own: 'made-up-own-word' };
 
 interface Options {
@@ -31,7 +33,7 @@ interface Options {
   readonly world?: Partial<RecoveryWorld>;
 }
 
-const READY: RecoveryState = { refusal: null, last: 'none' };
+const READY: RecoveryState = { refusal: null, last: 'none', mail: 'on' };
 
 /** The recovery login's two calls, answering `options`' states one after another. */
 function callsFor(options: Options, did: string[]): RecoveryCalls {
@@ -74,6 +76,7 @@ async function run(mode: string, options: Options = {}) {
       environment: { TERM: 'xterm' },
       terminal: true,
       changeable: () => [],
+      certificate: false,
       say: (line) => void lines.push(line),
       askHidden: async (label) => {
         did.push(`hidden ${label}`);
@@ -99,9 +102,9 @@ it('reset asks once and says done only when the sign-in service is done', async 
   const { code, words, did } = await run('reset', {
     states: [
       READY,
-      { refusal: 'already-asked', last: 'asked' },
-      { refusal: 'provider-step-owed', last: 'recorded' },
-      { refusal: 'recovered-lately', last: 'done' },
+      { refusal: 'already-asked', last: 'asked', mail: 'on' },
+      { refusal: 'provider-step-owed', last: 'recorded', mail: 'on' },
+      { refusal: 'recovered-lately', last: 'done', mail: 'on' },
     ],
   });
   expect(code).toBe(0);
@@ -113,7 +116,7 @@ it('reset asks once and says done only when the sign-in service is done', async 
 
 it('a recorded reset the service has not finished is never called done', async () => {
   const { code, words } = await run('reset', {
-    states: [READY, { refusal: 'provider-step-owed', last: 'recorded' }],
+    states: [READY, { refusal: 'provider-step-owed', last: 'recorded', mail: 'on' }],
   });
   expect(code).toBe(1);
   expect(words).not.toContain('Done.');
@@ -122,7 +125,7 @@ it('a recorded reset the service has not finished is never called done', async (
 
 it('a request nobody takes is said to be asked and not done', async () => {
   const { code, words } = await run('reset', {
-    states: [READY, { refusal: 'already-asked', last: 'asked' }],
+    states: [READY, { refusal: 'already-asked', last: 'asked', mail: 'on' }],
   });
   expect(code).toBe(1);
   expect(words).toContain('Asked, not done');
@@ -132,7 +135,9 @@ it('check changes nothing', async () => {
   const ready = await run('check');
   expect(ready.code).toBe(0);
   expect(ready.did).not.toContain('ask');
-  const not = await run('check', { states: [{ refusal: 'no-second-step', last: 'none' }] });
+  const not = await run('check', {
+    states: [{ refusal: 'no-second-step', last: 'none', mail: 'on' }],
+  });
   expect(not.code).toBe(1);
   expect(not.words).toContain('nothing to reset');
 });
@@ -143,7 +148,7 @@ it('nothing is asked for without the owner’s own password, the named login and
     { status: 503 },
     { subject: '00000000-0000-4000-8000-0000000000bb' },
     { confirm: 'yes' },
-    { states: [{ refusal: 'recovered-lately', last: 'done' }] },
+    { states: [{ refusal: 'recovered-lately', last: 'done', mail: 'on' }] },
   ]) {
     // oxlint-disable-next-line no-await-in-loop -- one run after another
     const { code, did } = await run('reset', options);
@@ -160,6 +165,8 @@ it('it does not start, and asks for no password, where one could be read or take
     { environment: { OPS_ASTRO_PASSWORD: 'x' } },
     { environment: { DATABASE_ADMIN_URL: 'x' } },
     { changeable: () => ['/Library/x/owner-recovery.mjs'] },
+    { settings: { ...SETTINGS, issuer: 'http://identity.invalid/auth/v1' } },
+    { settings: { ...SETTINGS, database: `${FAR}?sslmode=verify-full` } },
   ]) {
     // oxlint-disable-next-line no-await-in-loop -- one run after another
     const { code, did } = await run('reset', { world });
@@ -167,4 +174,112 @@ it('it does not start, and asks for no password, where one could be read or take
     expect(did).toEqual([]);
   }
   expect((await run('both')).code).toBe(2);
+});
+
+it('no password is asked for over a line that is not encrypted to a server that proves its name', () => {
+  const line = (over: Partial<typeof SETTINGS>, certificate = true) =>
+    unsafeLine({ ...SETTINGS, ...over }, certificate);
+  for (const database of [
+    FAR,
+    `${FAR}?sslmode=require`,
+    `${FAR}?sslmode=disable`,
+    `${FAR}?sslmode=verify-full&sslmode=disable`,
+    `${FAR}?sslmode=verify-full&host=other.example.test`,
+    `${FAR}?ssl=verify-full`,
+    `${FAR.replace('5432', '6543')}?sslmode=verify-full`,
+    'postgresql://recovery@127.0.0.1/x?host=db.example.test',
+    'postgresql://recovery@127.0.0.1,db.example.test/x?sslmode=verify-full',
+    'postgresql://recovery@localhost/x',
+    'postgresql://recovery:made-up@example.test/x?sslmode=verify-full',
+    'postgresql://db.example.test/x?sslmode=verify-full',
+    '',
+  ]) {
+    expect(line({ database }), database).toMatch(/^The database's address/u);
+  }
+  expect(line({ database: `${FAR}?sslmode=verify-full` }, false)).toContain('database-ca.crt');
+  expect(line({ database: `${FAR}?sslmode=verify-full` })).toBeUndefined();
+  expect(line({}, false)).toBeUndefined();
+  for (const issuer of ['http://identity.invalid/auth/v1', 'http://127.0.0.1.example.test', '']) {
+    expect(line({ issuer }), issuer).toContain('not https');
+  }
+  expect(line({ issuer: 'http://127.0.0.1:9999' })).toBeUndefined();
+});
+
+it('it says whether a mail will come, in check and before the typed word', async () => {
+  for (const [mail, words] of [
+    ['on', 'A mail to your address on record will tell you'],
+    ['off', 'No mail will come: delivery is switched off'],
+    ['no-address', 'No mail will come: you have no confirmed address'],
+  ] as const) {
+    const states = [{ refusal: null, last: 'none', mail }];
+    // oxlint-disable-next-line no-await-in-loop -- one run after another
+    expect((await run('check', { states })).words).toContain(words);
+    // oxlint-disable-next-line no-await-in-loop
+    const stopped = await run('reset', { states, confirm: 'no' });
+    expect(stopped.words).toContain(words);
+    expect(stopped.did).not.toContain('ask');
+  }
+});
+
+it('it tries again only while the one connection is taken, and says so', async () => {
+  const opening = (codes: readonly string[]) => {
+    const left = [...codes];
+    let tries = 0;
+    const open = async () => {
+      tries += 1;
+      const code = left.shift();
+      if (code !== undefined) throw Object.assign(new Error('made up'), { code });
+      return await Promise.resolve(callsFor({}, []));
+    };
+    return { open, tries: () => tries };
+  };
+  const once = opening(['53300', '53300']);
+  const freed = await run('check', { world: { open: once.open } });
+  expect([freed.code, once.tries()]).toEqual([0, 3]);
+  expect(freed.words).toContain('The one connection is taken');
+  expect(freed.words).toContain('The database was reached. Nothing was changed.');
+  const always = opening(Array.from({ length: 40 }, () => '53300'));
+  const taken = await run('check', { world: { open: always.open } });
+  expect([taken.code, always.tries()]).toEqual([1, 16]);
+  expect(taken.words).toContain('somebody else has the recovery password');
+  for (const code of ['28P01', 'XX000', 'CONNECT_TIMEOUT']) {
+    const other = opening([code]);
+    // oxlint-disable-next-line no-await-in-loop -- one run after another
+    expect((await run('check', { world: { open: other.open } })).code).toBe(1);
+    expect(other.tries(), code).toBe(1);
+  }
+});
+
+it('an old paper is shut only when the database refuses its password; let in, it is said in red', async () => {
+  const PAPER = 'abcde-fghjk-mnpqr-stuvw-xyz23-45678';
+  const tried = async (code: string | undefined, typed = PAPER) => {
+    let opened = 0;
+    const answer = await run('old', {
+      world: {
+        askHidden: async () => await Promise.resolve(typed),
+        open: async () => {
+          opened += 1;
+          if (code !== undefined) throw Object.assign(new Error('made up'), { code });
+          return await Promise.resolve(callsFor({}, []));
+        },
+      },
+    });
+    expect(answer.words).not.toContain(PAPER);
+    return { ...answer, opened };
+  };
+  const shut = await tried('28P01');
+  expect(shut.code).toBe(0);
+  expect(shut.words).toContain('Refused, as it should be');
+  for (const code of [undefined, '53300']) {
+    // oxlint-disable-next-line no-await-in-loop -- one run after another
+    const still = await tried(code);
+    expect(still.code).toBe(1);
+    expect(still.words).toContain('\u001B[31mTHE OLD PASSWORD IS STILL LET IN.');
+    expect(still.words).toContain('run "old" again');
+    expect(still.words).toContain('run the set-up with "renew"');
+  }
+  const unknown = await tried('XX000');
+  expect([unknown.code, unknown.words]).toEqual([1, expect.stringContaining('Not known')]);
+  const mistyped = await tried('28P01', 'made-up');
+  expect([mistyped.code, mistyped.opened]).toEqual([1, 0]);
 });

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "the endings worker carries out a recovery request for the owner named now and no other, leaves nothing done when killed before its commit, and the owner is told whether a mail will come"
+}
