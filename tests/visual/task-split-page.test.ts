@@ -9,6 +9,7 @@ import { expect, it } from 'vitest';
 import { launchChromium } from '../support/chromium.ts';
 import { madeUpSession, serveApp } from './signed-in-app.ts';
 import { answerMadeUp } from './made-up-api.ts';
+import { atRest } from './at-rest.ts';
 import { DETAIL } from './made-up-rows.ts';
 import { openSide } from './capture.ts';
 import { readPacket } from './packet.ts';
@@ -129,6 +130,7 @@ async function checkDesktop(page: Page, width: number): Promise<void> {
     .toBe(String(Math.round(width * 0.3) + 64));
   await drag(grip, page, -1000);
   await expect.poll(() => grip.getAttribute('aria-valuenow')).toBe(String(Math.floor(width * 0.6)));
+  await atRest(page);
   const widest = await page.locator('.dsplit__task').evaluate((element) => ({
     right: element.getBoundingClientRect().right,
     children: [...element.querySelectorAll('.tf__row')].map(
@@ -184,10 +186,13 @@ async function openTask(page: Page, app: URL): Promise<string[]> {
         `${String(error)}\nBody: ${await page.locator('body').textContent()}\nErrors: ${JSON.stringify(errors)}`,
       );
     });
+  // The split measures the bar and its own top once drawn, so it moves after it is visible.
+  await atRest(page);
   return errors;
 }
 
 async function checkInView(page: Page): Promise<void> {
+  await atRest(page);
   const sticky = await page.locator('.dsplit__chat').evaluate((element) => ({
     top: element.getBoundingClientRect().top,
     bottom: element.getBoundingClientRect().bottom,
@@ -220,6 +225,7 @@ async function checkRichDescription(page: Page): Promise<void> {
 async function checkTimeRows(page: Page, maximum: number): Promise<void> {
   const controls = page.locator('.dsplit__chat .ttime__controls');
   await controls.scrollIntoViewIfNeeded();
+  await atRest(page);
   const rows = await controls.evaluate((element) => {
     const centres = [...element.children]
       .filter((child) => !child.hasAttribute('hidden'))

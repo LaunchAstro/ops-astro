@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { launchChromium } from '../support/chromium.ts';
+import { sampled } from './capture-sample.ts';
 import { MODE } from './packet.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -68,7 +69,7 @@ it('MP-1-1 the named page capture passes in a browser, and CI without one fails'
         '--reporter=json',
         `--outputFile=${report}`,
       ],
-      { cwd: root, encoding: 'utf8', env: { ...process.env, TMPDIR: temp } },
+      { cwd: root, encoding: 'utf8', env: sampled(temp) },
     );
     // The capture's own recorded outcome: it ran and passed. Any failure of
     // it, or no run at all, fails the check.
