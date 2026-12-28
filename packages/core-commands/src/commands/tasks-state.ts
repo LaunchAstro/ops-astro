@@ -473,7 +473,12 @@ export async function writeOwnedFields(
   // own proposed: four eyes keeps that from its owner (`assignedPeople`).
   if ('assignee' in links || 'agent' in links) {
     const assignee = typeof merged['assignee'] === 'string' ? merged['assignee'] : null;
-    await raiseAssignment(tx, { taskId: target.id, assignee, by: context.session.personId });
+    await raiseAssignment(tx, {
+      taskId: target.id,
+      assignee,
+      before: target.data['assignee'],
+      by: context.session.personId,
+    });
   }
   // C41-A: an onboarding step's move follows its assignee and its client.
   if ('assignee' in links || 'client' in links) await reparkStepMove(tx, target.id);

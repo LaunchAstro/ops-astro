@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// #4055 in the Notifications list: "Mark all as read" names the open mentions
-// drawn and nothing owed, opening the list or its closed items marks nothing,
+// #4055, #4070 in the Notifications list: "Mark all as read" names the open
+// mentions and assignments drawn and nothing owed, opening the list or its closed items marks nothing,
 // and an entry's door carries the message it is about.
 
 import { expect, it } from 'vitest';
@@ -27,7 +27,7 @@ const items = [
 const button = (host: HTMLElement): HTMLButtonElement | undefined =>
   [...host.querySelectorAll('button')].find((one) => one.textContent === 'Mark all as read');
 
-it('names the open mentions the reader is shown, and only on the press', async () => {
+it('names the open mentions and assignments the reader is shown, and only on the press', async () => {
   const marked: (readonly string[])[] = [];
   const m = await mount(
     <NotificationsPanel {...props({ items, onMarkAllRead: (ids) => marked.push(ids) })} />,
@@ -36,14 +36,14 @@ it('names the open mentions the reader is shown, and only on the press', async (
   await m.click('[role="tab"]:nth-of-type(2)');
   expect(marked).toEqual([]);
   button(m.host)?.click();
-  expect(marked).toEqual([['b2', 'm1', 'm4']]);
+  expect(marked).toEqual([['a1', 'b1', 'b2', 'm1', 'm4']]);
 });
 
-it('is not drawn with no open mention, or where the host cannot mark', async () => {
+it('is not drawn with no open mention or assignment, or where the host cannot mark', async () => {
   const none = await mount(
     <NotificationsPanel
       {...props({
-        items: ITEMS.filter((one) => one.reason !== 'mention'),
+        items: ITEMS.filter((one) => one.reason !== 'mention' && one.reason !== 'assignment'),
         onMarkAllRead: () => {},
       })}
     />,

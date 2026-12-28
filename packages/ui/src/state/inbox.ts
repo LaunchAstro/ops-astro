@@ -105,10 +105,18 @@ export function doorOf(item: DrawnItem): {
   return { to: 'conversation', key: conversationId, text: name ?? 'A direct message', messageId };
 }
 
-/** The open mentions drawn, which "Mark all as read" closes; what is owed is never among them. */
-export function unreadMentions(items: readonly InboxItem[]): readonly string[] {
+/**
+ * The open mentions and assignments drawn, which "Mark all as read" names. The
+ * server keeps an onboarding step's open until its move is made (#4070).
+ */
+export function unreadNews(items: readonly InboxItem[]): readonly string[] {
   return items
-    .filter((item) => drawable(item) && item.workState === 'open' && item.reason === 'mention')
+    .filter(
+      (item) =>
+        drawable(item) &&
+        item.workState === 'open' &&
+        (item.reason === 'mention' || item.reason === 'assignment'),
+    )
     .map((item) => item.id);
 }
 

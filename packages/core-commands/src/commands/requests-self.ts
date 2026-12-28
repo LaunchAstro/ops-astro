@@ -28,8 +28,8 @@ export type SelfRequest<E> =
   | ({
       readonly command: 'task.mark_read';
       readonly recordId: string;
-      /** The newest message shown, its `posted_at` as task.read gave it. */
-      readonly upTo: unknown;
+      /** The newest message shown, its `posted_at` as task.read gave it; absent, the task was opened. */
+      readonly upTo?: unknown;
       /** `internal` or `client`, the messages shown; absent, both. */
       readonly audience?: unknown;
     } & E)

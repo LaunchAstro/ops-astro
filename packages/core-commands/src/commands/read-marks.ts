@@ -2,6 +2,8 @@
 //
 // `task.mark_read` and `inbox.mark_read` (#4055): the reader says what they were
 // shown, and their own mentions in it close (`core-records/src/inbox/news.ts`).
+// Either also says the task was opened, which closes its assignment (#4070); with
+// no `upTo` that is all `task.mark_read` says.
 // Both are self-scoped: no grant is asked, only the caller's own entries move,
 // and neither is audited, as a chat's read marker is not (CS-7.25).
 //
@@ -13,7 +15,8 @@
 // shared, so a revocation committed before it refuses and a later one waits.
 
 import {
-  closeListedMentions,
+  closeListedNews,
+  closeOpenedAssignment,
   closeTaskMentions,
   isUuid,
   readPositionOf,
@@ -27,7 +30,7 @@ import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { refuseCommand, refuseNotFound } from './refusal.ts';
 
 const UP_TO_FIXES: readonly string[] = [
-  'Send upTo as the newest message you were shown, its posted_at exactly as task.read gave it.',
+  'Send upTo as the newest message you were shown, its posted_at exactly as task.read gave it, or leave it out when you only opened the task.',
 ];
 const AUDIENCE_FIXES: readonly string[] = [
   'Send audience as internal or client, the messages shown, or leave it out for both.',
@@ -49,7 +52,7 @@ export async function markTaskRead(
   audience: unknown,
 ): Promise<HandlerOutcome> {
   if (!readsAsStaff(context)) return refused(refuseNotFound());
-  const position = readPositionOf(upTo);
+  const position = upTo === undefined ? null : readPositionOf(upTo);
   if (position === undefined)
     return refused(refuseCommand('FIELD_VALUE_INVALID', ['upTo'], UP_TO_FIXES));
   const shown = audience ?? null;
@@ -59,7 +62,9 @@ export async function markTaskRead(
   if (lost !== undefined) return refused(lost);
   const { personId } = context.session;
   if (!(await readsTaskNow(tx, personId, recordId))) return refused(refuseNotFound());
-  await closeTaskMentions(tx, personId, { taskId: recordId, upTo: position, audience: shown });
+  await closeOpenedAssignment(tx, personId, recordId);
+  if (position !== null)
+    await closeTaskMentions(tx, personId, { taskId: recordId, upTo: position, audience: shown });
   return applied(null, null, { recordId });
 }
 
@@ -77,6 +82,6 @@ export async function markEntriesRead(
     return refused(refuseCommand('FIELD_VALUE_INVALID', ['itemIds'], ITEM_FIXES));
   const lost = await standsNow(tx, context, null);
   if (lost !== undefined) return refused(lost);
-  const closed = await closeListedMentions(tx, context.session.personId, itemIds);
+  const closed = await closeListedNews(tx, context.session.personId, itemIds);
   return applied(null, null, { closed });
 }

@@ -216,6 +216,23 @@ describe.skipIf(serverUrl === undefined)('C41-A inbox raise', () => {
     ]);
   });
 
+  it('a ready step’s move stays open when its task is opened or marked read (#4070)', async () => {
+    const steps = await start(await newClient('Made-up Client Opened'));
+    const kickoff = String(steps.get('kickoff-call'));
+    await done(steps, 'welcome-email');
+    const [item] = await controls.fixture.db.admin.execute<{ readonly id: string }>(
+      `select id from public.inbox_items where subject_record_id = $1 and work_state = 'open'`,
+      [kickoff],
+    );
+    const opened = await as(admin, 'task.mark_read', { recordId: kickoff });
+    expect(opened.status, JSON.stringify(opened.body)).toBe(200);
+    const marked = await as(admin, 'inbox.mark_read', { itemIds: [item?.id] });
+    expect(detail(marked)).toStrictEqual({ closed: 0 });
+    expect(open(await itemsOn(steps)).map((one) => one.task)).toStrictEqual([kickoff]);
+    await done(steps, 'kickoff-call');
+    expect((await itemsOn(steps)).find((one) => one.task === kickoff)?.state).toBe('cleared');
+  });
+
   it('C41-A isolation: a ready step whose task moves to another client is no longer anyone’s move here', async () => {
     const steps = await start(await newClient('Made-up Client Moving'));
     const kickoff = String(steps.get('kickoff-call'));

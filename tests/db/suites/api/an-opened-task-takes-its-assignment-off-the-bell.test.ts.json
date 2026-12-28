@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#4070: an assignment closes only by its own reader opening the task or marking it read, is withdrawn when the task goes to another, and is not raised again for the person who holds it"
+}
