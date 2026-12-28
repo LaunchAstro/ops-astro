@@ -64,6 +64,13 @@
   margin-block-end: var(--s-3);
 }
 
+/* Its hidden heading keeps to the type scale, as every drawn text does. */
+[data-alone] > h1 {
+  font: var(--type-title);
+  letter-spacing: var(--type-title-tracking);
+  text-transform: var(--type-title-case);
+}
+
 .signin__build {
   margin: 0;
   padding: 0;
