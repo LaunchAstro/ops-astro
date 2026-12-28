@@ -26,21 +26,48 @@ const SHEET = readFileSync('packages/ui/src/styles/3-shell.css', 'utf8');
 
 afterEach(unmountAll);
 
-describe('MP-2-3 collapse and back', () => {
+describe('the menu on the pages before sign-in', () => {
   it.each([
-    '/enrol/',
-    '/password/',
-    '/forgot-password/',
-    '/legal/alpha/privacy-policy/',
-    '/legal/privacy-policy/',
-  ])('keeps the menu on %s without fold or resize controls when signed out', async (address) => {
+    ['/enrol/', 'enrol', 'Accept your invitation'],
+    ['/password/', 'password-set', 'Set your password'],
+    ['/forgot-password/', 'forgot-password', 'Forgot password'],
+  ])('draws %s with no menu, search or timer when signed out', async (address, screen, title) => {
     const { view } = await openPage(address, { businessKey: null });
-    expect(view.all('.railfold, .railgrip')).toHaveLength(0);
-    await view.click('.navtoggle');
-    expect(view.find('.rail[role="dialog"] a[href]')).not.toBeNull();
+    const main = view.find('main.signin[data-alone]');
+    expect(main?.querySelector(`[data-screen="${screen}"]`)).not.toBeNull();
+    expect(view.all('h1').map((heading) => heading.textContent)).toEqual([title]);
+    expect(view.all('.shell, .rail, .navtoggle, .appbar, .topbar')).toHaveLength(0);
+    // Every way on from the page is sign-in or a legal document.
+    const ways = view.all('a[href]').map((link) => link.getAttribute('href') ?? '');
+    expect(ways.filter((way) => way !== '/sign-in' && !way.startsWith('/legal/'))).toEqual([]);
+    expect(ways.filter((way) => way.startsWith('/legal/'))).toHaveLength(3);
+    expect(view.all('.rail__build[data-build]')).toHaveLength(1);
     await view.unmount();
   });
 
+  it.each(['/enrol/', '/password/', '/forgot-password/'])(
+    'keeps the menu on %s for a signed-in teammate',
+    async (address) => {
+      const { view } = await openPage(address);
+      expect(view.find('.rail a[href]')).not.toBeNull();
+      expect(view.find('[data-alone]')).toBeNull();
+      await view.unmount();
+    },
+  );
+
+  it.each(['/legal/alpha/privacy-policy/', '/legal/privacy-policy/'])(
+    'keeps the menu on %s without fold or resize controls when signed out',
+    async (address) => {
+      const { view } = await openPage(address, { businessKey: null });
+      expect(view.all('.railfold, .railgrip')).toHaveLength(0);
+      await view.click('.navtoggle');
+      expect(view.find('.rail[role="dialog"] a[href]')).not.toBeNull();
+      await view.unmount();
+    },
+  );
+});
+
+describe('MP-2-3 collapse and back', () => {
   it('folds the rail to a 56px strip and opens it again at the width it had', async () => {
     const saved: RailPreference[] = [];
     const page = await at({ rail: { collapsed: false, width: 300 }, saved });

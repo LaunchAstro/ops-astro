@@ -59,6 +59,11 @@
   margin-block-end: 0;
 }
 
+/* A page standing alone may hold its fields in a form with no gap of its own. */
+[data-alone] .field {
+  margin-block-end: var(--s-3);
+}
+
 .signin__build {
   margin: 0;
   padding: 0;

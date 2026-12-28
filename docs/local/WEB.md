@@ -113,6 +113,13 @@ drafts without sending them. Once the drain deadline passes, unsent values are
 cancelled. A request already sent may still finish under the server's existing
 authority checks, but its late reply cannot change a later session's drafts.
 
+**The pages before sign-in stand alone (#4117).** Signed out, the invitation page
+(`/enrol/`), the first-password page (`/password/`) and `/forgot-password/` are
+drawn as sign-in is: the brand mark, the page, the legal links and the build
+stamp, with no menu, search or timer (`screens/signed-out-frame.tsx`, chosen in
+`app-content.tsx`). A signed-in person sees them in their own frame. The legal
+pages keep the team's frame.
+
 ### When the session ends
 
 A local access token lives for one hour. The API refuses a bearer it will not

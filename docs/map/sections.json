@@ -359,6 +359,7 @@
         "apps/web/src/screens/Access.tsx",
         "apps/web/src/screens/access/**",
         "apps/web/src/screens/SignIn.tsx",
+        "apps/web/src/screens/signed-out-frame.tsx",
         "apps/web/src/screens/Legal.tsx",
         "tests/acceptance/**",
         "tests/**/*tenancy*",
