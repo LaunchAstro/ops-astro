@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-import { LOOK_SCREENS } from './look/index.ts';
+import { LOOK_SCREENS, NOT_COMPARED, screensToCompare } from './look/index.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -19,17 +19,7 @@ const NAMED: Readonly<Record<string, string>> = {
   freshness: "; C4 visual match: the freshness marker held to the mockup's #fresh marker",
 };
 
-// Screens no longer held to the mockup, each with why. The app moved away from
-// it on purpose, so a red there named no fault. Their probes stay in look/.
-const CHANGED = "the app was changed on purpose, #3408; owner's word 25 December";
-const NOT_COMPARED: Readonly<Record<string, string>> = {
-  shell: CHANGED,
-  rail: CHANGED,
-  board: CHANGED,
-  'client-board': CHANGED,
-  frame: CHANGED,
-};
-const COMPARED = LOOK_SCREENS.filter((screen) => !Object.hasOwn(NOT_COMPARED, screen.id));
+const COMPARED = screensToCompare();
 
 it('leaves out these five screens and no more, and compares every other one', () => {
   const five = ['board', 'client-board', 'frame', 'rail', 'shell'];
@@ -38,6 +28,12 @@ it('leaves out these five screens and no more, and compares every other one', ()
   expect(Object.keys(NOT_COMPARED).toSorted()).toEqual(five);
   expect(left.toSorted()).toEqual(five);
   expect(compared.has('freshness')).toBe(true);
+});
+
+it('takes a screen asked for by name, one of the five too, and refuses one it does not know', () => {
+  expect(screensToCompare('dock').map((screen) => screen.id)).toEqual(['dock']);
+  expect(screensToCompare('rail').map((screen) => screen.id)).toEqual(['rail']);
+  expect(() => screensToCompare('no-such-screen')).toThrow('look: no screen no-such-screen');
 });
 
 it.each(COMPARED.map((screen) => [screen.id, NAMED[screen.id] ?? '']))(
