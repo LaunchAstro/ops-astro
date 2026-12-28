@@ -34,7 +34,8 @@ type Issue = { number: number; title: string; user: string; comments: [string, s
 
 const GH = `#!/usr/bin/env node
 const fs = require('node:fs');
-const world = JSON.parse(fs.readFileSync(process.env.WORLD, 'utf8'));
+const { WORLD } = process.env;
+const world = JSON.parse(fs.readFileSync(WORLD, 'utf8'));
 const args = process.argv.slice(2);
 const flag = (name) => args[args.indexOf(name) + 1];
 if (args[0] === 'issue') {
