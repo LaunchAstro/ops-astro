@@ -140,7 +140,10 @@ deactivates their login and ends their memberships, but their bearer still
 verifies until its hour is up, so the API answers their next call 403
 `AUTH_ACCESS_ENDED` (#641). That code is only ever an ended login's: a login
 that was never a member still gets `AUTH_NO_MEMBERSHIP`, a denial to draw (the
-browser's N2 row). So two rules end the session, with the same notice. The
+browser's N2 row). So two rules end the session. The notice
+for `AUTH_ACCESS_ENDED` says in plain words that access has ended and whom to
+ask, prints no code and doesn't say to sign in again (#4118). Every ending's
+notice carries its code in `data-code`. The
 client ends it on exactly 403 with `AUTH_ACCESS_ENDED`, on its first answer too,
 so a reload signs the person out as the open tab does. Standing can also go with no ending written (a last share revoked or
 expired), answered 403 `AUTH_NO_MEMBERSHIP`. So each client also remembers

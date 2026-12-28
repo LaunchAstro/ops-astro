@@ -97,7 +97,7 @@ async function accessEnded(page, task, leaver, adaToken) {
     case: 'ND1 access ended mid-edit, no draft',
     action: `ada ended the person's access (access.end ${String(ended.status)}), ${pressed}`,
     observed: after.observed,
-    ok: ended.status === 200 && after.ok && after.notice.includes('AUTH_ACCESS_ENDED'),
+    ok: ended.status === 200 && after.ok && after.notice.includes('Your access has ended'),
     shot: await shot(page, 'ND1-access-ended'),
   });
 }

@@ -15,10 +15,13 @@
 // session has ended, this is the word the server used, and anything unsaved is
 // gone. The code is printed because a refusal a person cannot quote is a refusal
 // they cannot get help with -- the same rule the read states follow. Ended
-// access (C58) is the third ending and arrives as 403 `AUTH_ACCESS_ENDED`; it
-// takes the same notice. Signing in again takes the person back to where they
-// were when it is the same business (`use-signed-in.ts`). A person who signs
-// out here is told the same about their unsaved edit, without a code.
+// access (C58) is the third ending and arrives as 403 `AUTH_ACCESS_ENDED`. Signing
+// in again is no help there, so its notice says in plain words that access has
+// ended and whom to ask, and prints no code: those words belong to that code
+// alone. Every notice carries its code in `data-code`. After the other endings,
+// signing in again takes the person back to where they were when it is the same
+// business (`use-signed-in.ts`). A person who signs out here is told the same
+// about their unsaved edit, without a code.
 //
 // **A failed sign-in is paired with the password control and announced.** The
 // control carries `aria-invalid` and points at the message with
@@ -33,6 +36,7 @@ import { BrandMark, FieldError } from '@launchastro/ui';
 import { buildStamp } from '../app-state.ts';
 import { pathTo } from '../routes.ts';
 import { useSignInSteps, type SignInView } from '../session/sign-in-steps.ts';
+import { ACCESS_ENDED } from '../operations/session-endings.ts';
 import { CodeField } from '../views/step-up-prompt.tsx';
 import { PUBLIC_DOCUMENTS } from './Legal.tsx';
 import type { Interruption, Session } from '../session/token.ts';
@@ -87,6 +91,31 @@ function CodeStep(props: {
   );
 }
 
+/** Why the person is at sign-in when their session ended under them. */
+function EndedNotice(props: { readonly ended: Interruption }): ReactElement {
+  const { code, idle } = props.ended;
+  return (
+    <div className="banner banner--warn" role="status" data-reason="session-ended" data-code={code}>
+      {code === ACCESS_ENDED ? (
+        <p className="banner__body">
+          Your access has ended. Ask the person who invited you if you think this is a mistake. Any
+          edit you had not saved was not saved.
+        </p>
+      ) : idle === true ? (
+        <p className="banner__body">
+          You were signed out after no activity for 8 hours. Your unsaved task and brand voice
+          drafts are kept in this tab: sign in again as yourself to go back to them.
+        </p>
+      ) : (
+        <p className="banner__body">
+          Your session ended. The server answered <code>{code}</code>. Any edit you had not saved
+          was not saved. Sign in again to go back to where you were.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function SignIn(props: SignInProps): ReactElement {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -124,21 +153,7 @@ export function SignIn(props: SignInProps): ReactElement {
         <h1 className="card__title" id="signin-title">
           Sign in
         </h1>
-        {props.ended === null ? null : (
-          <div className="banner banner--warn" role="status" data-reason="session-ended">
-            {props.ended.idle === true ? (
-              <p className="banner__body">
-                You were signed out after no activity for 8 hours. Your unsaved task and brand voice
-                drafts are kept in this tab: sign in again as yourself to go back to them.
-              </p>
-            ) : (
-              <p className="banner__body">
-                Your session ended. The server answered <code>{props.ended.code}</code>. Any edit
-                you had not saved was not saved. Sign in again to go back to where you were.
-              </p>
-            )}
-          </div>
-        )}
+        {props.ended === null ? null : <EndedNotice ended={props.ended} />}
         {props.ended === null && props.signedOut === true ? (
           <div className="banner banner--info" role="status" data-reason="signed-out">
             <p className="banner__body">
