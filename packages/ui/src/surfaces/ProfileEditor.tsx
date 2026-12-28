@@ -6,6 +6,7 @@ import { Dialog } from './ChatDialog.tsx';
 import { thumbnail } from './profile-photo.ts';
 import { Icon } from '../primitives/Icon.tsx';
 import {
+  useSaveAnswer,
   useStaffProfiles,
   type ProfileFields,
   type StaffProfile,
@@ -46,17 +47,23 @@ export function ProfileEditor(props: {
   readonly name: string;
   readonly email: string;
   readonly profile: StaffProfile | undefined;
+  /** What an earlier, closed editor still has to say; the page behind this dialog is out of reach. */
+  readonly notice: ReactElement | null;
+  /** A save failed after the editor that sent it was closed. */
+  readonly onLateFailure: () => void;
   readonly onClose: () => void;
 }): ReactElement {
   const { save } = useStaffProfiles();
   return (
     <Dialog title="Profile" closeIconLabel="Close profile" focusFirstField onClose={props.onClose}>
+      {props.notice}
       {props.profile && save ? (
         <ProfileForm
           key={props.profile.personId}
           profile={props.profile}
           email={props.email}
           save={save}
+          onLateFailure={props.onLateFailure}
           onClose={props.onClose}
         />
       ) : (
@@ -82,7 +89,7 @@ type Draft = ProfileFields;
 function useProfileDraft(
   profile: StaffProfile,
   saveTo: (fields: ProfileFields) => Promise<boolean>,
-  onSaved: () => void,
+  onAnswer: (saved: boolean) => void,
 ) {
   const { name, pronunciation, about, photo } = profile;
   const [draft, setDraft] = useState<Draft>({ name, pronunciation, about, photo });
@@ -99,8 +106,8 @@ function useProfileDraft(
       pronunciation: draft.pronunciation.trim(),
       about: draft.about.trim(),
     });
-    if (saved) onSaved();
-    else {
+    onAnswer(saved);
+    if (!saved) {
       setSaving(false);
       setError('Could not save your profile. Please try again.');
     }
@@ -251,9 +258,11 @@ function ProfileForm(props: {
   readonly email: string;
   readonly profile: StaffProfile;
   readonly save: (fields: ProfileFields) => Promise<boolean>;
+  readonly onLateFailure: () => void;
   readonly onClose: () => void;
 }): ReactElement {
-  const form = useProfileDraft(props.profile, props.save, props.onClose);
+  const onAnswer = useSaveAnswer(props.onClose, props.onLateFailure);
+  const form = useProfileDraft(props.profile, props.save, onAnswer);
   return (
     <form
       className="stack"

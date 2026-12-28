@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 
 export interface ProfileFields {
   readonly name: string;
@@ -37,3 +37,21 @@ export const STAFF_PROFILES = createContext<StaffProfiles>({
 });
 
 export const useStaffProfiles = (): StaffProfiles => useContext(STAFF_PROFILES);
+
+/** Only the form that sent a save closes on its answer: a reopened editor holds a newer draft. */
+export function useSaveAnswer(
+  onClose: () => void,
+  onLateFailure: () => void,
+): (saved: boolean) => void {
+  const open = useRef(false);
+  useLayoutEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+  return (saved) => {
+    if (saved && open.current) onClose();
+    if (!saved && !open.current) onLateFailure();
+  };
+}

@@ -3,11 +3,14 @@
 //
 // The profile half of the C23 person menu: the signed-in person's connection
 // status counts down from their last input and then reads Away, and the menu
-// shows only their own status, with no control to set it.
+// shows only their own status, with no control to set it. A profile save's
+// answer belongs to the editor that sent it, also once that one is closed (#4139).
 
+import { act } from 'react';
 import { expect, it, vi } from 'vitest';
+import type { Mounted } from '../surfaces/mount.tsx';
 import { json, open, settle } from './mp-2-1-support.tsx';
-import { TRIGGER, transport } from './c23-person-menu-support.ts';
+import { TRIGGER, transport, trigger } from './c23-person-menu-support.ts';
 
 it('counts down after entry despite refreshes and synthetic events, then shows Away', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -86,4 +89,136 @@ it('shows only the current staff member’s connection status and no status cont
   expect(view.find('.who__time')?.textContent).toContain('local time');
   expect(view.find('.who__menu')?.textContent).not.toContain('Other');
   expect(view.find('.who__menu')?.textContent).not.toContain('away');
+});
+
+const DIALOG = '.who dialog';
+const NAME = `${DIALOG} input[type="text"]`;
+const ABOUT = `${DIALOG} textarea`;
+const SAVE = `${DIALOG} button[type="submit"]`;
+const LATE = 'Could not save your earlier profile changes. Please try again.';
+
+/** What the page says as an alert, wherever it is drawn. */
+const alerts = (): readonly (string | null)[] =>
+  [...document.querySelectorAll('[role="alert"]')].map((each) => each.textContent);
+
+async function openProfile(view: Mounted): Promise<void> {
+  await view.click(TRIGGER);
+  await view.click('.who__menu [aria-haspopup="dialog"]');
+}
+
+/** Close the editor, and let the focus it hands back on the next frame land. */
+async function dismiss(view: Mounted, way: string): Promise<void> {
+  if (way === 'Cancel') await view.click(`${DIALOG} .form__actions .btn--ghost`);
+  await act(async () => {
+    // Escape reaches a modal dialog as its own cancel event.
+    if (way === 'Escape') view.host.querySelector(DIALOG)?.dispatchEvent(new Event('cancel'));
+    await new Promise((done) => {
+      requestAnimationFrame(done);
+    });
+  });
+  expect(view.host.querySelector(DIALOG)).toBeNull();
+}
+
+/** The app with a save of 'Mia Jones' on its way; `answer` lets the oldest open save land. */
+async function savingProfile() {
+  // jsdom draws a dialog but has no modal methods.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  let mine = {
+    personId: 'mine',
+    actorId: 'a1',
+    name: 'Mia',
+    pronunciation: '',
+    about: '',
+    photo: null,
+    timeZone: null,
+  };
+  const base = transport();
+  const saves: ((saved: boolean) => void)[] = [];
+  const fetch: typeof globalThis.fetch = (url, init) => {
+    if (String(url).endsWith('/account/profiles'))
+      return Promise.resolve(json({ personId: 'mine', profiles: [mine] }));
+    if (!String(url).endsWith('/account/profile')) return base.fetch(url, init);
+    const { name } = JSON.parse(String(init?.body)) as { name: string };
+    return new Promise((resolve) => {
+      saves.push((saved) => {
+        if (saved) mine = { ...mine, name };
+        resolve(saved ? json({ profile: mine }) : json({ error: 'invalid' }, 400));
+      });
+    });
+  };
+  const { view } = await open('/projects/', { fetch });
+  await settle();
+  await openProfile(view);
+  await view.type(NAME, 'Mia Jones');
+  await view.click(SAVE);
+  const answer = async (saved: boolean): Promise<void> => {
+    const land = saves.shift();
+    if (land === undefined) throw new Error('No save is on its way');
+    land(saved);
+    await settle();
+  };
+  return { view, answer };
+}
+
+/** Open the editor again, type a newer name and stand in About me. */
+async function newerDraft(view: Mounted): Promise<Element | null> {
+  await openProfile(view);
+  await view.type(NAME, 'Mia West');
+  const about = view.host.querySelector<HTMLTextAreaElement>(ABOUT);
+  about?.focus();
+  expect(document.activeElement).toBe(about);
+  return about;
+}
+
+it.each(['Cancel', 'Escape'])('tells of a save that fails after %s', async (way) => {
+  const { view, answer } = await savingProfile();
+  await dismiss(view, way);
+  expect(alerts()).toEqual([]);
+  await answer(false);
+  expect(alerts()).toEqual([LATE]);
+  expect(view.host.querySelector(DIALOG)).toBeNull();
+  await act(() => {
+    document.querySelector<HTMLElement>('.chat-toast [aria-label="Dismiss"]')?.click();
+  });
+  expect(alerts()).toEqual([]);
+});
+
+it('tells of the earlier failure inside a reopened editor, its draft and focus kept', async () => {
+  const { view, answer } = await savingProfile();
+  await dismiss(view, 'Cancel');
+  const about = await newerDraft(view);
+  await answer(false);
+  expect(view.host.querySelector(`${DIALOG} [role="alert"]`)?.textContent).toBe(LATE);
+  expect(alerts()).toEqual([LATE]);
+  expect(view.host.querySelector(NAME)).toHaveProperty('value', 'Mia West');
+  expect(document.activeElement).toBe(about);
+});
+
+it('an earlier save that lands leaves a reopened editor open, its draft and focus kept', async () => {
+  const { view, answer } = await savingProfile();
+  await dismiss(view, 'Cancel');
+  const about = await newerDraft(view);
+  await answer(true);
+  expect(view.host.querySelector(NAME)).toHaveProperty('value', 'Mia West');
+  expect(document.activeElement).toBe(about);
+  expect(alerts()).toEqual([]);
+  // The directory is read again although the editor that saved is gone.
+  expect(trigger(view)?.getAttribute('aria-label')).toBe('Mia Jones, signed in');
+});
+
+it('a save refused in the open editor keeps the draft, says so once and can be sent again', async () => {
+  const { view, answer } = await savingProfile();
+  await answer(false);
+  expect(alerts()).toEqual(['Could not save your profile. Please try again.']);
+  expect(view.host.querySelector(NAME)).toHaveProperty('value', 'Mia Jones');
+  await view.click(SAVE);
+  await answer(true);
+  expect(view.host.querySelector(DIALOG)).toBeNull();
+  expect(alerts()).toEqual([]);
+  expect(trigger(view)?.getAttribute('aria-label')).toBe('Mia Jones, signed in');
 });

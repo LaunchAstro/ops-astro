@@ -16,6 +16,8 @@ import {
   type ReactElement,
   type RefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
+import { Banner } from '../kit/blocks.tsx';
 import { Icon } from '../primitives/Icon.tsx';
 import { Avatar, Divider } from '../kit/marks.tsx';
 import { ProfileEditor, LocalTime } from './ProfileEditor.tsx';
@@ -55,11 +57,32 @@ function usePanels(trigger: RefObject<HTMLButtonElement | null>) {
   return { panel, setPanel, onClose, edit, closeEditor };
 }
 
+/** A save that failed after its editor closed, told until dismissed or an editor closes. */
+function useLateFailure() {
+  const [failed, setFailed] = useState(false);
+  const clear = (): void => {
+    setFailed(false);
+  };
+  const notice = failed ? (
+    <Banner tone="bad" onDismiss={clear}>
+      Could not save your earlier profile changes. Please try again.
+    </Banner>
+  ) : null;
+  return {
+    notice,
+    clear,
+    report: (): void => {
+      setFailed(true);
+    },
+  };
+}
+
 export function PersonMenu(props: PersonMenuProps): ReactElement {
   const directory = useStaffProfiles();
   const profile = directory.you ? directory.people.get(directory.you) : undefined;
   const trigger = useRef<HTMLButtonElement | null>(null);
   const { panel, setPanel, onClose, edit, closeEditor } = usePanels(trigger);
+  const late = useLateFailure();
   const open = panel === 'menu';
   const shown = profile?.name || props.name || props.email;
   return (
@@ -81,8 +104,22 @@ export function PersonMenu(props: PersonMenuProps): ReactElement {
       </button>
       {open ? <MenuPanel {...props} {...{ shown, trigger, onClose, profile, edit }} /> : null}
       {panel === 'profile' ? (
-        <ProfileEditor profile={profile} name={shown} email={props.email} onClose={closeEditor} />
-      ) : null}
+        <ProfileEditor
+          profile={profile}
+          name={shown}
+          email={props.email}
+          notice={late.notice}
+          onLateFailure={late.report}
+          onClose={() => {
+            late.clear();
+            closeEditor();
+          }}
+        />
+      ) : (
+        late.notice &&
+        // On the body: the strip stacks under the dock, which would cover it.
+        createPortal(<div className="chat-toast">{late.notice}</div>, document.body)
+      )}
     </div>
   );
 }
