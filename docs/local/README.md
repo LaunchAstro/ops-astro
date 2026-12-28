@@ -229,9 +229,8 @@ and none should be pasted into one.
 | `bea@bravo.local`    | bravo    |
 | `ben@bravo.local`    | bravo    |
 
-The staging reset (`scripts/ops/staging-reset.ts`) also uses the made-up
-operator `olive@alpha.local` (alpha), who holds
-`operations:manage` there.
+The tests also use one made-up operator, `olive@alpha.local` (alpha), whom no
+seed writes.
 
 These are addresses, not contact details. RFC 6762 reserves `.local` for
 multicast DNS and it cannot be delegated, so none of them reaches a mailbox.

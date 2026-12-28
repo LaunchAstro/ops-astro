@@ -282,8 +282,8 @@ schema, an up-to-date install
 with the application connected, a session that starts a transaction inside a
 migration, one that does so during the second of two pending files and a
 failure in the second of two (neither leaves the first), the refusal of each
-statement the transaction cannot hold, the strict reader the staging reset
-keeps, and the CLI, the lock-timeout refusal included.
+statement the transaction cannot hold, the strict reader that counts an idle
+session too, and the CLI, the lock-timeout refusal included.
 `tests/ci/staging-hosted-roles.test.ts` covers a platform login holding a lock
 outside `ops` and `public`, which neither refuses nor delays the run.
 The test harness's `closeSessions()` ends its own application pool before a
