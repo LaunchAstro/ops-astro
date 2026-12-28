@@ -34,11 +34,11 @@ function runEndings(
 
 it('malformed database settings never print their password', async () => {
   const canary = 'SOL-OW070-DATABASE-PASSWORD-CANARY';
-  const settings = ['DATABASE_ADMIN_URL', 'DATABASE_URL'];
+  const settings = ['DATABASE_LOOKUP_URL', 'DATABASE_URL'];
   const results = await Promise.all(
     settings.map(async (setting) => {
       const result = await runEndings({
-        DATABASE_ADMIN_URL: 'postgres://owner@127.0.0.1:1/none',
+        DATABASE_LOOKUP_URL: 'postgres://lookup@127.0.0.1:1/none',
         DATABASE_URL: 'postgres://app@127.0.0.1:1/none',
         GOTRUE_URL: 'https://auth.example.test/auth/v1',
         SUPABASE_SERVICE_KEY: 'SOL-OW070-SYNTHETIC-SERVICE-KEY',

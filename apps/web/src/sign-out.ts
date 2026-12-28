@@ -6,7 +6,9 @@
 // recorded. So it is waited for, but briefly, and its errors are ignored.
 
 import type { PendingWrite } from './session/pending-writes.ts';
+import { ACCESS_ENDED, NO_MEMBERSHIP } from './operations/session-endings.ts';
 import { signOutOf } from './session/sign-in.ts';
+import type { Session } from './session/token.ts';
 
 /** How long sign-out waits for `session.end` before ending the session anyway. */
 export const SESSION_END_WAIT_MS = 2000;
@@ -48,4 +50,22 @@ export async function endThenSignOut(
   await Promise.race([recorded, waited]);
   clearTimeout(timer);
   await signOutOf(route, ended);
+}
+
+/**
+ * A session ended because the person's access did (#4145): its sign-in and its cookie end at the
+ * API too, best effort. The API refuses such a sign-out and still ends that sign-in in every
+ * business and at the provider (`signOutRefused`); only the API can clear the cookie. A 401's
+ * cookie went with that answer. The calls name the ended sign-in alone, so one made meanwhile
+ * keeps its own. App forgets the session first (`sessionRef`), so refusals that land together end
+ * it once.
+ */
+export function signOutEndedAccess(
+  route: Parameters<typeof signOutOf>[0],
+  ended: Session,
+  code: string,
+): void {
+  if (code !== ACCESS_ENDED && code !== NO_MEMBERSHIP) return;
+  if (ended.sessionId === undefined) return;
+  void signOutOf(route, ended);
 }

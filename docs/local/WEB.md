@@ -113,6 +113,13 @@ drafts without sending them. Once the drain deadline passes, unsent values are
 cancelled. A request already sent may still finish under the server's existing
 authority checks, but its late reply cannot change a later session's drafts.
 
+**The pages before sign-in stand alone (#4117).** Signed out, the invitation page
+(`/enrol/`), the first-password page (`/password/`) and `/forgot-password/` are
+drawn as sign-in is: the brand mark, the page, the legal links and the build
+stamp, with no menu, search or timer (`screens/signed-out-frame.tsx`, chosen in
+`app-content.tsx`). A signed-in person sees them in their own frame. The legal
+pages keep the team's frame.
+
 ### When the session ends
 
 A local access token lives for one hour. The API refuses a bearer it will not
@@ -804,7 +811,9 @@ Preference saves through one client leave one at a time, each once the last
 has answered (`data/preference-saves.ts`), so the last change is the one the
 store keeps: the appearance, a task fold, the rail and the dock alike. A read
 started before a save never overwrites what that save changed; the screen keeps
-the newer choice. A refused save's reread counts from that save, so a later
+the newer choice. A save whose answer was lost can still arrive late: each save
+carries its number on the page (`data/save-order.ts`), and the server leaves out
+one the page has already followed. A refused save's reread counts from that save, so a later
 save, queued or landed, keeps its choice, and the refusal and its reread end
 with their reader, so neither reaches another business or person
 (`settings/you.tsx`).

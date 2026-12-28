@@ -9,7 +9,7 @@
 // client's task and a canary of its own, swept on the schedule's round. Before
 // the sweep, after its wrap-up and after its purge, each owner and a reader
 // granted on that client's task alone read their own (the transcript, then
-// the wrap-up's quotation); the other owner, the other client's reader, both
+// the wrap-up, which holds none of its words); the other owner, the other client's reader, both
 // clients and the owner's own agent under its delegation reach nothing of
 // either, and the round's failures and log lines name neither.
 //
@@ -152,7 +152,7 @@ describe.skipIf(serverUrl === undefined)('R7 sweeper isolation in one business',
     await w.as(member, 'conversation.read', { conversationId: planted.id });
 
   /** Each reader reads their own and nothing of the other; every crossing reaches nothing. */
-  async function crossingsHold(when: string): Promise<void> {
+  async function crossingsHold(when: string, words = true): Promise<void> {
     const own: readonly (readonly [string, Planted, Planted])[] = [
       ['owner', one, two],
       ['colleague', two, one],
@@ -163,7 +163,11 @@ describe.skipIf(serverUrl === undefined)('R7 sweeper isolation in one business',
       // eslint-disable-next-line no-await-in-loop -- one read at a time
       const answer = await readAs(members[name] as Member, mine);
       expect(answer.status, `${name} reads their own ${when}`).toBe(200);
-      expect(JSON.stringify(answer.body), `${name} ${when}`).toContain(mine.canary);
+      const text = JSON.stringify(answer.body);
+      expect(text, `${name} ${when}`).toContain(mine.id);
+      for (const word of [mine.canary, mine.title]) {
+        expect(text.includes(word), `${name} ${when}`).toBe(words);
+      }
       nothingOf(answer, other, `${name} ${when}`);
     }
     const crossings: readonly (readonly [string, Planted])[] = [
@@ -248,7 +252,7 @@ describe.skipIf(serverUrl === undefined)('R7 sweeper isolation in one business',
       await crossingsHold('after the wrap-up');
       await round();
       expect(await count('conversation_messages')).toEqual([0, 0]);
-      await crossingsHold('after the purge');
+      await crossingsHold('after the purge', false);
     } finally {
       logged.restore();
     }

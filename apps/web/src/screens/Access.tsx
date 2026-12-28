@@ -66,7 +66,7 @@ import { ClientPrivacy } from './access/privacy.tsx';
 import { Members, type Open } from './access/members.tsx';
 import { AgentPage, PersonPage } from './access/person.tsx';
 import { usePending } from './access/pending.tsx';
-import { useAct, useHeldSend, type Act, type Send } from './access/use-act.tsx';
+import { useAct, useHeldSend, useInvites, type Act, type Send } from './access/use-act.tsx';
 
 export interface AccessScreenProps {
   readonly client: OperationsClient;
@@ -222,7 +222,7 @@ export function AccessScreen(props: AccessScreenProps): ReactElement {
     deps: [client],
   });
   const lists = useAct(reload);
-  const invites = useAct(reload);
+  const invites = useInvites(client, reload);
   const [showing, setShowing] = useShowing(client.businessKey);
   // The invitation and agent credential sections belong to the members list, not a person's page.
   const onMembers = showing.kind === 'members' || showing.business !== client.businessKey;
@@ -266,7 +266,7 @@ function MembersExtras(props: {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly capabilities: Parameters<typeof holdsAccess>[0];
-  readonly invites: ReturnType<typeof useAct>;
+  readonly invites: ReturnType<typeof useInvites>;
 }): ReactElement {
   const { client, grantKey, capabilities, invites } = props;
   return (
@@ -277,6 +277,7 @@ function MembersExtras(props: {
           client={client}
           busy={invites.busy}
           act={invites.act}
+          send={invites.send}
           canManage={holdsAccess(capabilities, 'manage')}
           grantKey={props.grantKey}
           version={invites.version}
