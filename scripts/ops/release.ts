@@ -90,12 +90,13 @@ function checkedStamp(dist: string, checkout: string): string {
   return stamp;
 }
 
-/** Bundles `entry` into one Node.js function module in `outDir`. */
-async function bundle(entry: string, outDir: string): Promise<void> {
+/** Bundles `entry` into one Node.js function module in `outDir`, `checkout`'s name written in. */
+async function bundle(entry: string, outDir: string, checkout: string): Promise<void> {
   await build({
     configFile: false,
     root: ROOT,
     logLevel: 'warn',
+    define: { OPS_ASTRO_API_BUILD: JSON.stringify(checkout) },
     ssr: { noExternal: true, target: 'node' },
     build: {
       ssr: join(ROOT, entry),
@@ -125,9 +126,9 @@ export async function release({
   const stamp = checkedStamp(dist, checkout);
   rmSync(out, { recursive: true, force: true });
   cpSync(dist, join(out, 'static'), { recursive: true });
-  await bundle('apps/api/function.ts', join(out, 'functions', 'api.func'));
+  await bundle('apps/api/function.ts', join(out, 'functions', 'api.func'), checkout);
   const page = join(out, 'functions', 'page.func');
-  await bundle('apps/web/page-function.ts', page);
+  await bundle('apps/web/page-function.ts', page, checkout);
   cpSync(join(dist, 'index.html'), join(page, 'index.html'));
   rmSync(join(out, 'static', 'index.html'));
   writeFileSync(join(out, 'config.json'), JSON.stringify(CONFIG, null, 2));

@@ -333,7 +333,7 @@
     "tests/api/worker-renews-sign-in.test.ts": 18.3,
     "tests/api/worker-works-only-its-own-proposal.test.ts": 5.0,
     "tests/api/wrap-up-pointers-follow-reader-reach.test.ts": 5.2,
-    "tests/api/wrap-up-quotation-keeps-whole-characters.test.ts": 4.4,
+    "tests/api/a-cleared-conversation-keeps-no-words.test.ts": 4.4,
     "tests/authority/a-credential-not-live-is-answered-while-an-access-change-holds-the-lock.test.ts": 3.9,
     "tests/authority/a-credential-write-racing-its-issuers-ending-or-replay-never-deadlocks.test.ts": 11.0,
     "tests/authority/a-dormant-actor-grant-cannot-outrank-for-a-factor-reset.proof.test.ts": 5.2,
