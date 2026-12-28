@@ -82,6 +82,7 @@ export const PINNED_OPERATIONS = {
   'docs.rename_folder': 'identifier',
   'docs.tree': 'target-free',
   'docs.update_page': 'identifier',
+  'enquiry.list': 'identifier',
   'finance.agent_costs': 'target-free',
   'finance.skill_costs': 'target-free',
   'gate.pending': 'target-free',

@@ -36,6 +36,10 @@ import { lockContact, type LockedContact } from './contact-locks.ts';
 
 export const CONTACT_LINK = 'contact';
 export const BY_HAND = 'entered_by_hand';
+/** An address its owner, or someone saying so, typed into a form outside the app (#3342). */
+export const BY_FORM = 'website_enquiry';
+/** The sources a contact's card shows and changes: a change by hand retires either. */
+export const CARD_SOURCES: readonly string[] = [BY_HAND, BY_FORM];
 
 /** Who writes, about which client; `byAgent` for an agent under its delegation. */
 export interface ContactCall {
@@ -122,6 +126,7 @@ async function observe(
   personId: string,
   line: ContactLine,
   checked: CheckedLine,
+  source: string = BY_HAND,
 ): Promise<void> {
   const kind = IDENTIFIER_LINES[line];
   if (kind === undefined || checked.value === null || checked.normal === null) return;
@@ -133,11 +138,11 @@ async function observe(
        set observed_value = excluded.observed_value, last_observed_at = now(),
            source_system = excluded.source_system, source_id = null,
            retired_at = null, retired_by_actor_id = null`,
-    [tx.businessId, personId, kind, checked.normal, checked.value, BY_HAND],
+    [tx.businessId, personId, kind, checked.normal, checked.value, source],
   );
 }
 
-/** Retire this person's live hand-entered addresses of one kind, bar `keep`. */
+/** Retire this person's live card addresses of one kind (`CARD_SOURCES`), bar `keep`. */
 async function retire(
   tx: TenantQuery,
   personId: string,
@@ -148,9 +153,9 @@ async function retire(
   await tx.query(
     `update public.person_identifiers
         set retired_at = now(), retired_by_actor_id = $5
-      where business_id = $1 and person_id = $2::uuid and kind = $3 and source_system = $6
+      where business_id = $1 and person_id = $2::uuid and kind = $3 and source_system = any($6::text[])
         and retired_at is null and value is distinct from $4`,
-    [tx.businessId, personId, kind, keep, actorId, BY_HAND],
+    [tx.businessId, personId, kind, keep, actorId, CARD_SOURCES],
   );
 }
 
@@ -162,6 +167,8 @@ async function clearMain(tx: TenantQuery, clientId: string): Promise<void> {
 export interface ContactAdd extends ContactCall {
   readonly lines: CheckedLines;
   readonly main: boolean;
+  /** Where the address came from; `BY_HAND` unless given. */
+  readonly source?: string;
 }
 
 /** A new person, their card and identifiers, linked to the client; no login of any kind. */
@@ -185,7 +192,7 @@ export async function addContact(
   );
   for (const [line, checked] of add.lines) {
     // oxlint-disable-next-line no-await-in-loop -- two identifiers at most, one transaction
-    await observe(tx, personId, line, checked);
+    await observe(tx, personId, line, checked, add.source);
   }
   if (add.main) await clearMain(tx, add.clientId);
   await tx.query(

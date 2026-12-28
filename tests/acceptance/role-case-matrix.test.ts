@@ -450,7 +450,10 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           expect(Array.isArray(listed.body[listKey]), caller.name).toBe(true);
           continue;
         }
-        if (declaration.name === 'record.get' && grants !== undefined) {
+        if (
+          (declaration.name === 'record.get' || declaration.name === 'enquiry.list') &&
+          grants !== undefined
+        ) {
           // #2642: one client's record, asked of the clients a caller's grants
           // reach, as `client.list` asks. `noah` holds nothing and is refused;
           // `mia` holds the task keys over the whole business, so the probe's
@@ -472,6 +475,7 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
             refusal(none ? 'SCOPE_NOT_GRANTED' : 'NOT_FOUND'),
           );
           expect(read.body['record'], caller.name).toBeUndefined();
+          expect(read.body['enquiries'], caller.name).toBeUndefined();
           continue;
         }
         if (declaration.name === 'session.capabilities' && grants !== undefined) {

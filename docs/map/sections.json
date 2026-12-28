@@ -1706,7 +1706,9 @@
       "title": "CRM",
       "does": "Client records, tags, the client questionnaire and voice notes, the client board and the client card.",
       "paths": [
+        "apps/api/enquiry-hook.ts",
         "packages/core-records/src/clients/**",
+        "tests/api/enquiry-hook-*.test.ts",
         "packages/core-records/src/client-tags/**",
         "packages/core-records/src/voice/**",
         "packages/core-commands/src/commands/client*.ts",

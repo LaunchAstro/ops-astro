@@ -144,6 +144,8 @@ export const IDENTIFIER_BEARING: Readonly<
   'client.unarchive': ['clientId', 'control'],
   // #2642: a client's record read, and its facts changed, by the client record.
   'record.get': ['recordId', 'control'],
+  // #3342: a client's enquiries read, by its client.
+  'enquiry.list': ['clientId', 'control'],
   'record.update': ['recordId', 'control'],
   // #2644: a client's contact added, by the client record it names, and its links.
   'record.create': ['clientRecordId', 'control'],

@@ -61,7 +61,7 @@ package imports, resolved to files and then to the section that owns each file.
 - sitereview → access, chat, engine, review, sitefix
 - workbench → nothing
 - reports → design, engine, live
-- crm → access, chat, design, engine, live, records, review, sitereview, tasks
+- crm → access, chat, design, engine, hosting, live, records, review, sitereview, tasks
 - records → access, crm, engine, tasks
 - portal → access, checks, design, engine
 - live → access, design, engine

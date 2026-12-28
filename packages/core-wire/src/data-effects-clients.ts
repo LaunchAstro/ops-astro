@@ -100,6 +100,7 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     ...business('grants', 'delegations', 'actors', 'access_endings'),
   ]),
   'client_login.get': READ,
+  'enquiry.list': READ,
   // A voice app space copied: the client's record, link, answers with their changes, the copied
   // submission and consent receipts; the preset's type and the unmapped answers' field come with
   // the first.

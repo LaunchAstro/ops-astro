@@ -84,6 +84,8 @@ export const RECORD_SURFACE: readonly CommandDeclaration[] = [
   ...REFERENCE_SURFACE,
   // A client's login to its questionnaire, under `access:share` at that client.
   ...CLIENT_LOGIN_SURFACE,
+  // #3342: a client's enquiries, by the reach `record.get` asks, never an agent's.
+  read('enquiry.list', 'session', { authority: [] }),
   // #2703: the business's services by name, the list a client's card picks
   // from, asked as `client.list` is (`holds-any-grant`), never an agent's.
   read('service.list', 'session', { authority: [] }),

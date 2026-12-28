@@ -74,6 +74,7 @@ import {
 import { createOutboxAlerts, scopeKey, type OutboxAlerts } from './alerts/outbox.ts';
 import { DEFAULT_AGENT_LIMITS, type AgentLimits, type Tiers } from './auth/agent-quota.ts';
 import { publishableKey } from './auth/publishable-key.ts';
+import { enquiryHookOption } from './enquiry-hook.ts';
 import { errorSinkLink } from './health/error-sink-link.ts';
 import { keySetUrlFor } from './auth/supabase.ts';
 import { carriedOption } from './model-carriage.ts';
@@ -135,6 +136,7 @@ export function createFunctionHandler(settings: Settings): (request: Request) =>
     agentLimits: perInstance(settings['AGENT_QUOTA_INSTANCES']),
     ...carriedOption(settings),
     ...hostedAuth(settings, database, lookup),
+    ...enquiryHookOption(settings),
   });
   const pass = recoveryPass(settings, databaseUrl, lookup, keys);
 

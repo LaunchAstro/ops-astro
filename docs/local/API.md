@@ -4173,6 +4173,15 @@ caller holding no grant is `SCOPE_NOT_GRANTED`; a client the caller's grants do
 not reach, an id of another business, of a task or of nothing is `NOT_FOUND`.
 An archived client's record reads, marked `archived: true`.
 
+`enquiry.list` takes `{ clientId }` and answers `{ ok: true, clientId,
+enquiries }` (#3342): the messages a form outside the app sent about that
+client, the newest 50, each with when it came, why it stands there (`matchedBy`:
+`new`, `email` or `name`), what was typed, its source and attribution, and the
+form's further answers. The reach is `record.get`'s, for the team alone; it is
+never an agent's, since a stranger wrote the words. The answers on ABN status
+and yearly turnover go to a holder of `billing:manage` over the whole business;
+anyone else gets those questions in `withheld` and never the answer.
+
 `record.update` takes `{ operationId, recordId, expectedRevision, fields }`
 under `record:write` asked at that client (a grant over the whole business or
 over that client), and answers `{ recordId, type: 'client', version, fields }`
