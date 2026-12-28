@@ -3503,8 +3503,9 @@ a save whose answer was lost never replaces the choice that followed it. Saves
 of different pages, and a save with no order, are kept in the order they arrive.
 A header that is not an order counts as none and is never a reason to refuse.
 The row keeps the marks of the 64 pages that saved it last
-(`save_marks`, 20261227111000). It is a header because a server from before it
-refuses a body field it does not know, and ignores a header.
+(`save_marks`, 20261227111000); a save with no order takes no place among them.
+It is a header because a server from before it refuses a body field it does not
+know, and ignores a header.
 
 **The layout is four keys of the one store** (MP-2-3, MP-3-2, MP-3-3):
 `rail.width`, `dock.width` and `dock.sheetHeight` take a whole number of pixels

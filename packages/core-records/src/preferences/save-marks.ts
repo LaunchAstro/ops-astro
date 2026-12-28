@@ -24,13 +24,17 @@ export const newMark = (first: number): string =>
      else jsonb_build_object($${String(first)}::text,
        jsonb_build_object('n', $${String(first + 1)}::bigint, 'at', clock_timestamp())) end)`;
 
-/** The marks row `alias` keeps once this save is stored: the latest others, and its own. */
+/**
+ * The marks row `alias` keeps once this save is stored: the latest others and
+ * its own. A save that brings no mark takes no place, so it leaves them all.
+ */
 export const marksAfter = (alias: string, first: number): string =>
-  `(select coalesce(jsonb_object_agg(kept.key, kept.value), '{}'::jsonb)
-      from (select m.key, m.value from jsonb_each(${alias}.save_marks) m
-             where m.key is distinct from $${String(first)}::text
-             order by (m.value ->> 'at')::timestamptz desc
-             limit ${String(SAVE_MARKS_KEPT - 1)}) kept) || excluded.save_marks`;
+  `case when $${String(first)}::text is null then ${alias}.save_marks
+     else (select coalesce(jsonb_object_agg(kept.key, kept.value), '{}'::jsonb)
+             from (select m.key, m.value from jsonb_each(${alias}.save_marks) m
+                    where m.key <> $${String(first)}::text
+                    order by (m.value ->> 'at')::timestamptz desc
+                    limit ${String(SAVE_MARKS_KEPT - 1)}) kept) || excluded.save_marks end`;
 
 /** Whether this save is not one its own page has already followed on row `alias`. */
 export const notFollowed = (alias: string, first: number): string =>

@@ -151,6 +151,19 @@ served('two saves of one page meeting on the row', () => {
   });
 });
 
+/** The pages' marks on the one row `who` has in `table`. */
+async function marksOf(
+  { who }: Reader,
+  table: 'person_preferences' | 'person_availability',
+): Promise<Readonly<Record<string, unknown>>> {
+  const rows = await fixture.db.admin.execute<{ marks: Record<string, unknown> }>(
+    `select save_marks as marks from public.${table} where person_id = $1`,
+    [who.personId],
+  );
+  expect(rows).toHaveLength(1);
+  return rows[0]?.marks ?? {};
+}
+
 served('the marks a row keeps', () => {
   it('are those of the pages that saved it last, and no more', async () => {
     const ada = await reader();
@@ -161,12 +174,8 @@ served('the marks a row keeps', () => {
         await savePreference(tx, ada.who.personId, 'appearance', 'dark', { page, count: 1 });
       }
     });
-    const [row] = await fixture.db.admin.execute<{ kept: string[] }>(
-      `select array(select jsonb_object_keys(save_marks)) as kept
-         from public.person_preferences where person_id = $1 and key = 'appearance'`,
-      [ada.who.personId],
-    );
-    expect(new Set(row?.kept)).toStrictEqual(new Set(pages.slice(-SAVE_MARKS_KEPT)));
+    const kept = Object.keys(await marksOf(ada, 'person_preferences'));
+    expect(new Set(kept)).toStrictEqual(new Set(pages.slice(-SAVE_MARKS_KEPT)));
   });
 });
 
@@ -201,5 +210,53 @@ served('an availability change arriving late', () => {
     await change(ada, { state: 'available' }, `${randomUUID()}.2`);
     expect((await change(ada, { state: 'away', reason: 'Lunch' }, 'my-page.1')).status).toBe(200);
     expect(await stored(ada)).toEqual({ state: 'away', reason: 'Lunch' });
+  });
+});
+
+/** The two ways a save brings no mark: no header, and one that is not an order. */
+const UNMARKED: readonly (readonly [string, string | undefined])[] = [
+  ['no order', undefined],
+  ['an order that is not one', 'my-page.1'],
+];
+
+/** As many pages as a row keeps, each saving once by `save`; the oldest at its number 2. */
+async function filled(save: (order: string) => Promise<Answer>): Promise<string> {
+  const oldest = randomUUID();
+  const others = Array.from({ length: SAVE_MARKS_KEPT - 1 }, () => `${randomUUID()}.1`);
+  for (const order of [`${oldest}.2`, ...others]) {
+    // eslint-disable-next-line no-await-in-loop -- one save after another
+    expect((await save(order)).status).toBe(200);
+  }
+  return oldest;
+}
+
+served('a row holding every mark it may', () => {
+  it.each(UNMARKED)('forgets no page for a preference save with %s', async (_case, order) => {
+    const ada = await reader();
+    const save = async (value: string, sent?: string): Promise<Answer> =>
+      await choose(
+        ada,
+        value,
+        sent === undefined ? {} : { headers: { [SAVE_ORDER_HEADER]: sent } },
+      );
+    const oldest = await filled(async (sent) => await save('light', sent));
+    const before = await marksOf(ada, 'person_preferences');
+    expect(Object.keys(before)).toHaveLength(SAVE_MARKS_KEPT);
+    expect((await save('system', order)).status).toBe(200);
+    expect.soft(await marksOf(ada, 'person_preferences')).toStrictEqual(before);
+    expect((await save('dark', `${oldest}.1`)).status).toBe(200);
+    expect(await chosen(ada)).toBe('system');
+  });
+
+  it.each(UNMARKED)('forgets no page for an availability change with %s', async (_case, order) => {
+    const ada = await reader();
+    const oldest = await filled(async (sent) => await change(ada, { state: 'available' }, sent));
+    const before = await marksOf(ada, 'person_availability');
+    expect(Object.keys(before)).toHaveLength(SAVE_MARKS_KEPT);
+    expect((await change(ada, { state: 'away', reason: 'Home' }, order)).status).toBe(200);
+    expect.soft(await marksOf(ada, 'person_availability')).toStrictEqual(before);
+    const late = await change(ada, { state: 'away', reason: 'Lunch' }, `${oldest}.1`);
+    expect(late.status).toBe(200);
+    expect(await stored(ada)).toEqual({ state: 'away', reason: 'Home' });
   });
 });
