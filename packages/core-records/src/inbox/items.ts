@@ -222,14 +222,18 @@ export async function stampSeen(
 ): Promise<boolean> {
   // Opening needs read on the task now: an item about a task the recipient
   // cannot read (another client's, a lost grant, a conversation they left or
-  // rejoined since it was raised) is answered as not theirs.
-  const held = await ownItem(tx, personId, itemId);
-  const readable = async (): Promise<boolean> =>
-    held !== undefined &&
-    (await taskAccess(tx, personId, held.subject, held.raisedAt, held.messageId)) === 'readable';
+  // rejoined since it was raised) is answered as not theirs. The item itself is
+  // asked for each time: a reply is hidden from one no longer staff, who may
+  // still read the task as its client does.
+  const readable = async (): Promise<boolean> => {
+    const held = await ownItem(tx, personId, itemId);
+    if (held === undefined) return false;
+    const { subject, raisedAt, messageId } = held;
+    return (await taskAccess(tx, personId, subject, raisedAt, messageId)) === 'readable';
+  };
   if (!(await readable())) return false;
-  // The insert can wait on another stamp of the same item, so read access is
-  // asked again after it, and a grant revoked meanwhile undoes this stamp
+  // The close and the insert can each wait on another writer of the same item,
+  // so all of that is asked again after them, and access lost meanwhile undoes this stamp
   // (#443). The app role cannot delete an attention row: a savepoint holds it.
   await tx.query('savepoint inbox_seen');
   // The item before its attention row, the order every close takes (`news.ts`).
