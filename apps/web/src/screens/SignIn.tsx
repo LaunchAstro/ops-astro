@@ -32,13 +32,12 @@
 // an address that names no business (`agency:installation-legal`).
 
 import { useState, type FormEvent, type ReactElement } from 'react';
-import { BrandMark, FieldError } from '@launchastro/ui';
-import { buildStamp } from '../app-state.ts';
+import { FieldError } from '@launchastro/ui';
 import { pathTo } from '../routes.ts';
 import { useSignInSteps, type SignInView } from '../session/sign-in-steps.ts';
 import { ACCESS_ENDED } from '../operations/session-endings.ts';
 import { CodeField } from '../views/step-up-prompt.tsx';
-import { PUBLIC_DOCUMENTS } from './Legal.tsx';
+import { SignedOutBrand, SignedOutFoot } from './signed-out-frame.tsx';
 import type { Interruption, Session } from '../session/token.ts';
 
 export interface SignInProps {
@@ -142,14 +141,10 @@ export function SignIn(props: SignInProps): ReactElement {
 
   // Signed out there is no shell: the rail's pages all ask for a session, so
   // the page is the brand mark and the form, held to the kit (B6).
-  const build = props.build === undefined ? buildStamp() : props.build;
   return (
     <main className="signin" data-screen="sign-in">
       <form className="signin__form card" aria-labelledby="signin-title" onSubmit={onSubmit}>
-        <div className="signin__brand">
-          <BrandMark variant="wordmark" />
-          <span className="rail__hub">Ops Astro</span>
-        </div>
+        <SignedOutBrand />
         <h1 className="card__title" id="signin-title">
           Sign in
         </h1>
@@ -232,18 +227,7 @@ export function SignIn(props: SignInProps): ReactElement {
       <p>
         <a href={pathTo('agency:forgot-password')}>Forgot password?</a>
       </p>
-      {/* The installation's own legal documents (C81, #1999 D5), at addresses that name no business. */}
-      <nav aria-label="Legal documents">
-        {PUBLIC_DOCUMENTS.map(([document, words]) => (
-          <p key={document}>
-            <a href={pathTo('agency:installation-legal', { document })}>{words}</a>
-          </p>
-        ))}
-      </nav>
-      {/* The version stamp's fixed place when there is no rail (S0-1). */}
-      <p className="rail__build signin__build" data-build={build ?? ''}>
-        {build === null ? 'Build not stamped' : `Build ${build}`}
-      </p>
+      <SignedOutFoot build={props.build} />
     </main>
   );
 }

@@ -11,7 +11,7 @@ import { FaceProvider } from './face.tsx';
 import { SearchPalette, useSearch, useSearchKey } from './search.tsx';
 import { pathTo } from './routes.ts';
 import { ClientFrame, clientHomeOf, frameOf } from './client-frame.tsx';
-import { drawContent, frameCustody } from './app-content.tsx';
+import { drawContent, frameCustody, standsAlone } from './app-content.tsx';
 import { useCanonicalAddress, useOfflineSince, usePersonName } from './app-state.ts';
 import { StaffDirectory } from './staff-directory.tsx';
 import { FrameStrip } from './strip.tsx';
@@ -210,7 +210,7 @@ export function App(props: AppProps): ReactElement {
     open: props,
   });
 
-  if (content === signIn) return signIn;
+  if (standsAlone(content, signIn)) return content;
   const title = refused ? 'Not available' : (match?.route.title ?? at?.page.label ?? 'Not found');
   const shown = { title, navigate, onSignOut, refused };
   if (portal !== null) {
