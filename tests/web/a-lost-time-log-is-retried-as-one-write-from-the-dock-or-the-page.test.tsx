@@ -22,7 +22,7 @@ const BOX = 'input[data-time-log]';
 const KEY = 'Proj-Verity-Pacing';
 const OTHER_KEY = 'Proj-Other';
 const START = '2026-12-24T01:00:00.000Z';
-type Answer = 'ok' | 'lost' | 'refused';
+type Answer = 'ok' | 'lost' | 'refused' | 'busy';
 
 const entry = (id: string): TimeEntryView => ({
   id,
@@ -61,6 +61,10 @@ function world(answers: Answer[]) {
       if (answer === 'refused')
         return Promise.resolve(
           json({ refused: true, code: 'FIELD_VALUE_INVALID', names: ['duration'], fixes: [] }, 422),
+        );
+      if (answer === 'busy')
+        return Promise.resolve(
+          json({ refused: true, code: 'QUOTA_EXCEEDED', names: ['requests'], fixes: [] }, 429),
         );
       stored.set(operationId, stored.get(operationId) ?? entry(`e-${String(stored.size)}`));
       if (answer === 'lost') return Promise.reject(new TypeError('Response lost'));
@@ -136,6 +140,50 @@ it('a lost log retried from the words still in the box is the same write, though
   await log(null);
   expect(sent[1]?.operationId).toBe(sent[0]?.operationId);
   expect(stored.size).toBe(1);
+});
+
+it('a lost log told too many requests, then sent again, is the same write (#4099)', async () => {
+  const { client, sent, stored } = world(['lost', 'busy', 'ok', 'ok']);
+  const { log } = await tab(client);
+  await log('30m');
+  await log(null);
+  await log(null);
+  expect(sent).toHaveLength(3);
+  expect(new Set(sent.map((each) => each.operationId)).size).toBe(1);
+  expect(stored.size).toBe(1);
+  // Stored and answered, so the same length typed next is a new entry.
+  await log('30m');
+  expect(stored.size).toBe(2);
+});
+
+it('a log told too many requests was never stored, so it hides no lost entry on screen', async () => {
+  const { client, sent, stored } = world(['lost', 'busy', 'ok']);
+  const { go, log } = await tab(client);
+  await log('30m');
+  await log('45m');
+  await go('closed');
+  await go('dock');
+  // The lost 30m shows now, so this is a second half hour.
+  await log('30m');
+  expect(sent[2]?.operationId).not.toBe(sent[0]?.operationId);
+  expect(stored.size).toBe(2);
+});
+
+it('a first log told too many requests keeps its words in the box through a reread', async () => {
+  const { client, sent } = world(['busy']);
+  const screen = (changes: number) => (
+    <TaskDetailScreen client={client} grantKey="alpha:ada" taskKey={KEY} changes={changes} />
+  );
+  const view = await mount(screen(0));
+  await tick();
+  await vi.waitFor(() => expect(view.host.querySelector(BOX)).not.toBeNull());
+  await view.type(BOX, '30m');
+  await press(view, BOX, 'Enter');
+  await tick();
+  expect(sent).toHaveLength(1);
+  await view.render(screen(1));
+  await tick();
+  expect((view.host.querySelector(BOX) as HTMLInputElement | null)?.value).toBe('30m');
 });
 
 it('30m typed again once the lost entry is on screen is a new entry', async () => {

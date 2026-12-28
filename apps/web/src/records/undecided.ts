@@ -15,11 +15,15 @@
 // inside their own work, where the server stores it, and a kept id would then
 // be refused for good: a media upload past its own limit, told apart below,
 // and a sign-in that ended while a media, chat or reference command waited,
-// which nothing here can tell apart. Contacts, clients and their tags do not go
-// that way. Before a screen for those commands uses this list, the server must
-// hold no id for such an answer, or the screen must end its id on it.
+// which nothing here can tell apart. Looked at, and not going that way:
+// contacts, clients and their tags; Resend, Send again and ending on an
+// invitation or a client's login; a subtask, a task copy, logged time, a
+// comment; a review pin, whose own late check gives only codes not on this list.
+// Before a screen for a media, chat or reference command uses this list, the
+// server must hold no id for such an answer, or the screen must end its id on it.
 //
-// A code is added here by name, with where the server says it.
+// A code is added here by name, with where the server says it. `RATE_LIMITED`,
+// the hourly limit on emails, is left out on purpose: the server stores it.
 
 import type { WireRefusal } from '../operations/client.ts';
 
