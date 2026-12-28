@@ -18,6 +18,7 @@
 
 import { useEffect, useState, type CSSProperties, type ReactElement } from 'react';
 import { Icon, type GlyphName } from '../primitives/Icon.tsx';
+import { WaitingMark, waitingWords, type Waiting } from '../primitives/Status.tsx';
 import { DockPanelView, type DockPanel, type DockPanelActs } from './DockPanel.tsx';
 import { EdgeGrip } from './EdgeGrip.tsx';
 
@@ -28,6 +29,8 @@ export interface DockTab {
   readonly icon?: GlyphName | undefined;
   /** The count chip's text, or null for no chip. */
   readonly count: string | null;
+  /** What waits there, drawn and said in place of `count` (#4057); the Team tab's. */
+  readonly waiting?: Waiting | undefined;
   readonly open: boolean;
 }
 
@@ -203,13 +206,16 @@ function DockTabButton(props: {
   readonly onTab: DockProps['onTab'];
 }): ReactElement {
   const { tab } = props;
+  const { waiting } = tab;
+  const counted = tab.count === null ? null : `${tab.count} unread`;
+  const said = waiting === undefined ? counted : waitingWords(waiting);
   return (
     <button
       className="dock__tab"
       type="button"
       data-panel={tab.id}
       aria-expanded={tab.open}
-      aria-label={`${tab.open ? 'Close' : 'Open'} ${tab.label}${tab.count === null ? '' : `, ${tab.count} unread`}`}
+      aria-label={`${tab.open ? 'Close' : 'Open'} ${tab.label}${said === null ? '' : `, ${said}`}`}
       onClick={(event) => {
         props.onTab(tab.id, event.shiftKey);
       }}
@@ -218,7 +224,10 @@ function DockTabButton(props: {
           never an initial or an emoji. Decoration: the button's label names
           the panel. */}
       <Icon name={tab.icon ?? 'apps'} />
-      {tab.count === null ? null : (
+      {waiting === undefined ? null : (
+        <WaitingMark {...waiting} className={waiting.mentions > 0 ? 'dock__n' : 'dock__new'} />
+      )}
+      {waiting !== undefined || tab.count === null ? null : (
         <span className="cbadge dock__n" aria-hidden="true">
           {tab.count}
         </span>

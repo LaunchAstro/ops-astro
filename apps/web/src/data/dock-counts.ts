@@ -4,8 +4,8 @@
 // live on the `board` topic of the tab's one stream (C4), as `/inbox/` is.
 //
 // MP-7-3: the Notifications tab carries INB-1's owed figure from `inbox.count`.
-// C71 (CS-7.42): the Team tab carries the reader's unread from
-// `chat.conversations`, the sum of each conversation's own count; the server
+// C71 (CS-7.42), #4057: the Team tab carries the reader's open mentions and unread
+// from `chat.conversations`, the sum of each conversation's own; the server
 // signals the board to a conversation's members when a message is written,
 // and the Team screen nudges it after the reader's own read or send.
 //
@@ -15,6 +15,7 @@
 // however late the refusal lands and whichever face was open.
 
 import { useEffect, useReducer, useState } from 'react';
+import type { Waiting } from '@launchastro/ui';
 import type {
   ChatConversationsResult,
   InboxCountResult,
@@ -28,15 +29,18 @@ import {
 import type { Session } from '../session/token.ts';
 import { BOARD } from './board-live.ts';
 import { hubOf } from './live.ts';
+import { hearRead } from './read-elsewhere.ts';
 import { noteRefused, wasRefused } from './refused-reads.ts';
 
 /** A figure's read: its name, and the figure it answers (null for none), the refusal kept. */
-interface ReadFigure {
+interface ReadFigure<T> {
   readonly name: ReadName;
-  readonly read: (client: OperationsClient) => Promise<number | null>;
+  readonly read: (client: OperationsClient) => Promise<T | null>;
+  /** Another tab's read of a conversation moves it too (`read-elsewhere.ts`). */
+  readonly hears?: true;
 }
 
-const owedOf: ReadFigure = {
+const owedOf: ReadFigure<number> = {
   name: 'inbox.count',
   read: async (client) => {
     const answer = await client.read<InboxCountResult>('inbox.count', {});
@@ -85,32 +89,37 @@ export function readConversations(
   return ask;
 }
 
-const unreadOf: ReadFigure = {
+/** What waits over all the reader's conversations: the sidebar's own rule, summed (#4057). */
+const waitingOf: ReadFigure<Waiting> = {
   name: 'chat.conversations',
+  hears: true,
   read: async (client) => {
     const answer = await readConversations(client, 'figure');
     if (!('value' in answer)) return null;
     // A group the reader has left keeps no marker for them, so its unread could never clear.
     const joined = answer.value.conversations.filter((each) => each.members.length > 0);
-    return joined.reduce((sum, each) => sum + each.unread, 0);
+    return {
+      unread: joined.reduce((sum, each) => sum + each.unread, 0),
+      mentions: joined.reduce((sum, each) => sum + (each.mentions ?? 0), 0),
+    };
   },
 };
 
 /** Each client's figures being shown, by the read that refreshes them. */
-const shownBy = new WeakMap<OperationsClient, Map<() => void, ReadFigure>>();
+const shownBy = new WeakMap<OperationsClient, Map<() => void, ReadFigure<unknown>>>();
 
 /** Re-read the Team tab's figure now: the reader moved their own marker or sent. */
 export function nudgeTeamUnread(client: OperationsClient): void {
-  for (const [read, figure] of shownBy.get(client) ?? []) if (figure === unreadOf) read();
+  for (const [read, figure] of shownBy.get(client) ?? []) if (figure === waitingOf) read();
 }
 
-function useBoardFigure(
+function useBoardFigure<T>(
   client: OperationsClient,
   session: Session | null,
   shown: boolean,
-  readFigure: ReadFigure,
-): number | null {
-  const [figure, setFigure] = useState<{ readonly of: Session; readonly n: number } | null>(null);
+  readFigure: ReadFigure<T>,
+): T | null {
+  const [figure, setFigure] = useState<{ readonly of: Session; readonly n: T } | null>(null);
   // A refusal landing redraws, whichever face is open: the figure below then reads none.
   const [, redraw] = useReducer((turn: number) => turn + 1, 0);
   const refused = wasRefused(client, readFigure.name);
@@ -137,13 +146,15 @@ function useBoardFigure(
         });
     };
     read();
-    const figures = shownBy.get(client) ?? new Map<() => void, ReadFigure>();
+    const figures = shownBy.get(client) ?? new Map<() => void, ReadFigure<unknown>>();
     shownBy.set(client, figures.set(read, readFigure));
     const stop = hubOf(client).follow(BOARD, read);
+    const deaf = readFigure.hears === true ? hearRead(read) : undefined;
     return () => {
       current = false;
       figures.delete(read);
       stop();
+      deaf?.();
     };
   }, [client, session, shown, readFigure]);
   return figure !== null && figure.of === session && !refused ? figure.n : null;
@@ -156,9 +167,16 @@ export const useOwedCount = (
   shown: boolean,
 ): number | null => useBoardFigure(client, session, shown, owedOf);
 
-/** The Team tab's unread for this session, or null while unread, refused or failed. */
+/** What waits in the reader's conversations, for the Team tab, or null while unread, refused or failed. */
+export const useTeamWaiting = (
+  client: OperationsClient,
+  session: Session | null,
+  shown: boolean,
+): Waiting | null => useBoardFigure(client, session, shown, waitingOf);
+
+/** Its unread messages alone. */
 export const useTeamUnread = (
   client: OperationsClient,
   session: Session | null,
   shown: boolean,
-): number | null => useBoardFigure(client, session, shown, unreadOf);
+): number | null => useTeamWaiting(client, session, shown)?.unread ?? null;

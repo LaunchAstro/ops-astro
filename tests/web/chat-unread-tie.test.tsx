@@ -171,7 +171,7 @@ afterAll(() => {
 });
 
 it.each(cases)(
-  'Chat places New and clears the selected rail badge on click, $name',
+  'Chat places New and clears the selected rail mark on click, $name',
   async (test) => {
     const pending = test.unread === 1;
     const { client, writes, unexpected, arrive } = room(test, pending);
@@ -184,10 +184,11 @@ it.each(cases)(
       </ChatListProvider>,
     );
     await settle();
-    const badge = '.chat-rail [aria-current="page"] .cbadge--plain';
+    const badge = '.chat-rail [aria-current="page"] .newdot';
+    const marked = () => m.host.querySelector(badge) !== null;
     if (pending) {
       expect(m.all('.feed [data-message]').map((el) => el.id)).toEqual(['m1']);
-      expect(m.host.querySelector(badge)).toBeNull();
+      expect(marked()).toBe(false);
       await act(async () => {
         arrive();
         await Promise.resolve();
@@ -195,18 +196,16 @@ it.each(cases)(
     }
     expect(m.find('.chat-rail [aria-current="page"] .crow__name')?.textContent).toBe('Bo Reyes');
     expect(m.all('.feed [data-message]').map((el) => el.id)).toEqual(['m1', 'm2']);
-    expect(m.host.querySelector(badge)?.textContent ?? null).toBe(
-      test.unread === 0 ? null : String(test.unread),
-    );
+    // No message names the reader, so what is unread is a dot and never a number (#4057).
+    expect(marked()).toBe(test.unread > 0);
     expect(writes).toEqual([]);
     const divider = m.find('.feed [aria-label="New"]')?.nextElementSibling?.id ?? null;
     await m.click('.chat-page .feed');
     await settle();
-    const after = m.host.querySelector(badge)?.textContent ?? null;
-    expect({ divider, writes, after, unexpected }).toEqual({
+    expect({ divider, writes, after: marked(), unexpected }).toEqual({
       divider: test.divider,
       writes: expectedWrites(test),
-      after: null,
+      after: false,
       unexpected: [],
     });
   },
