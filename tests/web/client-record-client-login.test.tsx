@@ -189,6 +189,55 @@ describe("a client's login on the client record", () => {
     expect(ids[2]).not.toBe(ids[1]);
   });
 
+  // Said before the server looks at the act, so the lost one may have sent its email (#4098).
+  it.each([
+    'QUOTA_EXCEEDED',
+    'AUTH_UNKNOWN_LOGIN',
+    'AUTH_NO_MEMBERSHIP',
+    'AUTH_ACCESS_ENDED',
+    'ACTOR_INACTIVE',
+    'AUTH_SESSION_EXPIRED',
+    'AUTH_SESSION_IDLE',
+    'AUTH_SECOND_FACTOR_REQUIRED',
+    'AUTH_CROSS_SITE',
+    'AUTH_SESSION_MISMATCH',
+    'STEP_UP_REQUIRED',
+  ])(
+    'Send again, lost and then %s, is the same act when pressed again, and is a new one once answered',
+    async (code) => {
+      const stand = standIn({
+        logins: [() => json(loginOf('pending'))],
+        writes: ['lost', () => refused(code, [], []), applied, applied],
+      });
+      const page = await opened(stand);
+      await press(page, '[data-login-resend]');
+      await press(page, '[data-login-resend]');
+      expect(page.find('[data-client-login] [role="alert"]')?.textContent).toContain(code);
+      // Read again as after any refusal.
+      expect(loginReads(stand)).toBe(2);
+      await press(page, '[data-login-resend]');
+      await press(page, '[data-login-resend]');
+      const ids = writesOf(stand).map((write) => write.body['operationId']);
+      expect(ids).toHaveLength(4);
+      expect(ids[1]).toBe(ids[0]);
+      expect(ids[2]).toBe(ids[0]);
+      expect(ids[3]).not.toBe(ids[0]);
+    },
+  );
+
+  it('the hourly limit on emails is the server’s kept answer, so the next Send again is a new act', async () => {
+    const stand = standIn({
+      logins: [() => json(loginOf('pending'))],
+      writes: [() => refused('RATE_LIMITED', ['email'], [], 429), applied],
+    });
+    const page = await opened(stand);
+    await press(page, '[data-login-resend]');
+    await press(page, '[data-login-resend]');
+    const ids = writesOf(stand).map((write) => write.body['operationId']);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).not.toBe(ids[0]);
+  });
+
   it('once any write is answered, an End login whose answer was lost earlier is sent with a new operation id', async () => {
     const stand = standIn({
       logins: [() => json(loginOf('pending'))],
