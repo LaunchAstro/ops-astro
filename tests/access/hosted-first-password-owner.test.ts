@@ -78,7 +78,10 @@ describe.skipIf(noDatabase || issuer === undefined)(
           // eslint-disable-next-line no-await-in-loop -- each person completes the journey before the next invitation
           const accepted = await accept();
           // eslint-disable-next-line no-await-in-loop -- each invitation is followed through to sign-in
-          expect(await retryHostedJobs(w.db.admin, client)).toEqual({ owed: 0, faults: 0 });
+          expect(await retryHostedJobs(w.db.admin, w.db.app, client)).toMatchObject({
+            owed: 0,
+            faults: 0,
+          });
           const start = w.provider.received.length;
           // eslint-disable-next-line no-await-in-loop -- mail follows provisioning
           await pass(worker, accepted.business);

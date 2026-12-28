@@ -45,7 +45,30 @@ Keep these settings in their named processes:
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Edge Function  | Supabase's default `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`; `AUTH_ADMIN_DATABASE_URL` using the application login with `sslmode=require`; `AUTH_ADMIN_SECRET` |
 | Hosted API     | `GOTRUE_URL`, the same `AUTH_ADMIN_SECRET`, `PASSWORD_SET=on`, and the existing `RECOVERY_BUSINESS_KEYS` deployment scope                                            |
-| Endings worker | `DATABASE_URL`, `DATABASE_ADMIN_URL`, `GOTRUE_URL`, and the same `AUTH_ADMIN_SECRET`                                                                                 |
+| Endings worker | `DATABASE_URL` and `DATABASE_LOOKUP_URL` on its own two logins, `GOTRUE_URL`, and the same `AUTH_ADMIN_SECRET`                                                       |
+
+The hosted endings worker holds no owner's login. It reads the businesses' ids
+as the business lookup and each one's recorded jobs on the application login,
+inside that business. It refuses `DATABASE_ADMIN_URL`, and before its first
+pass it asks the database what each of its two logins is: one that may become
+anything but its own group, or that is, or may become, a superuser, a maker of
+roles or an owner of tables, or that passes row security beyond the lookup's
+own, stops the start. It asks once for each start, so a login given more later
+is caught at the next one. A database on another machine is reached with
+`sslmode=require` or `verify-full`, named once, and a loopback `GOTRUE_URL` beside such a database is
+refused, so a wrong issuer never turns a hosted worker into a local one. Each
+pass prints how many
+businesses it asked; none at all fails the pass.
+
+`node scripts/ops/endings-logins.ts make [--production]` makes its logins and
+no other, with the settings `staging-logins.mjs` takes, and refuses if one is
+there. `end` drops them, once the worker is stopped: a session that is still
+open keeps working without its login. Do not run
+`staging-logins.mjs after-reset` for it on a live installation: that gives
+every other login of its step a new password. The application login still reads
+and writes every business's records, so whoever holds the worker's settings
+can record a job and have the function carry it out: guard the machine's
+account accordingly.
 
 Generate the caller secret as 32 random bytes encoded as base64url. Transfer
 it through the installation's secret store; do not put its value in a ticket,
