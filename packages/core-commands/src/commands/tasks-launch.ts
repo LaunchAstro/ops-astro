@@ -5,7 +5,8 @@
 // (`authority/launches.ts`). The envelope has asked `task:assign` of the task
 // and holds its lock. Beyond that the launcher must direct the agent, as
 // `task.assign` asks (`mayDirectAgent`: its owner, or a holder of
-// `agent:assign`). Each refusal writes nothing:
+// `agent:assign`). A task in the bin is answered as a missing one by the
+// envelope, under that lock (`prepareCommand`). Each refusal writes nothing:
 //
 // - an agent credential: only a person launches, signed in as themselves;
 // - no agent holds the task: `LAUNCH_NO_AGENT`;

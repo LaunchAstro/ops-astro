@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
-import { describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { list, offline, reference, world } from './client-references-screen-world.ts';
+import { FLOOR_MS } from '../../apps/web/src/data/live.ts';
 import {
   ReferenceNotesFields,
   type ReferenceNotes,
 } from '../../apps/web/src/screens/brand-voice/references/notes.tsx';
-import { mount } from '../surfaces/mount.tsx';
+import { BrandVoiceSection } from '../../apps/web/src/screens/clients/brand-voice-section.tsx';
+import { mount, settle } from '../surfaces/mount.tsx';
 
 const notes: ReferenceNotes = {
   kind: 'writing',
@@ -47,4 +51,30 @@ describe('Reference notes', () => {
     expect(page.all('textarea:disabled')).toHaveLength(3);
     expect(page.text()).toContain('Shorten the introduction');
   });
+});
+
+it('a file the client adds reaches the open record on the fallback, and a failed read keeps nothing', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  const { api, props } = world(false);
+  const page = await mount(
+    <BrandVoiceSection client={props.client} clientId={props.clientId} grantKey={props.grantKey} />,
+  );
+  try {
+    await settle();
+    await settle();
+    const added = { ...reference, referenceId: 'added', originalName: 'added-later.pdf' };
+    vi.mocked(api.list).mockResolvedValue(list(reference, added));
+    await act(() => vi.advanceTimersByTimeAsync(FLOOR_MS));
+    await settle();
+    expect(page.find('[data-record-references]')?.textContent).toContain('added-later.pdf');
+    vi.mocked(api.list).mockResolvedValue(offline);
+    await act(() => vi.advanceTimersByTimeAsync(FLOOR_MS));
+    await settle();
+    expect(page.find('[data-record-references]')?.textContent).toContain('could not be read');
+    expect(page.text()).not.toContain('added-later.pdf');
+    expect(api.annotate).not.toHaveBeenCalled();
+  } finally {
+    await page.unmount();
+    vi.useRealTimers();
+  }
 });

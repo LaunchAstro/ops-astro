@@ -179,7 +179,7 @@ describe('the workflows: every required check reports on a pull request and on a
     expect(at).toBeGreaterThan(-1);
     expect(steps[at]?.env).toMatchObject({ CHECK_SCOPE: 'local checks' });
     const later = steps.slice(at + 1);
-    expect(later.length).toBe(6);
+    expect(later.length).toBe(7);
     const deferred =
       /^node scripts\/ci-scope\.ts 'local checks' -- |\$\(node scripts\/ci-scope\.ts 'local checks' --decide\)/u;
     for (const s of later) expect(s.run, s.name).toMatch(deferred);

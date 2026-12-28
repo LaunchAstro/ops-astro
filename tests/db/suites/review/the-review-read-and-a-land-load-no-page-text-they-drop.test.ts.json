@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "The review read loads page text once, with the captures it answers, and a land loads none, while the carried pins and whether a carry is due stay as they were at every step."
+}

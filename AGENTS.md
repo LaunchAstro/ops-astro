@@ -43,9 +43,9 @@ and Nathan's acceptance; the production deploy is the one other human gate.
 Run `/security-review` before a pull request touching auth, tenancy, tool
 execution, egress, custody, or the audit chain.
 
-Code Factory builds run the
-[production variant](https://github.com/LaunchAstro/code-factory/blob/main/docs/variants/production.md)
-(Nathan's pick, 28 Oct 2026).
+Code Factory uses the
+[automatic variant](https://github.com/LaunchAstro/code-factory/blob/main/docs/variants/automatic.md)
+(Nathan, 15 Dec 2026; sensitive-piece promotions).
 
 ## References
 

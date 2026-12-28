@@ -135,12 +135,17 @@ begin
   -- FABLE1422: the live catalogue has these 19 unavoidable PUBLIC routines.
   -- Pin signatures AND the provider ownership/ACL rule. An unknown helper or
   -- owner/definer/grant-option drift is refused, including an overload.
+  -- MIGFAIL1055: production also carries Supabase Storage's own 19 routines,
+  -- which PUBLIC may run by default (no ACL). A receiver cannot reach them only
+  -- while it has no USAGE on storage, so each is pinned by exact signature under
+  -- the same provider rule AND only while that USAGE is absent; a further
+  -- Storage routine, an overload, or drift in owner, definer or grant is refused.
   if exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
      where n.nspname = any(schemas) and has_function_privilege(receiver,p.oid,'EXECUTE')
        and p.oid is distinct from to_regprocedure('public.ops_live_may_receive(text)')
        and not (
-         n.nspname='realtime' and pg_get_userbyid(p.proowner)='supabase_realtime_admin'
+        (n.nspname='realtime' and pg_get_userbyid(p.proowner)='supabase_realtime_admin'
          and not p.prosecdef and p.prokind='f'
          -- A plain PostgreSQL test owner is a superuser; hosted postgres is not.
          and ((select rolsuper from pg_roles where rolname='postgres')
@@ -169,6 +174,35 @@ begin
         ('realtime.topic()'),
         ('realtime.wal2json_escape_identifier(text)')
            ) pinned(signature)))
+        or (n.nspname='storage' and pg_get_userbyid(p.proowner)='supabase_storage_admin'
+         and not p.prosecdef and p.prokind='f'
+         and not has_schema_privilege(receiver,n.oid,'USAGE')
+         and ((select rolsuper from pg_roles where rolname='postgres')
+              or not has_function_privilege('postgres',p.oid,'EXECUTE WITH GRANT OPTION'))
+         and exists (select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+                     where a.grantee=0 and a.privilege_type='EXECUTE' and not a.is_grantable)
+         and format('%s.%s(%s)',n.nspname,p.proname,replace(oidvectortypes(p.proargtypes),', ',',')) in (
+           select signature from (values
+        ('storage.allow_any_operation(text[])'),
+        ('storage.allow_only_operation(text)'),
+        ('storage.can_insert_object(text,text,uuid,jsonb)'),
+        ('storage.enforce_bucket_lifecycle_service_role()'),
+        ('storage.enforce_bucket_name_length()'),
+        ('storage.extension(text)'),
+        ('storage.filename(text)'),
+        ('storage.foldername(text)'),
+        ('storage.get_common_prefix(text,text,text)'),
+        ('storage.get_size_by_bucket(text,text)'),
+        ('storage.list_multipart_uploads_with_delimiter(text,text,text,integer,text,text,text)'),
+        ('storage.list_objects_with_delimiter(text,text,text,integer,text,text,text,text,text,timestamp with time zone,text)'),
+        ('storage.operation()'),
+        ('storage.protect_bucket_control_columns()'),
+        ('storage.protect_delete()'),
+        ('storage.search(text,text,integer,integer,integer,text,text,text,text,text)'),
+        ('storage.search_by_timestamp(text,text,integer,integer,text,text,text,text,text,text,text)'),
+        ('storage.search_v2(text,text,integer,integer,text,text,text,text,text,text,timestamp with time zone,text,boolean)'),
+        ('storage.update_updated_at_column()')
+           ) pinned(signature))))
   ) then
     raise exception 'ops_astro_live_receiver has routine access outside its receive-only profile';
   end if;

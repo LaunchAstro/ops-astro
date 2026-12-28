@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { readExemptions } from './commit-exemptions.mjs';
+import { hasStatusJobSignOff, isStatusPageCommit, readExemptions } from './commit-exemptions.mjs';
 import { messageProvenanceErrors } from './provenance.mjs';
 
 const base = process.env['BASE_SHA'];
@@ -94,6 +94,11 @@ for (const sha of shas) {
     } catch {
       failures.push(`${short} commitlint rejected the message.`);
     }
+  }
+  if (hasStatusJobSignOff(message) && !isStatusPageCommit(git, sha)) {
+    failures.push(
+      `${short} carries the status job's sign-off, which counts only on its own commit to the status page alone.`,
+    );
   }
   for (const error of messageProvenanceErrors(message)) {
     failures.push(`${short} ${error}`);

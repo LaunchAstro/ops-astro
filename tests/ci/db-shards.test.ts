@@ -234,3 +234,56 @@ it('the aggregate keeps the name and fails unless every shard succeeded', () => 
   expect(aggregate).not.toMatch(/continue-on-error/u);
   expect(shardJob).not.toMatch(/continue-on-error/u);
 });
+
+// The eight staging-reset suites each run a full staging reset. Spread across
+// shards that run side by side on one machine, they all failed together under
+// load on "the first reset finishes" and each passed alone (M5 pre-check batch,
+// 22 Dec 2026). The plan's `together` keeps such a group in one shard, where the
+// runner takes its items one after another, in the manifest's order.
+const STAGING_RESET = [
+  'tests/ci/s0-1-staging-reset.test.ts',
+  'tests/ci/staging-reset-keeps-ended-session-times.test.ts',
+  'tests/ci/staging-reset-agent-signs-in.test.ts',
+  'tests/ci/staging-reset-refuses-unvouched-sign-in.test.ts',
+  'tests/ci/staging-reset-seeds-beside-provider-sign-ins.test.ts',
+  'tests/review/staging-reset-keeps-revoked-session-proof.test.ts',
+  'tests/review/reset-finds-cast-sign-in-past-fifty-provider-pages.test.ts',
+  'tests/ci/staging-migrate-vouches-for-its-writes.test.ts',
+];
+
+it('the eight staging-reset suites run in one shard, one after another, in the manifest order', () => {
+  expect(plan.together).toContainEqual(STAGING_RESET);
+  for (const suite of STAGING_RESET) expect(items, `${suite} is a run item`).toContain(suite);
+  const shards = assignShards(items, timings, shardCount, plan.together);
+  const holding = shards.filter((shard) => STAGING_RESET.some((suite) => shard.includes(suite)));
+  expect(holding).toHaveLength(1);
+  const order = items.filter((item) => STAGING_RESET.includes(item));
+  expect(holding[0]?.filter((item) => STAGING_RESET.includes(item))).toEqual(order);
+  expect(sorted(shards.flat())).toEqual(sorted(items));
+  const { bound } = balance(items, timings, shardCount);
+  const weight = shardWeight(timings);
+  const load = (holding[0] ?? []).reduce((sum, item) => sum + weight(item), 0);
+  expect(load, 'the shard holding the group, in seconds of measured items').toBeLessThanOrEqual(
+    Math.max(bound, SHARD_ITEM_SECONDS),
+  );
+});
+
+it('a group is weighed as one unit and placed whole, and an item outside the run is ignored', () => {
+  const shards = assignShards(
+    ['a', 'g1', 'b', 'g2', 'c'],
+    { a: 30, b: 30, c: 10, g1: 20, g2: 20 },
+    2,
+    [['g1', 'g2', 'not-a-run-item']],
+  );
+  expect(shards.filter((shard) => shard.includes('g1'))).toEqual(
+    shards.filter((shard) => shard.includes('g2')),
+  );
+  expect(sorted(shards.flat())).toEqual(sorted(['a', 'g1', 'b', 'g2', 'c']));
+  // Without the group the same items split g1 and g2 apart.
+  const apart = assignShards(
+    ['a', 'g1', 'b', 'g2', 'c'],
+    { a: 30, b: 30, c: 10, g1: 20, g2: 20 },
+    2,
+  );
+  expect(apart.filter((shard) => shard.includes('g1') && shard.includes('g2'))).toHaveLength(0);
+});

@@ -143,3 +143,17 @@ it('a board that mounts bare lays its first rows out at the card’s real width'
   await view.unmount();
   expect(drawn, 'the table took the fallback width, not the card').toEqual(await freshLayout());
 });
+
+it('the first width the browser tells is drawn before it returns, so no frame shows the stand-in’s columns', async () => {
+  card = 700;
+  const real = await freshLayout();
+  const view = await mount(board([task]));
+  expect(layout(view), 'before it is measured, the stand-in').not.toEqual(real);
+  let drawn: ReturnType<typeof layout> | undefined;
+  await act(() => {
+    for (const observer of Observer.live) observer.report();
+    // Still inside the browser's callback: what is drawn now is what it paints.
+    drawn = layout(view);
+  });
+  expect(drawn).toEqual(real);
+});

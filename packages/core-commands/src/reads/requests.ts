@@ -36,6 +36,7 @@ import type {
   SessionPersonResult,
   SessionPortalResult,
   TimeRunningResult,
+  TimeTeamResult,
   OperationsReadResult,
   InboxCountResult,
   InboxReadResult,
@@ -193,6 +194,8 @@ export interface ReadOperands extends CorrectionReadOperands, SectionReadOperand
   /** The caller's own saved preferences (MP-2-11a). */
   readonly 'preference.read': NoOperands;
   readonly 'time.running': NoOperands;
+  /** Who is timing what now, for an owner or admin of the business (#3660, Q77). */
+  readonly 'time.team': NoOperands;
   readonly 'agent.mine': NoOperands;
   /** Who may do what here: Team, Clients and Agents with their previews (C32). */
   readonly 'access.read': NoOperands;
@@ -264,6 +267,7 @@ export type ReadResult =
   | SessionPortalResult
   | { readonly ok: true; readonly preferences: Readonly<Record<string, unknown>> }
   | TimeRunningResult
+  | TimeTeamResult
   | AgentMineResult
   | AccessReadResult
   | ClientListResult

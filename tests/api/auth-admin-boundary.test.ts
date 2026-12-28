@@ -110,6 +110,33 @@ describe('the hosted login administrator boundary', () => {
     send.mockResolvedValueOnce(Response.json({ id, metadata: password }));
     expect(await set(id, password, Date.now() + 30_000)).toBe('fault');
   });
+
+  it.each([
+    { how: 'is its role', chosen: 'authenticated', extra: {}, set: 'set' },
+    { how: 'is part of its role', chosen: 'uthenticated', extra: {}, set: 'set' },
+    { how: 'is the own address', chosen: 'person@example.test', extra: {}, set: 'set' },
+    {
+      how: 'is under another name',
+      chosen: 'authenticated',
+      extra: { note: 'authenticated' },
+      set: 'fault',
+    },
+    {
+      how: 'is nested under an ordinary name',
+      chosen: 'authenticated',
+      extra: { user_metadata: { email: 'authenticated' } },
+      set: 'fault',
+    },
+  ])('answers $set when the password $how in the user object', async (one) => {
+    const email = 'person@example.test';
+    const user = { id, aud: 'authenticated', role: 'authenticated', email };
+    const identities = [{ provider: 'email', identity_data: { email, sub: id } }];
+    const set = providerPassword('https://project.example.test/auth/v1', secret, () =>
+      Promise.resolve(Response.json({ ...user, identities, ...one.extra })),
+    );
+    expect(await set(id, one.chosen, Date.now() + 30_000)).toBe(one.set);
+  });
+
   it('does not send a password after its recorded dispatch deadline', async () => {
     const send = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ id })));
     const set = providerPassword('https://project.example.test/auth/v1', secret, send);

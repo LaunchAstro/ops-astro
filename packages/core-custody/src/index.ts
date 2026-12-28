@@ -45,7 +45,11 @@ export { holdsWork } from './broker-holds.ts';
 export { stopAtBudget, stopWords, type BudgetStopped } from './broker-wait.ts';
 export { recordStop, retireAttempt, type StoppedAs } from './broker-stop.ts';
 export { giveBack, giveBackReleased } from './broker-give-back.ts';
-export { setLoginPassword, type LoginPasswordSet } from './broker-login-password.ts';
+export {
+  setLoginPassword,
+  type LoginPasswordSet,
+  type PasswordHeard,
+} from './broker-login-password.ts';
 export { admittedBy } from './broker-admission.ts';
 export {
   ENROL_PATH,

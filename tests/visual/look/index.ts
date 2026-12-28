@@ -20,6 +20,7 @@ import { CONNECTIONS } from './connections.ts';
 import { DOCK } from './dock.ts';
 import { EXECUTIVE } from './executive.ts';
 import { FRAME } from './frame.ts';
+import { FRESHNESS } from './freshness.ts';
 import { GALLERY_LOOK } from './gallery.ts';
 import { INBOX } from './inbox.ts';
 import { SETTINGS } from './settings.ts';
@@ -60,6 +61,7 @@ export const LOOK_SCREENS: readonly LookScreen[] = [
   TEAM,
   WORKLOG,
   FRAME,
+  FRESHNESS,
   AGENT_PANE,
   CONVERSATION,
   CONNECTIONS,

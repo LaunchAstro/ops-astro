@@ -90,7 +90,6 @@ function Row(props: {
 }): ReactElement {
   const { comment, actions } = props;
   const edit = actions.editing?.commentId === comment.id ? actions.editing : null;
-  const isReply = parentOf(comment) !== null;
   // The read names the author by the history's rule, or says null (#2593). Null reads
   // as 'Someone': an author id is never printed as a name, whatever its shape.
   const author = comment.authorName ?? 'Someone';
@@ -112,6 +111,7 @@ function Row(props: {
             saved={comment.body}
             body={edit.body}
             busy={actions.busy}
+            stale={edit.stale}
             onText={(body) => actions.onEditing({ ...edit, body })}
             onDone={(next) => {
               if (next === null) actions.onEditing(null);
@@ -121,7 +121,7 @@ function Row(props: {
         )}
         <RowActs
           comment={comment}
-          reply={isReply}
+          reply={parentOf(comment) !== null}
           editing={edit !== null}
           actions={actions}
           onEditing={() => {

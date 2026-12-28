@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#841: a business whose recovery fails keeps its held money and lease whole, and the next business still recovers on every tick."
+}

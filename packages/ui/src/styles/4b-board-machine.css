@@ -880,3 +880,23 @@ tr:focus-within .cbd__routes--pop {
   border-color: var(--danger);
   color: var(--danger);
 }
+
+/* On a phone the task's name has the first line of its cell to itself, whole,
+   and the row's buttons, always in view there, sit under it. */
+@media (width <= 640px) {
+  .cbd__tbl td[data-key='name'] .cbd__name {
+    flex-wrap: wrap;
+    row-gap: var(--s-1);
+  }
+  .cbd__tbl td[data-key='name'] .cbd__name[data-depth] {
+    padding-left: calc(var(--depth) * var(--s-3));
+  }
+  .cbd__tbl td[data-key='name'] :is(.cbd__nm, .cbd__rename) {
+    /* All of the line but the tick and its gap. */
+    flex: 1 1 calc(100% - 18px - 0.6rem);
+  }
+  .cbd__tbl td[data-key='name'] .cbd__nm {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

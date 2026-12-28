@@ -41,6 +41,8 @@ LABELS=""
 DEFER_EPOCH=""
 DEFER_BASE=""
 EXPECT_TEXT=""
+# The checker's clock, so a case reads the same on any day: before the legacy deferral's cutoff.
+CLOCK='data:text/javascript,Date.now=()=>Date.parse("2026-10-14T00:00:00Z")'
 unset OPS_INTERNAL_STAGE1_REVIEW_DEFERRAL
 
 # run <label> <expect> <body> <changed files, newline separated>
@@ -49,7 +51,7 @@ run_case() {
   output="$(
     PR_BODY="${RECORD//@HEAD@/$HEAD}$body" PR_LABELS="$LABELS" HEAD_SHA="$HEAD" CHANGED_FILES="$files" AGENT_MODELS="$BUILDER" RANGE_COMMITS="$COMMITS" \
       OPS_INTERNAL_STAGE1_REVIEW_DEFERRAL="$DEFER_EPOCH" BASE_SHA="$DEFER_BASE" \
-      node --import 'data:text/javascript,Date.now=()=>Date.parse("2026-10-14T00:00:00Z")' "$CHECKER" 2>&1
+      node --import "$CLOCK" "$CHECKER" 2>&1
   )"
   actual=$?
   if [ "$actual" = "$expect" ] && { [ -z "$EXPECT_TEXT" ] || [[ "$output" == *"$EXPECT_TEXT"* ]]; }; then
@@ -1191,7 +1193,8 @@ Review checkpoint
 $line
 $FENCE${P2}Review deferral: DOMAINFIRST20261008 internal-stage1 $LIST_BASE..$LIST_HEAD stage1/SOL-OWED.md" \
     PR_LABELS="$LABELS" HEAD_SHA="$LIST_HEAD" BASE_SHA="$LIST_BASE" CHANGED_FILES="README.md" \
-    AGENT_MODELS="$BUILDER" OPS_INTERNAL_STAGE1_REVIEW_DEFERRAL="$DEFER_EPOCH" node "$CHECKER" 2>&1)"
+    AGENT_MODELS="$BUILDER" OPS_INTERNAL_STAGE1_REVIEW_DEFERRAL="$DEFER_EPOCH" \
+    node --import "$CLOCK" "$CHECKER" 2>&1)"
   actual=$?
   if [ "$actual" = "$expect" ]; then pass "$label"; else fail "$label" "expected exit $expect, got $actual: $output"; fi
 }

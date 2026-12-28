@@ -265,6 +265,7 @@ export const PINNED_OPERATIONS = {
   'time.log': 'identifier',
   'time.mine': 'target-free',
   'time.running': 'target-free',
+  'time.team': 'target-free',
   'time.set_note': 'identifier',
   'time.start': 'identifier',
   'time.stop': 'identifier',

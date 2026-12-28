@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "C81 and S0-5 (#3754): a canary person erased by the privacy runbook is searched for in a backup taken before the erasure and restored; the copy holds them only where the live database did, and the erasure re-applied leaves the breach record alone"
+}

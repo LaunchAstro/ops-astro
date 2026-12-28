@@ -2,7 +2,7 @@
 //
 // Row security policies outside `public`, on a hosted-shaped database
 // (`hosted-shaped-database.ts`), that
-// `20261221045330_api_roles_outside_public_policies_live_receiver_check.sql` refuses. The
+// `RECEIVER_CHECK` (`storage-routines-check.ts`) refuses. The
 // API roles hold the platform's own privileges on some tables outside
 // `public` (Realtime's messages, Storage's objects), guarded only by row
 // security, and a migration may write `public`'s rows there and add a policy
@@ -13,22 +13,17 @@
 // API role, passes it.
 
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh-database.ts';
+import { RECEIVER_CHECK as CHECK } from '../support/storage-routines-check.ts';
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
-
-const CHECK = new URL(
-  '../../migrations/20261221045330_api_roles_outside_public_policies_live_receiver_check.sql',
-  import.meta.url,
-);
 
 const ROUTE = 'API-role catalogue check failed';
 
 const serverUrl = databaseUrlFromEnvironment();
 
 /** Plants `plant` (R being a role made for the case), runs the check, and rolls both back. */
-async function runCheck(db: EmptyDatabase, plant: string, check = readFileSync(CHECK, 'utf8')) {
+async function runCheck(db: EmptyDatabase, plant: string, check = CHECK) {
   const role = `planted_api_policy_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
   await db.admin.transaction(async (execute) => {
     await execute(`create role ${role} nologin; ${plant.replaceAll('R', role)}`);
@@ -233,7 +228,7 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
     await expect(
       db.admin.transaction(async (execute) => {
         await execute('set local search_path = public, pg_catalog');
-        await execute(readFileSync(CHECK, 'utf8'));
+        await execute(CHECK);
         const [row] = await execute<{ path: string }>(
           `select current_setting('search_path') as path`,
         );
@@ -244,10 +239,7 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
 
   it('passes the check where no API role exists, whatever policy is outside public', async () => {
     const absent = `_absent_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
-    const check = readFileSync(CHECK, 'utf8').replaceAll(
-      /\b(anon|authenticated|service_role)\b/gu,
-      `$1${absent}`,
-    );
+    const check = CHECK.replaceAll(/\b(anon|authenticated|service_role)\b/gu, `$1${absent}`);
     await expect(
       runCheck(
         db,

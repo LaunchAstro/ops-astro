@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { readEnvFile } from '../../packages/core-records/src/env-file.ts';
 
 const LOCAL = resolve(import.meta.dirname, '../../scripts/local');
+const KEEP = join('scripts', 'ops', 'owner-only-file.ts');
 
 type Settings = Readonly<Record<string, string | undefined>>;
 
@@ -33,6 +34,8 @@ export function traceTarget(): TraceTarget {
   cpSync(join(LOCAL, 'trace-target'), join(root, 'scripts', 'local', 'trace-target'), {
     recursive: true,
   });
+  mkdirSync(join(root, 'scripts', 'ops'));
+  cpSync(resolve(LOCAL, '../..', KEEP), join(root, KEEP));
   const bin = join(root, 'bin');
   mkdirSync(bin);
   const seen = join(root, 'up-environment');

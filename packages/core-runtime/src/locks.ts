@@ -32,7 +32,9 @@
 // `second-factor-subject:<digest>`, are command-layer locks too, and the only
 // installation-wide ones taken first: each names a sign-in login, not a
 // business, and is taken first in its transaction, before any row or chain
-// lock. #1999 D3's address key, `login-address:<address>` (one email, one
+// lock. A password reset's room (#1037, `password-reset-room`) is installation-wide
+// too, taken by the spend alone: after the access lock, the login's factor lock
+// and the token's row, before the login's ending key. #1999 D3's address key, `login-address:<address>` (one email, one
 // login, `core-commands/src/commands/login-address.ts`), is installation-wide
 // too: an invitation's create, resend and accept take it after the operation
 // key and the access lock shared, before any row of theirs; the agent login
@@ -43,6 +45,9 @@
 // A record's external id (#2643, `setExternalId`) takes its client's row
 // `for update`, then, to set an id, that id's key
 // (`external-id:<business>:<system>:<id>`), then the audit chain's.
+// A record share (#825, `issueShare`) takes its task's row first, then its own key
+// (`record-share:<business>:<collection>:<record>:<person>`), then writes the
+// grant, then the audit chain's; it never reaches `acquire`.
 // The grant rows an operation's authority rests on are the other class outside
 // the list, also taken first: decide, pickup, cancellation and an onboarding
 // step result (a person's own, or a delegated agent's delegating person's)

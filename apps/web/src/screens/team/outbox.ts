@@ -31,6 +31,7 @@ import {
   type StorageLike,
 } from '../../session/storage-slot.ts';
 import { invalidMessageBody } from './chat-commands.ts';
+import { chatUnsentKey, sessionGeneration } from '../../session/token.ts';
 
 /** How the server answered a send: took it, refused it, or gave no answer. */
 export type Sent = 'taken' | 'refused' | 'unanswered';
@@ -48,7 +49,6 @@ interface Kept {
   readonly entries: readonly StoredEntry[];
 }
 
-const KEY = 'ops-astro.chat-unsent';
 const STATES: ReadonlySet<unknown> = new Set(['sending', 'refused', 'unanswered']);
 
 const isEntry = (value: unknown): value is StoredEntry =>
@@ -122,7 +122,7 @@ export class ChatOutbox {
   constructor(owner: string, storage: StorageLike | null) {
     this.#owner = owner;
     this.#storage = storage;
-    this.#slot = jsonSlot(storage, KEY, isKept);
+    this.#slot = jsonSlot(storage, chatUnsentKey, isKept);
     const kept = this.#slot.read();
     this.#entries = kept?.owner === owner ? kept.entries.map(restoreEntry) : [];
   }
@@ -171,9 +171,10 @@ export class ChatOutbox {
 
   #set(entries: readonly Entry[]): void {
     this.#entries = entries;
-    // Once unmounted, the tab's storage is the next sign-in's screen's, or nobody's.
-    if (this.#mounted > 0 && entries.length === 0) this.#slot.remove();
-    else if (this.#mounted > 0) this.#slot.write({ version: 1, owner: this.#owner, entries });
+    // Unmounted or its session ended: the storage is the next sign-in's, or nobody's.
+    const writes = this.#mounted > 0 && this.#owner.endsWith(`:${String(sessionGeneration())}`);
+    if (writes && entries.length === 0) this.#slot.remove();
+    else if (writes) this.#slot.write({ version: 1, owner: this.#owner, entries });
     for (const listener of this.#listeners) listener();
   }
 }

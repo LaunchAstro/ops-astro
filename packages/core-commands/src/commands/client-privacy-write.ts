@@ -18,6 +18,7 @@
 
 import { LOCAL_MODEL_REQUIRED_WORDS } from '../../../core-connectors/src/index.ts';
 import {
+  isTimestamp,
   isUuid,
   judgeModelRequest,
   MODEL_PROVIDERS,
@@ -77,8 +78,7 @@ function text(value: unknown, most: number): string | undefined {
 /** A calendar date as YYYY-MM-DD that exists. */
 function dateOf(value: unknown): string | undefined {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return undefined;
-  const at = new Date(`${value}T00:00:00Z`);
-  return Number.isFinite(at.getTime()) && at.toISOString().startsWith(value) ? value : undefined;
+  return isTimestamp(value) ? value : undefined;
 }
 
 function providersOf(value: unknown, on: boolean): readonly string[] | undefined {

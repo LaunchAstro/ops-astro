@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#3822: run.revise_state holds its task before its run, so a revision that meets a bin under way is NOT_FOUND and appends nothing, a bin asked while a revision waits for the run lands after it, and a restored task's run takes its revision as before."
+}

@@ -52,8 +52,8 @@ describe.skipIf(serverUrl === undefined)("a client's login revoked while its pag
     await page.go(`/portal/${at.clientId}/brand-voice/`);
     await until(() => page.sessions.session === null, 'the session ends');
     await until(() => page.view.find('[data-reason="session-ended"]') !== null, 'ended state');
-    expect(page.view.find('[data-reason="session-ended"]')?.textContent).toContain(
-      'AUTH_ACCESS_ENDED',
+    expect(page.view.find('[data-code="AUTH_ACCESS_ENDED"]')?.textContent).toContain(
+      'Your access has ended',
     );
     expect(page.view.find('[data-voice-statement]')).toBeNull();
   });
@@ -84,8 +84,8 @@ describe.skipIf(serverUrl === undefined)("a client's login revoked while its pag
       () => page.view.find('[data-reason="session-ended"]') !== null,
       'the ended state shows',
     );
-    expect(page.view.find('[data-reason="session-ended"]')?.textContent).toContain(
-      'AUTH_ACCESS_ENDED',
+    expect(page.view.find('[data-code="AUTH_ACCESS_ENDED"]')?.textContent).toContain(
+      'Your access has ended',
     );
     expect(
       using.answered.some(

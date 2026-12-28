@@ -24,26 +24,38 @@ interface Intent {
   readonly operationId: string;
 }
 
-function useChoice(
-  props: Props & {
-    readonly value: Permission;
-    readonly reload: () => void;
-    readonly notice: (message: string) => void;
-  },
-) {
-  const { value, client } = props;
-  const [pending, setPending] = useState<Intent | null>(null);
-  const [busy, setBusy] = useState(false);
-  const inFlight = useRef(false);
+/** True while the control is on screen; an answer after that is not shown. */
+function useMounted(): { readonly current: boolean } {
   const live = useRef(true);
-  const owner = useRef(client);
-  owner.current = client;
   useEffect(() => {
     live.current = true;
     return () => {
       live.current = false;
     };
   }, []);
+  return live;
+}
+
+function useChoice(
+  props: Props & {
+    readonly value: Permission;
+    readonly reload: () => void;
+    readonly notice: (message: string) => void;
+    readonly held: { current: Intent | null };
+  },
+) {
+  const { value, client, held } = props;
+  const [pending, setShown] = useState<Intent | null>(held.current);
+  // The intent is held above the read, so a read again that redraws the choice keeps its id.
+  const setPending = (intent: Intent | null): void => {
+    held.current = intent;
+    setShown(intent);
+  };
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const live = useMounted();
+  const owner = useRef(client);
+  owner.current = client;
   const send = async (intent: Intent): Promise<void> => {
     if (inFlight.current || !value.canChange || props.readOnly) return;
     inFlight.current = true;
@@ -57,9 +69,12 @@ function useChoice(
       },
       { operationId: intent.operationId },
     );
-    if (!live.current || owner.current !== client) return;
+    if (!live.current) return;
     inFlight.current = false;
     setBusy(false);
+    // Another transport in the same session (a changed grant or client remounts the reader): the
+    // old answer is not shown, and the intent stays with its id, so Retry replays it (#2986).
+    if (owner.current !== client) return;
     if (isUnavailable(result)) {
       props.notice(result.because);
       return;
@@ -77,6 +92,7 @@ function Choice(
     readonly value: Permission;
     readonly reload: () => void;
     readonly notice: (message: string) => void;
+    readonly held: { current: Intent | null };
   },
 ): ReactElement {
   const { value, client } = props;
@@ -175,6 +191,7 @@ function PermissionReader(props: Props): ReactElement | null {
     readonly client: OperationsClient;
     readonly message: string;
   } | null>(null);
+  const held = useRef<Intent | null>(null);
   const { state, reload, own } = useRead<ClientAiPermissionResult>({
     grantKey,
     run: async () =>
@@ -191,6 +208,7 @@ function PermissionReader(props: Props): ReactElement | null {
             {...props}
             value={permission}
             reload={reload}
+            held={held}
             notice={(message) => setNotice({ client, message })}
           />
         )}

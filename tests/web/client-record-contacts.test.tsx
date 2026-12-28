@@ -14,6 +14,8 @@ import { ClientsScreen } from '../../apps/web/src/screens/Clients.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
 import { json } from './mp-2-1-support.tsx';
+import { standIn as liveStandIn } from './client-record-edit-world.tsx';
+import { realtimeOn } from '../support/hosted-stand-in.ts';
 
 const CLIENT = { clientId: '7a3c1f0e-0000-4000-8000-000000000001', name: 'Harbour Physio' };
 const RUTH = '7a3c1f0e-0000-4000-8000-0000000000a1';
@@ -159,6 +161,87 @@ async function noListUnreadable(): Promise<void> {
   expect(page.find('[data-client-facts]')).toBeNull();
 }
 
+const EMAIL = `#contact-${RUTH}-email`;
+
+/** The record open over a hosted tab's live channel, with Ruth's email being typed. */
+async function editingLive() {
+  const realtime = realtimeOn();
+  let held = recordWith([contact(RUTH, 'Ruth Park', true), contact(LEE, 'Lee Wong')]);
+  const stand = liveStandIn(
+    () => held,
+    () => json({ ok: true, recordId: RUTH, revision: 2 }),
+    realtime.fake,
+  );
+  const page = await opened(stand);
+  await stand.joined();
+  await page.click(`[data-contact-chip="${RUTH}"]`);
+  await page.click('[data-contact-edit]');
+  await page.type(EMAIL, 'ruth@example.test');
+  return {
+    page,
+    stand,
+    typed: () => page.host.querySelector<HTMLInputElement>(EMAIL)?.value,
+    updates: () => stand.sent.filter((each) => each.path.endsWith('/record/update')),
+    /** Another session's save, heard on the client's own topic. */
+    elsewhere: async (next: typeof held) => {
+      held = next;
+      await stand.changed(`client:${CLIENT.clientId}`);
+      await settle();
+    },
+    end: async () => {
+      await page.unmount();
+      realtime.stop();
+    },
+  };
+}
+
+async function newerPhoneArrives(): Promise<void> {
+  const at = await editingLive();
+  try {
+    const before = reads(at.stand);
+    const newer = { ...contact(RUTH, 'Ruth Park', true), phone: '07 4771 9999', revision: 2 };
+    await at.elsewhere(recordWith([newer, contact(LEE, 'Lee Wong')]));
+    expect(reads(at.stand)).toBe(before + 1);
+    expect(at.typed()).toBe('ruth@example.test');
+    expect(at.page.find('[data-contact-changed]')?.textContent).toContain('07 4771 9999');
+    expect(at.updates()).toEqual([]);
+    await at.page.click('[data-contact-done]');
+    await settle();
+    expect(at.updates()).toHaveLength(1);
+    expect(at.updates()[0]?.body).toMatchObject({ recordId: RUTH, expectedRevision: 1 });
+    expect(at.updates()[0]?.body['fields']).toStrictEqual({ email: 'ruth@example.test' });
+  } finally {
+    await at.end();
+  }
+}
+
+async function withdrawnLive(taken: ReturnType<typeof recordWith>): Promise<void> {
+  const at = await editingLive();
+  try {
+    await at.elsewhere(taken);
+    expect(at.typed()).toBeUndefined();
+    await at.elsewhere(recordWith([contact(RUTH, 'Ruth Park', true)]));
+    expect(at.typed()).toBeUndefined();
+    expect(at.updates()).toEqual([]);
+  } finally {
+    await at.end();
+  }
+}
+
+async function ownerChangeWithdraws(): Promise<void> {
+  const at = await editingLive();
+  try {
+    await at.page.render(<ClientsScreen client={at.stand.client} grantKey="alpha:bea" />);
+    await settle();
+    await at.page.click(`[aria-label="Open ${CLIENT.name}'s record"]`);
+    await settle();
+    expect(at.typed()).toBeUndefined();
+    expect(at.updates()).toEqual([]);
+  } finally {
+    await at.end();
+  }
+}
+
 describe("a client record's contacts on the Clients panel", () => {
   it(
     'the record lists its contacts as record.get answers, the main one first and marked',
@@ -174,4 +257,15 @@ describe("a client record's contacts on the Clients panel", () => {
   );
   it("a business or person switch drops the client's contacts from the screen", switchDrops);
   it('a record.get answer with no contacts list is not drawn as a record', noListUnreadable);
+  it(
+    'a newer phone number arriving keeps the typed email, sends nothing, and Done saves only the email at the revision opened on',
+    newerPhoneArrives,
+  );
+  it('the client archived elsewhere closes the boxes for good', async () => {
+    await withdrawnLive(recordWith([contact(RUTH, 'Ruth Park', true)], true));
+  });
+  it('the contact unlinked elsewhere closes the boxes for good', async () => {
+    await withdrawnLive(recordWith([contact(LEE, 'Lee Wong')]));
+  });
+  it('another person signed in at the same tab opens no boxes', ownerChangeWithdraws);
 });

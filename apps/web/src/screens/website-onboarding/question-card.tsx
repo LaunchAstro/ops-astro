@@ -31,6 +31,15 @@ export interface WebsiteQuestionCardProps extends Omit<
   ) => void;
 }
 
+type OfferValue = NonNullable<WebsiteOffer['value']>;
+
+/** The offered answer, under any note and follow-up the person has typed (#3815). */
+const offerUnder = (offered: OfferValue, typed: OfferValue | undefined): OfferValue => ({
+  ...offered,
+  followup: (typed?.followup ?? '') === '' ? offered.followup : (typed?.followup ?? ''),
+  note: (typed?.note ?? '') === '' ? offered.note : (typed?.note ?? ''),
+});
+
 // oxlint-disable-next-line max-lines-per-function -- the shared card plus its offer and immediate link feedback
 export function WebsiteQuestionCard(props: WebsiteQuestionCardProps): ReactElement {
   const { question, answers } = props;
@@ -54,7 +63,7 @@ export function WebsiteQuestionCard(props: WebsiteQuestionCardProps): ReactEleme
               disabled={props.disabled}
               onClick={() => {
                 if (props.disabled || offer.value === null) return;
-                props.onChange(offer.value, offer.from);
+                props.onChange(offerUnder(offer.value, answers[question.code]), offer.from);
               }}
             >
               Use this

@@ -43,6 +43,12 @@
   letter-spacing: var(--type-eyebrow-tracking);
   text-transform: var(--type-eyebrow-case);
 }
+/* Above 900 the page header stays in place, so the day stops below it. */
+@media not all and (max-width: 900px) {
+  .act__day {
+    top: var(--chrome-h, 0px);
+  }
+}
 .act__row {
   display: grid;
   grid-template-columns: 3.2rem 6.5rem 5rem minmax(0, 1fr);

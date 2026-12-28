@@ -67,6 +67,7 @@ import { contextOf, type Context } from './conversation-context.ts';
 import { pageTaskOf } from './conversation-page-task.ts';
 import { heldElsewhere, judgedPieces, type Asked } from './conversation-pieces.ts';
 import { operationFor, paidSeams, unanswered, usableReply } from './conversation-paid.ts';
+import { standingSeams } from './conversation-standing.ts';
 import { holdsOwnConversations } from './conversations.ts';
 import { requestFor } from './conversation-request.ts';
 import { keep, replyTo } from './conversation-keep.ts';
@@ -177,7 +178,11 @@ const judgedAgain = ({ model, page, sources, context }: Question) => ({
   sites: context.sites,
 });
 
-/** The model asked for one message, and the answer kept as its reply. */
+/**
+ * The model asked for one message, and the answer kept as its reply. Every
+ * uncarried send is judged again at custody's handoff: a paid one on its own
+ * seams, any other on the caller's standing (#1509, `conversation-standing.ts`).
+ */
 async function answerOnce(
   database: Database,
   businessId: BusinessId,
@@ -195,10 +200,8 @@ async function answerOnce(
   const earlier = await reread();
   if (earlier !== undefined) return isCommandRefusal(earlier) ? null : answered(earlier, []);
   const operation = operationFor(question.model, question.provider);
-  const paid =
-    operation === OPENROUTER_CONVERSATION_KEY
-      ? paidSeams({ database, businessId, presented, asked, ...question })
-      : undefined;
+  const ask = { database, businessId, presented, asked, ...question };
+  const paid = operation === OPENROUTER_CONVERSATION_KEY ? paidSeams(ask) : undefined;
   const handoff = { ...by, operation, ...judgedAgain(question) };
   const result = await callModelInConversation(
     database,
@@ -210,6 +213,7 @@ async function answerOnce(
         ...carriedBy(database, businessId, presented, broker, handoff),
       }),
       ...(paid && { paid: paid.seams }),
+      standing: standingSeams(database, businessId, presented),
     },
     { ...broker, audit: auditAs(session.actorId) },
   );

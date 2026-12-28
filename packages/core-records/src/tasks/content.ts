@@ -34,6 +34,7 @@ export {
 } from './time.ts';
 export { readOwnRunningTimer, type OwnRunningTimer } from './time-running.ts';
 export { readOthersWorking, type OtherWorking } from './time-others.ts';
+export { readTeamTimers, type TeamTimer } from './time-team.ts';
 export {
   addTaskTag,
   archiveTag,

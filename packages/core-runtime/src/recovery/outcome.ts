@@ -23,6 +23,7 @@ import { modelCallsOn } from '../model-calls-on.ts';
 import { endLease } from './lease-retirement.ts';
 import { locksOf, resume, settle, UNKNOWN_SELECT, type Unknown } from './reconcile.ts';
 import { resolveHeldCalls } from './broker-effect.ts';
+import { awaitingClassification, WAIT_REASON, waitFix } from './unclassified.ts';
 
 export const RECORDED_OUTCOMES = ['nothing_happened', 'happened', 'happened_differently'] as const;
 export type RecordedOutcome = (typeof RECORDED_OUTCOMES)[number];
@@ -179,6 +180,9 @@ export async function recordOutcome(
     );
   }
   if (row?.attempt_state !== 'liability_unknown' || row.reservation_state !== 'held') {
+    if (await awaitingClassification(tx, row)) {
+      return refuse('LIABILITY_NOT_UNKNOWN', WAIT_REASON, waitFix('Nothing was recorded.'));
+    }
     return refuse(
       'LIABILITY_NOT_UNKNOWN',
       'this attempt is not held as an unknown liability',

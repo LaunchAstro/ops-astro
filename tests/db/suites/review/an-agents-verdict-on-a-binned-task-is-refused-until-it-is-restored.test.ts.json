@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#3822: review.record_run_review finds no review while its task is in the trash, a bin under way included, and stores nothing; once the task is restored the same lease records its verdict."
+}

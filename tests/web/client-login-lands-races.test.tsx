@@ -74,8 +74,8 @@ describe.skipIf(serverUrl === undefined)('the landing raced', () => {
     const page = opened;
     await until(() => page.sessions.session === null, 'the session ends');
     await until(() => page.view.find('[data-reason="session-ended"]') !== null, 'ended state');
-    expect(page.view.find('[data-reason="session-ended"]')?.textContent).toContain(
-      'AUTH_ACCESS_ENDED',
+    expect(page.view.find('[data-code="AUTH_ACCESS_ENDED"]')?.textContent).toContain(
+      'Your access has ended',
     );
     expect(page.view.find('[data-voice-statement]')).toBeNull();
   });
@@ -161,8 +161,8 @@ describe.skipIf(serverUrl === undefined)('the landing raced', () => {
     const page = opened;
     await until(() => page.view.find('[data-reason="session-ended"]') !== null, 'ended state');
     expect(page.sessions.session).toBeNull();
-    expect(page.view.find('[data-reason="session-ended"]')?.textContent).toContain(
-      'AUTH_ACCESS_ENDED',
+    expect(page.view.find('[data-code="AUTH_ACCESS_ENDED"]')?.textContent).toContain(
+      'Your access has ended',
     );
     expect(page.seen).toContain(`/portal/${at.clientId}/brand-voice/`);
     // The page's first read in the business is refused for the ended access.

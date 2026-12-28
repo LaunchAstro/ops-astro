@@ -131,19 +131,19 @@ function OpenCards(
   props: ContactsProps & {
     readonly write: ContactWrite;
     readonly selected: string | null;
-    readonly visible: readonly ContactCard[];
     readonly adding: boolean;
     readonly onAdded: () => void;
   },
 ): ReactElement {
   const { write } = props;
-  const card = props.visible.find((each) => each.personId === props.selected);
+  // Among all of them: one a new contact moved out of the first three stays open, and its edit.
+  const card = props.contacts.find((each) => each.personId === props.selected);
   const holder = props.loginHolder ?? null;
   return (
     <>
       {card === undefined ? null : (
         <PersonCard
-          key={`${card.personId}:${String(card.revision)}`}
+          key={card.personId}
           clientId={props.clientId}
           card={card}
           archived={props.archived}
@@ -158,7 +158,7 @@ function OpenCards(
           {holder.body}
         </article>
       )}
-      {props.adding && !props.archived ? (
+      {props.adding ? (
         <AddContact
           clientId={props.clientId}
           lines={typeLines(props.contacts)}
@@ -182,6 +182,7 @@ function ContactsBody(props: ContactsProps): ReactElement {
   const [expanded, setExpanded] = useState(false);
   // Add contact's boxes stay open beside a chosen card, so a typed draft is never dropped.
   const [adding, setAdding] = useState(false);
+  if (props.archived && adding) setAdding(false);
   const visible = expanded ? props.contacts : props.contacts.slice(0, 3);
   return (
     <section className="clbook__contacts" aria-label="Contacts" data-client-contacts>
@@ -217,7 +218,6 @@ function ContactsBody(props: ContactsProps): ReactElement {
         {...props}
         write={write}
         selected={selected}
-        visible={visible}
         adding={adding}
         onAdded={() => {
           setAdding(false);

@@ -26,6 +26,7 @@ import type {
 } from '../../../../../packages/core-wire/src/index.ts';
 import { AssigneeField } from './AssigneeField.tsx';
 import { useFieldWrite } from './panel-field-write.ts';
+import { useHoldTaskRead } from './held-operations.ts';
 import { ESTIMATE_CHOICES, estimateWords } from './estimates.ts';
 import { DueField } from './PanelDue.tsx';
 import { TagField } from './TagField.tsx';
@@ -54,13 +55,15 @@ const Refusal = (props: { readonly because: string | null }): ReactElement | nul
   );
 
 // The name typed, at the revision Rename opened at; a name sent is kept for this task until stored,
-// so Rename reopens on it, even while awaited (Enter waits); stale asks a re-read (#1456).
+// so Rename reopens on it, even while awaited (Enter waits); stale asks a re-read (#1456). While one
+// is open or kept the task page stays drawn through its rereads, which would drop it (#3438).
 function useRename(props: Omit<PanelFieldsProps, 'grantKey'>) {
   const { task } = props;
   const { busy, because, write } = useFieldWrite(props);
   const [draft, setDraft] = useState<{ text: string; revision: number } | null>(null);
   const [unsaved, setUnsaved] = useState<{ taskId: string; text: string } | null>(null);
   const kept = unsaved?.taskId === task.id ? unsaved.text : null;
+  useHoldTaskRead(draft !== null || kept !== null);
   const open = (): void => setDraft({ text: kept ?? task.title ?? '', revision: task.revision });
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === 'Escape') {

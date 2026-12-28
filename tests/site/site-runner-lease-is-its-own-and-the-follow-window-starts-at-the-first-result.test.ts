@@ -40,7 +40,7 @@ function runnerFor(
     sites: given.sites,
     claims: {
       take: () => Promise.resolve(taken ? [] : ((taken = true), [claim])),
-      beat: () => Promise.resolve(true),
+      beat: () => Promise.resolve('held'),
       release: () => Promise.resolve(),
     },
     raiseTask: (_claim, reason) => {

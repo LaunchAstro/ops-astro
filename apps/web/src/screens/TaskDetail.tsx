@@ -194,7 +194,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const { state, reload, live, refresh, own } = useRead<TaskReadResult>({
     grantKey: props.grantKey,
     run: timerRead.run,
-    deps: [props.taskKey, props.changes ?? 0],
+    deps: [props.taskKey],
     live: {
       hub,
       floor: false,
@@ -208,6 +208,8 @@ function TaskPage(props: TaskDetailProps): ReactElement {
     refresh,
     taskDependencyAdmission(state, own) === 'admitted',
   );
+  // A change made in the dock is this task read again, so an open edit here stays drawn (#3438).
+  useRereadOn(props.changes ?? 0, reload);
   const timerRefresh = useTimerRefresh(timerRead.changed, state.outcome, reload);
   useTaskDependencies(client, props.grantKey, refresh, taskDependencyAdmission(state, own));
   useRereadOn(assignments.state.changed, refresh);
@@ -245,7 +247,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const [showAllTime, setShowAllTime] = useHeld<boolean>(identity, denied);
   const [showFinished, setShowFinished] = useHeld<boolean>(identity, denied);
   const [stepTitle, setStepTitle] = useHeld<string>(identity, denied);
-  const [keep, setStepUp] = useKeep(held, identity, denied);
+  const [keep, setStepUp, setTopUpStepUp] = useKeep(held, identity, denied);
   // An open time note keeps the page drawn through its save's reread.
   const editing = useKeepTaskRead();
   const view: TaskReadViewProps = {
@@ -293,6 +295,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
     },
     onChanged: reload,
     onStepUp: setStepUp,
+    onTopUpStepUp: setTopUpStepUp,
   };
   const page = (
     <div className="stack">
@@ -484,10 +487,16 @@ function RefreshRow(props: {
   return toolbar === null ? content : createPortal(content, toolbar);
 }
 
-/** The page kept under a reread: by an unsaved draft, or an open step-up prompt (OW-085.4). */
+/**
+ * The page kept under a reread: by an unsaved draft, or an open step-up prompt
+ * (OW-085.4), the Agent pane's or the top-up's (#1465). Each has its own flag:
+ * one closing must not let go of the other.
+ */
 function useKeep(held: Draft | null, identity: string, denied: boolean) {
   const [stepUp, setStepUp] = useHeld<true>(identity, denied);
-  return [held !== null || stepUp !== null, setStepUp] as const;
+  const [topUpStepUp, setTopUpStepUp] = useHeld<true>(identity, denied);
+  const kept = held !== null || stepUp !== null || topUpStepUp !== null;
+  return [kept, setStepUp, setTopUpStepUp] as const;
 }
 
 /** What the task page's writes hand back to the page that draws them. */

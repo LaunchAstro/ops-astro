@@ -43,6 +43,8 @@ export interface Mp4Shape {
   readonly timescale: number;
   readonly delta: number;
   readonly frames: number;
+  /** The video's time-to-sample table as runs of (frames, delta), in place of one even run. */
+  readonly runs?: readonly (readonly [frames: number, delta: number])[];
   /** The timecode track's nominal frames per second, its drop-frame flag and its first frame. */
   readonly timecode?: {
     readonly nominal: number;
@@ -64,11 +66,12 @@ const trak = (handler: string, timescale: number, duration: number, stbl: Uint8A
   box('trak', box('mdia', mdhd(timescale, duration), hdlr(handler), box('minf', stbl)));
 
 function moov(shape: Mp4Shape, sampleAt: number): Uint8Array {
-  const duration = shape.frames * shape.delta;
+  const runs = shape.runs ?? [[shape.frames, shape.delta]];
+  const duration = runs.reduce((sum, [frames, delta]) => sum + frames * delta, 0);
   const video = box(
     'stbl',
     full('stsd', u32(1), box(shape.codec, zeros(78))),
-    full('stts', u32(1), u32(shape.frames), u32(shape.delta)),
+    full('stts', u32(runs.length), ...runs.flatMap(([frames, delta]) => [u32(frames), u32(delta)])),
   );
   const tracks = [trak('vide', shape.timescale, duration, video)];
   if (shape.timecode !== undefined) {

@@ -34,12 +34,7 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import { createAgentQuota, DEFAULT_AGENT_LIMITS, type AgentLimits } from './auth/agent-quota.ts';
-import {
-  NO_MEMBERSHIP_FIXES,
-  NO_AGENT_FIXES,
-  EXPIRED_FIXES,
-  recordBodyRefusal,
-} from '../../packages/core-records/src/index.ts';
+import { EXPIRED_FIXES, recordBodyRefusal } from '../../packages/core-records/src/index.ts';
 import type {
   Database,
   SignInLookup,
@@ -93,6 +88,7 @@ import {
   type AgentAnswerOptions,
 } from './agent-answers.ts';
 import { presentedBy } from './auth/agent-bearer.ts';
+import { AGENT, PERSON, type Entry } from './auth/prefix-entry.ts';
 import type { SSEStreamingApi } from 'hono/streaming';
 import { UNANSWERED, type LiveSignal, type LiveTopics, type Unanswered } from './live.ts';
 import { markOf, presenceAskOf, type LivePresence, type SeatAsk } from './live-presence.ts';
@@ -148,6 +144,7 @@ import {
   unavailable,
 } from './answers.ts';
 import { mountSignInRoutes } from './sign-in-routes.ts';
+import { mountRefusedReport } from './refused-password-report.ts';
 import { mountGiveBack } from './auth/renewal-give-back.ts';
 import { mountRenewal } from './auth/renewal.ts';
 import { lateRenewableTrade, renewableTrade, type RenewalOptions } from './auth/renewal-custody.ts';
@@ -289,28 +286,6 @@ export type CommandExecutor = typeof executeCommand;
  * argument rather than a body field.
  */
 export type AgentExecutor = typeof executeAgentCommand;
-
-/**
- * What one prefix does differently at the door: whose login table it records
- * a body refusal against, and what a key that resolves to no business answers.
- */
-interface Entry {
-  readonly owner: 'person_login' | 'agent_login';
-  readonly unresolved: () => CommandRefusal;
-}
-
-// A key that names no business answers with the fixes the prefix's own login
-// resolution gives a caller the business does not know, imported rather than
-// copied, so the two cannot be told apart or drift apart.
-// `tests/api/admission-enumeration.test.ts` compares the bytes.
-const PERSON: Entry = {
-  owner: 'person_login',
-  unresolved: () => refuseCommand('AUTH_NO_MEMBERSHIP', [], NO_MEMBERSHIP_FIXES),
-};
-const AGENT: Entry = {
-  owner: 'agent_login',
-  unresolved: () => refuseCommand('AUTH_NO_AGENT_IDENTITY', [], NO_AGENT_FIXES),
-};
 
 interface Admitted {
   readonly presented: VerifiedSubject;
@@ -725,6 +700,8 @@ export function createApi(options: ApiOptions): Hono {
   mountGiveBack(api, options);
   // #1999 PR 1: the login's one business found after sign-in, and the installation's legal pages.
   mountSignInRoutes(api, options);
+  // #1452: the page's word that the provider refused a password.
+  mountRefusedReport(api, options);
 
   for (const [path, act] of [
     [ACCOUNT_PROFILE_PATH, saveOwnProfile],

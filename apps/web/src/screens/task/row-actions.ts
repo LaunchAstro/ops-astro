@@ -10,7 +10,8 @@
 // **An edit keeps its words until it is stored.** The edit is held above the
 // read with the words typed, so a reread that remounts the thread, a stale
 // refusal's among them, still finds the box open with them and the server's
-// reason under it. Only a stored edit closes the box.
+// reason under it. Only a stored edit closes the box. After a stale refusal,
+// leaving the box stores nothing: the person chooses (`CommentEditBox.tsx`).
 //
 // **An edit names what it was typed against.** It sends the row's `edited_at`
 // from when the box opened, so an edit made meanwhile elsewhere (another tab)

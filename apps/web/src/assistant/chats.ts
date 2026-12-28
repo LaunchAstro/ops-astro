@@ -26,7 +26,12 @@ import type { ScopeInput } from './subject.ts';
 
 export type StandingScope = Pick<ScopeInput, 'client' | 'task'>;
 
+/** What a person sets on a tab, each stamped by the drawer's own count, never a clock (#2389). */
+export type Field = 'title' | 'model' | 'page';
+
 export interface Chat extends AssistantChat, Noted {
+  /** When each field was last set here, so a fold keeps the newest. */
+  readonly stamps?: Readonly<Partial<Record<Field, number>>>;
   readonly conversationId: string | null;
   /** The scope this conversation was asked under: selecting it brings it back. */
   readonly scope: StandingScope;
@@ -49,6 +54,8 @@ export interface AssistantState {
   readonly answering: Readonly<Record<string, number>>;
   /** A tab folded into another (`started`), by key: what still lands for it lands there. */
   readonly folded: Readonly<Record<string, string>>;
+  /** The last stamp given (`Chat.stamps`). */
+  readonly stamp?: number;
 }
 
 export interface AskEntry {
@@ -109,6 +116,16 @@ export function change(
   return { ...state, chats: state.chats.map((chat) => (chat.key === key ? edit(chat) : chat)) };
 }
 
+/** `edit` on tab `key`, setting `field` there now; a tab that is not there changes nothing. */
+function set(state: AssistantState, key: string, field: Field, edit: (chat: Chat) => Chat) {
+  if (!has(state, key)) return state;
+  const stamp = (state.stamp ?? 0) + 1;
+  return change({ ...state, stamp }, key, (chat) => ({
+    ...edit(chat),
+    stamps: { ...chat.stamps, [field]: stamp },
+  }));
+}
+
 /**
  * The tab `key` selected, with the scope its conversation was asked under. A
  * drafted question and its citation belong to the tab they were drafted in, so
@@ -127,7 +144,7 @@ export const select = (state: AssistantState, key: string): AssistantState =>
 export function rename(state: AssistantState, key: string, title: string): AssistantState {
   const trimmed = title.trim().slice(0, TAB_TITLE_LIMIT);
   if (trimmed === '') return state;
-  return change(state, key, (chat) => ({ ...chat, title: trimmed, reading: false }));
+  return set(state, key, 'title', (chat) => ({ ...chat, title: trimmed, reading: false }));
 }
 
 export function takeOut(state: AssistantState, key: string): AssistantState {
@@ -140,7 +157,7 @@ export function takeOut(state: AssistantState, key: string): AssistantState {
 }
 
 export const chooseModel = (state: AssistantState, key: string, model: Chat['model']) =>
-  change(state, key, (chat) => ({ ...chat, model }));
+  set(state, key, 'model', (chat) => ({ ...chat, model }));
 
 /** Whether choosing `model` changes the model of a tab that has asked already (#2175). */
 export const switching = (chat: Chat | undefined, model: string): boolean =>
@@ -152,7 +169,7 @@ export const markSwitch = (state: AssistantState, key: string, model: string, si
 
 /** The page in scope; a second one replaces the first, and its note with it (`page-note.ts`). */
 export const addPage = (state: AssistantState, key: string, page: AssistantPage): AssistantState =>
-  change(state, key, (chat) => noted(chat, page));
+  set(state, key, 'page', (chat) => noted(chat, page));
 
 export function ask(state: AssistantState, entry: AskEntry): AssistantState {
   const question = entry.question.trim();

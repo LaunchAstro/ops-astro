@@ -142,3 +142,110 @@ test('a failed lockfile history enumeration refuses instead of scanning an empty
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stdout, /cannot enumerate lockfile history/u);
 });
+
+// The merge refuses an unsigned commit and a head with more than one common
+// ancestor with main; the hook refuses both before the branch is public.
+const signedBranch = (t) => {
+  const f = branch(t);
+  f.git('config', 'user.name', 'gate');
+  f.git('config', 'user.email', 'gate@example.invalid');
+  const unsigned = (message) => {
+    f.git('-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', message);
+    return f.git('rev-parse', 'HEAD');
+  };
+  // Main moves on GitHub: the commit is made here and then fetched.
+  const mainIs = (commit) => {
+    const github = f.git('config', 'remote.origin.url');
+    f.git('--git-dir', github, 'fetch', '-q', f.repo, `+${commit}:refs/heads/main`);
+    f.git('fetch', '-q', 'origin');
+  };
+  return { ...f, unsigned, mainIs };
+};
+const refusedUnscanned = (f, result, why) => {
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, why);
+  assert.deepEqual(scanned(result.output), []);
+  assert.equal(f.published('origin', 'feature'), '');
+};
+
+test('an unsigned commit under a signed tip is refused by name', (t) => {
+  const f = signedBranch(t);
+  const slip = f.unsigned('no signature');
+  const tip = f.commit('fresh.txt', 'clean\n', 'signed');
+  const result = f.push('origin', 'feature');
+  refusedUnscanned(f, result, /carry no signature/u);
+  assert.ok(result.output.includes(slip), result.output);
+  assert.ok(!result.output.includes(`pre-push:   ${tip}`), 'the signed commit is not named');
+});
+
+test('a message that only talks of a signature does not count as one', (t) => {
+  const f = signedBranch(t);
+  f.unsigned('a note\n\ngpgsig -----BEGIN SSH SIGNATURE-----');
+  refusedUnscanned(f, f.push('origin', 'feature'), /carry no signature/u);
+});
+
+test('a signed commit whose author name is not UTF-8 is not called unsigned', (t) => {
+  const f = signedBranch(t);
+  f.commit('fresh.txt', 'clean\n', 'fresh');
+  const run = (args, input) => spawnSync('git', args, { cwd: f.repo, input });
+  const made = run(['cat-file', 'commit', 'HEAD']).stdout.toString('latin1');
+  // One byte, as Latin-1 writes an e with an acute accent.
+  const latin = Buffer.from(made.replace('author gate', 'author gat\u00E9'), 'latin1');
+  const tip = run(['hash-object', '-t', 'commit', '-w', '--stdin'], latin).stdout.toString().trim();
+  f.git('update-ref', 'refs/heads/feature', tip);
+  // It goes on to the scans, which judge the name by their own rule.
+  const result = f.push('origin', 'feature');
+  assert.doesNotMatch(result.output, /carry no signature/u);
+  assert.equal(scanned(result.output).length, 1, result.output);
+});
+
+test('a head with two common ancestors with main is refused', (t) => {
+  const f = signedBranch(t);
+  const mine = f.commit('mine.txt', 'mine\n', 'mine');
+  f.git('checkout', '-q', 'main');
+  const theirs = f.commit('theirs.txt', 'theirs\n', 'theirs');
+  // Each side merges the other's first commit: neither is the nearer ancestor.
+  f.git('merge', '-q', '--no-ff', '-m', 'main takes mine', mine);
+  f.mainIs(f.git('rev-parse', 'HEAD'));
+  f.git('checkout', '-q', 'feature');
+  f.git('merge', '-q', '--no-ff', '-m', 'mine takes theirs', theirs);
+  assert.equal(f.git('merge-base', '--all', 'origin/main', 'feature').split('\n').length, 2);
+  refusedUnscanned(f, f.push('origin', 'feature'), /more than one common ancestor/u);
+});
+
+test('a signed branch passes when main holds an unsigned merge of its own', (t) => {
+  const f = signedBranch(t);
+  f.commit('side.txt', 'side\n', 'side');
+  f.git('checkout', '-q', 'main');
+  f.git('-c', 'commit.gpgsign=false', 'merge', '-q', '--no-ff', '-m', 'on main', 'feature');
+  f.mainIs(f.git('rev-parse', 'HEAD'));
+  f.git('checkout', '-q', '-B', 'feature', 'origin/main');
+  const tip = f.commit('fresh.txt', 'clean\n', 'fresh');
+  const result = f.push('origin', 'feature');
+  assert.equal(result.status, 0, result.output);
+  assert.equal(f.published('origin', 'feature'), tip);
+});
+
+test('a branch that merged a newer main passes', (t) => {
+  const f = signedBranch(t);
+  f.commit('mine.txt', 'mine\n', 'mine');
+  f.git('checkout', '-q', 'main');
+  f.mainIs(f.commit('theirs.txt', 'theirs\n', 'theirs'));
+  f.git('checkout', '-q', 'feature');
+  f.git('merge', '-q', '--no-ff', '-m', 'takes main', 'origin/main');
+  const result = f.push('origin', 'feature');
+  assert.equal(result.status, 0, result.output);
+});
+
+test('an outgoing commit that cannot be read refuses the push', (t) => {
+  const f = signedBranch(t);
+  f.commit('fresh.txt', 'clean\n', 'fresh');
+  const result = spawnSync('sh', ['-e', hook, 'origin'], {
+    cwd: f.repo,
+    encoding: 'utf8',
+    input: `refs/heads/feature ${'f'.repeat(40)} refs/heads/feature ${'0'.repeat(40)}\n`,
+    env: { PATH: process.env.PATH, HOME: f.scratch, HUB_GATE_TERMS: f.terms },
+  });
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /cannot read the signatures/u);
+});

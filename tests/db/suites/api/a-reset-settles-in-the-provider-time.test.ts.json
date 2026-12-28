@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#1042: a reset settles in the provider's time from its password update answer, so an old-password session on a provider clock up to the skew minute ahead is ended and the new sign-in straight after is served; a missing, malformed or far-off provider time ends the older sessions"
+}

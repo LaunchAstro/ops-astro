@@ -43,7 +43,7 @@ import { useRead } from '../../data/use-read.ts';
 import { useLiveRefresh } from '../../data/live-refresh.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
-import { useFactEdit } from './edit-facts.tsx';
+import { useFactEdit, useFactHold, type FactHold } from './edit-facts.tsx';
 import { BackRow, CardHead } from './client-card.tsx';
 import { ActivityKinds, MoreDetails } from './card-details.tsx';
 import { useCardReads, type ClientWork } from './card-reads.ts';
@@ -74,6 +74,7 @@ interface BodyProps {
   readonly contacts: readonly RecordContactView[];
   readonly tags: RecordGetResult['tags'];
   readonly loginIds: LoginIds;
+  readonly factHold: FactHold;
   readonly team: readonly TeamMemberView[];
   readonly work: ClientWork;
   readonly industries: readonly string[];
@@ -117,10 +118,15 @@ function FactsFrame(props: {
 function Facts(props: BodyProps & { readonly tagsFact: ReactNode }): ReactElement {
   const { record } = props;
   const editing = props.editing && !record.archived;
-  const edit = useFactEdit(props.client, record, () => {
-    props.onEditing(false);
-    props.onReload();
-  });
+  const edit = useFactEdit(
+    props.client,
+    record,
+    () => {
+      props.onEditing(false);
+      props.onReload();
+    },
+    editing ? props.factHold : undefined,
+  );
   const shown = editing ? edit : null;
   return (
     <FactsFrame editing={editing} onSave={edit.save}>
@@ -136,6 +142,7 @@ function Facts(props: BodyProps & { readonly tagsFact: ReactNode }): ReactElemen
         }}
         onCancel={() => {
           // Read again, so a save someone made meanwhile shows before the next edit.
+          props.factHold.current = null;
           props.onEditing(false);
           props.onReload();
         }}
@@ -244,6 +251,7 @@ export function ClientRecord(props: ClientRecordProps): ReactElement {
   const reads = useCardReads(client, props.grantKey, recordId, changes);
   // The login writes' ids are held above the record's read, so a failed read again keeps them.
   const loginIds = useLoginIds();
+  const factHold = useFactHold();
   const { state, reload, refresh } = useRead<RecordGetResult>({
     grantKey: props.grantKey,
     run: async () =>
@@ -259,6 +267,7 @@ export function ClientRecord(props: ClientRecordProps): ReactElement {
           <RecordBody
             {...reads}
             loginIds={loginIds}
+            factHold={factHold}
             client={client}
             grantKey={props.grantKey}
             record={record}

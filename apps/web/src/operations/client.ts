@@ -59,7 +59,7 @@ import {
 import type { CommandName } from '../../../../packages/core-wire/src/index.ts';
 import type { AccountRoute, NotARead, ReadName } from './read-names.ts';
 import { noteRead } from './read-failures.ts';
-import { ACCESS_ENDED, BEFORE_LOGIN, SESSION_ENDED } from './session-endings.ts';
+import { BEFORE_LOGIN, endsSession } from './session-endings.ts';
 import { isEventStream, outcomeOf, UNFINISHED, type Piece } from './streamed.ts';
 import type { ClientOptions } from './client-options.ts';
 import { isWireRefusal } from './results.ts';
@@ -88,6 +88,8 @@ export type {
   WireRefusal,
 } from './results.ts';
 
+type Body = Readonly<Record<string, unknown>>;
+
 export interface MutationOptions {
   /** Reused across retries on purpose. See the note at the top of this file. */
   readonly operationId?: string;
@@ -112,6 +114,11 @@ export class OperationsClient {
   /** The business this client speaks to. Fixed at construction, as the path is. */
   get businessKey(): string {
     return this.#options.businessKey;
+  }
+
+  /** The sign-in this client's calls name, where they name one. */
+  get sessionId(): string | undefined {
+    return this.#options.sessionId;
   }
 
   /** A fresh attempt identity. Held by the caller so a retry can present it again. */
@@ -187,10 +194,7 @@ export class OperationsClient {
   }
 
   /** The person's own availability (MP-7-10), on the path the surface names. */
-  setAvailability(
-    body: Readonly<Record<string, unknown>>,
-    order: string,
-  ): Promise<CallResult<unknown>> {
+  setAvailability(body: Body, order: string): Promise<CallResult<unknown>> {
     return this.#post(ACCOUNT_AVAILABILITY_PATH, body, { order });
   }
 
@@ -236,11 +240,8 @@ export class OperationsClient {
   }
 
   /** One command's POST; it follows no redirect, so a 307 or 308 never resends a code or body elsewhere (#1356). */
-  async #post<T>(
-    path: string,
-    body: Readonly<Record<string, unknown>>,
-    { onPiece, order }: Pick<MutationOptions, 'onPiece' | 'order'> = {},
-  ): Promise<CallResult<T>> {
+  async #post<T>(path: string, body: Body, options: MutationOptions = {}): Promise<CallResult<T>> {
+    const { onPiece, order } = options;
     const url = `${this.#options.origin}${PREFIX.person}${encodeURIComponent(this.#options.businessKey)}${path}`;
     // The browser's cookie (S0-6c) is the only credential; no actor, business or forwarded
     // header for a tampered request to reach (N7).
@@ -288,9 +289,7 @@ export class OperationsClient {
   }
 
   #heard(status: number, refusal: WireRefusal): void {
-    const lost =
-      refusal.code === ACCESS_ENDED || (refusal.code === 'AUTH_NO_MEMBERSHIP' && this.#answered);
-    const ends = status === 401 ? SESSION_ENDED.has(refusal.code) : status === 403 && lost;
+    const ends = endsSession(status, refusal.code, this.#answered);
     if (ends && this.#options.signedIn) this.#options.onSessionEnded?.(refusal);
     if (status !== 401 && !BEFORE_LOGIN.has(refusal.code)) this.#answered = true;
   }

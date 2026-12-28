@@ -150,6 +150,23 @@ describe.skipIf(serverUrl === undefined)('preset.plan', () => {
     });
   });
 
+  // JSON carries no `undefined`: an absent key is one the request left out.
+  it.each([
+    ['no key', {}],
+    ['a key that is a number', { key: 7 }],
+    ['a key that is a list holding a name', { key: ['listed'] }],
+  ])('refuses a field with %s, naming its place, with no plan actions', async (_case, keyed) => {
+    const field = { label: 'Loose', valueType: 'json', writeMode: 'generic' };
+    const result = await plan([
+      { ...field, key: 'kept_note' },
+      { ...field, ...keyed },
+    ]);
+    expect(result.ok ? result.value.actions : result.refusal).toMatchObject({
+      code: 'PRESET_FIELD_INVALID',
+      names: ['fields[1]'],
+    });
+  });
+
   it('accepts a searchable text field', async () => {
     const result = await plan([
       {

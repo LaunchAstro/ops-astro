@@ -2,6 +2,13 @@
 import { declare, read } from './surface-builders.ts';
 import type { CommandDeclaration } from './surface-declaration.ts';
 
+/** What the four commands on a client's own files share: asked at the client the file is for. */
+const CLIENT_FILE = {
+  collection: 'questionnaire',
+  targetsExistingRecord: false,
+  authorisedOn: 'target',
+} as const;
+
 export const REFERENCE_SURFACE: readonly CommandDeclaration[] = [
   declare('reference.import', 'manage', {
     collection: 'questionnaire',
@@ -18,29 +25,21 @@ export const REFERENCE_SURFACE: readonly CommandDeclaration[] = [
     untargetedIdentifiers: ['referenceId'],
   }),
   declare('reference.upload_start', 'write', {
-    collection: 'questionnaire',
-    targetsExistingRecord: false,
-    authorisedOn: 'target',
+    ...CLIENT_FILE,
     untargetedIdentifiers: ['clientId'],
   }),
   declare('reference.upload_complete', 'write', {
-    collection: 'questionnaire',
-    targetsExistingRecord: false,
-    authorisedOn: 'target',
+    ...CLIENT_FILE,
     untargetedIdentifiers: ['referenceId'],
   }),
   declare('reference.upload_parts', 'write', {
-    collection: 'questionnaire',
+    ...CLIENT_FILE,
     audited: false,
-    targetsExistingRecord: false,
-    authorisedOn: 'target',
     untargetedIdentifiers: ['referenceId'],
   }),
   declare('reference.annotate', 'write', {
-    collection: 'questionnaire',
+    ...CLIENT_FILE,
     audited: false,
-    targetsExistingRecord: false,
-    authorisedOn: 'target',
     untargetedIdentifiers: ['referenceId'],
   }),
 ];

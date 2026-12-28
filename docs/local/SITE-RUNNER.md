@@ -93,6 +93,12 @@ delegation, in the same way the worker does (`apps/worker/worker.ts`).
 5. It renews the lease with `task.heartbeat` on each pass while it follows
    the correction. It hands the lease back with `task.handback` once the
    correction is settled: `completed` when live, else `failed` with the code.
+   A renewal ends the follow only when the lease itself is refused; a server
+   fault leaves it followed, and the publish's own read under the lease decides.
+   A hand-back the API never answered is sent again at the start of each later
+   pass, the same operation under the same credential, until it is answered. A
+   pickup that throws ends the taking for that pass, and the claims already
+   taken run.
 
 Finding a correction grants nothing. `readCorrectionForRun` checks under its
 locks that the lease is live, is held by this actor at this fence, and covers

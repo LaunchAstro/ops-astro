@@ -21,6 +21,7 @@ export function Projects(props: ProjectsProps): ReactElement {
   // The page's New task goes in the page toolbar, else in its own row; the board's read draws it.
   const inline = inPanel === true || toolbar === null;
   const [row, setRow] = useState<HTMLElement | null>(null);
+  const [restored, setRestored] = useState<ReadonlySet<string>>(() => new Set());
   return (
     <div className="stack projects">
       {tab === 'board' && inline ? <div className="projects__toolbar" ref={setRow} /> : null}
@@ -36,22 +37,19 @@ export function Projects(props: ProjectsProps): ReactElement {
           {...(props.taskPanel === undefined ? {} : { taskPanel: props.taskPanel })}
           {...(props.address === undefined ? {} : { address: props.address })}
           inPanel={props.inPanel === true}
+          restored={restored}
         />
       </TabPanel>
       <TabPanel name="projects" tab="worklog" selected={tab}>
-        {workLogOpened ? (
-          <WorkLog
-            client={props.client}
-            grantKey={props.grantKey}
-            navigate={props.navigate}
-            address={props.address}
-            inPanel={inPanel === true}
-          />
-        ) : null}
+        {workLogOpened ? <WorkLogTab {...props} /> : null}
       </TabPanel>
       <TabPanel name="projects" tab="deleted" selected={tab}>
         {tab === 'deleted' ? (
-          <DeletedTasks client={props.client} grantKey={props.grantKey} />
+          <DeletedTasks
+            client={props.client}
+            grantKey={props.grantKey}
+            onRestored={(batchId) => setRestored((before) => new Set([...before, batchId]))}
+          />
         ) : null}
       </TabPanel>
       <TabPanel name="projects" tab="mytime" selected={tab}>
@@ -62,6 +60,16 @@ export function Projects(props: ProjectsProps): ReactElement {
     </div>
   );
 }
+
+const WorkLogTab = (props: ProjectsProps): ReactElement => (
+  <WorkLog
+    client={props.client}
+    grantKey={props.grantKey}
+    navigate={props.navigate}
+    address={props.address}
+    inPanel={props.inPanel === true}
+  />
+);
 
 /** The view switch: a menu in the page toolbar when the page has one, else the page's own tabs. */
 function ViewSwitch(props: {
