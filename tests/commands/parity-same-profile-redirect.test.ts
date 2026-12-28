@@ -30,8 +30,8 @@ it('an API command redirected to a sibling with the same grants fails parity', (
     const apiPath = join(copy, 'apps/api/app.ts');
     const original = readFileSync(apiPath, 'utf8');
     const redirected = original.replace(
-      'command: name,',
-      "command: name === 'access.grant' ? 'access.revoke' : name,",
+      '{ ...body, command: name }',
+      "{ ...body, command: name === 'access.grant' ? 'access.revoke' : name }",
     );
     expect(redirected).not.toBe(original);
     writeFileSync(apiPath, redirected);
