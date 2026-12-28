@@ -28,7 +28,7 @@ import { useStepUps } from './session/use-step-ups.ts';
 import { useRenewal } from './session/use-renewal.tsx';
 import { StepUpProviders } from './records/step-up-providers.tsx';
 import { SignIn } from './screens/SignIn.tsx';
-import { endThenSignOut } from './sign-out.ts';
+import { endThenSignOut, signOutEndedAccess } from './sign-out.ts';
 import { takePendingWrites } from './session/pending-writes.ts';
 import { PagePresenceProvider } from './views/presence.tsx';
 import { PageFreshnessProvider } from './views/freshness.tsx';
@@ -41,8 +41,7 @@ export function App(props: AppProps): ReactElement {
   const navigate = props.navigate;
   const here = useCanonicalAddress(props.path, session !== null, navigate, clientHomeOf(session));
 
-  // The narrow drawer (MP-2-8) is open or not here, and any change of address
-  // closes it, a link in it included.
+  // The narrow drawer (MP-2-8): any change of address closes it, a link in it included.
   const [navOpen, setNavOpen] = useState(false);
   useEffect(() => {
     setNavOpen(false);
@@ -95,6 +94,8 @@ export function App(props: AppProps): ReactElement {
       ...(idle ? { idle } : {}),
     });
     setSession(null);
+    sessionRef.current = null;
+    signOutEndedAccess(props, from, refusal.code);
     props.navigate(pathTo('agency:sign-in'));
   };
 
@@ -108,8 +109,7 @@ export function App(props: AppProps): ReactElement {
         ...(session?.sessionId === undefined ? {} : { sessionId: session.sessionId }),
         fetch: props.fetch,
         onSessionEnded: (refusal) => {
-          // `session` here is this client's own generation, captured when it
-          // was built, and not whatever is current when the answer lands.
+          // This client's own session, not whatever is current when the answer lands.
           if (session !== null) endedRef.current(session, refusal);
         },
       }),
