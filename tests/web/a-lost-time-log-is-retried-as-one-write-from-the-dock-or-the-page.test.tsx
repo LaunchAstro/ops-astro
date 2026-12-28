@@ -142,7 +142,7 @@ it('a lost log retried from the words still in the box is the same write, though
   expect(stored.size).toBe(1);
 });
 
-it('a lost log told too many requests, then sent again, is the same write (#4099)', async () => {
+it('a lost log told too many requests, then sent again, is the same write', async () => {
   const { client, sent, stored } = world(['lost', 'busy', 'ok', 'ok']);
   const { log } = await tab(client);
   await log('30m');
