@@ -64,12 +64,29 @@ it('shows each message as text, its source, and which answer is kept back', asyn
   expect(view.all('[data-enquiry] img')).toHaveLength(0);
   const [first, second] = rows.map((row) => row.textContent);
   expect(first).toContain('by the business name alone, which was typed and not checked');
-  expect(second).not.toContain('not checked');
+  expect(second).toContain(
+    'This lead was made from it. Its email address was typed and not checked.',
+  );
   for (const shown of [ONE.message, 'Google Ads', 'Call after 5', 'made-up-campaign', '5 to 19']) {
     expect(second, shown).toContain(shown);
   }
   expect(second).toContain('Yearly turnoverAnswered. Only billing managers see it.');
   expect(second).not.toContain('Search term');
+});
+
+it('draws every line of two questions with the same words, and of one worded as a label', async () => {
+  const faults = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const answers = [
+    { question: 'Name', answer: 'Made Up Trading' },
+    { question: 'Anything else?', answer: 'First' },
+    { question: 'Anything else?', answer: 'Second' },
+  ];
+  const view = await card([{ ...ONE, answers, withheld: ['Anything else?'] }]);
+  const drawn = view.all('[data-enquiry] dl > div').map((line) => line.textContent);
+  for (const { question, answer } of answers) expect(drawn).toContain(`${question}${answer}`);
+  expect(drawn).toContain(`Name${ONE.name}`);
+  expect(faults.mock.calls.filter(([said]) => String(said).includes('same key'))).toEqual([]);
+  faults.mockRestore();
 });
 
 it('draws no section for a client with none', async () => {

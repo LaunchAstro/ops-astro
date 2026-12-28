@@ -11,11 +11,12 @@
 // A contact is never a login. Adding one writes a `people` row, a person
 // record sharing its id, its identifiers and the link, and no actor,
 // membership, login or grant. Email and phone are observed identifiers with
-// source `entered_by_hand`, left `observed`: sign-in, invitations and mail
-// delivery read only `confirmed` ones, so nothing typed on a card reaches
-// them. A changed address retires the old row and keeps it, so past mail
-// from it still matches the person. An address already on another person is
-// a second observation of it on this person, never a merge.
+// source `entered_by_hand`, or a form's, left `observed`: sign-in and a team
+// invitation read only `confirmed` ones. A client's login is offered to the
+// address on the card, when a person of the team chooses that contact. A
+// changed address retires the old row and keeps it, so past mail from it still
+// matches the person. An address already on another person is a second
+// observation of it on this person, never a merge.
 //
 // A person is reached only through this client: every call names the client,
 // and a person who holds no contact link from it (or who is on the team) is

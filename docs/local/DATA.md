@@ -1615,7 +1615,8 @@ row, never change or remove one: a second message, or an edited one, stands besi
 the first. `enquiry_id` comes from the sender's page and is looked up by nothing.
 The rows hold what a visitor typed about themselves, so they are personal data.
 Their addresses reach the new lead's contact with the source `website_enquiry`,
-left `observed`, which no sign-in, invitation or mail delivery reads.
+left `observed`, as an address typed by hand is: it signs nobody in, and a client's login
+is offered to a contact only when a person of the team chooses it.
 
 ### Client reference files
 

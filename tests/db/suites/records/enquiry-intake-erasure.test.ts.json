@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#3342: a person's enquiries are found, exported and removed by the owner's own statement, by id, within one business, and nobody else's on the same client goes with them"
+}

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // ENQUIRIES (#3342), on a client's card: each message a form outside the app sent about it, the
-// newest first, as plain text. A stranger typed every word, so the card says where a message was
-// matched and that the match was not checked. A client with none draws nothing.
+// newest first, as plain text. A stranger typed every word, so the card says why a message stands
+// there and that its address was not checked. A client with none draws nothing.
 
 import type { ReactElement } from 'react';
 import type {
@@ -16,8 +16,8 @@ import { RecordState } from '../../views/record-state.tsx';
 
 const WHEN = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
 
-const MATCHED: Readonly<Record<EnquiryView['matchedBy'], string | null>> = {
-  new: null,
+const MATCHED: Readonly<Record<EnquiryView['matchedBy'], string>> = {
+  new: 'This lead was made from it. Its email address was typed and not checked.',
   email: 'Put here by its email address, which was typed and not checked.',
   name: 'Put here by the business name alone, which was typed and not checked.',
 };
@@ -49,36 +49,44 @@ function enquiriesOrUnavailable(
   };
 }
 
+interface Line {
+  /** Its own in the message: a form's question may repeat another's words, or a label here. */
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+}
+
 /** The lines of one message that hold something. */
-function linesOf(one: EnquiryView): readonly (readonly [label: string, value: string])[] {
-  return [
-    ['Name', one.name],
-    ['Email', one.email],
-    ['Phone', one.phone],
-    ['Business', one.businessName],
-    ['Interested in', one.interest],
-    ['How they heard', one.howHeard],
-    ['Source', SOURCES[one.source] ?? one.source],
-    ...one.answers.map(({ question, answer }) => [question, answer] as const),
+function linesOf(one: EnquiryView): readonly Line[] {
+  const lines: readonly (readonly [id: string, label: string, value: string])[] = [
+    ['name', 'Name', one.name],
+    ['email', 'Email', one.email],
+    ['phone', 'Phone', one.phone],
+    ['business', 'Business', one.businessName],
+    ['interest', 'Interested in', one.interest],
+    ['heard', 'How they heard', one.howHeard],
+    ['source', 'Source', SOURCES[one.source] ?? one.source],
+    ...one.answers.map(({ question, answer }, at) => [`answer-${at}`, question, answer] as const),
     ...one.withheld.map(
-      (question) => [question, 'Answered. Only billing managers see it.'] as const,
+      (question, at) =>
+        [`withheld-${at}`, question, 'Answered. Only billing managers see it.'] as const,
     ),
-    ['Page', one.page],
-    ...CAME_WITH.map(([key, label]) => [label, one.attribution[key] ?? ''] as const),
-  ].filter(([, value]) => value !== '') as readonly (readonly [string, string])[];
+    ['page', 'Page', one.page],
+    ...CAME_WITH.map(([key, label]) => [key, label, one.attribution[key] ?? ''] as const),
+  ];
+  return lines.flatMap(([id, label, value]) => (value === '' ? [] : [{ id, label, value }]));
 }
 
 function Enquiry(props: { readonly one: EnquiryView }): ReactElement {
   const { one } = props;
-  const matched = MATCHED[one.matchedBy];
   return (
     <li className="card" data-enquiry={one.id}>
       <p className="card__sub">{WHEN.format(new Date(one.receivedAt))}</p>
-      {matched === null ? null : <p className="card__sub">{matched}</p>}
+      <p className="card__sub">{MATCHED[one.matchedBy]}</p>
       <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{one.message}</p>
       <dl>
-        {linesOf(one).map(([label, value]) => (
-          <div key={label}>
+        {linesOf(one).map(({ id, label, value }) => (
+          <div key={id}>
             <dt>{label}</dt>
             <dd style={{ overflowWrap: 'anywhere' }}>{value}</dd>
           </div>
