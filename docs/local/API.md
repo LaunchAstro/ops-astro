@@ -1638,12 +1638,12 @@ Two system operations, the worker's and no person's command
 first, the lock `conversation.message` takes:
 
 - `writeWrapUp` after 24 hours quiet writes the next wrap-up version from
-  records: the first message as a marked quotation, seven pointer-and-fact
+  records, and no word of the conversation: seven pointer-and-fact
   items (opened, scope, exchange, tasks created, runs started, gates raised,
   cost) and item 8, what was left open, as pointers or "nothing left open". It
   is idempotent on the conversation and its last activity.
-- `purgeConversation` removes the body and keeps the conversation and every
-  wrap-up. It answers `WRAP_UP_ABSENT` without a wrap-up covering the last
+- `purgeConversation` removes the body, the title, the subject and the page the
+  conversation was about, and keeps its id, scope and times and every wrap-up. It answers `WRAP_UP_ABSENT` without a wrap-up covering the last
   activity (the database refuses the delete too), `WORK_OPEN` while cited or
   started work is open, `NOT_DUE` before the window has passed since the later
   of the last activity and the work's end, and `WINDOW_UNREADABLE` when
@@ -1664,8 +1664,26 @@ trash time. Each conversation is its own transaction under a lock timeout, so a
 failure is that conversation's alone, reported with its body kept; an
 unreadable window stops the purge for the business and the report says so.
 The purge's operation identity is derived from the conversation and its last
-activity, so a retried pass asks for the same purge. Nothing schedules the
-pass yet, and raising a failure as an inbox item is INB-1's.
+activity, so a retried pass asks for the same purge. Raising a failure as an
+inbox item is INB-1's.
+
+Two entries run the pass. `apps/api/server.ts` runs it at start and every hour
+(`conversation-sweeper.ts`). The hosted function runs it beside its
+reconciliation pass (`hosted-conversations.ts`), as `CONVERSATION_SWEEP` says:
+
+| `CONVERSATION_SWEEP` | What the function does                                                         |
+| -------------------- | ------------------------------------------------------------------------------ |
+| unset or `off`       | nothing                                                                        |
+| `wrap-ups`           | writes the wrap-up of each quiet conversation; deletes nothing                 |
+| `purge`              | the same, and deletes each body whose window has passed; this cannot be undone |
+
+Any other value stops the start. It covers the businesses of
+`RECOVERY_BUSINESS_KEYS`. A round takes at most five conversations of each kind
+in a business and ends within 1.5 seconds, the statement running then cancelled
+and its one conversation left as it was. The next round comes a minute after one
+that found work and an hour after one that did not, with the first request to
+the environment's own host. A wrap-up names the API's build, which
+`scripts/ops/release.ts` writes into the bundle.
 
 Which conversation created a task is a fact of the task's creation audit
 event: `audit_events.origin_conversation_id` (0093), a same-business

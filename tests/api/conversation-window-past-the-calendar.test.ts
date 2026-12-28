@@ -98,7 +98,8 @@ describe.skipIf(serverUrl === undefined)('a conversation window past the calenda
       codeRevision: CODE_REVISION,
     });
     expect(report).toMatchObject({ purged: [], failed: [], windowUnreadable: false });
-    expect(report.held).toContainEqual({ conversationId, code: 'NOT_DUE' });
+    // Younger than its window, so it is not weighed, and not reported as held.
+    expect(report.held).toEqual([]);
     expect(await messages()).toBe(1);
   });
 });
