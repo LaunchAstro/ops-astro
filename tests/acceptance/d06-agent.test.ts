@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+/* eslint-disable max-lines -- one journey, its bodies and both forms of its cells’ proof read as one */
 //
 // D06 on the agent prefix, generated the same way as `d06-generated.test.ts`.
 //
@@ -42,6 +43,8 @@ import {
 } from './d06-cases.ts';
 import { createHarness, type Harness } from './role-case-harness.ts';
 import { agentHold, ofThisPart } from './d06-agent-fixture.ts';
+import { cellLimit, dealtInGroups, grouped, sharedWork, turnGiven } from './d06-groups.ts';
+import { suitePart } from '../../scripts/db-shards.ts';
 import { revisedState } from './d06-run-state.ts';
 import { ownWriteBody, proposalBody } from './d06-agent-own-writes.ts';
 import { c80AgentBody, c80AgentPickup } from './c80-bodies.ts';
@@ -82,9 +85,22 @@ const AGENT_EXCLUDED_BY_DESIGN: ReadonlySet<CommandName> = new Set([
   // #2736: a client's references, read only under a delegation for that client's record.
   'reference.list',
 ]);
-const cells = AGENT_OPERATIONS.flatMap((operation) =>
+interface AgentCell {
+  readonly operation: CommandName;
+  readonly key: string;
+}
+/** With a turn, cells of one operation share their work, as d06-generated's; without, none does. */
+const TURN = turnGiven();
+const sameWork = (cell: AgentCell): string => cell.operation;
+const CELLS_AS_LISTED: readonly AgentCell[] = AGENT_OPERATIONS.flatMap((operation) =>
   TOP_LEVEL_FIELDS.map((key) => ({ operation, key })),
 );
+/** With a turn, the same cells dealt so that each part's share comes group by group. */
+const cells =
+  TURN === undefined
+    ? CELLS_AS_LISTED
+    : dealtInGroups(CELLS_AS_LISTED, sameWork, TURN, suitePart(process.env['SUITE_PART']).count);
+if (new Set(cells).size !== CELLS_AS_LISTED.length) throw new Error('d06-agent: a cell was lost');
 const excluded = COMMAND_SURFACE.map((one) => one.name)
   .filter((name) => !AGENT_OPERATIONS.includes(name))
   .flatMap((operation) => SYSTEM_OWNED_FIELDS.map((key) => ({ operation, key })));
@@ -105,9 +121,15 @@ describe.skipIf(serverUrl === undefined)('D06 on the agent prefix', () => {
   }, 120_000);
 
   afterAll(async () => {
-    tally.print('agent prefix');
-    await harness?.close();
-  });
+    try {
+      await shared.finish();
+    } finally {
+      const form = TURN === undefined ? 'each cell alone' : `shared work, D06_TURN=${String(TURN)}`;
+      console.log(`D06 form: ${form}`);
+      tally.print('agent prefix');
+      await harness?.close();
+    }
+  }, 120_000);
 
   /** A valid body for one agent operation, and the credential it travels with. */
   async function positive(
@@ -221,48 +243,87 @@ describe.skipIf(serverUrl === undefined)('D06 on the agent prefix', () => {
     return answer;
   }
 
+  type Prepared = Awaited<ReturnType<typeof positive>>;
+  /** Each cell counts once, also when its group ran again. */
+  const counted = new Set<AgentCell>();
+
+  /** A valid request succeeds; then work of the same kind, prepared the same way. */
+  async function open(cell: AgentCell): Promise<Prepared> {
+    const control = await send(cell.operation, await positive(cell.operation));
+    expect(control.code, `positive control for ${cell.operation}`).toBe(success(cell.operation));
+    return await positive(cell.operation);
+  }
+
+  /** The field is refused on that work, and nothing is written. */
+  async function refuse(cell: AgentCell, prepared: Prepared): Promise<void> {
+    const value = probeValue(cell.key);
+    const before = await durable();
+    const body = { ...prepared.body, [cell.key]: value };
+    const answer = await send(cell.operation, { ...prepared, body });
+    const after = await durable();
+    // Counted here, before the contract line, so a red cell is still a cell that ran.
+    if (!counted.has(cell))
+      tally.count(cell.operation, 'agent', answer.code === 'FIELD_NOT_WRITABLE');
+    counted.add(cell);
+    // The contract outcome. At the reviewed milestone this is the first line
+    // to fail: the envelope serves the request and the answer is `ok`.
+    expect(answer.code).toBe('FIELD_NOT_WRITABLE');
+    expect(answer.body['names']).toStrictEqual([cell.key]);
+    if (typeof value === 'string') expect(JSON.stringify(answer.body)).not.toContain(value);
+    const audit = await lastAudit(harness);
+    expectUnchanged(before, after, audit, {
+      operation: cell.operation,
+      code: 'FIELD_NOT_WRITABLE',
+      door: after.doorLog - before.doorLog,
+    });
+    expect(after.doorLog - before.doorLog).toBeGreaterThan(0);
+    // A client-data command's refused row keeps the field's name and never its value; any
+    // other command keeps both.
+    if (classOf(COMMAND_EFFECTS[cell.operation]) === 'client-data') {
+      expect(audit['attempted']).toStrictEqual({ keys: [cell.key] });
+      if (typeof value === 'string') expect(JSON.stringify(audit)).not.toContain(value);
+    } else {
+      expect(audit['attempted']).toStrictEqual({ [cell.key]: value });
+    }
+  }
+
+  /** The refused work without the field succeeds. */
+  async function close(cell: AgentCell, prepared: Prepared): Promise<void> {
+    const clean = await send(cell.operation, {
+      ...prepared,
+      body: { ...prepared.body, operationId: randomUUID() },
+    });
+    expect(clean.code, 'the injected request, without the field').toBe(success(cell.operation));
+  }
+
+  /** The first form: the cell on work of its own, between two valid requests. */
+  async function alone(cell: AgentCell): Promise<void> {
+    const prepared = await open(cell);
+    await refuse(cell, prepared);
+    await close(cell, prepared);
+  }
+
+  const shared = sharedWork<AgentCell, Prepared>(
+    TURN === undefined ? [] : grouped(ofThisPart(CELLS_AS_LISTED), sameWork, TURN),
+    {
+      open,
+      // Each refusal on shared work goes under an identity of its own: a refused one replays.
+      refuse: async (cell, { body, ...rest }) =>
+        await refuse(cell, { ...rest, body: { ...body, operationId: randomUUID() } }),
+      close,
+      alone,
+      proved: () => {},
+      nameOf: (cell) => `${cell.operation} ${cell.key}`,
+      say: (words) => console.error(`D06 agent ${words}`),
+    },
+  );
+
   it.each(ofThisPart(cells))(
     'agent $operation refuses top-level $key, and writes nothing',
     async (cell) => {
-      const value = probeValue(cell.key);
-      const control = await send(cell.operation, await positive(cell.operation));
-      expect(control.code, `positive control for ${cell.operation}`).toBe(success(cell.operation));
-
-      const prepared = await positive(cell.operation);
-      const before = await durable();
-      const injected = { ...prepared, body: { ...prepared.body, [cell.key]: value } };
-      const answer = await send(cell.operation, injected);
-      const after = await durable();
-      // Counted here, before the contract line, so a red cell is still a cell that ran.
-      tally.count(cell.operation, 'agent', answer.code === 'FIELD_NOT_WRITABLE');
-      // The contract outcome. At the reviewed milestone this is the first line
-      // to fail: the envelope serves the request and the answer is `ok`.
-      expect(answer.code).toBe('FIELD_NOT_WRITABLE');
-      expect(answer.body['names']).toStrictEqual([cell.key]);
-      if (typeof value === 'string') expect(JSON.stringify(answer.body)).not.toContain(value);
-      const audit = await lastAudit(harness);
-      expectUnchanged(before, after, audit, {
-        operation: cell.operation,
-        code: 'FIELD_NOT_WRITABLE',
-        door: after.doorLog - before.doorLog,
-      });
-      expect(after.doorLog - before.doorLog).toBeGreaterThan(0);
-      // A client-data command's refused row keeps the field's name and never its value; any
-      // other command keeps both.
-      if (classOf(COMMAND_EFFECTS[cell.operation]) === 'client-data') {
-        expect(audit['attempted']).toStrictEqual({ keys: [cell.key] });
-        if (typeof value === 'string') expect(JSON.stringify(audit)).not.toContain(value);
-      } else {
-        expect(audit['attempted']).toStrictEqual({ [cell.key]: value });
-      }
-
-      const clean = await send(cell.operation, {
-        ...prepared,
-        body: { ...prepared.body, operationId: randomUUID() },
-      });
-      expect(clean.code, 'the injected request, without the field').toBe(success(cell.operation));
+      await (TURN === undefined ? alone(cell) : shared.run(cell));
     },
-    60_000,
+    cellLimit(60_000, TURN),
   );
 
   it.each(ofThisPart(excluded))(
