@@ -6,14 +6,22 @@ import { useCreateClient } from './add-client.tsx';
 
 export const ReloadLeads = createContext<(() => void) | null>(null);
 
-export function NewLead(props: {
-  readonly client: OperationsClient;
-  readonly onCreated: (clientId: string) => void;
-}): ReactElement {
+/**
+ * The new lead being typed and its create, held by the filter row, which stays mounted while
+ * another tab shows: the form is only drawn from it (#3815).
+ */
+export function useNewLead(client: OperationsClient) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
+  return { open, setOpen, name, setName, ...useCreateClient(client) };
+}
+
+export function NewLead(props: {
+  readonly lead: ReturnType<typeof useNewLead>;
+  readonly onCreated: (clientId: string) => void;
+}): ReactElement {
+  const { open, setOpen, name, setName, busy, locked, because, create } = props.lead;
   const reload = useContext(ReloadLeads);
-  const { busy, locked, because, create } = useCreateClient(props.client);
   if (!open) return <Button onClick={() => setOpen(true)}>New lead</Button>;
 
   const wanted = name.trim();
@@ -24,9 +32,8 @@ export function NewLead(props: {
     create({ name: wanted, lifecycle: 'Lead' }, ({ recordId }) => {
       reload?.();
       setName('');
-      if (!form.isConnected) return;
       setOpen(false);
-      if (!form.closest('[hidden]')) props.onCreated(recordId);
+      if (form.isConnected && !form.closest('[hidden]')) props.onCreated(recordId);
     });
   };
   return (

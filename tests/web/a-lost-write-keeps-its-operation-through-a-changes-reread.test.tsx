@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // #461, the reread a live channel does not drive: a write in the dock panel
-// moves the host's change count, and the task page reads again as a new read,
-// which remounts what is under it. A subtask or time log whose answer was
+// moves the host's change count, and the task page reads the task again, which
+// remounts what is under it unless an unsaved edit holds it (#3438). A subtask or time log whose answer was
 // lost before that must keep its operation id through it, so the retry of the
 // same request is the same write and the server keeps one record.
 

@@ -3,6 +3,8 @@
 // C80's part of the matrix's body context (`role-case-bodies.ts`), apart so the
 // shared context and C80's recipes (`c80-bodies.ts`) both depend on it.
 
+import type { InReviewStore } from './c35-store-steps.ts';
+
 /** What C80's recipes ask of a harness beyond the shared body context. */
 export interface C80Seeds {
   /** A live correction another member requested, for C80's approval (never the admin's own). */
@@ -16,4 +18,6 @@ export interface C80Seeds {
    * through the records' open, so the admin decides a revision that is not their own.
    */
   reviseAsAnother?(page: Readonly<Record<string, unknown>>): Promise<{ readonly digest: string }>;
+  /** C35: the admin's review steps before the one under test, through the records' functions. */
+  inReviewStore?: InReviewStore;
 }

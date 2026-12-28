@@ -44,14 +44,80 @@ deploy that carries the own-site migration (`20261018020000_own_business_site`).
    site runner's `CapturePool.agencyPages` exactly that address: no trailing
    slash, since `/about/` answers 308 and the capture refuses redirects.
 
+## Is Docker starting containers?
+
+`node scripts/ops/docker-ready.mjs [folder...]` answers within a minute (#3752).
+Run it before a test runner starts, with the runner's checkout and every folder
+its containers mount, and again when a check that needs a container is red. It
+starts one plain container, then one with those folders mounted read-only, each
+under `OA_DOCKER_LIMIT` (25 s). Exit 0: Docker starts containers. Exit 75:
+`DOCKER FROZEN, or far too slow`. It judges by time alone, so a very busy machine
+can cause it too. Either way a check that needs a container proves nothing until
+Docker answers. Look first for an unanswered macOS prompt on the Mac's screen. Exit 69: Docker refused, with its reason.
+
+It also prints `GUARDED FOLDER` for each folder under Desktop, Documents or
+Downloads, links into them included, and goes on.
+
+`node scripts/ops/docker-ready.mjs --start run -d ...` is one container start
+under that limit. Past it, it looks whether Docker still starts a plain container
+and says so if not; two such looks in a row end the start, and so does
+`OA_DOCKER_FETCH_LIMIT` (1800 s). A slow start or image download is waited for. `db:up`, `auth:up` and the nightly parts start
+their containers this way.
+
 ## The nightly parts run on the M5
 
 `nightly-parts.sh` first scans the whole history at its pinned main revision,
 then runs the suites `tests/db/shard-plan.json` splits into parts
-on `main`'s head at 02:00 (#2302), each through `scripts/db-conformance.mjs` on
-its own throwaway Postgres, once the M5's load is under 27 and a gate slot in
-`~/.oa-gate-slots` is free. A red suite opens one `nightly-parts` issue, or
-comments on the one open for it, as the plist's `NIGHTLY_GH_USER`. Logs:
+on `main`'s head at 02:00 (#2302). Each part runs on its own through
+`scripts/db-conformance.mjs --shard i/k`, on its own throwaway Postgres, under
+its own time limit (`NIGHTLY_PART_LIMIT`, 2700 s).
+
+It runs only while the M5 is free (#3665). Before the night, each history scan
+step and each part it waits until no heavy lock is held and the 1-minute load is under 12
+(`NIGHTLY_ADMIT_LOAD`). The heavy locks are `~/.local/state/m5-heavy/lock`,
+the M5's one shared lock, which the job holds while a step runs, and every
+directory listed in `~/.local/state/m5-heavy/locks.conf` (one a line, `#`
+comments). A round lists its own lock folder there. A lock exists while its
+directory does; a `holder` file inside names who holds it. If the job is still
+waiting at 06:00 local (`NIGHTLY_DEADLINE`), it logs `NIGHTLY-PARTS DEFERRED`
+with the reason and exits 0. A history scan step starts only before that time,
+on a free M5 too; for a run by hand later in the day, set `NIGHTLY_DEADLINE`.
+While it waits it lets go of the shared lock, and no scan step or part runs
+until it holds that lock again. It starts once a night: a second start the same
+night does nothing. It also takes a gate slot in `~/.oa-gate-slots`.
+
+No step can hold the night, or the lock, for good (#3750). The history scan has
+two steps, `content` and `secrets`, each under `NIGHTLY_SCAN_LIMIT` (5400 s).
+One past its limit is ended and reported as failed with the reason, never as a
+pass. Clean-up lets go of the lock and the slot first; each later clean-up step
+has `NIGHTLY_CLEANUP_LIMIT` (300 s) and logs `NIGHTLY-CLEANUP FAIL` when it
+fails. Each `gh` call has 120 s, Postgres 5 s a look
+and 120 s to answer, and every other outside command `NIGHTLY_STEP_LIMIT`
+(900 s). The lock and the slot are removed only while they name this run. Only
+processes the script started, by their recorded number, are ever ended.
+
+It works from a clone of its own,
+`~/.local/state/ops-astro-nightly-parts/clone` (`NIGHTLY_CLONE`): `main` alone,
+its whole history, no checked-out files, about 90 MB. A missing clone is made
+at the start of the night. A clone under Desktop, Documents or Downloads is
+refused: macOS can stop a program there behind a privacy prompt until someone
+clicks. The night's worktree is in `~/trials` and is removed at the end.
+`NIGHTLY_ROOT` is one setting for both: with it, the clone is `clone` and the
+worktrees are in `checkouts` under that folder, refused in the same three places.
+
+Before the history scan the night looks whether Docker starts containers, with
+its worktree as the mounted folder (#3752). If not, it reports that at once as
+the suite `setup`, still runs the scan, looks again, and then runs the parts or
+exits 2. After a part cut off at its time limit with no failed assertion named, it
+looks once more: if Docker has stopped starting containers, the part is logged
+`NIGHTLY-PART NOT COUNTED` and not reported red. A part that failed by itself is
+always red.
+
+A red suite opens one `nightly parts: <suite> red on main` issue, or comments
+on the open one with that exact title, as the plist's `NIGHTLY_GH_USER`. The
+body names the red parts and their failing assertions. The `nightly-parts`
+label is added afterwards when the login may add it. A report that does not
+land logs `NIGHTLY-REPORT FAIL` and the night exits 3. Logs:
 `~/Library/Logs/ops-astro-nightly-parts/<date>.log`. Detailed history findings
 stay in `<date>-history.log` beside it, and never enter an issue body. Configure
 `HUB_GATE_TERMS` with the external private-list path and, where required,

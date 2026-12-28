@@ -94,9 +94,9 @@ export async function teamAccepted(): Promise<Accepted> {
   return await acceptedBy(invitationId, address, w.alpha);
 }
 
-/** A client's contact given a login by alpha's administrator, sent, and accepted. */
-export async function clientAccepted(): Promise<Accepted> {
-  const at = await placed();
+/** A client's contact given a login by the business's administrator, sent, and accepted. */
+export async function clientAccepted(business: string = w.alpha): Promise<Accepted> {
+  const at = await placed(business);
   const { invitationId, token } = await invitedLogin(at);
   expect(await enrol(token)).toMatchObject({ status: 200, body: { for: 'client' } });
   return { ...(await acceptedBy(invitationId, at.address, at.business)), clientId: at.clientId };

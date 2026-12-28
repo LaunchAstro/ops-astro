@@ -5,6 +5,7 @@
 
 import type { TenantQuery } from '../tenancy/database.ts';
 import { COVERED, EFFECTIVE_AT, coveringParameters, type Covering } from '../site/covering.ts';
+import { REVIEW_COLUMNS, type ReviewRow } from './reviews.ts';
 
 /** One row of the Reviews page: a review the caller's grant covers, without its revisions. */
 export interface ReviewSummary {
@@ -27,18 +28,11 @@ export interface ReviewSummary {
 /** The most rows the Reviews page reads at once. */
 export const REVIEW_LIST_LIMIT = 200;
 
-type ListedRow = {
-  readonly id: string;
-  readonly task_id: string;
-  readonly party_id: string | null;
-  readonly kind: 'page' | 'media';
-  readonly page_url: string | null;
-  readonly path: string | null;
-  readonly revision_count: number;
+interface ListedRow extends ReviewRow {
   readonly open_pins: number;
   readonly open_requests: number;
   readonly updated_at: Date;
-};
+}
 
 /**
  * Each covered review with its open pins and open change requests, newest change first. A pin
@@ -46,7 +40,7 @@ type ListedRow = {
  * own row, its pins (any, deleted ones included) and its change requests.
  */
 const LIST_SQL = `${EFFECTIVE_AT}
-     select c.id, c.task_id, c.party_id, c.kind, c.page_url, c.path, c.revision_count,
+     select ${REVIEW_COLUMNS},
             p.open_pins, q.open_requests,
             greatest(c.updated_at, p.pinned_at, q.requested_at) as updated_at
        from public.reviews c

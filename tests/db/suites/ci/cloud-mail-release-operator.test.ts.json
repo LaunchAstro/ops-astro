@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Only the installation's own operator releases hosted mail: agents, delegations, forged or lesser sign-ins and another business's operator change nothing, and a grant ended before the release refuses it."
+}

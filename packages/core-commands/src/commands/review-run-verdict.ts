@@ -5,6 +5,7 @@ import type { Delegation, TenantQuery, RunReviewRefusal } from '../../../core-re
 import type { AgentCall } from './agent-call.ts';
 import { applied, refused, type JudgedLast, type Refused } from './outcome.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
+import { DIGEST_LIMIT, isText, REVIEW_LIMIT } from './review-decide.ts';
 
 const runRefusal = (code: RunReviewRefusal): CommandRefusal =>
   refuseCommand(
@@ -22,9 +23,6 @@ export function refusePersonRunReview(): Promise<Refused> {
   return Promise.resolve(refused(runRefusal('SCOPE_NOT_GRANTED')));
 }
 
-const reviewText = (value: unknown, limit: number): value is string =>
-  typeof value === 'string' && value.length > 0 && value.length <= limit;
-
 export async function recordRunReview(
   tx: TenantQuery,
   { session, request }: AgentCall,
@@ -36,9 +34,9 @@ export async function recordRunReview(
     return refused(runRefusal('LEASE_NOT_OWNED'));
   if (!isUuid(revisionId)) return refused(runRefusal('NOT_FOUND'));
   if (
-    !reviewText(digest, 200) ||
+    !isText(digest, DIGEST_LIMIT) ||
     (verdict !== 'approve' && verdict !== 'changes_requested') ||
-    !reviewText(review, 20_000)
+    !isText(review, REVIEW_LIMIT)
   ) {
     return refused(
       refuseCommand(

@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "The tasks kept with a reply (#3860): given to the chat's owner by the rule task.read asks, a map's ticket included; never through a plain parent, never through a map to a role outside the team, and a client's task to nobody and to no model."
+}

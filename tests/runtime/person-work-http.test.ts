@@ -159,7 +159,7 @@ describe.skipIf(serverUrl === undefined)('person work on the person route (EX-01
     expect(detail['declaredIncompleteness']).toHaveLength(3);
     expect(detail['permittedOperations']).toContain('task.handback');
     expect(detail['excludedOperations']).toContainEqual(
-      expect.objectContaining({ operation: 'effect dispatch' }),
+      expect.objectContaining({ operation: 'task.decide on this work' }),
     );
     // No agent half, and no placeholder for one.
     expect(Object.keys(detail)).not.toContain('credential');

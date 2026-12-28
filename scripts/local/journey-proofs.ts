@@ -89,24 +89,43 @@ export interface ItemResult {
         readonly testResults?: readonly {
           readonly name?: string;
           readonly message?: string;
-          readonly assertionResults?: readonly { readonly status?: string }[];
+          readonly assertionResults?: readonly {
+            readonly status?: string;
+            readonly fullName?: string;
+          }[];
         }[];
       }
     | undefined;
   readonly moved: number;
   readonly clientSessions: number;
   readonly readError?: unknown;
+  /**
+   * Errors raised by a describe block's own hooks (scripts/vitest-unhandled-errors.mjs),
+   * which vitest's JSON report leaves out. Already redacted.
+   */
+  readonly hookErrors?: readonly { readonly suite: string; readonly error: string }[];
   /** What one read of the counter costs on this database. */
   readonly cost: number;
 }
 
 const NOT_RUN = new Set(['skipped', 'pending', 'todo']);
 
+/** `skipped`, naming the first test that did not run when the report names it. */
+function skippedReason(notRun: readonly { readonly fullName?: string }[], total: number): string {
+  const first = notRun.find((test) => typeof test.fullName === 'string')?.fullName;
+  return first === undefined
+    ? 'skipped'
+    : `skipped (${String(notRun.length)} of ${String(total)} did not run, first: ${first})`;
+}
+
 /** One run item's verdict line, judged from that item's own report and counter reads. */
 export function verdictLine(item: string, result: ItemResult): string {
   const { run: vitest, report } = result;
   const files = report?.testResults ?? [];
   const assertions = files.flatMap((file) => file.assertionResults ?? []);
+  const notRun = assertions.filter((test) => NOT_RUN.has(String(test.status)));
+  const hooks = result.hookErrors ?? [];
+  const hook = hooks[0];
   // Only the requested file, or the counts and the counter are not its own.
   const alone =
     files.length > 0 &&
@@ -125,13 +144,16 @@ export function verdictLine(item: string, result: ItemResult): string {
       files.some((file) => String(file.message ?? '').trim() !== '')) &&
       'the report carries an error',
     assertions.some((test) => test.status === 'failed') && 'failed assertion',
-    assertions.some((test) => NOT_RUN.has(String(test.status))) && 'skipped',
+    notRun.length > 0 && skippedReason(notRun, assertions.length),
     report !== undefined &&
       assertions.every((test) => NOT_RUN.has(String(test.status))) &&
       'no executed assertions',
     result.readError !== undefined && 'a counter read failed',
     result.moved <= result.cost && `no database movement (${String(result.moved)})`,
     result.clientSessions <= 0 && 'no client session',
+    hook !== undefined &&
+      `a hook failed in ${hook.suite}: ${hook.error}` +
+        (hooks.length > 1 ? ` (and ${String(hooks.length - 1)} more)` : ''),
   ].filter((reason) => typeof reason === 'string');
   const detail =
     reasons.length === 0

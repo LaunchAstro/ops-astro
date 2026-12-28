@@ -512,7 +512,6 @@ button.clbook__door {
   color: var(--text);
   font: inherit;
   letter-spacing: inherit;
-  text-transform: none;
   outline: none;
 }
 .clcard__ed::placeholder,

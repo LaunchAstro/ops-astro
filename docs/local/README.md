@@ -72,8 +72,8 @@ If you are new to this checkout, read this section first.
   `db:seed` against an identity service someone else uses.
 
 Everything here is local. Every container and every process listens on a
-loopback address of this machine. Nothing is deployed or published, and no
-hosted service is involved.
+loopback address of this machine, and no hosted service is involved. For the
+hosted installation, see [what is deployed](../../ARCHITECTURE.md#what-is-deployed).
 
 ## Prerequisites
 
@@ -600,8 +600,9 @@ the start sequence runs are outside it.
 
 ## Limitations
 
-- **Not deployed, not released.** No installer, no image, no published package,
-  no hosted service. The L1 to L6 sequence is not complete.
+- **Not released.** No installer, no image and no published package. The L1 to
+  L6 sequence is not complete. This slice is separate from the hosted
+  installation ([what is deployed](../../ARCHITECTURE.md#what-is-deployed)).
 - **Width captures are specific to a build.** [WEB.md](WEB.md#known-gaps-against-the-pinned-mockup)
   records the widths checked on 23 September 2026. Check the current Tasks
   board at phone and desktop widths in both themes.

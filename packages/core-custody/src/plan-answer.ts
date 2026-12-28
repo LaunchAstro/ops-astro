@@ -2,7 +2,9 @@
 //
 // The owner's ChatGPT plan's answer as custody gives it back (#1620 P3).
 // The Responses stream is read whole and folded to its completed response;
-// the deltas never leave custody. Only a stream whose last event is
+// the deltas never leave custody. A completed response sent with an empty
+// output takes the items its `response.output_item.done` events carried
+// (#2248). A stream with no content type is read; one of another type is not. Only a stream whose last event is
 // `response.completed`, with a `completed` response of the closed shape
 // (`plan-shape.ts`), is answered. Anything
 // else is withheld, or is a named refusal: 429 or a mid-stream usage limit is
@@ -75,12 +77,28 @@ const usageLimit = (event: Record<string, unknown>): boolean =>
     (place) => field(place, 'code') === USAGE_LIMIT,
   );
 
+/**
+ * The completed response with its output: as given, or, when the plan sends it
+ * empty, the items its `response.output_item.done` events carried, in order
+ * (#2248: the words arrive only there). Every later check judges the result.
+ */
+function withOutput(
+  response: Record<string, unknown>,
+  done: readonly unknown[],
+): Record<string, unknown> {
+  const output = response['output'];
+  return Array.isArray(output) && output.length === 0 && done.length > 0
+    ? { ...response, output: [...done] }
+    : response;
+}
+
 /** The terminal event folded: the completed response, the allowance, or why it is withheld. */
-function terminal(event: Record<string, unknown>): Folded {
-  const response = event['response'];
+function terminal(event: Record<string, unknown>, done: readonly unknown[]): Folded {
+  const given = event['response'];
   if (event['type'] === 'error' || event['type'] === 'response.failed')
     return { kind: 'withheld', why: 'failed' };
-  if (!record(response)) return { kind: 'withheld', why: 'malformed' };
+  if (!record(given)) return { kind: 'withheld', why: 'malformed' };
+  const response = withOutput(given, done);
   if (nestsTooDeep(response, MOST_DEPTH)) return { kind: 'withheld', why: 'too deep' };
   if (event['type'] === 'response.incomplete' || response['status'] !== 'completed')
     return { kind: 'withheld', why: response['status'] === 'failed' ? 'failed' : 'incomplete' };
@@ -122,6 +140,8 @@ function folded(stream: string): Folded {
   const events = eventsOf(stream);
   if (events === undefined) return { kind: 'withheld', why: 'interrupted' };
   let end: Folded | undefined;
+  /** The items finished events carried, for a completed response sent with no output. */
+  const done: unknown[] = [];
   for (const { data, name } of events) {
     // Nothing may follow the terminal event.
     if (end !== undefined) return { kind: 'withheld', why: 'malformed' };
@@ -134,7 +154,9 @@ function folded(stream: string): Folded {
     if (!record(event) || (name !== undefined && name !== event['type']))
       return { kind: 'withheld', why: 'malformed' };
     if (usageLimit(event)) return { kind: 'allowance' };
-    if (typeof event['type'] === 'string' && TERMINAL.test(event['type'])) end = terminal(event);
+    if (event['type'] === 'response.output_item.done') done.push(event['item']);
+    if (typeof event['type'] === 'string' && TERMINAL.test(event['type']))
+      end = terminal(event, done);
   }
   return end ?? { kind: 'withheld', why: 'interrupted' };
 }
@@ -165,7 +187,11 @@ export function planAnswer(
       }
       const lost = outcome.fault === 'timeout' || outcome.fault === 'network';
       out = { kind: 'withheld', why: lost ? 'interrupted' : 'failed' };
-    } else if (outcome.mediaType !== 'text/event-stream' || outcome.notUtf8 === true) {
+    } else if (
+      // The plan may send no content type (#2248); one that is not an event stream is withheld.
+      (outcome.mediaType !== undefined && outcome.mediaType !== 'text/event-stream') ||
+      outcome.notUtf8 === true
+    ) {
       out = { kind: 'withheld', why: 'malformed' };
     } else {
       out = folded(outcome.body);

@@ -131,7 +131,12 @@ describe.skipIf(serverUrl === undefined || port === undefined)(
     it('creates, assigns, starts and completes a task, and a reload reads what the database holds', async () => {
       const title = `through the command line ${randomUUID()}`;
       const made = written(
-        await cli.run('task.create', { operationId: randomUUID(), fields: { title } }),
+        // A new task starts Active (#2582); this one is made in Needs review on purpose, so Start moves it.
+        await cli.run('task.create', {
+          operationId: randomUUID(),
+          fields: { title },
+          stateKey: 'needs_review',
+        }),
       );
       expect((await stored(made.recordId)).revision).toBe(made.revision);
 

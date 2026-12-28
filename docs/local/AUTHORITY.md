@@ -524,11 +524,11 @@ fields and client-audience comments only".
   its content and the next call is `AUTH_NO_MEMBERSHIP`.
 - **The seed enrols one.** `scripts/local-seed.mjs` adds an entry with
   `role: 'external'` to `.local/synthetic-users.json` and creates its GoTrue
-  user (`:661-687`, run at `:820-828`). It gets a login and an acting identity,
+  user (`:684-710`, run at `:843-851`). It gets a login and an acting identity,
   and no membership and no business grant (`local-seed-roles.ts:151-154`,
   `local-seed.mjs:219-221`). The seed makes no task, so it shares one only when
   rerun with `LOCAL_SEED_SHARE_TASK` naming a task, through `shareRecord` under
-  the admin's own `share` grant (`:689-718`, `:857-866`).
+  the admin's own `share` grant (`:712-741`, `:880-889`).
 - **Standing checks raw liveness.** Resolution asks whether a share grant is
   revoked or expired, not the `EFFECTIVE` chain in `grants.ts`. `shareRecord`
   issues root grants only, so the two agree today; a derived share under a
@@ -1308,6 +1308,26 @@ made-up run gets. An agent reaches it only under a delegation minted with
 holds to `write` alone; the agent is the recorded actor. The seed gives
 `run:write` to the owner and administrators, beside `conversation:write`
 (ORCH38).
+
+### A read already under way
+
+A read that started before a revocation may finish (the owner's ruling of
+4 October 2026, #470). A read asks its grant when it starts and answers in its
+own transaction, so a revocation that commits after that leaves the one answer
+the caller was entitled to when they asked. The next call is refused. A grant
+that runs out while a read is under way is treated the same way. This is a rule
+about reads alone: a write asks again under its own locks before it commits.
+
+Three things are narrower than the rule, and stay so:
+
+- A login whose access here ended while the read ran is refused as ended,
+  whatever the read counted (`servedWhileStanding`, `reads/dispatch.ts`).
+- `task.read`, `session.portal` and `questionnaire.get` ask standing, judge
+  their grant and read their rows in one snapshot (`SNAPSHOT_READS`,
+  `reads/execute.ts`), so the answer was true at one instant.
+- A list of tasks judges each row inside the statement that reads it
+  (`readableTaskCondition`, `core-records/src/authority/readable-scope.ts`), so
+  a grant that ended before a later statement reaches nothing in it.
 
 ## The restricted worker role
 

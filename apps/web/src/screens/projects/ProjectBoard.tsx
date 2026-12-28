@@ -4,7 +4,7 @@ import { ReviewOverview } from './ReviewOverview.tsx';
 import { BoardEditRecoveries, useBoardEditRead } from './board-edit-context.tsx';
 import { useAssignments } from '../task/assignment-context.tsx';
 import { AssignmentRecoveries } from '../task/AssignmentRecovery.tsx';
-import { useTimerState } from '../task/task-timer-context.tsx';
+import { useMayStopTimer, useTimerState } from '../task/task-timer-context.tsx';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { ProjectsBoard, withSubtaskTotals } from '@launchastro/ui';
 import { rowOf, rowActions, STAGES, type BoardPanelHost, type RowOpened } from '../projects-row.ts';
@@ -35,10 +35,12 @@ import { todayOn } from '../task/due-dates.ts';
 import { NO_CLIENTS, clientNamesOf, doorClients } from './client-names.ts';
 import { useBoardWidths, type BoardWidths } from './board-widths.ts';
 import { useCollapsedGroups } from './collapsed-groups.ts';
+import { useAskedAssignees } from './asked-assignees.ts';
 import { useBoardVocabulary } from './board-vocabulary.ts';
 import { useProjectClient } from './project-client.ts';
 import { ProjectsToolbar } from './ProjectsToolbar.tsx';
 import { useRowBin } from './row-bin.tsx';
+import { BoardSaid, useAssignmentSaid } from './BoardSaid.tsx';
 import type { OperationsClient } from '../../operations/client.ts';
 
 const NONE: readonly ClientView[] = [];
@@ -55,6 +57,8 @@ export interface ProjectsProps {
   readonly address?: string;
   /** Drawn in a dock panel: the view stays the panel's own, and the page's address is left alone. */
   readonly inPanel?: boolean;
+  /** The batches restored on the Deleted tab, whose Undo here is spent. */
+  readonly restored?: ReadonlySet<string>;
 }
 
 export function ProjectBoard(
@@ -103,6 +107,7 @@ function ProjectBoardRead(
   const client = props.client;
   const pins = useSharedTaskPins();
   const { timer, state: timerState } = useTimerState();
+  const mayStopTimer = useMayStopTimer(timerState);
   const assignments = useAssignments(client, props.grantKey);
   const groups = useCollapsedGroups(props.grantKey);
   // The row open beside the board and the door it was opened by (MP-5-8).
@@ -118,7 +123,7 @@ function ProjectBoardRead(
     keep: `task.board ${JSON.stringify(boardBody(props.scope))}`,
   });
   const { state, reload, refresh } = read;
-  const bin = useRowBin(client, reload);
+  const bin = useRowBin(client, reload, props.restored);
   // A change made in the panel is the board's next read, as it is the task page's.
   useRereadOn(panel?.changes ?? 0, reload);
   useRereadOn(timerState.changed, reload);
@@ -133,8 +138,7 @@ function ProjectBoardRead(
     state.outcome === 'empty' && drew === state.grantKey ? { ...state, outcome: 'ready' } : state;
   const grantKey = props.grantKey;
   const edits = useBoardEditRead(client, grantKey, refresh);
-  const [refused, setRefused] = useState<string | null>(null);
-  const said = refused ?? edits.said ?? props.widths.because;
+  const assigned = useAssignmentSaid(assignments.state);
 
   const query = props.place.query;
   const vocabulary = useBoardVocabulary(client, grantKey, props.scope, query, panel?.changes ?? 0);
@@ -154,7 +158,12 @@ function ProjectBoardRead(
     answer === null || !admitted
       ? []
       : scopedBoardRows(answer.tasks, props.scope, chips ?? [], todayOn(new Date()));
-  const boardQuery = revealedBoardQuery(query, rows, props.scope.target);
+  const boardQuery = revealedBoardQuery(props.place.view, rows, props.scope.target);
+  const asked = useAskedAssignees(
+    props.place.view,
+    { tasks: answer?.tasks ?? [], viewer: answer?.viewer ?? null, denied },
+    people.state,
+  );
   const wrap = useBoardTarget(rows, props.scope.target, props.place.generation, props.hidden);
   const reading = admitted && chips !== null ? boardReading(props.scope, chips, rows) : null;
   const waiting = rows.reduce((sum, task) => sum + (task.todo?.waitingComments ?? 0), 0);
@@ -184,7 +193,10 @@ function ProjectBoardRead(
   const noTasks = <NoTasks {...door} />;
   const empty = scopedView ? <></> : noTasks;
   const drawn =
-    admitted && (scopedView || board.outcome !== 'empty') && (!named || clients !== null);
+    admitted &&
+    asked !== null &&
+    (scopedView || board.outcome !== 'empty') &&
+    (!named || clients !== null);
 
   return (
     <div className="stack" ref={wrap}>
@@ -205,11 +217,7 @@ function ProjectBoardRead(
       <TaskPinsNotice />
       {bin.drawn}
 
-      {said === null ? null : (
-        <p className="field__error" role="alert" data-board-refusal>
-          {said}
-        </p>
-      )}
+      <BoardSaid words={[assigned.said, edits.said, props.widths.because]} />
       {personRequired &&
       (people.state.outcome === 'denied' || people.state.outcome === 'unavailable') ? (
         <RecordState state={people.state} subject="person list" onRetry={people.reload}>
@@ -269,9 +277,10 @@ function ProjectBoardRead(
                   edits: edits.custody,
                   people: persons,
                   timer,
+                  mayStopTimer,
                   href: (key) => pathTo('agency:task-detail', { key }),
                   reload,
-                  onSettled: setRefused,
+                  onSettled: assigned.onSettled,
                   ...(panel === undefined ? {} : { panel: { host: panel, opened, setOpened } }),
                 }),
                 ...bin.actions,
@@ -279,6 +288,7 @@ function ProjectBoardRead(
               address={boardQuery}
               {...(props.scope.target === undefined ? {} : { target: props.scope.target })}
               clients={clients ?? NO_CLIENTS}
+              asked={asked ?? []}
               nothing={noTasks}
               onAddress={(next) => props.place.write(retainBoardScope(query, next))}
             />

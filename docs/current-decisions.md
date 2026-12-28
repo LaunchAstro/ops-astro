@@ -509,7 +509,7 @@ restarts the task.
 | `call_limit`               | `CALL_LIMIT_REACHED`                                                                                                                                                                                                                                     |
 | `cancelled`, person        | `TASK_CANCELLED`, `PLAN_SUPERSEDED`, `DECISION_STALE`, `AUTHORITY_LOST`                                                                                                                                                                                  |
 | `cancelled`, broker        | `OPERATION_NOT_CATALOGUED`, `EFFECT_NOT_RECONCILABLE`, `LOCAL_MODEL_REQUIRED`, `CLIENT_MODEL_USE_OFF`, `SOURCE_UNREADABLE`, `RATE_LIMITED`, `COPY_NOT_REGISTERED`, `CARRIAGE_UNAVAILABLE`, `PROMPT_TOO_LARGE`, `CUSTODY_NOT_ADMITTED` and the turn codes |
-| `cancelled`, provider      | `PROVIDER_NOTHING_HAPPENED`, `SUBSCRIPTION_SIGN_IN_NEEDED`                                                                                                                                                                                               |
+| `cancelled`, provider      | `PROVIDER_NOTHING_HAPPENED`, `SUBSCRIPTION_SIGN_IN_NEEDED`, `SUBSCRIPTION_REFRESH_FAILED`, `SUBSCRIPTION_STORE_FAILED`                                                                                                                                   |
 | `cancelled`, door          | `SCOPE_NOT_GRANTED`, `GATE_SHUT`, `DELEGATION_EXCLUDES_OPERATION`, `OPERATION_ID_REUSED`                                                                                                                                                                 |
 | `cancelled`, worker        | `TOOL_NOT_CATALOGUED`, `TOOL_REFUSED`, `TURN_MALFORMED`, `TRACING_NOT_ALLOWED`, `DEFINITION_MISMATCH`                                                                                                                                                    |
 | `lease_lost`               | `LEASE_EXPIRED`, `LEASE_NOT_OWNED`                                                                                                                                                                                                                       |
@@ -533,6 +533,13 @@ it has a row.
   each of the plan's codes counts only where its operation declares it
   (`CHATGPT_PLAN_NOTHING_HAPPENED`). There is no retry and no saved pause; a fresh
   attempt is the existing `task.restart`.
+- **The wait before a person can answer.** A stop at an unknown settlement ends
+  the attempt at once, but its hold becomes `liability_unknown` only at the
+  next recovery pass, which the server runs on its own sweep or as requests
+  come in; only a provider drop is classified at the settlement. Until then
+  `budget.record_outcome` and `budget.write_off` are refused
+  `LIABILITY_NOT_UNKNOWN`, the money held whole, and the refusal says the hold
+  is not classified yet and to read the task again after the pass.
 - **The transaction that stops the work writes the outcome**, inside the
   same transaction that retires the work, never later by a worker whose
   authority it retired. The budget stop is #1614's single locked stop

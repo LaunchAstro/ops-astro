@@ -17,7 +17,7 @@
 // directory goes.
 
 import { constants } from 'node:fs';
-import { access, lstat, open, realpath } from 'node:fs/promises';
+import { access, lstat, open, readlink, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join, sep } from 'node:path';
 import { isInstructionPath, type InstructionSource } from './definitions.ts';
 
@@ -38,6 +38,17 @@ async function plainSegments(root: string, path: string): Promise<boolean> {
   return true;
 }
 
+/** Where Linux names the opened file (`/proc/self/fd`), it is inside `base`; elsewhere, unasked. */
+async function openedInside(fd: number, base: string): Promise<boolean> {
+  let at: string;
+  try {
+    at = await readlink(`/proc/self/fd/${fd}`);
+  } catch {
+    return true;
+  }
+  return at.startsWith(base + sep);
+}
+
 async function readInside(root: string, path: string): Promise<Uint8Array | undefined> {
   if (!isInstructionPath(path)) return undefined;
   try {
@@ -48,7 +59,15 @@ async function readInside(root: string, path: string): Promise<Uint8Array | unde
     if (!(await realpath(full)).startsWith(base + sep)) return undefined;
     const handle = await open(full, constants.O_RDONLY | constants.O_NOFOLLOW);
     try {
-      if (!(await handle.stat()).isFile()) return undefined;
+      const opened = await handle.stat();
+      if (!opened.isFile()) return undefined;
+      // O_NOFOLLOW guards only the last segment: a directory swapped for a link between the
+      // walk and the open is followed (#460). The file opened must be the one the path names
+      // now, walked again without links; and where the kernel names it, inside the root.
+      if (!(await plainSegments(base, path))) return undefined;
+      const named = await lstat(full);
+      if (named.dev !== opened.dev || named.ino !== opened.ino) return undefined;
+      if (!(await openedInside(handle.fd, base))) return undefined;
       return new Uint8Array(await handle.readFile());
     } finally {
       await handle.close();

@@ -9,7 +9,7 @@
 
 import { PREFIX, SESSION_HEADER } from '../../../../packages/core-wire/src/index.ts';
 import type { WireRefusal } from '../operations/results.ts';
-import { ACCESS_ENDED, SESSION_ENDED } from '../operations/session-endings.ts';
+import { endsSession } from '../operations/session-endings.ts';
 import { refusalOf, send, STEP_TIMING } from './sign-in-route.ts';
 import type { ApiRoute } from './sign-in.ts';
 
@@ -68,8 +68,10 @@ const whole = (value: unknown): value is number =>
  * `POST …/account/sessions/renew`: renews the cookie's token once it is near
  * its end and records the input the page reports (`inputSecondsAgo`, whole
  * seconds since the person's latest input); with none, it records nothing.
- * A refusal that ends a session (`SESSION_ENDED`, access ended) is `ended`;
- * anything else, a 503 or no answer, is `unavailable` and ends nothing.
+ * A refusal that ends a session for an ordinary call (`endsSession`) is
+ * `ended`: a renewable sign-in was traded in this business by a member, so no
+ * membership is one lost since (#3215). Anything else, a 503 or no answer, is
+ * `unavailable` and ends nothing.
  */
 export async function renewSession(
   route: ApiRoute,
@@ -97,11 +99,9 @@ export async function renewSession(
     };
   }
   const refusal = refusalOf({ status: response.status, body: answered });
-  const ends =
-    refusal !== undefined &&
-    ((response.status === 401 && SESSION_ENDED.has(refusal.code)) ||
-      (response.status === 403 && refusal.code === ACCESS_ENDED));
-  return ends ? { answer: 'ended', refusal } : { answer: 'unavailable' };
+  return refusal !== undefined && endsSession(response.status, refusal.code, true)
+    ? { answer: 'ended', refusal }
+    : { answer: 'unavailable' };
 }
 
 /**

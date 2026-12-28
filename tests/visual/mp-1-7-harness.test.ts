@@ -173,7 +173,7 @@ function everyPageAtItsAddress(): void {
 // MP-7-3's inbox, the component gallery (MP-1-3, U04), My to-dos (MP-7-1),
 // MP-7-10's Team, SL06's Clients book, a conversation's own address (C36),
 // a Wayfinder map (WF-3), the Chat page (#2965), the installation's legal page,
-// Docs, the Maps list (#1552), the Executive page, the onboarding look, /enrol (C39-T), an invited login's
+// Docs, the Maps list (#1552), the Executive page, the Leads tab's page (#3408), the onboarding look, /enrol (C39-T), an invited login's
 // /password page and a client's brand voice questionnaire and its Scaling Roadmap
 // results, its reference files and its website onboarding, in the client's face.
 const BUILT_PAGES = [
@@ -189,6 +189,7 @@ const BUILT_PAGES = [
   'agency:docs',
   'agency:maps',
   'agency:executive',
+  'agency:leads',
   'agency:onboarding',
   'agency:enrol',
   'agency:forgot-password',

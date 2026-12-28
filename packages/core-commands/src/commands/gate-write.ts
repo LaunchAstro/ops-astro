@@ -180,19 +180,15 @@ async function restoreTested(tx: TenantQuery, evidence: string): Promise<boolean
 }
 
 /**
- * Whether the person recording has a verified factor: their row's copy here,
- * or their own signed-in login's, verified and not removed through any
- * business (0064), as the sign-in's own second-factor rule reads it.
+ * Whether the login recording has a factor verified and not removed, through
+ * any business (0064), as the sign-in's own second-factor rule reads it. Never
+ * the person row's copy: a factor is its login's, and another login of the same
+ * person says nothing of the one recording (#2422).
  */
 async function factorVerified(
   tx: TenantQuery,
   session: CommandContext['session'],
 ): Promise<boolean> {
-  const [person] = await tx.query<{ readonly verified: boolean }>(
-    'select second_factor_verified as verified from public.people where business_id = $1 and id = $2',
-    [tx.businessId, session.personId],
-  );
-  if (person?.verified === true) return true;
   return (
     session.presented !== undefined && (await loginHasVerifiedFactor(tx, session.presented.subject))
   );

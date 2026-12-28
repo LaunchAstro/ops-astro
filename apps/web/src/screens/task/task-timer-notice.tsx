@@ -8,12 +8,22 @@ export function TimerNotice(props: {
 }): ReactElement | null {
   const { timer, state } = props;
   const attempt = state.attempt;
-  if (attempt === null && state.durability !== 'memory-only') return null;
+  const replaced =
+    attempt === null &&
+    state.replacedBy !== undefined &&
+    state.binding?.running?.entryId === state.replacedBy;
+  if (attempt === null && !replaced && state.durability !== 'memory-only') return null;
   return (
     <span role="status" data-task-timer-notice>
       {state.durability === 'memory-only' ? (
         <span data-timer-custody>
           Timer recovery is only in this tab. Reload may show an older recovery.
+        </span>
+      ) : null}
+      {replaced ? (
+        <span data-timer-replaced>
+          Timer change refused: that timer had already ended. A newer one is running, and Stop ends
+          it.
         </span>
       ) : null}
       {attempt === null || timer === null ? null : (

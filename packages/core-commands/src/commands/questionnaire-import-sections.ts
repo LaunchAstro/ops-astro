@@ -14,6 +14,7 @@ import {
   ROADMAP_VERSION,
   importVoiceSections,
   isUuid,
+  pastInstantOf,
   type TenantQuery,
   type VoiceConsentReceipt,
 } from '../../../core-records/src/index.ts';
@@ -37,7 +38,6 @@ const FIXES = {
 } as const;
 
 const SPACE_CODE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/u;
-const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/u;
 const SHA256 = /^[0-9a-f]{64}$/u;
 const MAX_CONSENTS = 100;
 const MAX_ROADMAP = 100;
@@ -54,13 +54,6 @@ const isText = (value: unknown, most: number): value is string =>
 
 const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** A real instant, not after now, as ISO 8601 in UTC; undefined for anything else. */
-function instantOf(value: unknown): string | undefined {
-  if (typeof value !== 'string' || !ISO_INSTANT.test(value)) return undefined;
-  const at = Date.parse(value);
-  return Number.isFinite(at) && at <= Date.now() ? new Date(at).toISOString() : undefined;
-}
 
 /** The roadmap's answers keyed by source id, or undefined when its shape is wrong. */
 function roadmapOf(value: unknown): Readonly<Record<string, unknown>> | undefined {
@@ -105,8 +98,8 @@ function receiptOf(value: unknown): VoiceConsentReceipt | undefined {
   if (!RECEIPT_FLAGS.every((key) => typeof value[key] === 'boolean')) return undefined;
   if (!RECEIPT_DIGESTS.every((key) => typeof value[key] === 'string' && SHA256.test(value[key])))
     return undefined;
-  const acceptedAt = instantOf(value['acceptedAt']);
-  const recordedAt = instantOf(value['recordedAt']);
+  const acceptedAt = pastInstantOf(value['acceptedAt'])?.toISOString();
+  const recordedAt = pastInstantOf(value['recordedAt'])?.toISOString();
   if (acceptedAt === undefined || recordedAt === undefined) return undefined;
   return { ...(value as unknown as VoiceConsentReceipt), acceptedAt, recordedAt };
 }

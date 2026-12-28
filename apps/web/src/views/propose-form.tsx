@@ -9,6 +9,9 @@ import { StyledSelect, minorDigits, minorOf } from '@launchastro/ui';
 import type { OperationsClient } from '../operations/client.ts';
 import type { TaskEnvelope } from '../../../../packages/core-wire/src/index.ts';
 import { useCommand, type Settlement } from '../records/use-command.ts';
+import { useMoneyCommand } from '../records/use-money-command.ts';
+import { useStepUpHold } from './step-up-hold.ts';
+import { StepUpPrompt } from './step-up-prompt.tsx';
 import { money } from './proposal-record.tsx';
 
 /** One minor unit of the currency, a number field's step: 0.01 AUD, 0.001 KWD, 1 JPY. */
@@ -307,16 +310,58 @@ function ProposeFields(props: {
   );
 }
 
-/** The envelope and its top-up (T2e), of the maximum drawn here so a moved envelope is refused. */
-/** A first approval waiting on a second person, or a refusal as the server said it. */
-export interface TopUpNote {
-  readonly kind: 'awaiting' | 'refusal';
-  readonly said: string;
+/** A top-up as it was sent, held so a retry is the same attempt and not a second one. */
+export interface TopUpAttempt {
+  readonly operationId: string;
+  /** The amount as typed, for the box, and as sent. */
+  readonly amount: string;
+  readonly amountMinor: number;
+  /** The maximum on the screen when it was sent, resent with it so the register replays. */
+  readonly fromMaximumMinor: number;
+}
+
+/**
+ * What stands above the read about the last top-up: a first approval waiting on
+ * a second person, a refusal as the server said it, or an attempt whose outcome
+ * is not known, with what was said of it.
+ */
+export type TopUpNote =
+  | { readonly kind: 'awaiting' | 'refusal'; readonly said: string }
+  | { readonly kind: 'unanswered'; readonly said: string | null; readonly attempt: TopUpAttempt };
+
+/** The refusals the top-up itself gives (`core-runtime/budget.ts`), having granted nothing. */
+const SETTLES_TOP_UP: ReadonlySet<string> = new Set([
+  'VERSION_STALE',
+  'FOUR_EYES_REQUIRED',
+  'BUDGET_UNAVAILABLE',
+  'BUDGET_EXHAUSTED',
+  'CAP_BINDING_MISMATCH',
+]);
+
+/**
+ * What to hold once a top-up is answered. An unknown outcome keeps the attempt.
+ * So does a resend refused at the door (a fresh sign-in, a lost right, a busy
+ * server): that says nothing of what the first send did.
+ */
+function noteAfter(
+  settlement: Settlement<{ readonly detail?: Readonly<Record<string, unknown>> | null }>,
+  attempt: TopUpAttempt,
+  again: boolean,
+): TopUpNote | null {
+  if (settlement.kind === 'ok') {
+    const waits = settlement.value.detail?.['state'] === 'awaiting_second_approver';
+    return waits ? { kind: 'awaiting', said: AWAITING } : null;
+  }
+  const said = settlement.because;
+  const open =
+    settlement.kind === 'unknown' || (again && !SETTLES_TOP_UP.has(settlement.refusal.code));
+  return open ? { kind: 'unanswered', said, attempt } : { kind: 'refusal', said };
 }
 
 const AWAITING =
   'Your approval is recorded. Above the four-eyes threshold a second person approves it too.';
 
+/** The envelope and its top-up (T2e), of the maximum drawn here so a moved envelope is refused. */
 export function TopUp(props: {
   readonly client: OperationsClient;
   readonly envelope: TaskEnvelope;
@@ -324,27 +369,47 @@ export function TopUp(props: {
   readonly note: TopUpNote | null;
   readonly onNote: (note: TopUpNote | null) => void;
   readonly onChanged: () => void;
+  /** Told as the step-up prompt opens and closes, so the page holds its reread meanwhile. */
+  readonly onStepUp?: ((open: true | null) => void) | undefined;
 }): ReactElement {
   const { envelope, note } = props;
-  const command = useCommand();
-  const [amount, setAmount] = useState('');
+  // A money write (C59): a refusal asking for a fresh sign-in opens the code prompt, and
+  // a good code sends the same top-up once more, through the new sign-in's client (#1465).
+  const command = useMoneyCommand(props.client);
+  const hold = useStepUpHold({ onStepUp: props.onStepUp, note: null }, command);
+  const [typed, setTyped] = useState('');
+  // The attempt nobody knows the outcome of, held above the read as Propose holds
+  // its own: the figure moves when it lands, so only the same `operationId` with
+  // the same figure keeps a retry from being a second top-up.
+  const unanswered = note?.kind === 'unanswered' ? note.attempt : null;
+  const amount = unanswered?.amount ?? typed;
   const submit = (): void => {
     const minor = minorOf(plainDecimal(amount), envelope.currency);
     if (command.locked || minor === null || minor <= 0) return;
+    const attempt = unanswered ?? {
+      operationId: props.client.newOperationId(),
+      amount,
+      amountMinor: minor,
+      fromMaximumMinor: envelope.maximumMinor,
+    };
+    const { operationId, amountMinor, fromMaximumMinor } = attempt;
+    const held = hold(false);
     command.run(
-      () =>
-        props.client.mutate('budget.top_up', {
-          recordId: props.recordId,
-          amountMinor: minor,
-          fromMaximumMinor: envelope.maximumMinor,
-        }),
+      async (to) => {
+        // Held as it is sent, after a code too, so a reread that lands first resends this one.
+        props.onNote({ kind: 'unanswered', said: null, attempt });
+        return await to.mutate(
+          'budget.top_up',
+          { recordId: props.recordId, amountMinor, fromMaximumMinor },
+          { operationId },
+        );
+      },
       (settlement) => {
+        // Before the reread: an open prompt keeps the page drawn under it.
+        held(settlement);
         // Held above the read: the reread below unmounts this control.
-        if (settlement.kind !== 'ok') props.onNote({ kind: 'refusal', said: settlement.because });
-        else if (settlement.value.detail?.['state'] === 'awaiting_second_approver') {
-          props.onNote({ kind: 'awaiting', said: AWAITING });
-        } else props.onNote(null);
-        if (settlement.kind === 'ok') setAmount('');
+        props.onNote(noteAfter(settlement, attempt, unanswered !== null));
+        setTyped(settlement.kind === 'ok' ? '' : amount);
         props.onChanged();
       },
     );
@@ -359,28 +424,20 @@ export function TopUp(props: {
         {money(envelope.heldMinor, envelope.currency)} · spent{' '}
         {money(envelope.actualMinor, envelope.currency)}
       </p>
-      {note === null ? null : (
-        <p
-          className={note.kind === 'refusal' ? 'field__error' : 'card__sub'}
-          data-top-up={note.kind}
-          {...(note.kind === 'refusal' ? { role: 'alert' } : {})}
-        >
-          {note.said}
-        </p>
-      )}
+      <TopUpSaid note={note} busy={command.busy} />
       <div className="field">
         <label className="tf__k" htmlFor="top-up-amount">
           Top up by ({envelope.currency})
         </label>
         <input
           className="input"
-          disabled={command.locked}
+          disabled={command.locked || unanswered !== null}
           id="top-up-amount"
           min="0"
           step={stepOf(envelope.currency)}
           type="number"
           onChange={(event) => {
-            setAmount(event.target.value);
+            setTyped(event.target.value);
           }}
           value={amount}
         />
@@ -393,9 +450,39 @@ export function TopUp(props: {
           onClick={submit}
           type="button"
         >
-          {command.busy ? 'Approving…' : 'Approve top-up'}
+          {command.busy ? 'Approving…' : unanswered === null ? 'Approve top-up' : 'Send it again'}
         </button>
       </div>
+      {command.stepUp === null ? null : <StepUpPrompt ask={command.stepUp} />}
     </div>
+  );
+}
+
+/** What was said of the last top-up, and of one whose answer never came. */
+function TopUpSaid(props: {
+  readonly note: TopUpNote | null;
+  readonly busy: boolean;
+}): ReactElement | null {
+  const { note } = props;
+  if (note === null || (note.kind === 'unanswered' && props.busy)) return null;
+  const alert = note.kind === 'awaiting' ? {} : { role: 'alert' };
+  return (
+    <>
+      {note.said === null ? null : (
+        <p
+          className={note.kind === 'awaiting' ? 'card__sub' : 'field__error'}
+          data-top-up={note.kind === 'unanswered' ? 'refusal' : note.kind}
+          {...alert}
+        >
+          {note.said}
+        </p>
+      )}
+      {note.kind === 'unanswered' ? (
+        <p className="card__sub" data-top-up="unanswered">
+          This top-up may already have been applied. Sending it again sends the same one, so it is
+          never applied twice.
+        </p>
+      ) : null}
+    </>
   );
 }

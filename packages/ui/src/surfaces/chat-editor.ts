@@ -260,7 +260,9 @@ export function onChatKey(
   words: Words,
   picker: Picker,
 ): void {
-  if (event.nativeEvent.isComposing) return;
+  // The Enter that commits an input method's word is the input method's;
+  // Safari reports it as key 229 once the composition ended.
+  if (event.nativeEvent.isComposing || event.keyCode === 229) return;
   if (picker.open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
     event.preventDefault();
     picker.move(event.key === 'ArrowDown' ? 1 : -1);

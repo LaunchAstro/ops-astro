@@ -7,14 +7,14 @@ import type {
   ClientBoardRow,
 } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-import { useRead } from '../../data/use-read.ts';
-import { tabRollupFloor } from '../../data/rollup-floor.ts';
+import type { UseReadResult } from '../../data/use-read.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { AddClient } from './add-client.tsx';
 import { CLIENT_COLUMNS, clientCell, clientFacets, clientWords, isLead } from './board-model.tsx';
 import './client-board.css';
 
 export interface ClientsBoardProps {
+  readonly board: UseReadResult<ClientBoardResult>;
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly openClient: (clientId: string, beside?: boolean) => void;
@@ -55,12 +55,7 @@ function OwnToolbar(props: {
 function BoardOf(props: ClientsBoardProps): ReactElement {
   const [adding, setAdding] = useState(false);
   const [bar, setBar] = useState<HTMLDivElement | null>(null);
-  const { state, reload } = useRead<ClientBoardResult>({
-    grantKey: props.grantKey,
-    run: async () => await props.client.read<ClientBoardResult>('client.board', {}),
-    deps: [props.client],
-    rollup: tabRollupFloor(),
-  });
+  const { state, reload } = props.board;
   // Search, filters and New client sit in the page's title row, as on Tasks, else in their own row.
   const page = usePageToolbar();
   const hidden = props.hidden === true;

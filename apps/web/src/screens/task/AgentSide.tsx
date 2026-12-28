@@ -91,6 +91,7 @@ export function AgentSide({
             envelope={task.envelope ?? null}
             topUpNote={props.topUpNote}
             onTopUpNote={props.onTopUpNote}
+            onTopUpStepUp={props.onTopUpStepUp}
             recordId={task.id}
             revision={task.revision}
           />

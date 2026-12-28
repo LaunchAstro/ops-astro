@@ -6,10 +6,12 @@
 // 20261211144531 check refuses. Its replacement is that same check with the
 // one pin changed, naming the old check in `-- supersedes:`. The replacement
 // lets the authorised change commit, still refuses unrelated reach with the
-// whole run rolled back, and both files stay protected by their checksums.
+// whole run rolled back, and both files stay protected by their checksums. The
+// role the move makes belongs to the cluster, so each case drops it (#3693).
 
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
+import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
 import {
   applyMigrations,
   readMigrations,
@@ -68,6 +70,18 @@ async function liveReceiveRoles(db: EmptyDatabase): Promise<unknown> {
   return row?.roles;
 }
 
+const LATER_ROLE = 'later_live_receiver';
+
+/** One statement as the server's owner, in no case's database: a role outlives them all. */
+async function onCluster(text: string): Promise<readonly Record<string, unknown>[]> {
+  const admin = connectAsAdmin(databaseUrlFromEnvironment() ?? '', { source: 'harness' });
+  try {
+    return await admin.execute(text);
+  } finally {
+    await admin.close();
+  }
+}
+
 const refusal = (error: unknown): string => (error instanceof Error ? error.message : 'committed');
 
 // eslint-disable-next-line max-lines-per-function -- one runner contract, fresh and upgrade
@@ -77,6 +91,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('a superseding reach
   afterEach(async () => {
     await db?.drop();
     db = undefined;
+    await onCluster(`drop role if exists ${LATER_ROLE}`);
   });
 
   it('without the header, the old check refuses the authorised move and nothing commits', async () => {
@@ -170,4 +185,11 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('a superseding reach
     },
     240_000,
   );
+
+  // Last in the file: every case before it made the role or could have.
+  it('leaves no role of its own on the cluster', async () => {
+    expect(await onCluster(`select rolname from pg_roles where rolname = '${LATER_ROLE}'`)).toEqual(
+      [],
+    );
+  });
 });

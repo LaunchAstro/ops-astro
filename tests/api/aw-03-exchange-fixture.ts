@@ -26,7 +26,7 @@ import {
   type ModelOperationDeclaration,
   type ReplayProvider,
 } from '../../packages/core-connectors/src/index.ts';
-import { startCustody } from '../../packages/core-custody/src/index.ts';
+import { startCustody, type Custody } from '../../packages/core-custody/src/index.ts';
 import { runtimeKeys } from '../../packages/core-runtime/src/runtime-config.ts';
 import { testSignIn } from '../support/sign-in.ts';
 import { ISSUER, type ApiFixture } from './fixture.ts';
@@ -49,6 +49,8 @@ const LOCAL_ROUTE = {
 
 export async function localModel(
   answer?: ModelOperationDeclaration['answer'],
+  /** Stands between the broker and custody's real process, for a case that acts at the send. */
+  around?: (custody: Custody) => Custody,
 ): Promise<LocalModel> {
   const folder = mkdtempSync(join(tmpdir(), 'aw03-exchange-'));
   const provider = await startReplayProvider();
@@ -76,7 +78,7 @@ export async function localModel(
   if (settings.kind !== 'configured') throw new Error(`local model: ${settings.kind}`);
   const custody = await startCustody(settings.custody);
   const exchange = conversationExchange({
-    custody,
+    custody: around === undefined ? custody : around(custody),
     operations: catalogue([
       // Priced at nothing below, so declared at zero, as the seam requires (#1508, option B).
       { ...CONVERSATION_ANSWER, maximumMinor: 0, ...(answer === undefined ? {} : { answer }) },

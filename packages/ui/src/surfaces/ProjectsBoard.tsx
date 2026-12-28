@@ -54,6 +54,8 @@ export interface ProjectsBoardProps {
   readonly hidden?: boolean;
   /** The clients the reader reaches, by name: each a Client filter, with rows or none. */
   readonly clients?: readonly string[];
+  /** The people the view filters by whom no row names: each an assignee filter. */
+  readonly asked?: readonly { readonly id: string; readonly name: string }[];
   /** The page's empty state, drawn while there is no row and nothing narrows the view. */
   readonly nothing?: ReactNode;
   /** The person's stored column widths (MP-5-6); null or absent is the defaults. */
@@ -90,12 +92,12 @@ function useChips(
   rows: readonly ProjectRow[],
   viewer: string | null,
   now: Date,
-  board: Pick<ProjectsBoardProps, 'owed' | 'clients' | 'review'>,
+  board: Pick<ProjectsBoardProps, 'owed' | 'clients' | 'review' | 'asked'>,
 ) {
-  const { owed, clients } = board;
+  const { owed, clients, asked } = board;
   const facets = useMemo(
-    () => projectFacets(rows, now, viewer, clients),
-    [rows, now, viewer, clients],
+    () => projectFacets(rows, now, viewer, clients, asked),
+    [rows, now, viewer, clients, asked],
   );
   const presets = useMemo(() => projectPresets(rows, viewer), [rows, viewer]);
   const modes = useMemo(

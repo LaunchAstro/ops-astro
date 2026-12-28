@@ -54,7 +54,9 @@ const subjectDigest = (subject: string) => createHash('sha256').update(subject).
  * (see `FAILED_CODE_LIMIT`), through any business: codes sent (`recordCode`)
  * that the provider has not proved good, so a wrong one, one still at the
  * provider and one it answered with a fault, any of which may be wrong. A good
- * code, once proved, and a code known never sent do not count. The provider
+ * code, once proved, and a code known never sent do not count; nor does one
+ * sent before an administrator's reset here, a guess at a factor that is gone
+ * (`factor-reset.ts`; with none, `greatest` passes over the null). The provider
  * holds one factor per login,
  * so the count and its lock are the login's (0072): an advisory lock on the
  * subject's digest, one of the two keys named by login rather than business
@@ -73,13 +75,19 @@ export async function wrongCodeLock(
        from ops.second_factor_codes sent
       where sent.subject_digest = $1
         and sent.state = 'sent'
-        and sent.recorded_at > now() - make_interval(mins => $2)
+        and sent.recorded_at > greatest(
+          now() - make_interval(mins => $2),
+          (select max(reset.reset_at)
+             from public.factor_resets reset
+             join public.logins login
+               on login.business_id = reset.business_id and login.id = reset.login_id
+            where reset.business_id = $3 and login.subject = $4))
         and not exists (
           select 1 from ops.second_factor_codes answer
            where answer.subject_digest = $1
              and answer.attempt = sent.attempt
              and answer.state = 'answered')`,
-    [digest, FAILED_CODE_WINDOW_MINUTES],
+    [digest, FAILED_CODE_WINDOW_MINUTES, tx.businessId, subject],
   );
   return (rows[0]?.failures ?? 0) >= FAILED_CODE_LIMIT
     ? refuseCommand('SECOND_FACTOR_LOCKED', [], LOCKED_FIXES)

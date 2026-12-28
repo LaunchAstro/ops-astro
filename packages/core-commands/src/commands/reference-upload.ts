@@ -16,11 +16,8 @@ import {
 import { deploymentMediaStore, type CommandContext } from './context.ts';
 import type { RequestOf } from './handler-types.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
-import { referenceJudge } from './reference-authority.ts';
+import { referenceJudge, storeOff } from './reference-authority.ts';
 import { referenceScanner } from './reference-runtime.ts';
-
-const storeOff = () =>
-  refuseCommand('MEDIA_STORE_OFF', [], ['The operator must configure reference storage.']);
 
 function declaration(
   request: RequestOf<'reference.upload_start'>,

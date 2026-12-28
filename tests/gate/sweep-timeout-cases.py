@@ -79,6 +79,14 @@ time.sleep(30)
     def git(self, *args):
         subprocess.run([self.real_git, *args], cwd=self.repo, check=True, capture_output=True)
 
+    def commit_signed(self, message):
+        """Signed as real ones are, with a key of the fixture's own: the hook refuses an unsigned one."""
+        key = self.repo / ".git/signing-key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)],
+                       check=True, capture_output=True)
+        self.git("-c", "gpg.format=ssh", "-c", "gpg.ssh.program=ssh-keygen", "-c", "user.signingkey=" + str(key),
+                 "-c", "commit.gpgsign=true", "commit", "-qm", message)
+
     def scan(self, args, operation="", child=False, bound="2"):
         env = self.fault_environment(operation, child, bound)
         proc = subprocess.Popen([sys.executable, str(GATE / "sweep.py"), *args],
@@ -137,7 +145,7 @@ time.sleep(30)
         shutil.copyfile(root / ".gitleaks.toml", self.repo / ".gitleaks.toml")
         # Only publication inputs, never the shim or private synthetic list.
         self.git("add", "scripts", "tests", ".gitleaks.toml")
-        self.git("-c", "commit.gpgsign=false", "commit", "-qm", "synthetic scanners")
+        self.commit_signed("synthetic scanners")
         hook = self.repo / ".git/hooks/pre-push"
         # Git prepends its own exec directory before invoking a hook.
         hook.write_text(f'#!/bin/sh\nPATH={shlex.quote(str(self.bin))}:"$PATH"\nexport PATH\n'

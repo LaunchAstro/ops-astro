@@ -7,7 +7,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SignInLookup } from '../../packages/core-records/src/identity/sign-in.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import {
@@ -150,5 +150,26 @@ describe.skipIf(serverUrl === undefined)('sign-in: a share lapsing or an outage 
     }
     expect(await ended(session)).toBe(true);
     expect(twoSignals(), 'the login in two businesses is reported once').toBe(1);
+  });
+});
+
+describe.skipIf(serverUrl === undefined)('the connection that holds the chain', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  // The isolation run gives DATABASE_URL alone; a run of this file by itself gives both (#3761).
+  it("reaches the world's database with DATABASE_URL alone", async () => {
+    vi.stubEnv('DATABASE_URL', serverUrl);
+    vi.stubEnv('DATABASE_ADMIN_URL', '');
+    delete process.env['DATABASE_ADMIN_URL'];
+    const blocker = chainBlocker('database-url-alone');
+    try {
+      expect(await blocker.execute('select current_database() as name')).toEqual([
+        { name: world.db.name },
+      ]);
+    } finally {
+      await blocker.close();
+    }
   });
 });

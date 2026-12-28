@@ -25,6 +25,7 @@ import {
 } from '../../packages/core-records/src/tenancy/database.ts';
 import {
   applyMigrations,
+  MigrationLockTimeout,
   MigrationRefused,
   readMigrations,
 } from '../../packages/core-records/src/tenancy/migrate.ts';
@@ -221,32 +222,52 @@ describe.skipIf(serverUrl === undefined)('migrate beside hosted Supabase', () =>
   );
 });
 
+const HELD = 'hosted_service.held';
+
+/** One migration of `sql` run while a platform service holds `HELD`, which it never lets go. */
+async function runBesideHeldLock(sql: string) {
+  const on = await fresh('hostedlock');
+  await on.admin.execute('create schema hosted_service');
+  await on.admin.execute(`create table ${HELD} (id int)`);
+  await on.admin.execute('grant usage on schema hosted_service to supabase_auth_admin');
+  await on.admin.execute(`grant all on ${HELD} to supabase_auth_admin`);
+  const lock = `lock table ${HELD} in access exclusive mode`;
+  const pid = await holdAs(on, 'supabase_auth_admin', [lock]);
+  const files = [...onDisk, syntheticMigration('9001_hosted_lock', sql)];
+  const timing = { lockAttempts: 1, lockTimeoutMs: 1000 };
+  const outcome = await applyMigrations(on.admin, files, timing).then(
+    ({ applied }) => applied,
+    (error: unknown) => (error instanceof MigrationLockTimeout ? 'lock timeout' : error),
+  );
+  const holders = await on.admin.execute(
+    `select pid from pg_locks where relation = '${HELD}'::regclass and mode = 'AccessExclusiveLock'`,
+  );
+  return { outcome, pid, holders };
+}
+
 describe.skipIf(serverUrl === undefined)('locks beside hosted Supabase', () => {
   withHostedRoles();
 
   // #1984: the platform's own logins never stop and their schemas are never
   // locked. One holding a lock in a schema of its own, mid-transaction,
-  // neither refuses the run nor makes it wait.
-  it('applies without waiting beside a platform service holding a lock outside ops and public', async () => {
-    const on = await fresh('hostedlock');
-    await on.admin.execute('create schema hosted_service');
-    await on.admin.execute('create table hosted_service.held (id int)');
-    await on.admin.execute('grant usage on schema hosted_service to supabase_auth_admin');
-    await on.admin.execute('grant all on hosted_service.held to supabase_auth_admin');
-    await holdAs(on, 'supabase_auth_admin', [
-      'lock table hosted_service.held in access exclusive mode',
-    ]);
-
-    const started = performance.now();
-    const outcome = await applyMigrations(
-      on.admin,
-      [...onDisk, syntheticMigration('9001_hosted_lock', 'select 1')],
-      { lockAttempts: 1, lockTimeoutMs: 2000 },
-    );
-
-    expect(outcome.applied).toStrictEqual(['9001_hosted_lock']);
-    expect(performance.now() - started).toBeLessThan(2000);
-  }, 120_000);
+  // neither refuses the run nor makes it wait. It never lets go, so a run that
+  // waited could only end at `lock_timeout`, however long migrating takes (#3322).
+  it.each([
+    ['applies without waiting beside', 'select 1', ['9001_hosted_lock']],
+    [
+      'refuses a run that does wait on, so the case before can see one,',
+      `table ${HELD}`,
+      'lock timeout',
+    ],
+  ])(
+    '%s a platform service holding a lock outside ops and public',
+    async (_, sql, expected) => {
+      const { outcome, pid, holders } = await runBesideHeldLock(sql);
+      expect(outcome).toStrictEqual(expected);
+      expect(holders, 'the lock was held for the whole run').toEqual([{ pid }]);
+    },
+    120_000,
+  );
 });
 
 describe.skipIf(serverUrl === undefined)('made-up-only beside hosted Supabase', () => {

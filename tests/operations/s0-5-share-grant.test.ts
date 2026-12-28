@@ -8,6 +8,7 @@
 // plain words and writes nothing (TR-SECPIR4-2). Run in S0-5's suite, through
 // the real API on a throwaway database.
 
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   COMMAND_EFFECTS,
@@ -18,7 +19,8 @@ import {
 import { GATE_ITEMS } from '../../packages/core-commands/src/index.ts';
 import { gateRecordBody } from '../acceptance/role-case-gate-bodies.ts';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
-import { serverUrl } from '../acceptance/world.ts';
+import { bearer, call, personPath, serverUrl, tokenFor } from '../acceptance/world.ts';
+import { insertLogin, insertMapping } from '../identity/fixture.ts';
 
 if (serverUrl === undefined) {
   console.warn('operations/s0-5-share-grant: DATABASE_URL is unset, so nothing below ran.');
@@ -83,6 +85,35 @@ async function shareBody(): Promise<Record<string, unknown>> {
   return { ...prepared.body };
 }
 
+/**
+ * The person already standing on the shared task's client, given a sign-in of
+ * their own before the share: what the task read answers them, now and later.
+ */
+async function clientReader(
+  taskId: unknown,
+): Promise<() => Promise<{ readonly status: number; readonly text: string }>> {
+  const { world } = harness;
+  const [person] = await admin<{ id: string; actor: string }>(
+    `select g.subject_id::text as id, a.id::text as actor
+       from public.grants g
+       join public.records r on r.business_id = g.business_id and r.uuid_7 = g.scope_id
+       join public.actors a on a.business_id = g.business_id and a.person_id = g.subject_id
+      where r.id = $1 and g.scope_kind = 'party' and g.collection = 'task' and g.action = 'read'`,
+    [taskId],
+  );
+  if (person === undefined) throw new Error("share: no person stands on the task's client");
+  const subject = randomUUID();
+  await world.db.app.withBusiness(world.alpha, async (tx) => {
+    await insertMapping(tx, await insertLogin(tx, subject), person.id, person.actor);
+  });
+  const token = await tokenFor(subject);
+  return async () => {
+    const path = personPath('alpha', '/task/read');
+    const { status, text } = await call(world.api, path, { recordId: taskId }, bearer(token));
+    return { status, text };
+  };
+}
+
 describe('S0-5 share grant enrols no one: the class', () => {
   it('S0-5 share grant enrols no one: S0-5 classes the share grant client-data, never an invitation', () => {
     const effects = COMMAND_EFFECTS['task.share_with_client'];
@@ -102,14 +133,19 @@ describe.skipIf(serverUrl === undefined)('S0-5 the task share grant under the ga
     await harness?.close();
   });
 
-  it("S0-5 share grant enrols no one: a share grant lets the client's existing people see the task and creates no invitation, login or person", async () => {
+  it("S0-5 share grant enrols no one: a share grant lets the client's existing person open the task and creates no invitation, login or person", async () => {
     const body = await shareBody();
+    const open = await clientReader(body['recordId']);
+    expect((await open()).status, 'before the share').not.toBe(200);
     const before = await fingerprint();
     const shared = await harness.asPerson('task.share_with_client', body);
     expect(shared.code, JSON.stringify(shared.body)).toBe('ok');
     const wrote = changed(before, await fingerprint());
     expect(wrote).toContain('grants');
     expect(wrote.filter((table) => ENROLMENT.test(table))).toStrictEqual([]);
+    const opened = await open();
+    expect(opened.status, opened.text).toBe(200);
+    expect(opened.text).toContain('a task the admin shares with its client');
   });
 
   it('MP-4-10 gate refusal: with the gate forced open, the share grant is refused in plain words and writes nothing', async () => {

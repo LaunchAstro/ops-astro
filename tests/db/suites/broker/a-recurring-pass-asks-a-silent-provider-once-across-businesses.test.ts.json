@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#1395: one recurring pass asks a silent provider once across businesses, though the business that asked then fails."
+}

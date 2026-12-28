@@ -166,6 +166,29 @@ describe.skipIf(serverUrl === undefined)('a worker proposal keeps its identity',
     expect(await gatesOfOnlyLineage(taskId)).toStrictEqual([recovered.proposed.gateId]);
   });
 
+  it('a try refused for a quota after the answer was lost keeps the committed proposal: the next pass recovers its gate', async () => {
+    const { taskId, credential } = await delegatedTask();
+    const sent: string[] = [];
+    const losing = losingFirstPropose(sent);
+    let proposals = 0;
+    const through: Transport = async (path, body, bearer, delegation) => {
+      const second = path.endsWith('/task/propose') && (proposals += 1) === 2;
+      if (!second) return await losing(path, body, bearer, delegation);
+      // As the quota's door answers it, before the register sees the request.
+      return Response.json(
+        { refused: true, code: 'QUOTA_EXCEEDED', names: [], fixes: [] },
+        { status: 429 },
+      );
+    };
+    const worker = workerOn(through, credential);
+    expect(await worker.proposeOnce()).toStrictEqual({ fault: { status: 503 } });
+    expect(await worker.proposeOnce()).toMatchObject({ refused: { code: 'QUOTA_EXCEEDED' } });
+    const recovered = await worker.proposeOnce();
+    if (!('proposed' in recovered)) throw new Error(`propose: ${JSON.stringify(recovered)}`);
+    expect(new Set(sent).size).toBe(1);
+    expect(await gatesOfOnlyLineage(taskId)).toStrictEqual([recovered.proposed.gateId]);
+  });
+
   it('two proposal passes started together on one worker leave one lineage and one gate', async () => {
     const { taskId, credential } = await delegatedTask();
     // Each successful task.read answer is held, after it reached the API, until released.

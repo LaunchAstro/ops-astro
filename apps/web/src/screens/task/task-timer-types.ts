@@ -36,11 +36,15 @@ export interface Attempt {
   readonly because: string | null;
   readonly uncertain: boolean;
   readonly refusal?: boolean;
+  /** A Stop refused as its entry no longer runs: refused for certain, and retried under its own id. */
+  readonly foundNothing?: true | undefined;
   readonly entryId: string | null;
 }
 export interface TimerState {
   /** A stop refused by this transport stays unavailable until authority is read afresh. */
   readonly stopDenied?: boolean;
+  /** The entry found running in place of one a refused Stop named; said while it is the one shown. */
+  readonly replacedBy?: string | undefined;
   readonly binding: TimerBinding | null;
   readonly attempt: Attempt | null;
   readonly changed: number;

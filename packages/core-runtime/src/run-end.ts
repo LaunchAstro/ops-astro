@@ -71,14 +71,19 @@ export async function endRun(
     return refuse('LEASE_EXPIRED', leaseReason('expired'), 'Its stop is already recorded.');
   }
   if (!(await shown(tx, endCode, held.run_id, leaseId))) return notShown(endCode);
-  const stopped = await retireAttempt(tx, { leaseId, delegationId }, endCode);
+  // The worker's claim never outranks what the server saw: an open call decides the stop.
+  const stopped = await retireAttempt(tx, { leaseId, delegationId }, endCode, true);
   if (stopped === undefined) return notOwned();
   return { ok: true, value: stopped };
 }
 
-/** Whether the server's records show the claimed code: a lost answer or a worker's call limit
- * needs its call settled, a definition mismatch the pinned read's own mismatch; the rest are facts
- * only the worker sees. */
+/** Whether the server's records show the claimed code. A lost answer or a worker-seen call limit
+ * needs a call still open, which then decides the stop (`OPEN_CALL_AT_STOP`, with the call limit
+ * kept as its cause and a lost answer not, being itself unknown). With none open, a call limit
+ * needs the attempt's latest call settled; a lost answer any settled call of the lease. Refused
+ * after one, the lease would run out and the sweep start the step again, that call paid and its
+ * tools run twice; recorded, it waits for a person. A definition mismatch needs the pinned read's
+ * own mismatch; the rest are facts only the worker sees. */
 async function shown(
   tx: TenantQuery,
   code: WorkerEndCode,
@@ -86,12 +91,20 @@ async function shown(
   leaseId: string,
 ): Promise<boolean> {
   if (code === 'ANSWER_LOST' || code === 'CALL_LIMIT_REACHED') {
-    const settled = await tx.query(
-      `select 1 from public.model_calls
-        where business_id = $1 and lease_id = $2 and state = 'settled' limit 1`,
+    const [calls] = await tx.query<{ open: boolean; settled: boolean; latest: string | null }>(
+      `select exists (select 1 from public.model_calls
+                       where business_id = $1 and lease_id = $2
+                         and state in ('dispatched', 'liability_unknown')) as open,
+              exists (select 1 from public.model_calls
+                       where business_id = $1 and lease_id = $2 and state = 'settled') as settled,
+              (select state from public.model_calls
+                where business_id = $1 and lease_id = $2 and state <> 'refused'
+                order by call_ordinal desc nulls last, accepted_at desc, id desc
+                limit 1) as latest`,
       [tx.businessId, leaseId],
     );
-    return settled.length > 0;
+    if (calls?.open === true) return true;
+    return code === 'ANSWER_LOST' ? calls?.settled === true : calls?.latest === 'settled';
   }
   if (code === 'DEFINITION_MISMATCH') return await pinnedMismatch(tx, runId);
   return true;

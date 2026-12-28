@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Hosted mail is released for one named class while the other stays as it was, the switch and its audit event commit together or not at all, one of two runs at once is refused, missing parts are named without a database fault, and a pause closes the switch even when its record cannot be written."
+}

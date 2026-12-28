@@ -34,7 +34,11 @@ export async function serveReferenceList(
     (await holdReferenceClient(tx, clientId, false)) ??
     (await referenceStillAllowed(tx, session, clientId, action));
   if (denied !== undefined) return denied;
-  return { ok: true, clientId, references: await listReferences(tx, clientId, reader) };
+  // A person who may remove references here sees a removal that stopped part way, to retry it.
+  const remover = await referenceAccess(tx, session, 'manage');
+  const removing =
+    !('refused' in remover) && (remover.allClients || remover.clients.includes(clientId));
+  return { ok: true, clientId, references: await listReferences(tx, clientId, reader, removing) };
 }
 
 export async function signReferenceDownload(

@@ -13,10 +13,11 @@
 // - the models this install's conversation operation runs, from the code
 //   catalogue (`conversation-models.ts` in core-connectors), the default first;
 // - on a conversation on a client's task (its stored page's task, else the one
-//   it opened on: `conversation-page-task.ts`), only those the client's
-//   model-egress setting allows (CS-7.40, `checkClientModelUse`): egress off,
-//   nothing; a providers list, those providers only, each assessed; a model
-//   no setting names (Ollama's) never, so it serves internal work only;
+//   it opened on: `conversation-page-task.ts`), only the replay stand-in, and
+//   only where the client's model-egress setting allows it (CS-7.40,
+//   `checkClientModelUse`). A cloud provider's model is never offered there,
+//   whatever the setting lists, nor one no setting names (Ollama's), so those
+//   serve internal work only;
 // - on a conversation whose task this session cannot see (gone, or its read
 //   grant revoked since the conversation was opened), nothing, so the offer
 //   tells nothing of its client, and a model chosen for it is refused;
@@ -145,20 +146,33 @@ export async function refusedPlanModels(tx: TenantQuery): Promise<ReadonlySet<st
 export const hermesListed = (tx: TenantQuery, session: Session): boolean =>
   hermesPeopleOf(process.env).includes(`${tx.businessId}:${session.personId}`.toLowerCase());
 
+/** What a caller is admitted to besides the install's own models. */
+export interface Admitted {
+  /** The paid models, for a listed person. */
+  readonly outside: boolean;
+  /** The ChatGPT plan's, for the owner. */
+  readonly plan: boolean;
+  /** Hermes Agent, for one on its own list. */
+  readonly hermes: boolean;
+}
+
+/** What this caller is admitted to now, on this install. */
+export const admittedTo = (tx: TenantQuery, session: Session): Admitted => ({
+  outside: outsideListed(tx, session),
+  plan: planStanding(session) === undefined,
+  hermes: hermesListed(tx, session),
+});
+
 /**
- * The models offered on `provider`'s conversation operation, with the paid
- * ones for a listed person (`outside`), the plan's for the owner (`plan`) and
- * Hermes Agent for one on its own list (`hermes`): all of them, or the
- * client's allowed. None of these names a client setting, so a client's
- * conversation never gets one.
+ * The models offered on `provider`'s conversation operation, with those the
+ * caller is `admitted` to besides: all of them, or the client's allowed. No
+ * client setting names one of those, so a client's conversation never gets one.
  */
 export async function offeredModels(
   tx: TenantQuery,
   provider: string,
   facts: ModelFacts | null,
-  outside = false,
-  plan = false,
-  hermes = false,
+  { outside, plan, hermes }: Admitted,
 ): Promise<readonly ConversationModel[]> {
   const refused = plan ? await refusedPlanModels(tx) : new Set<string>();
   const models = [
@@ -178,7 +192,7 @@ export async function offeredModels(
     // A model no client's setting can name is for internal work only.
     if (model.egressName === null) continue;
     if (CLOUD_PROVIDERS.includes(model.egressName)) continue;
-    // oxlint-disable-next-line no-await-in-loop -- one privacy read per model, at most two
+    // oxlint-disable-next-line no-await-in-loop -- one privacy read, for the one model that is neither
     if ((await checkClientModelUse(tx, clientId, model.egressName)).ok) offered.push(model);
   }
   return offered;
@@ -213,14 +227,7 @@ export async function keepModel(
   // What is offered turns on the conversation's own task and client, read here, never the body.
   const facts = await modelFacts(tx, session, conversationId);
   if (facts === undefined) return refuseNotFound();
-  const offered = await offeredModels(
-    tx,
-    installProvider(),
-    facts,
-    outsideListed(tx, session),
-    planStanding(session) === undefined,
-    hermesListed(tx, session),
-  );
+  const offered = await offeredModels(tx, installProvider(), facts, admittedTo(tx, session));
   if (model !== null && !offered.some((one) => one.id === model)) return MODEL_NOT_OFFERED;
   await tx.query(`update conversations set model_id = $3 where business_id = $1 and id = $2`, [
     tx.businessId,
@@ -231,23 +238,12 @@ export async function keepModel(
 }
 
 /**
- * The model the exchange asks for, asked again before any call: a choice no
- * longer offered (the client's egress turned off since, or a model this
- * install does not run) is null, and refused. No choice is the default.
+ * The model the exchange asks for on the caller's own conversation, asked
+ * again before any call: a choice no longer offered (the client's egress
+ * turned off since, or a model this install does not run) is null, and
+ * refused, as is anyone else's conversation. No choice is the default. The
+ * plan's models are asked for only where the exchange answers on Ollama.
  */
-async function modelToAsk(
-  tx: TenantQuery,
-  provider: string,
-  facts: ModelFacts,
-  admitted: { readonly outside: boolean; readonly plan: boolean; readonly hermes: boolean },
-): Promise<string | undefined | null> {
-  if (facts.model === null) return conversationModelsOf(provider)[0]?.id;
-  const { outside, plan, hermes } = admitted;
-  const offered = await offeredModels(tx, provider, facts, outside, plan, hermes);
-  return offered.some((model) => model.id === facts.model) ? facts.model : null;
-}
-
-/** The model the exchange asks for on the caller's own conversation: null for anyone else's. */
 export async function askedModel(
   tx: TenantQuery,
   session: Session,
@@ -256,9 +252,11 @@ export async function askedModel(
 ): Promise<string | undefined | null> {
   const facts = await modelFacts(tx, session, conversationId);
   if (facts === undefined) return null;
-  return await modelToAsk(tx, provider, facts, {
-    outside: outsideListed(tx, session),
-    plan: provider === OLLAMA_PROVIDER && planStanding(session) === undefined,
-    hermes: hermesListed(tx, session),
+  if (facts.model === null) return conversationModelsOf(provider)[0]?.id;
+  const admitted = admittedTo(tx, session);
+  const offered = await offeredModels(tx, provider, facts, {
+    ...admitted,
+    plan: provider === OLLAMA_PROVIDER && admitted.plan,
   });
+  return offered.some((model) => model.id === facts.model) ? facts.model : null;
 }

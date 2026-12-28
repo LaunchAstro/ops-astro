@@ -36,6 +36,8 @@ const EMPTY: readonly CommandName[] = [
   'preference.read',
   // The caller's own running timer (#636): no operand.
   'time.running',
+  // Who is timing what now (#3660): no operand; `teamTimersCaller` sends it, as ada is a member.
+  'time.team',
   'access.read',
   'operations.read',
   'client.list',

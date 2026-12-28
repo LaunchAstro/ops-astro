@@ -23,11 +23,13 @@
 // administrative connection resolves keys and touches no domain row. Tenants
 // are recovered one after another, never in one transaction.
 //
-// **A failure stops the process.** The classifier throws when discovery
-// changed under its locks, and that transaction rolls back. There is no
-// retry: the next normal start runs recovery again in a fresh transaction,
+// **A failure at start stops the process.** The classifier throws when
+// discovery changed under its locks, and that transaction rolls back. There is
+// no retry: the next normal start runs recovery again in a fresh transaction,
 // which is the bound. A committed business stays committed, and the classifier
-// finds nothing left to do there next time.
+// finds nothing left to do there next time. The recurring pass
+// (`passDeployment`) is the other way round: a business that fails is reported
+// and the next has its turn, so one cannot hold up the rest (#841).
 
 import type { BusinessId, Database, TenantQuery } from '../../packages/core-records/src/index.ts';
 import { lookupEffect } from '../../packages/core-commands/src/index.ts';
@@ -40,6 +42,8 @@ import {
   sweepLostWorkers,
   withProviderCalls,
 } from '../../packages/core-runtime/src/index.ts';
+import { faultCode } from './alerts/sink.ts';
+import { openTurns, type FailedBusiness, type Phase, type Turn } from './business-turns.ts';
 import { every } from './every.ts';
 import type {
   Classification,
@@ -110,6 +114,19 @@ export type RecoveryOutcome<T = Classification> =
   | { readonly ok: false; readonly problem: string };
 
 /**
+ * What a recurring pass did: the businesses it finished and, where any failed,
+ * each of those by name. `problem` is every failure's, for a one-line log.
+ */
+export type PassOutcome =
+  | { readonly ok: true; readonly businesses: readonly RecoveredBusiness[] }
+  | {
+      readonly ok: false;
+      readonly problem: string;
+      readonly failures: readonly FailedBusiness[];
+      readonly businesses: readonly RecoveredBusiness[];
+    };
+
+/**
  * Resolve every key first, then replay each business in its own transaction.
  *
  * Resolution completes before the first replay, so an unknown key fails the
@@ -133,9 +150,9 @@ export async function recoverDeployment(
 /**
  * T3b: the sweep, the reconciliation pass's lease-expiry phase, over the same
  * configured businesses, each in its own transaction on the tenancy
- * connection, as system work. `server.ts` runs it on an interval once the port
- * is bound. A business that fails rolls back alone and is named; the next pass
- * sweeps it again, which is the bound. The model-call half (AW-01) runs in
+ * connection, as system work. `passDeployment` runs the same sweep as its
+ * first phase. A business that fails rolls back alone and is named; the next
+ * pass sweeps it again, which is the bound. The model-call half (AW-01) runs in
  * the same transaction, after the lease locks the lost-worker sweep took, the
  * order the broker's settle takes them in: a call sent on a lease that ended
  * is held as unknown liability, one never sent is released. The classifier
@@ -146,19 +163,21 @@ export async function sweepDeployment(
   resolveBusiness: (businessKey: string) => Promise<string | undefined>,
   keys: readonly string[],
 ): Promise<RecoveryOutcome> {
-  return await eachBusiness(
-    database,
-    resolveBusiness,
-    keys,
-    'sweep',
-    // T3e1: the sweep with its drop step, so a lost worker's work comes back.
-    async (tx) => {
-      const classified = await sweepLostWorkers(tx);
-      await sweepModelCalls(tx);
-      return classified;
-    },
-  );
+  return await eachBusiness(database, resolveBusiness, keys, 'sweep', sweepBusiness);
 }
+
+/** T3e1: the sweep with its drop step, so a lost worker's work comes back. */
+const sweepBusiness = async (tx: TenantQuery): Promise<readonly Classification[]> => {
+  const classified = await sweepLostWorkers(tx);
+  await sweepModelCalls(tx);
+  return classified;
+};
+
+const unresolved = (key: string): string =>
+  `${RECOVERY_SCOPE_SETTING}: business key ${JSON.stringify(key)} does not resolve to a business.`;
+
+const rolledBack = (pass: string, key: string, cause: unknown): string =>
+  `${pass} for business ${JSON.stringify(key)} rolled back: ${cause instanceof Error ? cause.message : 'unknown'}`;
 
 async function eachBusiness<T>(
   database: Database,
@@ -173,10 +192,7 @@ async function eachBusiness<T>(
     // eslint-disable-next-line no-await-in-loop
     const businessId = await resolveBusiness(key);
     if (businessId === undefined) {
-      return {
-        ok: false,
-        problem: `${RECOVERY_SCOPE_SETTING}: business key ${JSON.stringify(key)} does not resolve to a business.`,
-      };
+      return { ok: false, problem: unresolved(key) };
     }
     if (!targets.some((target) => target.businessId === businessId)) {
       targets.push({ key, businessId });
@@ -192,11 +208,7 @@ async function eachBusiness<T>(
       const classified = await database.withBusiness(target.businessId, run);
       businesses.push({ ...target, classified });
     } catch (cause) {
-      const reason = cause instanceof Error ? cause.message : 'unknown';
-      return {
-        ok: false,
-        problem: `${pass} for business ${JSON.stringify(target.key)} rolled back: ${reason}`,
-      };
+      return { ok: false, problem: rolledBack(pass, target.key, cause) };
     }
   }
   return { ok: true, businesses };
@@ -214,18 +226,19 @@ export const SWEEP_INTERVAL_MS = 60_000;
 
 /**
  * Run `pass` every `everyMs`, one pass at a time (`every`): a pass still
- * running when the next is due is skipped rather than stacked. A pass that
- * fails is logged with its problem and the next one runs anyway. `stop`
- * resolves once the running pass has ended, so the server closes no pool under it.
+ * running when the next is due is skipped rather than stacked. Each business
+ * that failed is logged with its problem, each that finished with what the pass
+ * did there, and the next pass runs anyway. `stop` resolves once the running
+ * pass has ended, so the server closes no pool under it.
  */
 export function startSweeper(
-  pass: () => Promise<RecoveryOutcome>,
+  pass: () => Promise<PassOutcome>,
   everyMs: number = SWEEP_INTERVAL_MS,
 ): { readonly stop: () => Promise<void> } {
   const stop = every(everyMs, 'sweep', async () => {
     const outcome = await pass();
-    if (outcome.ok) for (const business of outcome.businesses) describeSwept(business);
-    else console.error(`api: ${outcome.problem}`);
+    for (const business of outcome.businesses) describeSwept(business);
+    if (!outcome.ok) for (const failed of outcome.failures) console.error(`api: ${failed.problem}`);
   });
   return { stop };
 }
@@ -282,14 +295,6 @@ export const registerEffectLookup: EffectLookup = async (tx, step) => {
   return providerReached ? undefined : false;
 };
 
-/** #2321: the pass's stop of a written-off step's replacement, one transaction per business. */
-const stopDeployment = async (
-  database: Database,
-  resolveBusiness: (businessKey: string) => Promise<string | undefined>,
-  keys: readonly string[],
-): Promise<RecoveryOutcome<string>> =>
-  await eachBusiness(database, resolveBusiness, keys, 'written-off', stopWrittenOffReplacements);
-
 /**
  * The one reconciliation pass, as the API runs it on its interval: the sweep,
  * then the recorded-transition replay (its production caller from T3d1 on,
@@ -297,6 +302,12 @@ const stopDeployment = async (
  * written-off step's replacement (#2321). Each phase is one
  * transaction per business on the tenancy connection, so no phase takes a
  * lock after another phase's in the same transaction.
+ *
+ * Every business has its turn at a phase before any has the next phase. A
+ * business whose key does not resolve, or whose phase fails, is a failure in
+ * the outcome and has no later phase in this pass: what it committed stays,
+ * the phase that failed rolls back whole, and the next pass begins it again.
+ * The businesses after it go on (#841).
  */
 export async function passDeployment(
   database: Database,
@@ -309,37 +320,40 @@ export async function passDeployment(
     businessId: BusinessId,
     unanswered: Set<string>,
   ) => Promise<unknown>,
-): Promise<RecoveryOutcome> {
-  const swept = await sweepDeployment(database, resolveBusiness, keys);
-  if (!swept.ok) return swept;
-  const replayed = await recoverDeployment(database, resolveBusiness, keys);
-  if (!replayed.ok) return replayed;
+): Promise<PassOutcome> {
+  const turns = await openTurns(resolveBusiness, keys, unresolved);
+  const phase = async <T>(name: string, run: Phase<T>, keep: (turn: Turn) => T[]) =>
+    await turns.each(
+      async (turn) => {
+        keep(turn).push(...(await database.withBusiness(turn.businessId, run)));
+      },
+      (key, cause) => rolledBack(name, key, cause),
+    );
+
+  await phase('sweep', sweepBusiness, (turn) => turn.classified);
+  await phase('restart recovery', replayRecordedTransitions, (turn) => turn.classified);
   if (providers !== undefined) {
     // One set for the pass: a provider silent in one business is not asked again in the next.
     const unanswered = new Set<string>();
-    for (const business of swept.businesses) {
-      // One business at a time, each in its own transactions.
-      // eslint-disable-next-line no-await-in-loop
-      await providers(database, business.businessId, unanswered);
-    }
+    await turns.each(
+      async (turn) => {
+        await providers(database, turn.businessId, unanswered);
+      },
+      (key, cause) =>
+        `provider answers for business ${JSON.stringify(key)} failed: ${faultCode(cause)}`,
+    );
   }
-  const answered = await eachBusiness(
-    database,
-    resolveBusiness,
-    keys,
+  const answers = withProviderCalls(lookup);
+  await phase(
     'reconcile',
-    async (tx) => await reconcileUnknown(tx, withProviderCalls(lookup)),
+    async (tx) => await reconcileUnknown(tx, answers),
+    (turn) => turn.reconciled,
   );
-  if (!answered.ok) return answered;
-  const stopped = await stopDeployment(database, resolveBusiness, keys);
-  if (!stopped.ok) return stopped;
-  return {
-    ok: true,
-    businesses: swept.businesses.map((business, at) => ({
-      key: business.key,
-      businessId: business.businessId,
-      classified: [...business.classified, ...(replayed.businesses[at]?.classified ?? [])],
-      reconciled: answered.businesses[at]?.classified ?? [],
-    })),
-  };
+  await phase('written-off', stopWrittenOffReplacements, () => []);
+
+  const { failures } = turns;
+  const businesses: readonly RecoveredBusiness[] = turns.standing();
+  if (failures.length === 0) return { ok: true, businesses };
+  const problem = failures.map((failed) => failed.problem).join('; ');
+  return { ok: false, problem, failures, businesses };
 }

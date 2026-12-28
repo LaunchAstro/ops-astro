@@ -9,7 +9,7 @@
 import { bookOf, bookValue, type CandidateBook } from './candidate-book.ts';
 import { type ContainerBook, containerBookOf } from './container-book.ts';
 import { fault, type SandboxResult } from './refusal.ts';
-import { hasExactKeys, isJsonObject, parseStrictJson } from './strict-json.ts';
+import { hasExactKeys, parseStrictJson } from './strict-json.ts';
 
 export type ProxyRecord = {
   readonly candidates: CandidateBook;
@@ -28,8 +28,7 @@ export function readProxyRecord(bytes: Uint8Array): SandboxResult<{ record: Prox
   const read = parseStrictJson(bytes);
   if (!read.ok) return fault('proxy record');
   const { value } = read;
-  if (!hasExactKeys(value, ['candidateBook', 'containerBook']) || !isJsonObject(value))
-    return fault('proxy record');
+  if (!hasExactKeys(value, ['candidateBook', 'containerBook'])) return fault('proxy record');
   const candidates = bookOf(value['candidateBook'] ?? null);
   const containers = containerBookOf(value['containerBook'] ?? null);
   return candidates.ok && containers.ok

@@ -10,11 +10,11 @@
 // extensions; the content is a string of at most 64 KiB of UTF-8. Whether
 // the path is a regular file at `baseRevision` is judged from the tree (I2).
 
-import { type SiteEntry, SITE_ID } from './pin-list.ts';
-import type { Refused, SandboxResult, Why } from './refusal.ts';
+import { COMMIT, type SiteEntry, SITE_ID } from './pin-list.ts';
+import { refuseInput, type SandboxResult } from './refusal.ts';
 import type { SiteRecord } from './site-record.ts';
 import { SEGMENT } from './input-tree.ts';
-import { hasExactKeys, isJsonObject, parseStrictJson } from './strict-json.ts';
+import { hasExactKeys, parseStrictJson } from './strict-json.ts';
 
 export type BuildRequest = {
   readonly site: string;
@@ -26,10 +26,7 @@ export type BuildRequest = {
 export type SiteOf = (id: string) => { record: SiteRecord; entry: SiteEntry } | null;
 
 const KEYS = ['site', 'baseRevision', 'path', 'content'];
-const REVISION = /^[0-9a-f]{40}$/u;
 const MAX_CONTENT = 64 * 1024;
-
-const refusal = (why: Why): Refused => ({ ok: false, reason: 'input refused', why });
 
 function pathFits(path: string, record: SiteRecord): boolean {
   const segments = path.split('/');
@@ -48,23 +45,23 @@ export function readBuildRequest(
   siteOf: SiteOf,
 ): SandboxResult<{ request: BuildRequest; record: SiteRecord; entry: SiteEntry }> {
   const read = parseStrictJson(bytes);
-  if (!read.ok) return refusal(read.why);
+  if (!read.ok) return refuseInput(read.why);
   const value = read.value;
-  if (!hasExactKeys(value, KEYS) || !isJsonObject(value)) return refusal('request key');
+  if (!hasExactKeys(value, KEYS)) return refuseInput('request key');
   const { site, baseRevision, path, content } = value;
   if (
     typeof site !== 'string' ||
     !SITE_ID.test(site) ||
     typeof baseRevision !== 'string' ||
-    !REVISION.test(baseRevision)
+    !COMMIT.test(baseRevision)
   )
-    return refusal('request value');
+    return refuseInput('request value');
   const known = siteOf(site);
   if (known === null) return { ok: false, reason: 'unknown site', why: 'site id' };
   if (known.entry.image === '') return { ok: false, reason: 'no pin', why: 'pin image' };
-  if (typeof path !== 'string' || !pathFits(path, known.record)) return refusal('request path');
+  if (typeof path !== 'string' || !pathFits(path, known.record)) return refuseInput('request path');
   const encoded = typeof content === 'string' ? new TextEncoder().encode(content) : null;
-  if (encoded === null || encoded.length > MAX_CONTENT) return refusal('request content');
+  if (encoded === null || encoded.length > MAX_CONTENT) return refuseInput('request content');
   return {
     ok: true,
     request: { site, baseRevision, path, content: encoded },

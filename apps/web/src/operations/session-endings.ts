@@ -25,6 +25,19 @@ export const SESSION_ENDED: ReadonlySet<string> = new Set([
 /** The API's 403 for a login whose access to this business was ended (C58): matched whole. */
 export const ACCESS_ENDED = 'AUTH_ACCESS_ENDED';
 
+/** The API's 403 for a login with no standing in this business, or none any more. */
+const NO_MEMBERSHIP = 'AUTH_NO_MEMBERSHIP';
+
+/**
+ * Whether a refusal ends the tab's session, for an ordinary call and a renewal
+ * alike. `member` is whether this bearer was answered as a member before: only
+ * then is no membership a standing lost, else it is a denial to draw.
+ */
+export const endsSession = (status: number, code: string, member: boolean): boolean =>
+  status === 401
+    ? SESSION_ENDED.has(code)
+    : status === 403 && (code === ACCESS_ENDED || (code === NO_MEMBERSHIP && member));
+
 /** Refusals besides the 401s that can come before login resolution places a member. */
 export const BEFORE_LOGIN: ReadonlySet<string> = new Set([
   'AUTH_NO_MEMBERSHIP',

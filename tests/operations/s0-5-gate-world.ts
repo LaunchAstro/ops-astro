@@ -208,7 +208,7 @@ export async function modeRefusedWhileOpen(w: GateWorld): Promise<string[]> {
 /** Every open item recorded, the mode moves to real with its time stamped, and never back. */
 export async function modeToReal(w: GateWorld): Promise<string[]> {
   const { world } = w.harness;
-  const links = await gateEvidence(world.db.admin, world.alpha, world.ada.personId as string);
+  const links = await gateEvidence(world.db, world.alpha, world.ada);
   for (const item of (await readiness(w)).open_items) {
     // oxlint-disable-next-line no-await-in-loop
     const answer = await send(w, RECORD, gateRecordBody(item, links));

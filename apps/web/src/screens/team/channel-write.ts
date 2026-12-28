@@ -2,7 +2,7 @@
 import type { ChatPageProps } from '@launchastro/ui';
 import { createContext, useContext, useEffect, useMemo, useRef, useReducer } from 'react';
 import type { ChatConversationView } from '../../../../../packages/core-wire/src/index.ts';
-import { type OperationsClient } from '../../operations/client.ts';
+import { isRefusal, type OperationsClient } from '../../operations/client.ts';
 import { describeFailure } from '../../records/submit.ts';
 import type { Reaction } from './chat-messages.ts';
 import { useChatList } from './chat-list.tsx';
@@ -78,12 +78,19 @@ function begin(
 }
 
 // A replacement client can retry the same operation before the original answer arrives.
-// Acknowledge that ID, but only its latest attempt owns the slot and feedback.
-function settle(attempts: Map<string, Attempt>, key: string, attempt: Attempt, saved: boolean) {
+// Acknowledge that ID, but only its latest attempt owns the slot and feedback. A refusal is an
+// answer, so its ID goes too and the same action again is judged afresh (the register replays a
+// known ID's refusal); only a lost answer keeps its ID, so nothing is posted twice.
+function settle(
+  attempts: Map<string, Attempt>,
+  key: string,
+  attempt: Attempt,
+  answer: { readonly saved: boolean; readonly refused: boolean },
+) {
   const { operation, intent } = attempt;
-  if (saved) operation.accepted = true;
+  if (answer.saved) operation.accepted = true;
   if (attempts.get(key) !== attempt) return false;
-  if (operation.accepted) attempts.delete(key);
+  if (operation.accepted || answer.refused) attempts.delete(key);
   else attempts.set(key, { intent, operation });
   return true;
 }
@@ -111,7 +118,10 @@ export function useChannelWrite(
     feedback.set(room, { pending: true, because: null });
     redraw();
     const answer = await attempt.pending;
-    const latest = settle(attempts, key, attempt, 'value' in answer);
+    const latest = settle(attempts, key, attempt, {
+      saved: 'value' in answer,
+      refused: isRefusal(answer),
+    });
     if (latest) feedback.delete(room);
     if (!live(room)) return;
     // Read once per commit, even if a newer edit now owns the feedback.

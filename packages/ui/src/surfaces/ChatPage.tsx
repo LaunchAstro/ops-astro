@@ -6,6 +6,7 @@ import { Avatar } from '../kit/marks.tsx';
 import { Button } from '../kit/controls.tsx';
 import { Icon } from '../primitives/Icon.tsx';
 import { ChatComposer } from './ChatComposer.tsx';
+import { UnsentList } from './chat-outbox.tsx';
 import { ChatMessages, useOpeningBoundary } from './ChatMessages.tsx';
 import { ChatThread, replyCounts, useThread, type ChatThreadProps } from './ChatThread.tsx';
 import { Toast } from './ChatDialog.tsx';
@@ -195,7 +196,11 @@ function MainComposer(props: ChatPageProps): ReactElement {
       name={props.kind === 'direct' ? props.name : `#${props.name}`}
     />
   ) : (
-    <p className="field__hint">You left this channel.</p>
+    <>
+      {/* Replies too: their own composer is gone with the membership. */}
+      <UnsentList waiting={props.waiting} edit={null} resend={false} />
+      <p className="field__hint">You left this channel.</p>
+    </>
   );
 }
 

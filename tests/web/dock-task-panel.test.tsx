@@ -223,3 +223,28 @@ describe('MP-4-13 the new-task draft in the dock', () => {
     expect((view.find('#panel-draft-name') as HTMLInputElement | null)?.value).toBe('New brief');
   });
 });
+
+describe("the Task panel on its task's own page", () => {
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+  const onOwnPage = async (): Promise<Awaited<ReturnType<typeof opened>>> => {
+    window.history.replaceState(null, '', `/task/${KEY}`);
+    const view = await opened();
+    await tick();
+    return view;
+  };
+
+  it("a door on the task's own page opens the panel, and it stays open", async () => {
+    const view = await onOwnPage();
+    expect(view.host.querySelectorAll('[data-task-panel]')).toHaveLength(1);
+    expect(view.host.querySelector(TAB)?.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it("the panel's own door to the full page closes it", async () => {
+    const view = await onOwnPage();
+    await view.click(`${TASK} [data-act="door"]`);
+    await tick();
+    expect(view.find('[data-task-panel]')).toBeNull();
+  });
+});

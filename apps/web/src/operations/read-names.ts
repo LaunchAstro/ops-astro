@@ -89,6 +89,8 @@ export const READ_NAMES = [
   'preference.read',
   // The caller's own running timer (#636), so the bar can stop it anywhere.
   'time.running',
+  // Who is timing what now, the owners' and admins' list on My time (#3660, Q77).
+  'time.team',
   'agent.mine',
   // The activity ledger (MP-8-4), a read from the day it was declared.
   'task.ledger',

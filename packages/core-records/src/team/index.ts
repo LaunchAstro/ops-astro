@@ -17,7 +17,6 @@ export {
   type ConversationTypes,
 } from './conversations.ts';
 export {
-  allStaff,
   changeGroupMembers,
   GROUP_NAME_LIMIT,
   groupNameOf,
@@ -32,7 +31,7 @@ export {
   REACTION_EMOJI,
   type ReactionCount,
 } from './reactions.ts';
-export { isStaff } from './staff.ts';
+export { allStaff, isStaff } from './staff.ts';
 export { currentConversations, readConversationMentions } from './members.ts';
 export { readPositionOf, type ReadPosition } from './read-position.ts';
 export { availableChannelName, channelNameOf, channelAboutOf, listChannels } from './channels.ts';

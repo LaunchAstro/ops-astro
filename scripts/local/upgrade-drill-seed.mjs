@@ -5,11 +5,12 @@
 // written through the product's own commands, so the older schema holds rows
 // the head's upgrade must keep. The commands are the older version's own, read
 // from its checkout: the head's may need tables the older schema has not got.
+// They run on the packages that commit is locked to (upgrade-drill-packages.ts).
 
+import { installLocked, withFilesAt } from './upgrade-drill-packages.ts';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -46,20 +47,6 @@ export function baseCommit(start, base) {
     return { refused: `${which} ${start} as its newest migration; name one with --base` };
   }
   return { commit: git('rev-parse', '--verify', `${commit}^{commit}`) };
-}
-
-/** That commit's files in a temporary folder, with this checkout's installed packages. */
-function checkout(commit) {
-  const directory = mkdtempSync(join(tmpdir(), 'upgrade-drill-base-'));
-  try {
-    const archive = execFileSync('git', ['archive', commit], { cwd: root, maxBuffer: 1 << 30 });
-    execFileSync('tar', ['-x', '-C', directory], { input: archive });
-    symlinkSync(join(root, 'node_modules'), join(directory, 'node_modules'));
-  } catch (error) {
-    rmSync(directory, { recursive: true, force: true });
-    throw error;
-  }
-  return directory;
 }
 
 /** The product functions the seed calls, imported from the checkout at `tree`. */
@@ -202,14 +189,17 @@ async function seedTasks(app, key, { business, presented }, { executeCommand, is
 
 /** Two businesses, so the snapshot holds more than one tenant's rows, through `commit`'s commands. */
 export async function seed(app, commit) {
-  const older = checkout(commit);
-  try {
+  await withFilesAt(commit, async (older) => {
+    const failed = installLocked(older);
+    if (failed !== null)
+      throw new Failure(
+        `the packages ${commit.slice(0, 10)} is locked to cannot be installed from this machine alone (${failed}); ` +
+          `fetch them first: node scripts/local/upgrade-drill-fetch.mjs --commit ${commit}`,
+      );
     const product = await productAt(older);
     for (const key of ['drill-alpha', 'drill-bravo']) {
       // oxlint-disable-next-line no-await-in-loop -- one business after the other
       await seedTasks(app, key, await enrolBusiness(app, key, product), product);
     }
-  } finally {
-    rmSync(older, { recursive: true, force: true });
-  }
+  });
 }

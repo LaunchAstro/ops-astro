@@ -9,8 +9,9 @@
 // Supabase Auth's admin route to set that user's password and nothing else.
 // Custody adds the origin and the service key, so the key never leaves
 // custody's process, and sends the PUT only to the route its destination
-// lists. Of the answer only the user's id is read; the password goes into the
-// request and nowhere else. A 422 is the provider's no to the password itself
+// lists. Of the answer only the user's id is read, and the time the provider
+// set the password (`readProviderTime`); the password goes into the request
+// and nowhere else. A 422 is the provider's no to the password itself
 // (weak, leaked or the same as before), and nothing is changed.
 
 import type { AdapterRequest, ModelAnswer, ModelOperationDeclaration } from './operation.ts';
@@ -48,6 +49,30 @@ export function readAuthPasswordAnswer(body: unknown): ModelAnswer | undefined {
     usage: { inputUnits: 0, outputUnits: 0 },
     providerCode: null,
   };
+}
+
+/** An ISO 8601 instant with its zone: a time without one would be read in this host's. */
+const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d)$/u;
+
+/**
+ * A provider time as text (#1042), or undefined for anything else, a time
+ * before 1970 or one past the year 9998 included: a time the database cannot
+ * read must not fail the reset's last transaction.
+ */
+export function providerTime(at: unknown): Date | undefined {
+  if (typeof at !== 'string' || !INSTANT.test(at)) return undefined;
+  const ms = Date.parse(at);
+  return ms >= 0 && ms < Date.UTC(9999, 0) ? new Date(ms) : undefined;
+}
+
+/**
+ * When the provider set the password, in its own clock: the user object's
+ * `updated_at` (#1042). Undefined when it is missing or not a time; the reset
+ * then ends every session of its login up to the skew minute.
+ */
+export function readProviderTime(body: unknown): Date | undefined {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
+  return providerTime((body as Record<string, unknown>)['updated_at']);
 }
 
 /** One login's new password. Not billed, the smallest priced maximum. */

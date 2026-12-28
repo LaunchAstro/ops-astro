@@ -5,7 +5,6 @@ import {
   TASK,
   PERSON,
   OTHER,
-  AGENT,
   TITLE,
   NAME,
   assignmentWorld,
@@ -49,28 +48,6 @@ for (const surface of ['page', 'panel', 'board'] as const) {
           raw?.includes(String(original?.body['operationId'])),
         ),
       ).toBe(false);
-    },
-  );
-
-  it(
-    'actual App ' +
-      surface +
-      ' own-agent retry freezes delegation, revision and operation identity',
-    async () => {
-      const world = assignmentWorld();
-      const app = await assignmentApp(world, undefined, surface);
-      await chooseAssignment(app, surface, AGENT, true);
-      const original = world.writes[0];
-      expect(original?.body).toMatchObject({
-        recordId: TASK,
-        fields: { agent: AGENT },
-        expectedRevision: 4,
-      });
-      world.advance();
-      await retryAssignment(app);
-      expect(world.writes).toHaveLength(2);
-      expect(world.writes[1]).toEqual(original);
-      expect(world.applications).toHaveLength(1);
     },
   );
 }

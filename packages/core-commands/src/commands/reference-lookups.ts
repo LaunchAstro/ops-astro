@@ -6,8 +6,7 @@ import {
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
 import type { UncheckedRequest } from './requests.ts';
-
-type Lookup = readonly [string, (tx: TenantQuery, id: string) => Promise<Scope | undefined>];
+import type { Lookup } from './review-lookups.ts';
 
 export const REFERENCE_TARGET_LOOKUPS: Readonly<Record<'reference.upload_start', Lookup>> = {
   'reference.upload_start': [

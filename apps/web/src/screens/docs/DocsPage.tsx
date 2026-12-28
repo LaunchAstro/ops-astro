@@ -9,10 +9,12 @@
 import type { ReactElement } from 'react';
 import type { DocsPageResult } from '../../../../../packages/core-wire/src/index.ts';
 import { useRead } from '../../data/use-read.ts';
+import { hubOf } from '../../data/live.ts';
 import type { RollupFloor } from '../../data/rollup-floor.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { RichTextView } from '@launchastro/ui';
+import { useRereadOn } from '../task/reread-on.ts';
 import { PageEditor, type Drafting } from './PageEditor.tsx';
 import type { Writing } from './DocsTree.tsx';
 
@@ -23,12 +25,18 @@ function PageActs(props: {
   readonly document: Document;
   readonly writing: Writing;
   readonly onEdit: () => void;
+  readonly returning: boolean;
 }): ReactElement {
   const { document, writing } = props;
   return (
     <div className="row">
-      <button type="button" className="btn" data-docs-act="edit" onClick={props.onEdit}>
-        Edit
+      <button
+        type="button"
+        className="btn"
+        data-docs-act={props.returning ? 'return-draft' : 'edit'}
+        onClick={props.onEdit}
+      >
+        {props.returning ? 'Return to draft' : 'Edit'}
       </button>
       <button
         type="button"
@@ -54,33 +62,33 @@ function PageBody(props: {
   readonly document: Document;
   readonly writing: Writing | null;
   readonly drafting: Drafting;
-  readonly onSaved: () => void;
+  readonly onChoose: (pageId: string) => void;
 }): ReactElement {
   const { document, writing, drafting } = props;
   const { draft } = drafting;
   const open = writing !== null && draft?.pageId === document.id;
-  const edit = () =>
-    drafting.set({
+  const edit = () => {
+    if (draft !== null) {
+      props.onChoose(draft.pageId);
+      return;
+    }
+    const next = {
       opened: crypto.randomUUID(),
       pageId: document.id,
       version: document.version,
       text: document.body,
       words: null,
-    });
+    };
+    drafting.set((current) => current ?? next);
+  };
   return (
     <article className="card stack" aria-label={document.title}>
       <h2>{document.title}</h2>
       {writing !== null && !open ? (
-        <PageActs document={document} writing={writing} onEdit={edit} />
+        <PageActs document={document} writing={writing} returning={draft !== null} onEdit={edit} />
       ) : null}
       {open ? (
-        <PageEditor
-          key={draft.opened}
-          draft={draft}
-          set={drafting.set}
-          send={writing.send}
-          onSaved={props.onSaved}
-        />
+        <PageEditor key={draft.opened} {...drafting} draft={draft} />
       ) : (
         <RichTextView source={document.body} audience="team" />
       )}
@@ -93,9 +101,10 @@ export function DocsPage(props: {
   readonly grantKey: string;
   readonly rollup: RollupFloor;
   readonly pageId: string;
+  readonly changes: number;
   readonly writing: Writing | null;
   readonly drafting: Drafting;
-  readonly onChanged: () => void;
+  readonly onChoose: (pageId: string) => void;
 }): ReactElement {
   const { client, grantKey, pageId } = props;
   const { state, reload } = useRead<DocsPageResult>({
@@ -103,18 +112,17 @@ export function DocsPage(props: {
     run: () => client.read<DocsPageResult>('docs.page', { pageId }),
     deps: [client, pageId],
     rollup: props.rollup,
+    live: { hub: hubOf(client), floor: false, topic: () => 'docs' },
   });
+  useRereadOn(props.changes, reload);
   return (
-    <RecordState state={state} subject="page" onRetry={reload}>
+    <RecordState state={state} subject="page" onRetry={reload} keep>
       {({ document }) => (
         <PageBody
           document={document}
           writing={props.writing}
           drafting={props.drafting}
-          onSaved={() => {
-            reload();
-            props.onChanged();
-          }}
+          onChoose={props.onChoose}
         />
       )}
     </RecordState>

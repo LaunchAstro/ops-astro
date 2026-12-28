@@ -85,7 +85,7 @@ export function useTaskDock(dock: DockModel, task: TaskDock | null, agency: bool
       document.removeEventListener('click', onClick);
     };
   }, [file]);
-  useClosedOnOwnPage(task);
+  useClosedByOwnDoor(open, task?.taskKey ?? null, closeTask);
   // A layout effect: the task panel's own close runs in the commit the dock
   // drops the panel in, before the page paints.
   useLayoutEffect(() => {
@@ -108,17 +108,46 @@ export function useTaskDock(dock: DockModel, task: TaskDock | null, agency: bool
 }
 
 /**
- * The task's own full page is open: the panel would show the same task again
- * beside it, so it closes.
+ * The task's full page opened from the panel's own door (#3408): the panel
+ * would show the same task again beside it, so it closes, as does a panel
+ * restored by a reload onto that page. Nothing else closes it: a panel opened
+ * from the task's own page stays open (#3627).
  */
-function useClosedOnOwnPage(task: TaskDock | null): void {
-  const here = typeof window === 'undefined' ? '' : window.location.pathname;
+function useClosedByOwnDoor(
+  open: boolean,
+  taskKey: string | null,
+  closeTask: (() => boolean) | undefined,
+): void {
+  // A panel kept across a reload onto its own task's page closes once (#3434).
+  const restored = useRef(open);
   useEffect(() => {
-    if (!task?.open || task.taskKey === null) return;
-    const page = matchRoute(here);
-    if (page?.id === 'agency:task-detail' && page.params.key === task.taskKey) task.close();
-  }, [task, here]);
+    if (!restored.current) return;
+    restored.current = false;
+    if (taskKey !== null && onOwnPage(taskKey)) closeTask?.();
+  }, [taskKey, closeTask]);
+  useEffect(() => {
+    // Only an existing task has a full page; a draft's door is the board (#3434).
+    if (!open || taskKey === null) return;
+    const onClick = (event: MouseEvent): void => {
+      const pressed = (event.target as Element | null)?.closest(OWN_DOOR);
+      // The dock's door holds back the browser's own follow only when the app
+      // opens the page itself, so a new tab or window leaves the panel be.
+      if (pressed === null || pressed === undefined || !event.defaultPrevented) return;
+      if (onOwnPage(taskKey)) closeTask?.();
+    };
+    document.addEventListener('click', onClick);
+    return () => {
+      document.removeEventListener('click', onClick);
+    };
+  }, [open, taskKey, closeTask]);
 }
+
+const OWN_DOOR = '[data-panel-id="task"] [data-act="door"]';
+
+const onOwnPage = (taskKey: string): boolean => {
+  const page = matchRoute(window.location.pathname);
+  return page?.id === 'agency:task-detail' && page.params.key === taskKey;
+};
 
 const rank = (id: string): number => PANEL_RANK.indexOf(id as PanelId);
 

@@ -8,7 +8,8 @@ export interface Queued {
   readonly answer: VoiceAnswer;
   readonly edit: number;
 }
-export type Save = (code: string, queued: Queued) => Promise<void>;
+/** Sends one answer; a sign-out's drain passes its deadline's signal. */
+export type Save = (code: string, queued: Queued, signal?: AbortSignal) => Promise<void>;
 
 /** One serial queue per question, with a detached handover at sign-out. */
 export class VoiceSaveQueue {
@@ -67,6 +68,11 @@ export class VoiceSaveQueue {
     }
   }
 
+  /** Whether this question has an answer waiting or on its way. */
+  holds(code: string): boolean {
+    return this.waiting.has(code) || this.#flights.has(code);
+  }
+
   async flush(): Promise<void> {
     const codes = new Set([...this.waiting.keys(), ...this.#flights.keys()]);
     await Promise.all([...codes].map(async (code) => await this.send(code)));
@@ -111,7 +117,7 @@ export class VoiceSaveQueue {
             if (signal.aborted) return;
             // The captured values stay on the client that owned the sign-out.
             // oxlint-disable-next-line no-await-in-loop
-            await save(code, queued);
+            await save(code, queued, signal);
           }
         }),
       );

@@ -5,10 +5,12 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { expect, it } from 'vitest';
+import { unpackHead } from '../support/head-archive.ts';
 
 it('a computed unmarked issuer exported by a fixture makes the guard red', () => {
-  const root = join(import.meta.dirname, '../..');
-  const fixture = join(root, 'tests/fixture', `marker-guard-${randomUUID()}.fixture.ts`);
+  // A file planted in this checkout would turn the guard red in a run beside this one.
+  const copy = unpackHead(join(import.meta.dirname, '../..'), 'marker-guard-');
+  const fixture = join(copy, 'tests/fixture', `marker-guard-${randomUUID()}.fixture.ts`);
   try {
     writeFileSync(
       fixture,
@@ -17,7 +19,7 @@ it('a computed unmarked issuer exported by a fixture makes the guard red', () =>
     const run = spawnSync(
       process.execPath,
       ['node_modules/vitest/vitest.mjs', 'run', 'tests/ci/test-only-fixture-values.test.ts', '--no-file-parallelism'],
-      { cwd: root, encoding: 'utf8', timeout: 20_000 },
+      { cwd: copy, encoding: 'utf8', timeout: 20_000 },
     );
     expect(run.status).not.toBe(0);
     // Red for this export, by the guard's own case, not for any other reason.
@@ -28,6 +30,6 @@ it('a computed unmarked issuer exported by a fixture makes the guard red', () =>
     expect(out).toContain(`"${named}"`);
     process.stderr.write(`${basename(import.meta.filename)}: the guard refused ${named}\n`);
   } finally {
-    rmSync(fixture, { force: true });
+    rmSync(copy, { recursive: true, force: true });
   }
 }, 30_000);

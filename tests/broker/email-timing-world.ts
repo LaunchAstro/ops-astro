@@ -83,17 +83,17 @@ export async function seenCount(items: readonly string[]): Promise<number> {
   return Number(row?.n ?? '-1');
 }
 
-/** A client's person in the first business: read on that task's client, a confirmed address. */
+/** A client's person in the first business: that task shared with them, a confirmed address. */
 async function clientPerson(tx: TenantQuery, name: string, task: string): Promise<string> {
   const person = await insertPerson(tx, name);
   const actor = await insertActor(tx, person);
-  const [row] = await tx.query<{ client: string }>(
-    'select uuid_7 as client from public.records where business_id = $1 and id = $2',
+  const [row] = await tx.query<{ id: string }>(
+    'select id from public.records where business_id = $1 and id = $2',
     [tx.businessId, task],
   );
   const granted = await issueGrant(tx, [], {
     subject: { kind: 'person', id: person },
-    scope: { kind: 'party', id: row?.client ?? '' },
+    scope: { kind: 'record', id: row?.id ?? '' },
     collection: 'task',
     action: 'read',
     parentGrantId: null,

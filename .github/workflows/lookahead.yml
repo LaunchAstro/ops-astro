@@ -61,6 +61,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The drill never downloads: its older versions' own packages come first (#3739).
+      - run: node scripts/local/upgrade-drill-fetch.mjs
       - run: pnpm run db:conformance --shard "$SHARD"
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}

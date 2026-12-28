@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A person's budget.record_outcome or budget.write_off after an unknown settlement's stop and before the recovery pass classifies its hold is refused LIABILITY_NOT_UNKNOWN with words naming the wait, moves nothing, and applies after the pass; every other LIABILITY_NOT_UNKNOWN reads as before."
+}

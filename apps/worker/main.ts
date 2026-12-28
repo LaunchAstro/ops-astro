@@ -20,7 +20,15 @@
 // never its value, so compose shows a restart loop instead of a quiet "Up".
 
 import { httpTransport, shownAddress, unredirected, type Transport } from '../cli/client.ts';
-import { EVERY, heartbeatEvery, offEgress, paced, ping, UNREACHABLE } from './heartbeat.ts';
+import {
+  EVERY,
+  heartbeatEvery,
+  milliseconds,
+  offEgress,
+  paced,
+  ping,
+  UNREACHABLE,
+} from './heartbeat.ts';
 import { REPLAY_AGENT_TURN } from '../../packages/core-connectors/src/index.ts';
 import { AGENT_MODEL_CALL_LIMIT } from '../../packages/core-wire/src/index.ts';
 import { agentRunner } from './agent-runner.ts';
@@ -90,6 +98,9 @@ export interface Reach {
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
+/** The pause between two passes: 5 seconds when unset or empty; a malformed one is refused at start. */
+const pollInterval = (env: Environment): number | string => milliseconds(env, INTERVAL, 5_000);
+
 /** What is wrong with the settings, in words naming each, never a value. */
 function refusal(env: Environment): string | undefined {
   const missing = REQUIRED.filter((name) => (env[name] ?? '') === '');
@@ -101,6 +112,8 @@ function refusal(env: Environment): string | undefined {
   }
   const every = heartbeatEvery(env);
   if (typeof every === 'string') return every;
+  const interval = pollInterval(env);
+  if (typeof interval === 'string') return interval;
   // A deployment that lists the sign-in service's host holds the address to it.
   const signIn = env[AUTH_EGRESS] ? [['OPS_ASTRO_GOTRUE_URL', AUTH_EGRESS] as const] : [];
   return offEgress(env, [[HEARTBEAT, HEARTBEAT_EGRESS], ...signIn]);
@@ -184,7 +197,7 @@ export async function main(
   if (typeof worker === 'number') return worker;
   const pacedBeat = paced(Number(heartbeatEvery(env)), beat);
   const tooOften = credentialWatch();
-  const interval = Number(env[INTERVAL] ?? 5_000);
+  const interval = Number(pollInterval(env));
   let proposedOn: string | undefined;
   for (;;) {
     let outcome: Awaited<ReturnType<typeof worker.proposeOnce>> | undefined;

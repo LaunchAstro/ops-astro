@@ -19,27 +19,21 @@ import {
   mediaUploadOver,
   mediaUploadParts,
   MOST_PARTS_SIGNED,
-  REVIEW_COLLECTION,
   startMediaUpload,
-  subjectsOf,
 } from '../../../core-records/src/index.ts';
 import type {
-  Covering,
   DeclaredAsset,
   MediaRefusal,
-  ObjectTransfers,
   Review,
-  ReviewWriter,
   TenantQuery,
 } from '../../../core-records/src/index.ts';
 import { deploymentMediaStore, type CommandContext } from './context.ts';
-import type { CommandRequest } from './requests.ts';
+import type { RequestOf } from './handler-types.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
-import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
+import { endedAfterWaits } from './live-correction-standing.ts';
+import { personActing } from './review-commands.ts';
 import { HOLDER_WORDS, REFUSALS, STORE_OFF } from './media-refusals.ts';
-
-type Of<K extends CommandRequest['command']> = CommandRequest & { readonly command: K };
 
 const TYPE = /^[a-z]+\/[0-9a-z.+-]{1,100}$/u;
 const CODEC = /^[0-9A-Za-z.]{1,64}$/u;
@@ -48,20 +42,6 @@ const DIGEST = /^sha256:[0-9a-f]{64}$/u;
 const invalid = (names: readonly string[], fix: string): HandlerOutcome =>
   refused(refuseCommand('FIELD_VALUE_INVALID', [...names], [fix]));
 
-/** Who writes, and the `review:write` they stand on at the review's holder. */
-const actingOf = ({ session }: CommandContext) => ({
-  covering: {
-    subjects: subjectsOf(session),
-    collection: REVIEW_COLLECTION,
-    action: 'write',
-  } satisfies Covering as Covering,
-  writer: {
-    actorId: session.actorId,
-    personId: session.personId,
-    delegationId: null,
-  } satisfies ReviewWriter as ReviewWriter,
-});
-
 /**
  * The judgement before the store: asked of the review the records locked, at the holder read
  * under those locks. A start of `byteCount` is counted against the upload limits as well.
@@ -69,10 +49,10 @@ const actingOf = ({ session }: CommandContext) => ({
 const judgeAt =
   (tx: TenantQuery, context: CommandContext, startBytes?: number) =>
   async (review: Review): Promise<CommandRefusal | undefined> => {
-    const { covering, writer } = actingOf(context);
-    const stood = await standsAfterWaits(tx, { covering, partyId: review.partyId });
-    if (stood !== 'stands') return endedRefusal(stood, false);
-    const ended = await context.standsNow?.();
+    const { covering, writer } = personActing(context);
+    const ended =
+      (await endedAfterWaits(tx, { covering, partyId: review.partyId })) ??
+      (await context.standsNow?.());
     if (ended !== undefined) return ended;
     if (startBytes === undefined) return undefined;
     const limits = mediaUploadLimits();
@@ -98,15 +78,8 @@ function outcomeOf<T extends object>(
   return done(answer as T);
 }
 
-/** The deployment's store, or the refusal for an installation with none. */
-const storeOr = (businessId: string): ObjectTransfers | CommandRefusal =>
-  deploymentMediaStore(businessId) ?? STORE_OFF;
-
-const isStore = (value: ObjectTransfers | CommandRefusal): value is ObjectTransfers =>
-  'partBytes' in value;
-
 /** The start's declaration, checked by value, or the names it got wrong. */
-function declaredOf(request: Of<'media.upload_start'>): DeclaredAsset | readonly string[] {
+function declaredOf(request: RequestOf<'media.upload_start'>): DeclaredAsset | readonly string[] {
   const { kind, type, byteCount, codec, digest } = request;
   const wrong = [
     ...((MEDIA_KINDS as readonly unknown[]).includes(kind) ? [] : ['kind']),
@@ -128,7 +101,7 @@ function declaredOf(request: Of<'media.upload_start'>): DeclaredAsset | readonly
 export async function startUpload(
   tx: TenantQuery,
   context: CommandContext,
-  request: Of<'media.upload_start'>,
+  request: RequestOf<'media.upload_start'>,
 ): Promise<HandlerOutcome> {
   const declared = declaredOf(request);
   const wrong = [
@@ -141,14 +114,14 @@ export async function startUpload(
       'Send taskId as an identifier; kind as video, audio, image or pdf; type as a media type; byteCount as a whole number of bytes; codec as its RFC 6381 name or null; digest as sha256: and 64 lower-case hex digits.',
     );
   }
-  const store = storeOr(tx.businessId);
-  if (!isStore(store)) return refused(store);
+  const store = deploymentMediaStore(tx.businessId);
+  if (store === undefined) return refused(STORE_OFF);
   const started = await startMediaUpload(
     tx,
     {
       taskId: (request.taskId as string).toLowerCase(),
       declared,
-      writer: actingOf(context).writer,
+      writer: personActing(context).writer,
     },
     store,
     judgeAt(tx, context, declared.byteCount),
@@ -172,18 +145,18 @@ function assetIdOf(value: unknown): string | HandlerOutcome {
 export async function uploadParts(
   tx: TenantQuery,
   context: CommandContext,
-  request: Of<'media.upload_parts'>,
+  request: RequestOf<'media.upload_parts'>,
 ): Promise<HandlerOutcome> {
   const assetId = assetIdOf(request.assetId);
   if (typeof assetId !== 'string') return assetId;
   const { want } = request;
   if (!Number.isSafeInteger(want) || (want as number) < 1 || (want as number) > MOST_PARTS_SIGNED)
     return invalid(['want'], `Send want as a whole number from 1 to ${String(MOST_PARTS_SIGNED)}.`);
-  const store = storeOr(tx.businessId);
-  if (!isStore(store)) return refused(store);
+  const store = deploymentMediaStore(tx.businessId);
+  if (store === undefined) return refused(STORE_OFF);
   const answered = await mediaUploadParts(
     tx,
-    { assetId, covering: actingOf(context).covering, want: want as number },
+    { assetId, covering: personActing(context).covering, want: want as number },
     store,
     judgeAt(tx, context),
   );
@@ -193,13 +166,13 @@ export async function uploadParts(
 export async function completeUpload(
   tx: TenantQuery,
   context: CommandContext,
-  request: Of<'media.upload_complete'>,
+  request: RequestOf<'media.upload_complete'>,
 ): Promise<HandlerOutcome> {
   const assetId = assetIdOf(request.assetId);
   if (typeof assetId !== 'string') return assetId;
-  const store = storeOr(tx.businessId);
-  if (!isStore(store)) return refused(store);
-  const { covering, writer } = actingOf(context);
+  const store = deploymentMediaStore(tx.businessId);
+  if (store === undefined) return refused(STORE_OFF);
+  const { covering, writer } = personActing(context);
   const done = await completeMediaUpload(
     tx,
     { assetId, covering, writer },
@@ -224,15 +197,15 @@ export async function completeUpload(
 export async function abandonUpload(
   tx: TenantQuery,
   context: CommandContext,
-  request: Of<'media.upload_abandon'>,
+  request: RequestOf<'media.upload_abandon'>,
 ): Promise<HandlerOutcome> {
   const assetId = assetIdOf(request.assetId);
   if (typeof assetId !== 'string') return assetId;
-  const store = storeOr(tx.businessId);
-  if (!isStore(store)) return refused(store);
+  const store = deploymentMediaStore(tx.businessId);
+  if (store === undefined) return refused(STORE_OFF);
   const done = await abandonMediaUpload(
     tx,
-    { assetId, covering: actingOf(context).covering },
+    { assetId, covering: personActing(context).covering },
     store,
     judgeAt(tx, context),
   );

@@ -60,7 +60,11 @@ export function Toolbar({
       setError('Use an https:, mailto: or in-product address.');
       return;
     }
-    editor.chain().focus().setTextSelection(selection.current).setLink({ href: address }).run();
+    const chain = editor.chain().focus().setTextSelection(selection.current);
+    // A caret inside a link changes that link: with nothing selected, `setLink` would only set
+    // the address for the next typing and leave the linked words on the old one.
+    const caret = selection.current.from === selection.current.to;
+    (caret ? chain.extendMarkRange('link') : chain).setLink({ href: address }).run();
     setLinkOpen(false);
     setError(undefined);
   };
