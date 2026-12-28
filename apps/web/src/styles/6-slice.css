@@ -589,6 +589,8 @@
   padding: 0;
 }
 
+/* A line of words in a flush card stands in line with the card's heading. */
+.card__note,
 .triggers__note {
   margin: 0;
   padding: var(--s-4) var(--s-5);
