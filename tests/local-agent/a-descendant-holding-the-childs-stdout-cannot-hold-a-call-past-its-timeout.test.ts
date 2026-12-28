@@ -12,10 +12,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRunner, type Runner } from '../../apps/local-agent/runner.ts';
 import { readSettings } from '../../apps/local-agent/settings.ts';
+import { processState } from '../acceptance/kill-harness.ts';
 import { answerOf, call } from './runner-world.ts';
 import { makeWorld, type World } from './world.ts';
 
 const TIMEOUT_MS = 2_000;
+/** How long the descendant's end is waited for once the call is answered. */
+const END_MS = 1_000;
 let world: World | undefined;
 let runner: Runner | undefined;
 let descendantFile = '';
@@ -54,14 +57,30 @@ setInterval(() => {}, 1000);
   return wrapper;
 }
 
-/** Whether `pid` is still running. */
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
+const GONE = 'gone';
+const NOT_CLEARED = 'ended, not cleared away yet';
+
+/**
+ * What became of `pid`, looked at until it has ended or `ms` runs out (#4029). An ended process
+ * keeps its pid until its parent clears it away, which a busy machine does late: that is no
+ * process left running. A `ps` that gives no state proves nothing, so the pid is asked again.
+ */
+async function endOf(pid: number, ms: number): Promise<string> {
+  const deadline = performance.now() + ms;
+  let state = '';
+  do {
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ESRCH') return GONE;
+      throw error;
+    }
+    state = processState(pid, deadline - performance.now());
+    if (state.startsWith('Z')) return NOT_CLEARED;
+    // eslint-disable-next-line no-await-in-loop
+    await sleep(20);
+  } while (performance.now() < deadline);
+  return `still running after ${String(ms)} ms, ps state ${state || 'not given'}`;
 }
 
 describe('a streamed call whose child left a descendant on its stdout', () => {
@@ -76,7 +95,8 @@ describe('a streamed call whose child left a descendant on its stdout', () => {
     // The descendant existed while the call waited: what follows is about it.
     expect(existsSync(descendantFile)).toBe(true);
     expect(answered && answerOf(answered.raw)).toMatchObject({ code: 'LOCAL_GPT_FAILED' });
-    await sleep(100);
-    expect(alive(Number(readFileSync(descendantFile, 'utf8')))).toBe(false);
+    const end = await endOf(Number(readFileSync(descendantFile, 'utf8')), END_MS);
+    expect([GONE, NOT_CLEARED], `the descendant is ${end}`).toContain(end);
+    if (end === NOT_CLEARED) console.info(`the descendant is ${end}`);
   });
 });
