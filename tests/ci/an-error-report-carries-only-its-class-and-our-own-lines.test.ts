@@ -9,12 +9,14 @@
 // the report the forwarder builds again from the row, a spoilt row included.
 // Every name, number and address is made up.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inspect } from 'node:util';
 import { expect, it } from 'vitest';
 import { plainAlert } from '../../apps/api/alerts/catalogue.ts';
 import { createOutboxAlerts, scopeKey } from '../../apps/api/alerts/outbox.ts';
+import { hasLine } from '../../apps/api/alerts/own-lines.ts';
 import {
   createAlerts,
   errorEvent,
@@ -155,6 +157,21 @@ it('a stored row with a made-up line number, or a folder for a file, is sent on 
   expect(report.exception?.values[0]?.stacktrace.frames).toEqual([
     { filename: 'apps/api/app.ts', lineno: 2, in_app: true },
   ]);
+});
+
+it('a file has its first line and its last, and nothing without lines has any', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'own-lines-'));
+  try {
+    const three = join(folder, 'three.ts');
+    const empty = join(folder, 'empty.ts');
+    writeFileSync(three, 'one\ntwo\nthree');
+    writeFileSync(empty, '');
+    expect([1, 3].map((line) => hasLine(three, line))).toEqual([true, true]);
+    expect([0, -1, 1.5, Number.NaN, 4].filter((line) => hasLine(three, line))).toEqual([]);
+    expect([folder, empty, join(folder, 'none.ts')].filter((path) => hasLine(path, 1))).toEqual([]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 it('a message that names a device is not followed there, whatever folder is ours', () => {
