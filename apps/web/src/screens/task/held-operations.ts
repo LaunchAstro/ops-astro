@@ -11,6 +11,8 @@
 // (`KeepTaskRead`), so a save's reread does not take the box's newer words.
 
 import { createContext, use, useCallback, useEffect, useRef, useState } from 'react';
+import { isUndecided } from '../../records/undecided.ts';
+import type { Settlement } from '../../records/use-command.ts';
 import type { CommentCustody } from './comment-custody.ts';
 
 export type Held = Record<string, string | undefined>;
@@ -64,3 +66,13 @@ export function holding(held: Held, command: string, words: unknown, mint: () =>
   };
   return { id, settle };
 }
+
+/**
+ * A save's answer in `settle`'s terms: `unknown` also for a refusal that says
+ * nothing of the save (`undecided.ts`). It can follow a lost answer that was
+ * stored, where a new id would make the thing twice.
+ */
+export const heldKind = (answer: Settlement): Settlement['kind'] =>
+  answer.kind !== 'ok' && answer.kind !== 'unknown' && isUndecided(answer.refusal)
+    ? 'unknown'
+    : answer.kind;

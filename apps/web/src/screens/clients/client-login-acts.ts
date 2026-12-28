@@ -6,11 +6,14 @@
 // sending a second link or a second end. The ids are held by the client record
 // above its own read (`useLoginIds`), so a read again of the record that fails,
 // and takes the card with it, keeps them. Any answer clears them all: the login
-// may have moved, and an older write is not replayed over it.
+// may have moved, and an older write is not replayed over it. A refusal that
+// says nothing of the write (`undecided.ts`) is no answer to it and keeps them:
+// after a lost Send again, a new id would send the client a second email.
 
 import { useRef, useState, type MutableRefObject } from 'react';
 import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
 import { describeRefusal } from '../../records/submit.ts';
+import { isUndecided } from '../../records/undecided.ts';
 
 type LoginAct = 'client_login.invite' | 'client_login.resend' | 'client_login.revoke';
 export type LoginIds = MutableRefObject<Map<string, string>>;
@@ -31,8 +34,8 @@ export function useLoginActs(
     const answer = await client.mutate(name, { ...body }, { operationId });
     setBusy(false);
     if (isUnavailable(answer)) return setBecause(answer.because);
-    // Any answer means the login may have moved: replay no earlier write, and read it again.
-    unanswered.current.clear();
+    // An answer means the login may have moved: replay no earlier write, and read it again.
+    if (!isRefusal(answer) || !isUndecided(answer)) unanswered.current.clear();
     if (isRefusal(answer)) setBecause(describeRefusal(answer));
     onAnswered();
   };
