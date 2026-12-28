@@ -188,6 +188,7 @@ it('Load earlier days stays when nothing in view passes, and finds the older mat
   expect(more(view)).not.toBeNull();
   await type(view, 'comment');
   expect(api.asked).toHaveLength(1);
+  expect(more(view)).not.toBeNull();
   await view.click(MORE);
   await tick();
   expect(api.asked[1]).toEqual({ timeZone: zone, before: '2026-09-28' });
@@ -239,6 +240,7 @@ describe('a new search as it commits', () => {
     const api = answering();
     const view = await mount(<AsItCommits client={api.client} then={press} />);
     await settle();
+    expect(drawn(view)).toEqual(['e1', 'e2']);
     await view.type(BOX, 'hinge');
     await settle();
     expect(asked(api)).toEqual([
@@ -279,12 +281,10 @@ describe('a search left and come back to', () => {
     await view.type(BOX, 'hinge');
     await settle();
     await view.click(MORE);
-    for (const words of ['gate', 'hinge']) {
-      // oxlint-disable-next-line no-await-in-loop -- one search after the other
-      await view.type(BOX, words);
-      // oxlint-disable-next-line no-await-in-loop -- one search after the other
-      await settle();
-    }
+    await view.type(BOX, 'gate');
+    await settle();
+    await view.type(BOX, 'hinge');
+    await settle();
     expect(asked(api)).toEqual([
       [undefined, null],
       ['hinge', null],

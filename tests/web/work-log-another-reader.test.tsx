@@ -8,7 +8,7 @@
 // drawn keeps the window, its search and its earlier days.
 
 import { Suspense, act, startTransition, useState, type ReactElement } from 'react';
-import { expect, it } from 'vitest';
+import { beforeEach, expect, it } from 'vitest';
 import type { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { WorkLog } from '../../apps/web/src/screens/projects/WorkLog.tsx';
 import { mount } from '../surfaces/mount.tsx';
@@ -26,11 +26,14 @@ import {
   more,
   onTheFloor,
   page,
+  pinZone,
   projects,
   server,
   settle,
+  zone,
 } from './work-log-stand-in.tsx';
 
+pinZone();
 onTheFloor();
 
 const EMPTY = page([], false);
@@ -63,11 +66,13 @@ it.each([
       await settle();
     }
     expect(befores(api)).toEqual([null, '2026-09-22', ...readers.map(() => null)]);
+    expect(api.asked.at(-1)).toEqual({ timeZone: zone, before: null });
     const ids = own === FIRST ? ['e1', 'e2'] : [];
     expect(drawn(view)).toEqual(ids);
     earlier.release(answer);
     await settle();
     expect(drawn(view)).toEqual(ids);
+    expect(view.text()).not.toContain('Oil the hinge');
     expect(denied(view)).toBeNull();
     expect(more(view)?.hasAttribute('disabled')).toBe(own === FIRST ? false : undefined);
   },
@@ -109,6 +114,8 @@ it.each([
   expect(befores(old)).toEqual([null, '2026-09-22', null]);
   await view.render(log(next.client, `${business}:${who}`));
   await settle();
+  // Before the last one's answers land, too: nothing of theirs stands even for a moment.
+  expect(drawn(view)).toEqual([]);
   earlier.release(SECOND);
   refresh.release(FIRST);
   await settle();
@@ -147,9 +154,15 @@ it('the last reader’s queued refresh cannot take away the new reader’s denia
 });
 
 const never = new Promise<void>(() => {});
+/** Renders the gate stopped: nought means the switch was never tried. */
+let suspended = 0;
+beforeEach(() => {
+  suspended = 0;
+});
 function Gate({ shut }: { readonly shut: boolean }): null {
-  if (shut) throw never;
-  return null;
+  if (!shut) return null;
+  suspended += 1;
+  throw never;
 }
 let toBen: (next: boolean) => void = () => {};
 /** Ada's Work log; a switch to Ben suspends until `.let-go` is pressed. */
@@ -188,6 +201,7 @@ it.each([
   await act(() => {
     toBen(true);
   });
+  expect(suspended).toBeGreaterThan(0);
   expect(view.text()).not.toContain('Pending owner');
   earlier.release(SECOND);
   await settle();
@@ -215,15 +229,19 @@ it.each(['', 'ada'])(
     await settle();
     if (words !== '') await view.type(BOX, words);
     await settle();
-    await act(() => {
-      toBen(true);
-    });
-    expect(view.text()).not.toContain('Pending owner');
-    await settle(30_000);
     const window = [
       [undefined, null],
       [undefined, '2026-09-22'],
     ];
+    expect(queries(api)).toEqual(window);
+    expect(drawn(view)).toEqual(['e1', 'e2', 'e3']);
+    await act(() => {
+      toBen(true);
+    });
+    expect(suspended).toBeGreaterThan(0);
+    expect(view.text()).not.toContain('Pending owner');
+    expect(drawn(view)).toEqual(['e1', 'e2', 'e3']);
+    await settle(30_000);
     expect(queries(api)).toEqual([...window, ...window]);
     expect(drawn(view)).toEqual(['e1', 'e2', 'e3']);
   },

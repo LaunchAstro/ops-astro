@@ -258,6 +258,8 @@ describe('the floor, in a hidden tab', () => {
     const view = await mount(projects(api.fetch));
     await settle();
     await view.click(MORE);
+    await settle();
+    expect(drawn(view)).toEqual(['e1', 'e2', 'e3']);
     await settle(30_000);
     expect(befores(api)).toEqual([null, '2026-09-22', null]);
     await show('hidden');

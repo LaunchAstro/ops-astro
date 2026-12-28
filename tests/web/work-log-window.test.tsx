@@ -76,7 +76,7 @@ it.each([
 });
 
 it.each([
-  ['at once', 1, [null, '2026-09-22']],
+  ['at once', 0, [null, '2026-09-22']],
   ['after a refresh', 30_000, [null, '2026-09-22', null]],
 ])(
   'Load earlier days pressed again %s, its page still on its way, asks once',
@@ -86,7 +86,8 @@ it.each([
     const view = await mount(projects(api.fetch));
     await settle();
     await view.click(MORE);
-    await settle(wait);
+    expect(more(view)?.hasAttribute('disabled')).toBe(true);
+    if (wait > 0) await settle(wait);
     expect(more(view)?.hasAttribute('disabled')).toBe(true);
     await view.click(MORE);
     earlier.release(SECOND);
@@ -182,6 +183,8 @@ it('loading another day during a refresh never sends the page it is reading agai
   const view = await mount(projects(api.fetch));
   await settle();
   await view.click(MORE);
+  await settle();
+  expect(drawn(view)).toEqual(['e1', 'e2', 'e3']);
   await settle(30_000);
   expect(befores(api)).toEqual([null, '2026-09-22', null, '2026-09-22']);
   await view.click(MORE);
@@ -214,26 +217,34 @@ it.each([
   await settle();
   if (loaded.length === 2) await view.click(MORE);
   await settle();
-  expect(drawn(view)).toHaveLength(2 + loaded.length);
+  expect(drawn(view)).toEqual(['e1', 'e2', 'e3', 'e4'].slice(0, 2 + loaded.length));
+  expect(view.text()).toContain('Oil the hinge');
+  expect(more(view)).toBeNull();
   await settle(30_000);
   expect(befores(api).slice(1 + loaded.length)).toEqual([null, '2026-09-22']);
   expect(drawn(view)).toEqual(ids);
+  expect(view.text().includes('Oil the hinge')).toBe(ids.length === 3);
   expect(more(view)).toBeNull();
   expect(denied(view) === null).toBe(outcome === null);
 });
 
-it('a refresh takes private history off the page once its grant is revoked, as it comes back online', async () => {
+it.each([
+  ['as it comes back online', 0],
+  ['on the floor for ninety seconds, and back online', 90_000],
+])('a refresh takes private history off once its grant is revoked, %s', async (_, wait) => {
   const secret = event('p1', '2026-09-28T02:00:00Z', 'OPS-1', 'Private task');
   const first = { body: page([{ day: '2026-09-28', events: [secret] }], false) };
-  const api = ledger((_, nth) => (nth === 1 ? first : REVOKED));
+  const api = ledger((_body, nth) => (nth === 1 ? first : REVOKED));
   const view = await mount(projects(api.fetch));
   await settle();
   expect(view.text()).toContain('Private task');
+  if (wait > 0) await settle(wait);
   act(() => {
     window.dispatchEvent(new Event('online'));
   });
   await settle();
-  expect(api.asked).toHaveLength(2);
+  expect(api.asked.length).toBeGreaterThan(1);
+  if (wait === 0) expect(api.asked).toHaveLength(2);
   expect(view.text()).not.toContain('Private task');
   expect(denied(view)).not.toBeNull();
 });
