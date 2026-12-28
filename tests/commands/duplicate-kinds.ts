@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The one declaration of what "Duplicate without contents" carries of each
-// task-content kind in the catalogue (S0-5's derivation: every write but
-// task.create, task.set_party and map.scope), and how the shell case plants a canary in
-// each kind this base can plant. A harness, not a suite.
+// The one declaration of what "Duplicate without contents" carries of each task-content kind in
+// the catalogue (S0-5's derivation: every write but task.create, task.set_party and map.scope),
+// and how the shell case plants a canary in each kind this base can plant. A harness, not a suite.
 
 import { COMMAND_SURFACE, TASK_STAGES } from '../../packages/core-wire/src/index.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
@@ -177,6 +176,8 @@ export const DECLARED: Readonly<
   'time.set_note': { carry: 'not carried', plant: 'a note on time; time.log plants one' },
   'time.delete': { carry: 'not carried', plant: 'removes time' },
   'inbox.seen': { carry: 'not carried', plant: 'the reader’s own stamp, not the task' },
+  'inbox.mark_read': { carry: 'not carried', plant: 'the reader’s own entries, not the task' },
+  'task.mark_read': { carry: 'not carried', plant: 'the reader’s own entries, not the task' },
   'notifications.set_channel': { carry: 'not carried', plant: 'a person’s setting' },
   'settings.set_four_eyes_threshold': { carry: 'not carried', plant: 'a business setting' },
   'settings.set_client_sign_off': { carry: 'not carried', plant: 'a business setting' },

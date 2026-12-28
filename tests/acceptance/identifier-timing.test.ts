@@ -831,6 +831,10 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     );
     if (bravoItem === undefined) throw new Error('bravo raised no inbox item to aim at');
     byAda('inbox.seen', 'itemId', bravoItem.id, (itemId) => ({ itemId }));
+    byAda('task.mark_read', 'recordId', f.task.id, (recordId) => ({
+      recordId,
+      upTo: new Date().toISOString(),
+    }));
     // C71-D and C71-G: bravo's people and bravo's group, named from alpha.
     const bravoGroup = await bravoConversation();
     const mia = w.h.world.mia.personId;

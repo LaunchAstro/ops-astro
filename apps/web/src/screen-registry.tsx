@@ -222,6 +222,7 @@ export const SCREENS: {
       client={context.client}
       grantKey={context.grantKey}
       taskKey={context.params.key}
+      {...(context.address === undefined ? {} : { address: context.address })}
       layoutStore={context.layoutStore}
       dockHistory={context.dockHistory}
       onNewTask={context.fileTask ?? undefined}

@@ -15,7 +15,8 @@
 // Clients panel has a tab the head is a link the application follows. The
 // reader's own work is a name. A task row goes to the task's page; Shift
 // opens it in the dock's Task panel beside the rest, where there is a dock.
-// A chat mention opens the Chat page on its conversation.
+// A chat mention opens the Chat page on its conversation. An entry about one
+// message opens at that message (#4055).
 
 import type { ReactElement } from 'react';
 import {
@@ -71,10 +72,28 @@ function groupsByEntry(items: Inbox['items']): (item: { readonly id: string }) =
   return (item) => refs.get(item.id) ?? OWN_WORK;
 }
 
-const taskHref = (key: string): string => pathTo('agency:task-detail', { key });
-/** A mention's door: Chat, opened on the conversation it was made in. */
-const conversationAt = (conversationId: string): string =>
-  `${pathTo('agency:chat')}?conversation=${encodeURIComponent(conversationId)}`;
+/** What follows the address when the entry is about one message (#4055): its page opens there. */
+const at = (messageId: string | undefined): string =>
+  messageId === undefined ? '' : `#${encodeURIComponent(messageId)}`;
+const taskHref = (key: string, messageId?: string): string =>
+  `${pathTo('agency:task-detail', { key })}${at(messageId)}`;
+/** A mention's door: Chat, on the conversation and the message it was made in. */
+const conversationAt = (conversationId: string, messageId?: string): string =>
+  `${pathTo('agency:chat')}?conversation=${encodeURIComponent(conversationId)}${at(messageId)}`;
+
+/** As many entries as `inbox.mark_read` takes at once. */
+const ENTRIES_AT_ONCE = 500;
+
+/** The entries named, marked read in turns; what stands is what the next read says. */
+async function markRead(client: OperationsClient, itemIds: readonly string[]): Promise<void> {
+  for (let from = 0; from < itemIds.length; from += ENTRIES_AT_ONCE) {
+    // oxlint-disable-next-line no-await-in-loop -- in turns, and none after one that fails
+    const answer = await client.mutate('inbox.mark_read', {
+      itemIds: itemIds.slice(from, from + ENTRIES_AT_ONCE),
+    });
+    if (!('value' in answer)) return;
+  }
+}
 
 interface Inbox {
   readonly items: InboxReadResult['inbox'];
@@ -116,17 +135,21 @@ export function InboxScreen(props: {
   const { state, reload } = useInboxRead(client, props.grantKey);
   // Plain goes to the task's page; Shift opens it in the Task panel beside the
   // dock's open panels (CS-7.29), and without a dock goes to the page too.
-  const onOpenTask = (key: string, how: OpenHow): void => {
+  const onOpenTask = (key: string, how: OpenHow, messageId?: string): void => {
     if (how.beside && openPanel !== undefined && taskPanel !== undefined) {
       taskPanel.open(key, 'open', undefined, true);
-    } else navigate(taskHref(key));
+    } else navigate(taskHref(key, messageId));
   };
   // A client or a conversation opens in its dock panel, or at its address without one.
   const openAt = (panel: 'clients' | 'team', place: string, how: OpenHow): void => {
     if (openPanel?.(panel, how.beside, place) !== true) navigate(place);
   };
   const onOpenClient = (id: string, how: OpenHow): void => openAt('clients', clientsAt(id), how);
-  const onOpenConversation = (id: string, _how: OpenHow): void => navigate(conversationAt(id));
+  const onOpenConversation = (id: string, _how: OpenHow, messageId?: string): void =>
+    navigate(conversationAt(id, messageId));
+  const onMarkAllRead = (itemIds: readonly string[]): void => {
+    void markRead(client, itemIds).then(reload);
+  };
   // A live re-read keeps the list drawn, so the tab the person chose holds (C4 live-sync 4).
   return (
     <RecordState state={state} subject="inbox" onRetry={reload} keep>
@@ -140,6 +163,7 @@ export function InboxScreen(props: {
           onOpenClient={onOpenClient}
           conversationHref={conversationAt}
           onOpenConversation={onOpenConversation}
+          onMarkAllRead={onMarkAllRead}
         />
       )}
     </RecordState>

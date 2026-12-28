@@ -125,6 +125,7 @@ export {
 export type { RichTextEditorProps, RichTextDraftStatus } from './rich-text/RichTextEditor.tsx';
 
 export * from './surfaces/ChatPage.tsx';
+export { useSeen } from './surfaces/use-seen.ts';
 export * from './surfaces/ChatMessages.tsx';
 export * from './surfaces/ChatComposer.tsx';
 export * from './surfaces/ChatDialog.tsx';

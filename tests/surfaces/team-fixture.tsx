@@ -101,10 +101,10 @@ export function props(over: Over = {}): TeamPanelProps & { readonly calls: Calls
   const calls: Calls = { work: [], availability: [], marks: [], sends: [], groups: [] };
   const conversations: TeamConversations = {
     threads: over.threads ?? [],
-    onMarkRead: (withPerson, upTo) => calls.marks.push([withPerson, upTo]),
+    onMarkRead: (withPerson, upTo) => void calls.marks.push([withPerson, upTo]),
     onSend: (to, body) => calls.sends.push([to, body]),
     groups: over.groups ?? [],
-    onGroup: (action) => calls.groups.push(action),
+    onGroup: (action) => void calls.groups.push(action),
     unsent: [],
     onResend: () => {},
     onDiscard: () => {},

@@ -5,6 +5,7 @@ import { ChatComposer, type ChatComposerProps } from './ChatComposer.tsx';
 import type { ReplyDrafts } from './chat-editor.ts';
 import type { ReactToMessage } from './ChatReactions.tsx';
 import type { ReadBoundary, TeamMessage } from '../state/team.ts';
+import { useMessagesSeen } from './use-messages-seen.ts';
 
 export interface ChatThreadProps extends ChatComposerProps, ReadBoundary {
   readonly replyDrafts?: ReplyDrafts;
@@ -19,6 +20,13 @@ export interface ChatThreadProps extends ChatComposerProps, ReadBoundary {
   readonly onReact?: ReactToMessage | undefined;
   readonly reactionPending?: boolean;
   readonly onOpenTask: (key: string) => void;
+  /** What seeing the newest message now marks; null while nothing can be marked. */
+  readonly receipt?: string | null;
+  /**
+   * The newest message was seen: the conversation's own, or the thread's under this root; or
+   * the older one named, which the address opened at.
+   */
+  readonly onSeen?: (threadId: string | null, messageId?: string) => void | Promise<boolean>;
 }
 
 export function useThread(props: ChatThreadProps) {
@@ -111,6 +119,7 @@ export function ChatThread({
 }) {
   const messages = [root, ...props.messages.filter((m) => m.parentId === root.id)];
   const panel = usePanel(root.id, props.target, messages.length);
+  useMessagesSeen(panel, props, messages, root.id);
   return (
     <aside
       className="chat-thread"

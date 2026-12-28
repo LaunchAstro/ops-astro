@@ -153,6 +153,7 @@ import { DescriptionSection } from './task/Writing.tsx';
 import { History } from './task/History.tsx';
 import { Outages } from './task/Outages.tsx';
 import { DeleteTask } from './task/DeleteTask.tsx';
+import { useLinkedMessage } from './task/linked-message.ts';
 import { DeleteRequest } from './task/DeleteRequest.tsx';
 import { PageWrites } from '../records/page-writes.ts';
 import { Lifecycle, type LifecycleCommand } from './task/Lifecycle.tsx';
@@ -166,6 +167,8 @@ export interface TaskDetailProps extends SplitPageOptions {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly taskKey: string;
+  /** The page's address; what follows its `#` names the message to open at (#4055). */
+  readonly address?: string;
   /** The dock task panel's opener, where edits happen (MP-4-8). Absent, a door cannot be pressed. */
   readonly onOpenPanel?: PanelOpener;
   readonly onOpenTask?: ((key: string, origin?: HTMLElement) => void) | undefined;
@@ -251,6 +254,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   // An open time note keeps the page drawn through its save's reread.
   const editing = useKeepTaskRead();
   const view: TaskReadViewProps = {
+    linked: useLinkedMessage(props.address),
     split,
     duplicate: usePageDuplicate(client, denied),
     bin,
@@ -896,6 +900,7 @@ function TeamComments(props: LoadedProps): ReactElement {
       grantKey={props.grantKey}
       client={client}
       comments={task.comments}
+      linked={props.linked}
       recordId={task.id}
       revision={task.revision}
       refusal={props.commentRefusal}

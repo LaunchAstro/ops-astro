@@ -285,6 +285,7 @@ function SplitComments(props: Props & { readonly focus: Focus }): ReactElement {
         onEditing={props.onCommentEdit}
         scope="split"
         focusComment={props.focus}
+        linked={props.linked}
       />
     </div>
   );

@@ -78,6 +78,7 @@ import { endOwnSession } from './session-end.ts';
 import { dismissOwnTip, saveOwnPreference } from './preference-save.ts';
 import { LIVE_CORRECTION_HANDLERS } from './live-correction-handlers.ts';
 import { stampOwnSeen } from './inbox-seen.ts';
+import { markEntriesRead, markTaskRead } from './read-marks.ts';
 import { CHAT_HANDLERS } from './chat-handlers.ts';
 import { invitationAct } from './invitations.ts';
 import { changeActivationAsPerson, releaseDefinitionVersion } from './automations.ts';
@@ -259,6 +260,9 @@ const HANDLERS: { readonly [K in WriteName]: Handler<K> } = {
     saveOwnPreference(tx, context, request.preference, request.value),
   'preference.dismiss_tip': (tx, context, request) => dismissOwnTip(tx, context, request),
   'inbox.seen': (tx, context, request) => stampOwnSeen(tx, context, request.itemId),
+  'inbox.mark_read': (tx, context, request) => markEntriesRead(tx, context, request.itemIds),
+  'task.mark_read': (tx, context, request) =>
+    markTaskRead(tx, context, request.recordId, request.upTo, request.audience),
   'notifications.set_channel': setNotificationChannel,
   // C71-D and C71-G: team chat, in `chat-handlers.ts` (moved whole for the line cap).
   ...CHAT_HANDLERS,

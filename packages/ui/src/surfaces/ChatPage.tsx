@@ -10,6 +10,7 @@ import { UnsentList } from './chat-outbox.tsx';
 import { ChatMessages, useOpeningBoundary } from './ChatMessages.tsx';
 import { ChatThread, replyCounts, useThread, type ChatThreadProps } from './ChatThread.tsx';
 import { Toast } from './ChatDialog.tsx';
+import { useMessagesSeen } from './use-messages-seen.ts';
 
 export interface ChatPageProps extends ChatThreadProps {
   readonly kind: 'direct' | 'group' | 'channel';
@@ -234,11 +235,13 @@ function MainFeed(
   );
 }
 
-function useReadEvents(props: ChatPageProps) {
+/** A click or a focus marks what is on screen; `look` answers false where nothing can tell. */
+function useReadEvents(props: ChatPageProps, look: () => boolean) {
   // A pointer can focus the feed, finish marking and then click before the list returns.
   const tail = JSON.stringify([props.messages.at(-1)?.id, props.messages.at(-1)?.at]);
   const focused = useRef<{ tail: string } | null>(null);
   const focus = (): void => {
+    if (look()) return;
     const attempt = { tail };
     focused.current = attempt;
     void props.onRead()?.then((marked) => {
@@ -250,6 +253,7 @@ function useReadEvents(props: ChatPageProps) {
     focused.current = null;
   };
   const click = (): void => {
+    if (look()) return;
     if (focused.current?.tail !== tail) void props.onRead();
     reset();
   };
@@ -258,7 +262,10 @@ function useReadEvents(props: ChatPageProps) {
 
 export function ChatPage(props: ChatPageProps): ReactElement {
   const thread = useThread(props);
-  const { focus, click, reset } = useReadEvents(props);
+  // The feed is drawn before the thread, so a thread's root is found in the feed.
+  const own = props.messages.filter((one) => !one.parentId);
+  const look = useMessagesSeen(thread.host, props, own, null);
+  const { focus, click, reset } = useReadEvents(props, look);
   const { notice, copy } = useCopy(props.copyLink);
   return (
     <section

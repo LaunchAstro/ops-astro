@@ -5,7 +5,7 @@
 // command-line process helper. The three inbox operations need nothing but
 // their surface rows to be reached here, and answer as the read defines them:
 // the count is the list's counted entries, and `seen` stamps the caller's own
-// attention row and leaves the item open and counted.
+// attention row and closes the mention it opens (#4055).
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -75,7 +75,8 @@ describe.skipIf(serverUrl === undefined)('INB-1d inbox operations as processes',
     const opened = ((after.json?.['inbox'] ?? []) as readonly Entry[]).find(
       (e) => e['id'] === item,
     );
-    expect(opened).toMatchObject({ counted: true, workState: 'open' });
+    // A mention is news: its recipient opening it closes it (#4055).
+    expect(opened).toMatchObject({ counted: false, workState: 'cleared' });
     expect(opened?.['seenAt']).toEqual(expect.any(String));
   }, 60_000);
 

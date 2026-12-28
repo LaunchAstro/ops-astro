@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { IS_CONVERSATION } from '../inbox/access.ts';
+import { inConversation, IS_CONVERSATION } from '../inbox/access.ts';
+import { closeMentions } from '../inbox/news.ts';
 import { conversationClock, messageTypeOf } from './conversation-clock.ts';
 import { THREAD_ROOT_READABLE } from './thread-visibility.ts';
 
@@ -72,3 +73,23 @@ export const MOVE_READ_MARKER: string = `
     from upto
    where m.business_id = $1 and m.conversation_id = $2 and m.person_id = $3 and m.left_at is null
    returning 1`;
+
+/**
+ * The reader's own mentions in what they say they were shown (#4055), by the
+ * parameters of `MOVE_READ_MARKER` and, as $6, the thread shown: that thread's
+ * root and replies, or with none the conversation's own messages, so a mention
+ * inside a closed thread stays. It compares each message with the call's own
+ * receipt and never with the marker, which a send moves past the unseen.
+ */
+export const CLOSE_SHOWN_MENTIONS: string = closeMentions({
+  person: '$3::uuid',
+  ctes: `upto as (select least(${REQUESTED}, ${CLOCK_MS}) as ms)`,
+  joins: `cross join upto
+      join public.team_conversation_members m on m.business_id = i.business_id
+       and m.conversation_id = i.subject_record_id and m.person_id = i.recipient_person_id
+       and m.left_at is null
+      join public.records c on c.business_id = i.business_id and c.id = i.fact_id`,
+  where: `r.id = $2::uuid and ${inConversation('$3::uuid', 'i.raised_at')} and ${memberReads(COMMENT)}
+       and case when $6::uuid is null then c.uuid_3 is null else $6::uuid in (c.id, c.uuid_3) end
+       and (c.ts_1 < upto.ms or (c.ts_1 = upto.ms and ${POSITION} <= (${RECEIPT})))`,
+});

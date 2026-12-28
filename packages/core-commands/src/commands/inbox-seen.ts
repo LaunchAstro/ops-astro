@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // `inbox.seen` (INB-1d): the recipient opens their own item. The stamp is their
-// attention row, a preference keyed by the item and never a field on it, so
-// the item stays open and counted. The key is self-scoped (`preference:write`):
-// no grant is asked, and the only row it can write is the caller's own.
+// attention row, a preference keyed by the item and never a field on it. An owed
+// item stays open and counted; a mention is news, so its recipient opening it
+// closes it (#4055), and an agent key acting for them does not. The key is
+// self-scoped (`preference:write`): no grant is asked, and the only rows it can
+// write are the caller's own.
 
 import { stampSeen, type TenantQuery } from '../../../core-records/src/index.ts';
 import type { CommandContext } from './context.ts';
@@ -16,7 +18,12 @@ export async function stampOwnSeen(
   context: CommandContext,
   itemId: string,
 ): Promise<HandlerOutcome> {
-  return (await stampSeen(tx, context.session.personId, itemId))
+  return (await stampSeen(
+    tx,
+    context.session.personId,
+    itemId,
+    context.session.credentialScope === undefined,
+  ))
     ? applied(null, null, { itemId })
     : refused(refuseNotFound());
 }

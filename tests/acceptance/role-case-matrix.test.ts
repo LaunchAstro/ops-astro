@@ -77,6 +77,8 @@ const INBOX_SELF: ReadonlySet<string> = new Set([
   'inbox.read',
   'inbox.count',
   'inbox.seen',
+  'inbox.mark_read',
+  'task.mark_read',
   'notifications.set_channel',
 ]);
 
@@ -317,8 +319,11 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
               declaration.name === 'notifications.set_channel'
                 ? 'not applicable: self-scoped preference:write; the setting is only ever ' +
                     'the caller’s own, refused by its rule in tests/commands/inbox-unattended.test.ts'
-                : 'not applicable: self-scoped preference:write; another person’s item ' +
-                    'is NOT_FOUND in tests/reads/inbox.test.ts',
+                : declaration.name === 'inbox.seen'
+                  ? 'not applicable: self-scoped preference:write; another person’s item ' +
+                    'is NOT_FOUND in tests/reads/inbox.test.ts'
+                  : 'not applicable: self-scoped preference:write; only the caller’s own ' +
+                    'mentions close, in tests/api/a-read-*mention-leaves-the-bell.test.ts',
             );
             continue;
           }

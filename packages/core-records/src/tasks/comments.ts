@@ -91,8 +91,17 @@ export interface NewComment {
   readonly anchor?: Anchor;
 }
 
-/** The server's now, as the ISO text a comment's times are stored in. */
-export const NOW_TEXT: string = `to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MSZ')`;
+/**
+ * A task comment's time, read under the task's lock its writer holds: the wall
+ * clock, and always a millisecond past the task's newest comment. The order of
+ * times is then the order of writes, so a comment that waited for the lock never
+ * lands behind one a reader has already seen, and no two on a task share a time
+ * (`task.mark_read` closes a mention by it, #4055).
+ */
+const TASK_CLOCK_TEXT = `to_char(greatest(date_trunc('milliseconds', clock_timestamp()),
+  (select max(c.ts_1) + interval '1 millisecond' from records c
+    where c.business_id = $1 and c.record_type_id = $3 and c.uuid_1 = ($4::text)::uuid
+      and c.deleted_at is null)) at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MSZ')`;
 
 /**
  * A conversation message's time and place, read under its lock (conversations.ts):
@@ -123,7 +132,7 @@ export async function writeComment(
      values ($1, $2, $3, jsonb_strip_nulls(jsonb_build_object(
        'task', $4::text, 'author', $5::text, 'comment_type', $6::text,
        'audience', $7::text, 'body', $8::text, 'source', $9::text,
-       'posted_at', ${comment.conversationId === undefined ? NOW_TEXT : CLOCK_TEXT}, 'parent', $10::text, 'conversation', $11::text, 'on_behalf_of', $12::text, 'anchor', $13::text::jsonb)), ${comment.conversationId === undefined ? 'now()' : CONVERSATION_ORDER})`,
+       'posted_at', ${comment.conversationId === undefined ? TASK_CLOCK_TEXT : CLOCK_TEXT}, 'parent', $10::text, 'conversation', $11::text, 'on_behalf_of', $12::text, 'anchor', $13::text::jsonb)), ${comment.conversationId === undefined ? 'now()' : CONVERSATION_ORDER})`,
     [
       tx.businessId,
       id,

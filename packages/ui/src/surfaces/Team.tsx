@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Empty } from '../primitives/Absence.tsx';
 import {
   readReceipt,
+  shownReceipt,
   openingGroup,
   openingThread,
   teammatesOf,
@@ -32,13 +33,13 @@ export interface TeamConversations extends Waiting {
   readonly hasDirect?: (person: string) => boolean;
   /** The list confirms departure while the archive is pending or temporarily unavailable. */
   readonly awaitingArchive?: (id: string) => boolean;
-  /** Move the reader's own read marker on the conversation with this teammate. */
-  readonly onMarkRead: (withPerson: string, upTo: string) => void;
+  /** Move the reader's own read marker with this teammate; false where it was not taken. */
+  readonly onMarkRead: (withPerson: string, upTo: string) => void | Promise<boolean>;
   /** Send a direct message: a comment with a two-person audience, through MP-4-5's comment command. */
   readonly onSend: (toPerson: string, body: string) => void;
   /** The group conversations the reader is a member of, as the comment read returned them (C71-G). */
   readonly groups: readonly GroupThread[];
-  readonly onGroup: (action: GroupAction) => void;
+  readonly onGroup: (action: GroupAction) => void | Promise<boolean>;
   /** The conversation the address asked for (a notification's door), opened first when present. */
   readonly asked?: Selected;
   /** Stable for this reader. The host distinguishes a fresh opening read from a cached one. */
@@ -80,11 +81,20 @@ function markRead(
   if (upTo !== null) move(upTo);
 }
 
+/** What the open conversation marks once its newest message is seen; null where nothing can be. */
+function seenBy(
+  thread: TeamConversation | undefined,
+  mark: (upTo: string) => void | Promise<boolean>,
+) {
+  const receipt = thread === undefined ? null : shownReceipt(thread);
+  return receipt === null ? null : { receipt, mark: () => mark(receipt) };
+}
+
 /** A group's send, or null once the reader has left it: they read what they had, and send nothing. */
 function sendTo(talk: TeamConversations, group: GroupThread): ((body: string) => void) | null {
   if (group.left) return null;
   return (body) => {
-    talk.onGroup({ do: 'send', id: group.id, body });
+    void talk.onGroup({ do: 'send', id: group.id, body });
   };
 }
 
@@ -133,6 +143,7 @@ function OpenConversation(props: OpenProps): ReactElement {
         thread={thread}
         me={me}
         onRead={onRead}
+        seen={seenBy(thread, (upTo) => talk.onMarkRead(person.personId, upTo))}
         onSend={(body) => talk.onSend(person.personId, body)}
         waiting={waitingIn(talk, person.personId)}
       />
@@ -152,6 +163,11 @@ function OpenConversation(props: OpenProps): ReactElement {
         thread={group}
         me={me}
         onRead={group.left ? null : onRead}
+        seen={
+          group.left
+            ? null
+            : seenBy(group, (upTo) => talk.onGroup({ do: 'read', id: group.id, upTo }))
+        }
         onSend={sendTo(talk, group)}
         waiting={waitingIn(talk, group.id)}
       />
@@ -168,14 +184,14 @@ function reader(talk: TeamConversations, me: string): (which: Selected) => void 
     if (which?.kind === 'person') {
       const thread = talk.threads.find((t) => t.with === which.id);
       markRead(thread, me, (upTo) => {
-        talk.onMarkRead(which.id, upTo);
+        void talk.onMarkRead(which.id, upTo);
       });
     } else if (which?.kind === 'group') {
       const group = talk.groups.find((g) => g.id === which.id);
       // A group the reader has left keeps no marker for them: the server refuses one.
       if (group?.left === true) return;
       markRead(group, me, (upTo) => {
-        talk.onGroup({ do: 'read', id: which.id, upTo });
+        void talk.onGroup({ do: 'read', id: which.id, upTo });
       });
     }
   };

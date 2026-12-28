@@ -95,6 +95,19 @@ const besideReports = (state: Readonly<Record<string, string>>): Record<string, 
     ]),
   );
 
+/**
+ * What takes a person's own entries off their bell is self-scoped: noah holds
+ * `preference:write` like every signed-in person, so each refusal is the item's,
+ * the list's or the task's (#4055). An applied mark is not audited.
+ */
+const SEEN_REFUSALS: Readonly<
+  Record<'inbox.seen' | 'inbox.mark_read' | 'task.mark_read', readonly [body: object, code: string]>
+> = {
+  'inbox.seen': [{ itemId: randomUUID() }, 'NOT_FOUND'],
+  'inbox.mark_read': [{ itemIds: 'all' }, 'FIELD_VALUE_INVALID'],
+  'task.mark_read': [{ recordId: randomUUID(), upTo: new Date().toISOString() }, 'NOT_FOUND'],
+};
+
 describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operation', () => {
   let w: IdentWorld;
   const covered = { applied: new Set<string>(), refused: new Set<string>() };
@@ -461,9 +474,9 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
           'FIELD_VALUE_INVALID',
         );
       case 'inbox.seen':
-        // Self-scoped: noah holds `preference:write` like every signed-in
-        // person, so the refusal is the item's. Another person's is NOT_FOUND.
-        return personCell(noah, name, { itemId: randomUUID() }, 'NOT_FOUND');
+      case 'inbox.mark_read':
+      case 'task.mark_read':
+        return personCell(noah, name, ...SEEN_REFUSALS[name]);
       case 'chat.mark_read':
         // C71-D: the reader's own marker, no grant asked; a conversation noah is
         // not in is NOT_FOUND, audited although an applied move is not (CS-7.25).

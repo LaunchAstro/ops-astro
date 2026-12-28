@@ -69,6 +69,8 @@ import type { CommentCustody, CommentHold, PendingComment } from './comment-cust
 import { PanelDoorButton, type ConversationTab, type PanelOpener } from './Perspectives.tsx';
 import { CommentThread, type RowActions, type RowEdit } from './Thread.tsx';
 import { useRowActions } from './row-actions.ts';
+import { useCommentsSeen } from './seen-comments.ts';
+import type { LinkedMessage } from './linked-message.ts';
 import {
   CommentComposer,
   useInternalTaskMentions,
@@ -79,6 +81,8 @@ import {
 
 export interface CommentsProps {
   readonly focusComment?: { readonly id: string; readonly visit: number } | null | undefined;
+  /** The message the page's address names (#4055), gone to once. */
+  readonly linked?: LinkedMessage | null | undefined;
   /** Optional authority identity for hosts that reuse a client across grants. */
   readonly grantKey?: string;
   readonly client: OperationsClient;
@@ -179,6 +183,7 @@ function OwnedComments(props: CommentsProps): ReactElement {
   const draft = useCommentDraft(props, held);
   const { body, tab, pending } = draft.current;
   const { section, navigation, setNavigation } = useCommentNavigation(props);
+  useCommentsSeen(section, { ...props, tab: navigation === null ? tab : 'all' });
   const { audience, kind, parentId } = draft.intent;
   // `closed` is set when the server has said this reader may not comment. It
   // disables the control rather than merely reporting, so the same refusal is
@@ -332,6 +337,11 @@ function useCommentNavigation(props: CommentsProps) {
     const next = props.focusComment ?? null;
     if (next !== null) setNavigation(next);
   }, [props.focusComment]);
+  useEffect(() => {
+    const { linked } = props;
+    if (!linked || !props.comments.some((comment) => comment.id === linked.id)) return;
+    if (linked.take()) setNavigation({ id: linked.id, visit: 0 });
+  }, [props.linked, props.comments]);
   useEffect(() => {
     if (navigation === null) return;
     const target = [

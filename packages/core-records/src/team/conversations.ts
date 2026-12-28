@@ -9,7 +9,13 @@
 // administrators hold no way round it: a conversation is private to its members (CAPABILITY-SLICES,
 // team chat's audience, 27 September 2026).
 
-import { MEMBER_READS, MESSAGE_AUTHORS, MOVE_READ_MARKER, POSITION } from './read-marker-sql.ts';
+import {
+  CLOSE_SHOWN_MENTIONS,
+  MEMBER_READS,
+  MESSAGE_AUTHORS,
+  MOVE_READ_MARKER,
+  POSITION,
+} from './read-marker-sql.ts';
 import { MESSAGE_REACTIONS, type ReactionCount } from './reactions.ts';
 import { randomUUID } from 'node:crypto';
 import { checkAuthority, type Subject } from '../authority/grants.ts';
@@ -133,6 +139,29 @@ export async function moveReadMarker(
     seen,
   ]);
   return moved.length > 0;
+}
+
+/**
+ * Close the reader's own mentions among the messages shown up to `upTo`: the
+ * conversation's own, or those of `threadId`, the thread shown (#4055). The
+ * marker is not asked, so an old backlog clears where it has nothing to move.
+ */
+export async function closeShownMentions(
+  tx: TenantQuery,
+  conversationId: string,
+  personId: string,
+  upTo: ReadPosition,
+  threadId: string | null,
+): Promise<void> {
+  await lockConversation(tx, conversationId);
+  await tx.query(CLOSE_SHOWN_MENTIONS, [
+    tx.businessId,
+    conversationId,
+    personId,
+    upTo.at.toISOString(),
+    upTo.seen,
+    threadId,
+  ]);
 }
 
 const iso = (time: string): string =>
