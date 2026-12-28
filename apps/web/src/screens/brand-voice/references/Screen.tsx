@@ -8,7 +8,12 @@ import type { OperationsClient } from '../../../operations/client.ts';
 import { pathTo } from '../../../routes.ts';
 import { referenceDraftKey } from '../../../session/token.ts';
 import { RecordState } from '../../../views/record-state.tsx';
-import { referencesApi, type ReferenceListResult, type ReferencesApi } from './api.ts';
+import {
+  referencesApi,
+  type ReferenceListResult,
+  type ReferencesApi,
+  type ReferenceSummary,
+} from './api.ts';
 import { ReferencesList } from './References.tsx';
 import { UploadPanel } from './UploadPanel.tsx';
 import { nextUploadAttempt, type UploadAttempt, type UploadStatus } from './upload.ts';
@@ -104,13 +109,14 @@ function Files(props: FilesProps): ReactElement {
   const { onAbandon, keepAttempt, ...pending } = usePendingUploads(props);
   const [panelId, setPanelId] = useState<string | null>(null);
   const [otherFiles, setOtherFiles] = useState<ReadonlySet<string> | null>(null);
-  const uploads = {
-    api: props.api,
-    refreshing: props.state.outcome === 'loading',
-    ...pending,
-  };
+  const uploads = { api: props.api, refreshing: props.state.outcome === 'loading', ...pending };
   const { state } = props;
-  const references = (state.outcome === 'loading' ? state.previous : state.value)?.references;
+  const onResume = (row: ReferenceSummary): void => {
+    onAbandon(panelId);
+    setPanelId(row.referenceId);
+  };
+  const list = state.outcome === 'loading' ? state.previous : state.value;
+  const references = list?.references;
   const resume = references?.find((row) => row.referenceId === panelId && row.status === 'pending');
   return (
     <div className="stack">
@@ -120,6 +126,7 @@ function Files(props: FilesProps): ReactElement {
           {...uploads}
           references={references ?? null}
           resume={resume ?? null}
+          uploads={list?.uploads ?? 'open'}
           onUploading={setOtherFiles}
           keepAttempt={keepAttempt}
           onAbandon={onAbandon}
@@ -138,10 +145,7 @@ function Files(props: FilesProps): ReactElement {
             storage={props.storage}
             storageKey={referenceDraftKey(props.client.businessKey)}
             ownerKey={`${props.grantKey}:${props.clientId}`}
-            onResume={(row) => {
-              onAbandon(panelId);
-              setPanelId(row.referenceId);
-            }}
+            {...(value.uploads === 'off' ? {} : { onResume })}
             resumeId={resume?.referenceId ?? null}
           />
         )}
