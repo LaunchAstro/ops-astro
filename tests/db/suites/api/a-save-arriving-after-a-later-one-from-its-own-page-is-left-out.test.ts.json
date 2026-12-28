@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#716: a preference or availability save arriving after a later one of its own browser page is answered applied and left out, on one connection and on two that meet on the row; another page's save and an unnumbered one are kept as they arrive; a malformed order counts as none and refuses nothing; one person's page never leaves out another person's save; a row keeps 64 pages' marks."
+}
