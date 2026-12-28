@@ -57,7 +57,11 @@ describe('MP-2-2 items 36 tall in a 224-wide rail', () => {
 });
 
 describe('MP-2-2 current section lit on every address', () => {
-  it('lights exactly the section that holds the page, on every manifest address', async () => {
+  it('lights exactly the section that holds the page, on every manifest address', async ({
+    task,
+  }) => {
+    // Twice the slowest time seen on the busy M5 (#2558); the limit is three times it.
+    expect(task.timeout).toBeGreaterThanOrEqual(5_694 * 2);
     for (const page of PAGES) {
       const { view } = await open(filled(page.path));
       const section = SECTIONS.find(
@@ -70,7 +74,7 @@ describe('MP-2-2 current section lit on every address', () => {
       else expect(lit(view).length, page.path).toBeLessThanOrEqual(1);
       await view.unmount();
     }
-  });
+  }, 17_082);
 
   it('lights Tasks on the task page', async () => {
     const { view } = await open('/task/ABC-1');
