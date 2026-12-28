@@ -43,6 +43,14 @@ const wait = async (): Promise<void> => {
   });
 };
 
+/** The chat page's own feed, however many turns its reads take; else what stands there instead. */
+const drawn = async (m: Mounted, deadline = Date.now() + 2000): Promise<void> => {
+  await wait();
+  if (m.find('.chat-main .feed [data-message]') !== null) return;
+  if (Date.now() > deadline) throw new Error(`no chat feed was drawn: ${m.text().slice(0, 300)}`);
+  await drawn(m, deadline);
+};
+
 /** The group: a first message with one reply under it, then a second message. */
 async function chat(
   address = `/chat?conversation=${GROUP}`,
@@ -60,6 +68,8 @@ async function chat(
   for (const reply of replies)
     group.messages.push({ ...first, ...reply, parentId: 'g1' } as typeof first);
   group.view['lastMessageAt'] = replies.at(-1)?.at ?? AT.r1;
+  // As the server counts it: the page marks nothing while its count and its messages differ.
+  group.view['unread'] = group.messages.length;
   const paths: string[] = [];
   const m: Mounted = await mount(
     <ChatScreen
@@ -70,7 +80,7 @@ async function chat(
       navigate={(path) => paths.push(path)}
     />,
   );
-  await wait();
+  await drawn(m);
   await wait();
   const marks = () =>
     s.sent
@@ -112,7 +122,7 @@ it('a conversation with nothing unread is still marked, so a mention passed by a
   const s = server();
   s.chats[GROUP]!.view['unread'] = 0;
   s.chats[GROUP]!.view['lastRead'] = AT.g1;
-  await mount(
+  const m = await mount(
     <ChatScreen
       client={s.client}
       storage={null}
@@ -121,7 +131,7 @@ it('a conversation with nothing unread is still marked, so a mention passed by a
       navigate={() => {}}
     />,
   );
-  await wait();
+  await drawn(m);
   await wait();
   await on.show('g1');
   await wait();

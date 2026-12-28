@@ -235,7 +235,7 @@ function MainFeed(
   );
 }
 
-/** A click or a focus marks what is on screen; `look` answers false where nothing can tell. */
+/** A click or a focus marks what is on screen; `look` answers false in a browser that cannot tell. */
 function useReadEvents(props: ChatPageProps, look: () => boolean) {
   // A pointer can focus the feed, finish marking and then click before the list returns.
   const tail = JSON.stringify([props.messages.at(-1)?.id, props.messages.at(-1)?.at]);
