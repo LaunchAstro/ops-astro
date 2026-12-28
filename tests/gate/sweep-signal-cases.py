@@ -76,6 +76,14 @@ os.execv({self.real_git!r}, [{self.real_git!r}, *args])
     def git(self, *args):
         subprocess.run([self.real_git, *args], cwd=self.repo, check=True, capture_output=True)
 
+    def commit_signed(self, message):
+        """Signed as real ones are, with a key of the fixture's own: the hook refuses an unsigned one."""
+        key = self.repo / ".git/signing-key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)],
+                       check=True, capture_output=True)
+        self.git("-c", "gpg.format=ssh", "-c", "gpg.ssh.program=ssh-keygen", "-c", "user.signingkey=" + str(key),
+                 "-c", "commit.gpgsign=true", "commit", "-qm", message)
+
     def cancel_scan(self, mode, operation, signum, push=False, during_spawn=False):
         ready = self.repo / "ready.json"
         ready.unlink(missing_ok=True)
@@ -179,7 +187,7 @@ runpy.run_path(path, run_name="__main__")
         shutil.copyfile(root / ".gitleaks.toml", self.repo / ".gitleaks.toml")
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
         self.git("add", "scripts", "tests", ".gitleaks.toml")
-        self.git("-c", "commit.gpgsign=false", "commit", "-qm", "synthetic scanners")
+        self.commit_signed("synthetic scanners")
         self.git("init", "-q", "--bare", str(self.repo / "remote.git"))
         self.git("remote", "add", "origin", str(self.repo / "remote.git"))
         hook = self.repo / ".git/hooks/pre-push"

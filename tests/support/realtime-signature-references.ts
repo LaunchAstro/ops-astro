@@ -16,6 +16,12 @@ const signatures = [
     signature: 'realtime . send ( jsonb , text , text , boolean )',
     references: 1,
   },
+  {
+    name: '20261222130500_api_roles_storage_routines_live_receiver_check.sql',
+    sha256: '5ee8564585d3a09b743f9ae7787c6064078985ae5570721bcbbd7a85768a3248',
+    signature: 'realtime . send ( jsonb , text , text , boolean )',
+    references: 1,
+  },
 ] as const;
 
 /** Match exact reviewed bytes and each migration's non-call signature references. */

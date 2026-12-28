@@ -17,30 +17,34 @@
 // statement that sends it is replaced by one that names only the SQLSTATE,
 // since the driver's error holds the statement's parameters.
 //
-// The guard's watch runs with its owner's rights, and a server that has the
-// hosted API roles counts that as a route to those rights: the API-role checks
-// the run ends with then refuse every migration, whatever the grants, as
-// Postgres asks none for an event trigger's routine. So inside each of the
-// run's transactions the watch runs as its caller, which is that same owner,
-// and it is put back before the commit. No other session ever sees it changed,
-// and a run that fails rolls it back. The checks still judge everything else.
+// Before it, the run puts the guard's watch in place as this code has it. One
+// installed before the watch ran as its caller has its owner's rights, and the
+// API-role checks the run ends with refuse that. It is committed first, so the
+// checks judge the very watch that stays.
 import { createHash, randomBytes } from 'node:crypto';
 import type { AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
+import { WATCH } from './made-up-install.ts';
 
 /** The guard's table of admitted sessions' tag digests (made-up-install.ts). */
 const SEEDS = 'ops_astro_made_up.seeds';
-const WATCH = 'ops_astro_made_up.watch()';
 
 /**
- * The connection to migrate through: on a database the guard stands on, each
- * of its transactions tagged as the run's own; where no guard was ever
- * installed, production among them, `admin` itself, with nothing written.
+ * The connection to migrate through: on a database the guard stands on, with
+ * its watch put in place, and each of the connection's transactions tagged as
+ * the run's own; where no guard was ever installed, production among them,
+ * `admin` itself, with nothing written.
  */
 export async function vouchForMigrations(admin: AdminConnection): Promise<AdminConnection> {
-  const [found] = await admin.execute<{ yes: boolean }>(
-    `select to_regclass('${SEEDS}') is not null as yes`,
+  const [found] = await admin.execute<{ yes: boolean; watched: boolean }>(
+    `select to_regclass('${SEEDS}') is not null as yes,
+            to_regprocedure('ops_astro_made_up.watch()') is not null as watched`,
   );
   if (found?.yes !== true) return admin;
+  if (found.watched)
+    await admin.transaction(async (execute) => {
+      await execute(`set local lock_timeout = '5s'`);
+      await execute(WATCH);
+    });
   const secret = randomBytes(32).toString('hex');
   await admin.execute(`delete from ${SEEDS} where pid not in (select pid from pg_stat_activity)`);
   await admin.execute(
@@ -54,14 +58,7 @@ export async function vouchForMigrations(admin: AdminConnection): Promise<AdminC
     transaction: async (run, options) =>
       await admin.transaction(async (execute) => {
         await withTag(execute, `select set_config('ops_astro.writer', $1, true)`, secret);
-        const [watch] = await execute<{ definer: boolean }>(
-          `select prosecdef as definer from pg_proc where oid = to_regprocedure('${WATCH}')`,
-        );
-        if (watch?.definer !== true) return await run(execute);
-        await execute(`alter function ${WATCH} security invoker`);
-        const result = await run(execute);
-        await execute(`alter function ${WATCH} security definer`);
-        return result;
+        return await run(execute);
       }, options),
   };
 }

@@ -138,6 +138,9 @@ function Secret(props: { readonly shown: Shown }): ReactElement {
       <p className="card__sub">
         Scan this with your authenticator app, or type the key in by hand. It is shown once, here.
       </p>
+      <p className="card__sub">
+        Your other tabs and devices are signed out when you finish, so save your work there first.
+      </p>
       {qr === null ? null : (
         <img
           src={qr}
@@ -189,7 +192,8 @@ function Said(props: { readonly stage: Stage }): ReactElement | null {
   if (stage.at === 'done') {
     return (
       <p className="card__sub" role="status" data-factor="done">
-        Your authenticator app is set up. Any other session of yours was signed out.
+        Your authenticator app is set up. Any other session of yours was signed out. Wait a minute
+        before you sign in on another device.
       </p>
     );
   }

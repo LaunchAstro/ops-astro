@@ -68,3 +68,10 @@ export const SIGN_IN_PATHS: {
   factor: '/api/session/factor',
   abandon: '/api/session/abandon',
 };
+
+/**
+ * #1452: where the sign-in page says the provider refused a password. A POST
+ * from the application's own pages holding the email alone, with no bearer and
+ * no cookie; every well-formed one is answered the same.
+ */
+export const SIGN_IN_REFUSED_PATH = '/api/session/refused';

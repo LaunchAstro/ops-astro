@@ -11,7 +11,6 @@
 // no mail and holds no address. A sink that is down never fails a request.
 
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
@@ -25,6 +24,7 @@ import {
 import { plainAlert, type AlertKind, type Where } from './catalogue.ts';
 import { withinDeadline } from './deadline.ts';
 import { createDetector, type SecuritySignal } from './detect.ts';
+import { hasLine } from './own-lines.ts';
 // What a sink off the machine cannot be: the watcher's own rule.
 import { UNREACHABLE } from '../../worker/heartbeat.ts';
 
@@ -90,15 +90,15 @@ export function base(
 function framesOf(stack: string, root: string): Frame[] {
   const frames: Frame[] = [];
   for (const line of stack.split('\n').slice(1)) {
-    // A frame is a file of ours that exists and a line number, nothing more: a message
-    // can forge a frame line, never a file, and a function name is not sent at all.
+    // A frame is a file of ours and a line it has, nothing more: a message can forge a
+    // frame line, never a file or a line of one, and a function name is not sent at all.
     // A line that cannot be read is skipped: building the event never throws.
     try {
       const [, location = '', lineno = '0'] = FRAME.exec(line) ?? [];
       const path = location.startsWith('file://') ? fileURLToPath(location) : location;
       const filename = relative(root, path).split(sep).join('/');
       const ours = !filename.startsWith('..') && !filename.includes('node_modules');
-      if (!path.startsWith('/') || !ours || !existsSync(path)) continue;
+      if (!path.startsWith('/') || !ours || !hasLine(path, Number(lineno))) continue;
       frames.push({ filename, lineno: Number(lineno), in_app: true });
     } catch {
       continue;
@@ -184,10 +184,8 @@ export function rebuiltError(stored: unknown, place: Place, id?: string): SinkEv
       !filename.startsWith('/') &&
       !filename.split('/').includes('..') &&
       !filename.includes('node_modules') &&
-      existsSync(join(place.root, filename));
-    return ours && Number.isInteger(lineno) && lineno > 0
-      ? [{ filename, lineno, in_app: true }]
-      : [];
+      hasLine(join(place.root, filename), lineno);
+    return ours ? [{ filename, lineno, in_app: true }] : [];
   });
   const value = plainAlert('app-error', place.where).text;
   return {

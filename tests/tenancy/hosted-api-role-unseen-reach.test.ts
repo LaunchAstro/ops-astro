@@ -14,15 +14,10 @@
 // server-wide role.
 
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh-database.ts';
+import { INDIRECT_REACH_CHECK as CHECK } from '../support/storage-routines-check.ts';
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
-
-const CHECK = new URL(
-  '../../migrations/20261208220000_api_roles_indirect_reach_check.sql',
-  import.meta.url,
-);
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -175,7 +170,7 @@ describe.skipIf(serverUrl === undefined)('API-role reach no grant or dependency 
     await expect(
       db.admin.transaction(async (execute) => {
         await execute(`create role ${role} nologin; ${plant.replaceAll('R', role)}`);
-        await execute(readFileSync(CHECK, 'utf8'));
+        await execute(CHECK);
         throw new Error('the migration ran');
       }),
     ).rejects.toThrow(`an API role may reach public through ${route}`);

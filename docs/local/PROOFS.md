@@ -117,7 +117,7 @@ audit `seq` order show the overlap.
 ## How to run them
 
 ```sh
-export PATH=<toolchain>/node-v24.21.0-darwin-arm64/bin:$PATH
+export PATH=<toolchain>/node-v24.24.0-darwin-arm64/bin:$PATH
 set -a && . ./.local/db.env && set +a      # a real Postgres, migrated
 pnpm exec vitest run tests/acceptance --fileParallelism=false
 ```

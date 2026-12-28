@@ -158,6 +158,32 @@ export const PAYLOAD_CELLS: readonly TopCell[] = FIELDS_PAYLOAD_OPERATIONS.flatM
   SYSTEM_PAYLOAD_FIELDS.flatMap((key) => SURFACES.map((surface) => ({ operation, key, surface }))),
 );
 
+/**
+ * The commands whose cells took half of the file's time, 5 to 22 s each, on 26 December 2026.
+ * Several read every open task or open item of the business, and each cell leaves more of them.
+ */
+export const DEAR_COMMANDS: readonly CommandName[] = [
+  'inbox.unattended',
+  'task.board',
+  'review.carry_pins',
+  'run.top_up',
+  'run.end_at_budget_stop',
+  'review.make_change_task',
+  'review.capture_land',
+  'review.picture',
+  'review.capture_claim',
+  'budget.write_off',
+  'budget.record_outcome',
+  'task.receipt',
+  'task.observe',
+];
+
+/** The same cells, the dear commands' before the rest, while the fixture is still small. */
+export const dearFirst = (cells: readonly TopCell[]): readonly TopCell[] => [
+  ...DEAR_COMMANDS.flatMap((name) => cells.filter((cell) => cell.operation === name)),
+  ...cells.filter((cell) => !DEAR_COMMANDS.includes(cell.operation)),
+];
+
 export const declarationFor = (name: CommandName): CommandDeclaration => {
   const found = COMMAND_SURFACE.find((one) => one.name === name);
   if (found === undefined) throw new Error(`d06: ${name} is not declared`);

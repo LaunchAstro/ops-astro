@@ -8,10 +8,18 @@
 // suites run a real older version through the whole drill.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 import { installLocked } from '../../scripts/local/upgrade-drill-packages.ts';
 // @ts-expect-error -- a plain script, with no types of its own
@@ -19,12 +27,18 @@ import { seed } from '../../scripts/local/upgrade-drill-seed.mjs';
 
 let folder: string;
 
+/** A folder with a store and a cache of its own, which every pnpm started from here uses. */
+function ownFolder(): string {
+  const own = mkdtempSync(join(tmpdir(), 'drill-packages-'));
+  vi.stubEnv('pnpm_config_store_dir', join(own, 'store'));
+  vi.stubEnv('pnpm_config_cache_dir', join(own, 'cache'));
+  return own;
+}
+
 beforeEach(() => {
-  folder = mkdtempSync(join(tmpdir(), 'drill-packages-'));
-  // A store and a cache of the case's own, with nothing in them: what the
-  // machine's hold would decide which of the two pnpm misses first.
-  vi.stubEnv('pnpm_config_store_dir', join(folder, 'store'));
-  vi.stubEnv('pnpm_config_cache_dir', join(folder, 'cache'));
+  // Nothing in the store or the cache: what the machine's hold would decide
+  // which of the two pnpm misses first.
+  folder = ownFolder();
 });
 
 afterEach(() => {
@@ -33,7 +47,10 @@ afterEach(() => {
 });
 
 function pnpm(cwd: string, ...args: string[]): void {
-  const run = spawnSync('pnpm', args, { cwd, encoding: 'utf8' });
+  // A folder that pins a pnpm makes pnpm ask the registry about that version, and with a cache as
+  // empty as a case's own it asks every time: 1 to 8 seconds. The one in hand is the one pinned.
+  const env = { ...process.env, pnpm_config_pm_on_fail: 'ignore' };
+  const run = spawnSync('pnpm', args, { cwd, env, encoding: 'utf8' });
   expect(run.status, run.stdout + run.stderr).toBe(0);
 }
 
@@ -45,8 +62,8 @@ const { packageManager } = JSON.parse(readFileSync('package.json', 'utf8')) as {
 const json = (path: string, value: unknown) => writeFileSync(path, JSON.stringify(value));
 
 /** A `parse5` 0.0.1 of our own, packed, whose install script would leave a file. */
-function packOlder(body: string): void {
-  const source = join(folder, 'source');
+function packOlder(within: string, body: string): void {
+  const source = join(within, 'source');
   mkdirSync(source, { recursive: true });
   json(join(source, 'package.json'), {
     name: 'parse5',
@@ -55,7 +72,7 @@ function packOlder(body: string): void {
     scripts: { postinstall: "node -e \"fs.writeFileSync('ran', '')\"" },
   });
   writeFileSync(join(source, 'index.js'), body);
-  pnpm(source, 'pack', '--pack-destination', join(folder, 'tree'));
+  pnpm(source, 'pack', '--pack-destination', join(within, 'tree'));
 }
 
 const touched = () => {
@@ -63,10 +80,10 @@ const touched = () => {
 };
 
 /** An older checkout, locked to that package and naming an older pnpm. */
-function olderTree(): string {
-  const tree = join(folder, 'tree');
+function makeOlderTree(within: string): void {
+  const tree = join(within, 'tree');
   mkdirSync(tree);
-  packOlder('export const older = true;');
+  packOlder(within, 'export const older = true;');
   const manifest = {
     name: 'older',
     private: true,
@@ -76,10 +93,25 @@ function olderTree(): string {
   writeFileSync(join(tree, 'pnpm-workspace.yaml'), 'packages: []\n');
   pnpm(tree, 'install', '--lockfile-only', '--offline');
   json(join(tree, 'package.json'), { ...manifest, packageManager: 'pnpm@11.0.0' });
-  return tree;
 }
 
 describe('the older checkout’s packages', () => {
+  // Packing and locking start pnpm twice. That is the same for each case, so it
+  // is done once, outside a case's five seconds, and each case gets a copy.
+  let made: string;
+  beforeAll(() => {
+    made = ownFolder();
+    makeOlderTree(made);
+    vi.unstubAllEnvs();
+  });
+  afterAll(() => {
+    rmSync(made, { recursive: true, force: true });
+  });
+  const olderTree = () => {
+    cpSync(join(made, 'tree'), join(folder, 'tree'), { recursive: true });
+    return join(folder, 'tree');
+  };
+
   it('are the ones its own lockfile names, with no install script run', () => {
     const tree = olderTree();
     const lockedPackages = () =>
@@ -103,7 +135,7 @@ describe('the older checkout’s packages', () => {
 
   it('are refused when a package is not the one the lockfile’s hash names', () => {
     const tree = olderTree();
-    packOlder('export const older = "changed";');
+    packOlder(folder, 'export const older = "changed";');
     expect(installLocked(tree)).toMatch(/INTEGRITY/u);
   });
 });

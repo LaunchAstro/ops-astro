@@ -26,6 +26,9 @@ import {
   withRoles,
 } from './staging-guard-unowned-table.fixture.ts';
 
+const KEEPER_MAKES = /only its keeper may make a table it guards/u;
+const KEEPER_SWITCHES = /only its keeper may switch it off/u;
+
 describe.skipIf(serverUrl === undefined)(
   'made-up guard on auth.users the login does not own',
   () => {
@@ -38,7 +41,7 @@ describe.skipIf(serverUrl === undefined)(
 );
 
 function protectCases(): void {
-  it('guards a table it does not own at origin, called by the watch or directly', async () => {
+  it('guards a table it does not own at origin', async () => {
     await hostedLike();
     expect(await enabling('auth.users')).toBe('O');
     await caseAdmin().execute(`drop trigger ${GUARD} on auth.users`);
@@ -70,22 +73,31 @@ function protectCases(): void {
     expect(await enabling('public.owned_by_login')).toBe('A');
   }, 60_000);
 
-  it('refuses, as before, a tenant table another role owns', async () => {
+  it('refuses a tenant or sign-in table another role makes, and lets it make any other', async () => {
     await hostedLike();
     await expect(
       asRole(PROVIDER, 'create table public.provider_tenant (business_id uuid)'),
-    ).rejects.toThrow(/must be owner/u);
+    ).rejects.toThrow(KEEPER_MAKES);
+    await asRole(PROVIDER, 'create table auth.sessions (id uuid)');
+    await asRole(PROVIDER, 'create table public.provider_notes (id uuid)');
+    await caseAdmin().execute('drop table auth.users');
+    await expect(asRole(PROVIDER, 'create table auth.users (id uuid, email text)')).rejects.toThrow(
+      KEEPER_MAKES,
+    );
+    expect(await ledger()).toEqual([]);
   }, 60_000);
 }
 
 function watchCases(): void {
-  it('lets the provider alter its table at origin, and notes a guard turned down anywhere else', async () => {
+  it('lets the provider alter its table but not switch its guard off, and notes one the login turns down', async () => {
     await hostedLike();
     await asRole(PROVIDER, 'alter table auth.users add column phone text');
     expect(await ledger()).toEqual([]);
-    await asRole(PROVIDER, `alter table auth.users disable trigger ${GUARD}`);
-    expect(await ledger()).toEqual(['guard']);
-    await forget();
+    await expect(
+      asRole(PROVIDER, `alter table auth.users disable trigger ${GUARD}`),
+    ).rejects.toThrow(KEEPER_SWITCHES);
+    expect(await enabling('auth.users')).toBe('O');
+    expect(await ledger()).toEqual([]);
     await asRole(LOGIN, `alter table public.owned_by_login enable trigger ${GUARD}`);
     expect(await enabling('public.owned_by_login')).toBe('O');
     expect(await ledger()).toEqual(['guard']);
@@ -94,13 +106,15 @@ function watchCases(): void {
     expect(await ledger()).toEqual(['guard']);
   }, 60_000);
 
-  it('notes an origin guard on a table handed from or to the login', async () => {
+  it('refuses or notes an origin guard on a table handed from or to the login', async () => {
     await hostedLike();
     await caseAdmin().execute(`alter table public.owned_by_login owner to ${PROVIDER}`);
     expect(await ledger()).toEqual([]);
-    await asRole(PROVIDER, `alter table public.owned_by_login enable trigger ${GUARD}`);
-    expect(await ledger()).toEqual(['guard']);
-    await forget();
+    await expect(
+      asRole(PROVIDER, `alter table public.owned_by_login enable trigger ${GUARD}`),
+    ).rejects.toThrow(KEEPER_SWITCHES);
+    expect(await enabling('public.owned_by_login')).toBe('A');
+    expect(await ledger()).toEqual([]);
     // The other way: an origin guard whose table the login comes to own.
     await caseAdmin().execute(`alter table auth.users owner to ${LOGIN}`);
     expect(await ledger()).toEqual(['guard']);
@@ -108,7 +122,7 @@ function watchCases(): void {
 }
 
 function handedCases(): void {
-  it('notes a guard made always on auth.users, handed to the provider and turned down', async () => {
+  it('keeps a guard made always on auth.users, handed to the provider, from being turned down', async () => {
     await hostedLike();
     await caseAdmin().execute(`alter table auth.users owner to ${LOGIN}`);
     await caseAdmin().execute(`drop trigger ${GUARD} on auth.users`);
@@ -116,8 +130,12 @@ function handedCases(): void {
     expect(await enabling('auth.users')).toBe('A');
     await caseAdmin().execute(`alter table auth.users owner to ${PROVIDER}`);
     await forget();
-    await asRole(PROVIDER, `alter table auth.users enable trigger ${GUARD}`);
-    expect(await ledger()).toEqual(['guard']);
+    await asRole(PROVIDER, 'alter table auth.users add column phone text');
+    expect(await enabling('auth.users')).toBe('A');
+    await expect(
+      asRole(PROVIDER, `alter table auth.users enable trigger ${GUARD}`),
+    ).rejects.toThrow(KEEPER_SWITCHES);
+    expect(await enabling('auth.users')).toBe('A');
   }, 60_000);
 }
 

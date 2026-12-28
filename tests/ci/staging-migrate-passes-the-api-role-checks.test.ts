@@ -2,9 +2,10 @@
 //
 // A marked database on a server that has the hosted API roles takes a
 // migration. The API-role checks a migrate run ends with refuse any event
-// trigger whose routine runs with its owner's rights, and the made-up guard's
-// watch is one, so the run lends the watch its caller's rights until just
-// before the commit (made-up-migrate.ts).
+// trigger whose routine runs with its owner's rights, so the made-up guard's
+// watch runs as its caller (made-up-install.ts), and a run first puts it in
+// place where an older install left one that does not (made-up-migrate.ts).
+// The checks therefore judge the watch exactly as the run commits it.
 //
 // Roles belong to the whole server, so `authenticated` is made inside a
 // transaction that always rolls back, and no other file ever meets it.
@@ -23,20 +24,25 @@ import { serverUrl } from './staging-no-production-data.fixture.ts';
 type Execute = AdminConnection['execute'];
 
 const MIGRATIONS = new URL('../../migrations', import.meta.url).pathname;
-const ROLE = `do $$ begin
-  if not exists (select from pg_roles where rolname = 'authenticated') then
-    create role authenticated nologin;
-  end if;
-end $$`;
+const ROLE = `do $$ begin create role authenticated nologin;
+  exception when duplicate_object or unique_violation then null; end $$`;
 const TENANT_TABLE = `create table public.made_up_later (business_id uuid not null, id uuid)`;
+const NAMES_WATCH = expect.stringContaining('ops_astro_made_up.watch()') as string;
 class Undone extends Error {}
 
-const watchRunsAsOwner = async (execute: Execute): Promise<boolean | undefined> => {
-  const [row] = await execute<{ definer: boolean }>(
-    `select prosecdef as definer from pg_proc where oid = to_regprocedure('ops_astro_made_up.watch()')`,
+/** Whether the watch has its owner's rights, and its text, as committed or as `execute` sees it. */
+const watchAt = async (execute: Execute): Promise<{ definer: boolean; text: string }> => {
+  const [row] = await execute<{ definer: boolean; text: string }>(
+    `select prosecdef as definer, prosrc as text from pg_proc
+      where oid = to_regprocedure('ops_astro_made_up.watch()')`,
   );
-  return row?.definer;
+  if (row === undefined) throw new Error('the guard has no watch');
+  return row;
 };
+/** Another watch under the same name, which looks at nothing. */
+const idleWatch = (rights: 'definer' | 'invoker'): string =>
+  `create or replace function ops_astro_made_up.watch() returns event_trigger
+     language plpgsql security ${rights} as $idle$ begin end $idle$`;
 const guardOn = async (execute: Execute, table: string): Promise<string | undefined> => {
   const [row] = await execute<{ enabled: string }>(
     `select tgenabled::text as enabled from pg_trigger
@@ -66,6 +72,15 @@ async function checked(through: AdminConnection, plant: string): Promise<unknown
   throw new Error('the transaction was kept');
 }
 
+/** A statement that runs `table` as a role of its own, made for it. */
+const as = (table: string): string => `do $$ begin
+  create role made_up_other nologin;
+  grant usage, create on schema public to made_up_other;
+  set local role made_up_other;
+  ${table};
+  reset role;
+end $$`;
+
 let db: FreshDatabase;
 let session: AdminConnection;
 
@@ -82,12 +97,13 @@ describe.skipIf(serverUrl === undefined)('a migrate run where the hosted API rol
     await db?.drop();
   });
 
-  it('passes the checks on a marked database, which refuse the watch outside such a run', async () => {
-    expect(await checked(session, TENANT_TABLE)).toMatchObject({
-      detail: expect.stringContaining('ops_astro_made_up.watch()') as string,
-    });
-    expect(await checked(await vouchForMigrations(session), TENANT_TABLE)).toBeInstanceOf(Undone);
-    expect(await watchRunsAsOwner(db.admin.execute)).toBe(true);
+  it('passes the checks as it stands, with nothing lent to the run', async () => {
+    const before = await watchAt(db.admin.execute);
+    expect(before.definer).toBe(false);
+    expect(await checked(session, TENANT_TABLE)).toBeInstanceOf(Undone);
+    const vouched = await vouchForMigrations(session);
+    expect(await checked(vouched, TENANT_TABLE)).toBeInstanceOf(Undone);
+    expect(await watchAt(db.admin.execute)).toEqual(before);
   }, 60_000);
 
   it('still refuses another routine an API role may run with the owner’s rights', async () => {
@@ -97,37 +113,64 @@ describe.skipIf(serverUrl === undefined)('a migrate run where the hosted API rol
     expect(await checked(await vouchForMigrations(session), route)).toMatchObject({
       detail: expect.stringContaining('made_up_route()') as string,
     });
-    expect(await watchRunsAsOwner(db.admin.execute)).toBe(true);
   }, 60_000);
 
+  olderAndChangedWatchCases();
   runCases();
 });
 
+function olderAndChangedWatchCases(): void {
+  it('puts in place a watch an older install left with its owner’s rights, for good', async () => {
+    const ours = await watchAt(db.admin.execute);
+    await db.admin.execute('alter function ops_astro_made_up.watch() security definer');
+    expect(await checked(session, TENANT_TABLE)).toMatchObject({ detail: NAMES_WATCH });
+    const vouched = await vouchForMigrations(session);
+    // Committed before the run begins, so the run's checks judge what stays.
+    expect(await watchAt(db.admin.execute)).toEqual(ours);
+    expect(await checked(vouched, TENANT_TABLE)).toBeInstanceOf(Undone);
+    expect(await watchAt(db.admin.execute)).toEqual(ours);
+  }, 60_000);
+
+  // The hole a run that lent the watch other rights had: the checks saw a changed watch without
+  // its owner's rights, and it was committed with them.
+  it('refuses a migration that gives the watch its owner’s rights, and never gives them itself', async () => {
+    const ours = await watchAt(db.admin.execute);
+    const vouched = await vouchForMigrations(session);
+    expect(await checked(vouched, idleWatch('definer'))).toMatchObject({ detail: NAMES_WATCH });
+    expect(await watchAt(db.admin.execute)).toEqual(ours);
+    // One changed without them is kept as the checks saw it, and the next run puts ours back.
+    await vouched.transaction(async (execute) => {
+      await execute(idleWatch('invoker'));
+    });
+    expect((await watchAt(db.admin.execute)).definer).toBe(false);
+    await vouchForMigrations(session);
+    expect(await watchAt(db.admin.execute)).toEqual(ours);
+  }, 60_000);
+}
+
 function runCases(): void {
-  it('guards a table the run makes, and leaves the watch as it was once kept', async () => {
+  it('guards a table the run makes, and leaves the watch as it was', async () => {
+    const before = await watchAt(db.admin.execute);
     const vouched = await vouchForMigrations(session);
     await vouched.transaction(async (execute) => {
-      expect(await watchRunsAsOwner(execute)).toBe(false);
-      // Nobody else sees it changed while the run is open.
-      expect(await watchRunsAsOwner(db.admin.execute)).toBe(true);
       await execute(TENANT_TABLE);
+      expect(await watchAt(execute)).toEqual(before);
     });
-    expect(await watchRunsAsOwner(db.admin.execute)).toBe(true);
+    expect(await watchAt(db.admin.execute)).toEqual(before);
     expect(await guardOn(db.admin.execute, 'public.made_up_later')).toBe('A');
   }, 60_000);
 
-  // The watch asks as its caller while a run is open, so a migration that makes a table as a role
-  // without the guard's rights stops there: no table is made without its guard.
-  it('refuses, inside a run, a table made as a role that may not reach the guard', async () => {
-    const other = `do $$ begin
-      create role made_up_other nologin;
-      grant usage, create on schema public to made_up_other;
-      set local role made_up_other;
-      ${TENANT_TABLE.replace('later', 'elsewhere')};
-    end $$`;
-    expect(await checked(await vouchForMigrations(session), other)).toMatchObject({
-      message: expect.stringContaining('permission denied for schema ops_astro_made_up') as string,
+  it('refuses, inside a run, a guarded table made as another role, and lets it make any other', async () => {
+    const vouched = await vouchForMigrations(session);
+    expect(await checked(vouched, as(TENANT_TABLE.replace('later', 'elsewhere')))).toMatchObject({
+      message: expect.stringContaining('only its keeper may make a table it guards') as string,
     });
-    expect(await watchRunsAsOwner(db.admin.execute)).toBe(true);
+    // Alone in its transaction: the checks have their own view of a role that owns a table.
+    await expect(
+      vouched.transaction(async (execute) => {
+        await execute(as('create table public.made_up_notes (id uuid)'));
+        throw new Undone();
+      }),
+    ).rejects.toBeInstanceOf(Undone);
   }, 60_000);
 }

@@ -50,10 +50,17 @@ export { brokerFor } from './c40-password-set-broker.ts';
 
 export const now = (): number => Math.floor(Date.now() / 1000);
 
-/** The admin route's stand-in: the user named by the path's last segment, back. */
+/**
+ * The admin route's stand-in: the user named by the path's last segment, back,
+ * `updated_at` now, as GoTrue stamps the user it updated.
+ */
 const userBack: Reply = (request, response) => {
   const id = (request.url ?? '').split('/').at(-1) ?? '';
-  json(200, { id, email: 'x@example.test', aud: 'authenticated' })(request, response);
+  const updated = new Date().toISOString();
+  json(200, { id, email: 'x@example.test', aud: 'authenticated', updated_at: updated })(
+    request,
+    response,
+  );
 };
 
 export interface Seen {

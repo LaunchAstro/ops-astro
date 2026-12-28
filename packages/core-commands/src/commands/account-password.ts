@@ -13,7 +13,8 @@
 //    `RESET_LINK_INVALID`, and so is a login an access ending names: an
 //    ending committed first refuses it, one started after waits) and so is the
 //    login's factor (one verified meanwhile is `RESET_NEEDS_SUPPORT`, nothing
-//    spent). Then every live token of the login is spent and the reset's
+//    spent). With as many resets in flight as the provider call is catalogued
+//    for, it is `RESET_UNAVAILABLE`, nothing spent (#1037). Then every live token of the login is spent and the reset's
 //    window opens (20261005144947): every session of the login, in every
 //    business, ends up to the moment the window settles, and until then up
 //    to its bound. Of any requests carrying the token at once, only the one
@@ -36,6 +37,7 @@ import {
   lockLoginFactors,
   loginHasVerifiedFactor,
   NO_ASSURANCE,
+  resetHasRoom,
   settleResetWindow,
   standingOf,
   waitForNextSecond,
@@ -45,8 +47,9 @@ import {
   type TenantQuery,
   type VerifiedSubject,
 } from '../../../core-records/src/index.ts';
+import { AUTH_UPDATE_USER_PASSWORD } from '../../../core-connectors/src/index.ts';
 import { type LoginPasswordSet } from '../../../core-custody/src/index.ts';
-import { audited, endIn, openPasswordWindow, UNSET } from './account-password-steps.ts';
+import { audited, endIn, endInOwn, openPasswordWindow, UNSET } from './account-password-steps.ts';
 
 import {
   dispatchPassword,
@@ -155,7 +158,9 @@ async function spend(
   tx: TenantQuery,
   found: Found,
   hosted: boolean,
-): Promise<{ readonly window: string; readonly deadlineAt: number } | 'invalid' | 'factored'> {
+): Promise<
+  { readonly window: string; readonly deadlineAt: number } | 'invalid' | 'factored' | 'full'
+> {
   // The access lock first, shared, as every write judging who may act: an ending holds it
   // exclusive, so one committed before this read refuses the token and one after it waits.
   await lockAccess(tx, 'shared');
@@ -176,6 +181,7 @@ async function spend(
   );
   if (state?.live !== true) return 'invalid';
   if (await loginHasVerifiedFactor(tx, found.subject)) return 'factored';
+  if (!(await resetHasRoom(tx, AUTH_UPDATE_USER_PASSWORD.concurrency))) return 'full';
   await tx.query(
     `update password_reset_tokens set spent_at = clock_timestamp()
       where business_id = $1 and login_id = $2 and spent_at is null`,
@@ -207,7 +213,7 @@ async function setAndEnd(
   reset: PasswordReset,
 ): Promise<LoginPasswordSet | 'ended'> {
   let set: LoginPasswordSet = 'fault';
-  const seen: { ended?: boolean; invalid?: boolean } = {};
+  const seen: { ended?: boolean; invalid?: boolean; providerAt?: Date } = {};
   let ended = false;
   const unset = () => (set === 'set' ? undefined : found.subject);
   try {
@@ -235,15 +241,16 @@ async function setAndEnd(
       // before it (C52-A). After the wait, so no key is held through it; before
       // the endings below, which take session keys.
       await holdSubjectEnding(tx, found.subject);
-      await endIn(tx, own.session, unset());
+      const providerAt = set === 'set' ? seen.providerAt : undefined;
+      await endInOwn(tx, own.session, found.subject, providerAt);
       if (ended && set === 'set') {
         await audited(tx, own.session);
         await stampFirstPassword(tx, found.tokenId);
       }
-      await settleResetWindow(tx, window);
+      await settleResetWindow(tx, window, providerAt);
     };
     await (set === 'set'
-      ? waitForNextSecond(database, found.business, settle)
+      ? waitForNextSecond(database, found.business, settle, seen.providerAt)
       : database.withBusiness(found.business, settle));
   }
   return seen.ended === true || seen.invalid === true ? 'ended' : set;
@@ -282,6 +289,7 @@ export async function setPasswordByToken(
   );
   if (spent === 'factored') return refused('RESET_NEEDS_SUPPORT');
   if (spent === 'invalid') return refused('RESET_LINK_INVALID');
+  if (spent === 'full') return refused('RESET_UNAVAILABLE');
   const set = await setAndEnd(database, dependencies, { found, mapped, own, ...spent }, reset);
   return set === 'set' ? { ok: true } : refused(UNSET[set]);
 }

@@ -27,7 +27,42 @@ export const routinePlants = [
   'alter function storage.foldername(text) owner to postgres',
   'grant execute on function storage.foldername(text) to postgres with grant option',
   'grant usage on schema storage to ops_astro_live_receiver',
+  // #3893: a reviewed body may not change, and the new trigger function may not run as its owner.
+  'create or replace function storage.foldername(name text) returns text[] language sql immutable as $f$ select null::text[] $f$',
+  'create or replace function storage.enforce_versioning_status_transition() returns trigger language plpgsql as $f$ begin return new; end $f$',
+  'alter function storage.enforce_versioning_status_transition() security definer',
 ] as const;
+
+// #3893: Storage's definers pass the reach check only exactly as reviewed.
+const asStorage = (sql: string) => `set local role supabase_storage_admin; ${sql}; reset role`;
+export const definerPlants: readonly string[] = [
+  asStorage(`create function storage.unlisted_definer() returns trigger language plpgsql security definer
+      set search_path = pg_catalog as $f$ begin return new; end $f$;
+    revoke all on function storage.unlisted_definer() from public;
+    create trigger unlisted before update on storage.buckets
+      for each row execute function storage.unlisted_definer()`),
+  asStorage(
+    'create function storage.unlisted_definer() returns int language sql security definer as $f$ select 1 $f$',
+  ),
+  asStorage(
+    'create function storage.reconcile_lifecycle_state(text) returns void language plpgsql security definer set search_path = pg_catalog as $f$ begin return; end $f$',
+  ),
+  'create or replace function storage.protect_active_lifecycle_states() returns trigger language plpgsql security definer set search_path = pg_catalog as $f$ begin return old; end $f$',
+  // The one a trigger's definer calls: unread code would run as that definer's owner.
+  'create or replace function storage.reconcile_lifecycle_state(target_bucket_id text, policy_changed boolean) returns void language plpgsql security invoker set search_path = pg_catalog as $f$ begin return; end $f$',
+  'alter function storage.wake_lifecycle_state() set search_path = public',
+  'alter function storage.wake_lifecycle_state() owner to postgres',
+  'grant execute on function storage.reconcile_lifecycle_state(text, boolean) to authenticated',
+  'grant execute on function storage.reconcile_lifecycle_state(text, boolean) to public',
+  asStorage(`create table storage.other (id text); grant delete on storage.other to authenticated;
+    create trigger other before delete on storage.other
+      for each row execute function storage.protect_active_lifecycle_states()`),
+  asStorage(`create function storage.after_state() returns trigger language plpgsql as $f$ begin return new; end $f$;
+    create trigger after_state after update on storage.bucket_lifecycle_states
+      for each row execute function storage.after_state()`),
+  'create rule quiet as on update to storage.bucket_lifecycle_states do also nothing',
+  'grant supabase_storage_admin to postgres',
+];
 
 // The API catalogue checks permissive policies and pg_get_functiondef (including
 // SET search_path) before the receiver checks its write paths and helper ACL.

@@ -736,6 +736,9 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
   // so a timer on a task they can no longer read is still found and stopped.
   // No grant on the task is asked, and nothing of the task is answered.
   read('time.running', TIME_COLLECTION, { authorisedOn: 'self' }),
+  // Who is timing what now (#3660, Q77): an owner or admin alone, over the
+  // tasks they may read; the read itself asks the role and the task grants.
+  read('time.team', TIME_COLLECTION, { authority: [] }),
   declare('preference.save', 'write', {
     collection: PREFERENCE_COLLECTION,
     targetsExistingRecord: false,

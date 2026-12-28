@@ -93,10 +93,10 @@ async function columnCalls(
   );
   const own = `rows ${String(ownCount?.n ?? 0)}`;
   const wrong: string[] = [];
+  // One checksum before the first call and one after each, which is the next call's before.
+  let before = await fingerprint(admin, table);
   for (const caller of active) {
     // One statement at a time, each read against the state the last one left.
-    // oxlint-disable-next-line no-await-in-loop
-    const before = await fingerprint(admin, table);
     // oxlint-disable-next-line no-await-in-loop
     const outcome = describeOutcome(await callers.call(caller, text, [business]));
     // oxlint-disable-next-line no-await-in-loop
@@ -105,6 +105,7 @@ async function columnCalls(
     const line = `${pair} update ${caller}: ${outcome}`;
     if (outcome !== expected) wrong.push(`${line}, expected ${expected}`);
     if (before !== after) wrong.push(`${line}, the table changed`);
+    before = after;
   }
   return wrong;
 }

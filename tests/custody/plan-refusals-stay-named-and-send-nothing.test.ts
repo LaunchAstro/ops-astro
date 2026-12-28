@@ -28,7 +28,7 @@ function tokenNowhere(open: PlanRouteWorld, ...replies: unknown[]): void {
   expect(said.some((text) => text.includes(open.token))).toBe(false);
 }
 
-it('a holder that refuses at prepare says why, carries no token, and the call after it sends nothing', async () => {
+it('a holder that refuses at prepare says why, carries no token, and the call after it is refused in that name, sending nothing', async () => {
   world = await openPlanRouteWorld({ token: 'absent' });
   const prepared = await world.custody.prepare();
   expect(prepared).toStrictEqual({ ok: false, code: 'SUBSCRIPTION_SIGN_IN_NEEDED' });
@@ -36,7 +36,7 @@ it('a holder that refuses at prepare says why, carries no token, and the call af
   expect(outcome).toStrictEqual({
     kind: 'refused',
     started: false,
-    code: 'SUBSCRIPTION_REFRESH_FAILED',
+    code: 'SUBSCRIPTION_SIGN_IN_NEEDED',
   });
   expect(world.sent).toHaveLength(0);
   tokenNowhere(world, prepared, outcome);

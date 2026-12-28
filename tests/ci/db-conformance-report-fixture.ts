@@ -2,8 +2,9 @@
 //
 // One suite source run through scripts/db-conformance.mjs against a database
 // of its own, for the runner's failure-report tests: the suite's file and
-// manifest are written under tests/ci, the runner's stdout and stderr are
-// handed to the check, and nothing it wrote is left behind.
+// manifest are written in a scratch folder (tests/support/scratch-suites.ts),
+// the runner's stdout and stderr are handed to the check, and nothing it wrote
+// is left behind.
 
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { expect } from 'vitest';
 import { createEmptyDatabase } from '../support/fresh-database.ts';
+import { makeScratchSuites, scratchSuitesEnv } from '../support/scratch-suites.ts';
 
 export const root: string = resolve(import.meta.dirname, '../..');
 export const reachesDatabase: string = `
@@ -100,7 +102,7 @@ function runFixture(
   removeReport: boolean,
   delayCounterRead: boolean,
 ): void {
-  const directory = mkdtempSync(join(root, 'tests/ci/tmp-db-report-'));
+  const directory = makeScratchSuites(root, 'db-report');
   const scratch = mkdtempSync(join(tmpdir(), 'db-report-output-'));
   try {
     const suite = join(directory, 'assertion.test.ts');
@@ -118,6 +120,7 @@ function runFixture(
       encoding: 'utf8',
       env: {
         ...process.env,
+        ...scratchSuitesEnv(root, directory),
         DATABASE_URL: fixtureUrl,
         TMPDIR: scratch,
         DB_REPORT_TEST_TOKEN: 'synthetic-env-credential-5159',

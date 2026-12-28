@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { OperationsClient } from '../../operations/client.ts';
+import { isUndecided } from '../../records/undecided.ts';
 import { settle, type Failure, type Settlement } from '../../records/use-command.ts';
 import {
   isRecord,
@@ -262,9 +263,12 @@ export class CommentCustody {
       this.snapshot(id).pending?.operationId !== pending.operationId
     )
       return;
+    // After a lost answer the comment may be there, and neither refusal says it is not.
     const unknown =
       answer.kind === 'unknown' ||
-      ((previous.uncertain || alreadyUncertain) && answer.kind === 'closed');
+      ((previous.uncertain || alreadyUncertain) &&
+        answer.kind !== 'ok' &&
+        (answer.kind === 'closed' || isUndecided(answer.refusal)));
     const next: CommentHold = {
       pending: unknown ? pending : null,
       busy: false,
