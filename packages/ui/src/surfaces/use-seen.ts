@@ -10,6 +10,9 @@ import { useEffect, useRef, type RefObject } from 'react';
 /** Enough steps that a short message's last line is noticed as it scrolls in. */
 const STEPS = Array.from({ length: 21 }, (_, step) => step / 20);
 
+/** Whether this browser can tell what is on screen; where it can, nothing else reads a message. */
+export const tellsWhatIsShown = (): boolean => typeof IntersectionObserver !== 'undefined';
+
 const inFront = (): boolean => document.visibilityState === 'visible' && document.hasFocus();
 
 const rowOf = (host: HTMLElement, id: string): HTMLElement | undefined =>
@@ -92,7 +95,7 @@ export function useSeen(
   });
   useEffect(() => {
     if (newest === null || receipt === null || host.current === null) return;
-    if (typeof IntersectionObserver === 'undefined') return;
+    if (!tellsWhatIsShown()) return;
     const row = rowOf(host.current, newest);
     if (row === undefined) return;
     const watched = watch(row, () => tell.current());
@@ -104,6 +107,6 @@ export function useSeen(
   }, [host, newest, receipt]);
   return () => {
     watching.current?.look();
-    return typeof IntersectionObserver !== 'undefined';
+    return tellsWhatIsShown();
   };
 }

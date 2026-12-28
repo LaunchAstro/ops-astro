@@ -181,28 +181,52 @@ it('a link to an older reply marks its thread up to that one', async () => {
   expect(marks().slice(1)).toEqual([{ conversationId: GROUP, upTo: newer, threadId: 'g1' }]);
 });
 
-it.each([
+const TEAM = [
   ['direct', '[data-person="p-bo"] button.tmc__face', DIRECT, 'm2'],
   ['group', `[data-group="${GROUP}"]`, GROUP, 'g1'],
-])('a mark that fails in the Team panel is tried again too: a %s conversation', async (...one) => {
+] as const;
+
+it.each(TEAM)('choosing a %s conversation in the Team panel marks nothing yet', async (...one) => {
   const [, door, conversationId, newest] = one;
+  on.behind();
   const s = server();
   const m = await mount(<TeamScreen client={s.client} grantKey="alpha:me:0" />);
   await wait();
   await wait();
-  s.state.unanswered = 'before';
   await m.click(door);
   await wait();
-  const before = s.sent.length;
+  expect(s.sent).toEqual([]);
+  // On screen, in a window behind another: still nothing has been read.
   await on.show(newest);
   await wait();
-  expect(s.sent).toHaveLength(before + 1);
-  s.state.unanswered = null;
-  await m.click('.tmc__conv .tmc__scroll');
+  expect(s.sent).toEqual([]);
+  await on.bringToFront();
   await wait();
-  expect(s.sent).toHaveLength(before + 2);
-  expect(s.sent.at(-1)).toMatchObject({ at: '/chat/mark_read', body: { conversationId } });
+  expect(s.sent).toMatchObject([{ at: '/chat/mark_read', body: { conversationId } }]);
 });
+
+it.each(TEAM)(
+  'a mark that fails in the Team panel is tried again too: a %s conversation',
+  async (...one) => {
+    const [, door, conversationId, newest] = one;
+    const s = server();
+    const m = await mount(<TeamScreen client={s.client} grantKey="alpha:me:0" />);
+    await wait();
+    await wait();
+    s.state.unanswered = 'before';
+    await m.click(door);
+    await wait();
+    expect(s.sent).toEqual([]);
+    await on.show(newest);
+    await wait();
+    expect(s.sent).toHaveLength(1);
+    s.state.unanswered = null;
+    await m.click('.tmc__conv .tmc__scroll');
+    await wait();
+    expect(s.sent).toHaveLength(2);
+    expect(s.sent.at(-1)).toMatchObject({ at: '/chat/mark_read', body: { conversationId } });
+  },
+);
 
 const TASK = [
   comment('t1', 'internal', '2026-09-20T01:00:00.000Z'),
