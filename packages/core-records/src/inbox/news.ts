@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Closing what a person has read (#4055, spec #4047). A mention is news: seeing
-// its message closes it. The recipient's own entry is `cleared`, closed by
-// them, and stamped seen, in the transaction of their own mark-read call. It
-// closes by what that call says was shown, never by a send: a send moves the
-// sender's marker past messages they may not have seen, and calls nothing here.
+// Closing what a person has read (#4055, spec #4047). A mention, and a reply in
+// a thread its recipient follows (#4056), is news: seeing its message closes it.
+// The recipient's own entry is `cleared`, closed by them, and stamped seen, in
+// the transaction of their own mark-read call. It closes by what that call says
+// was shown, never by a send: a send moves the sender's marker past messages
+// they may not have seen, and calls nothing here.
 //
 // Decisions, waiting runs, incidents, delete requests and assignments are owed,
 // not news: no statement here reaches one. Nor does any reach an entry its
@@ -14,12 +15,19 @@
 // at once, and a seen stamp beside either (`stampSeen`), therefore wait for each
 // other and never in a ring.
 
-import { chatItemReadable, IS_CONVERSATION, readableNow, taskAccess } from './access.ts';
+import {
+  chatItemReadable,
+  IS_CONVERSATION,
+  readableNow,
+  replyStaff,
+  taskAccess,
+} from './access.ts';
+import { NEWS } from './items.ts';
 import type { ReadPosition } from '../team/read-position.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 
 /**
- * Close `person`'s open mentions the clauses pick, as SQL: item `i`, its
+ * Close `person`'s open news (mentions and replies) the clauses pick, as SQL: item `i`, its
  * conversation or task `r`. `$1` is the business.
  */
 export const closeMentions = (pick: {
@@ -34,8 +42,8 @@ export const closeMentions = (pick: {
       join public.records r on r.business_id = i.business_id and r.id = i.subject_record_id
       ${pick.joins ?? ''}
      where i.business_id = $1 and i.recipient_person_id = ${pick.person}
-       and i.work_state = 'open' and i.reason = 'mention' and i.fact_kind = 'record'
-       and ${pick.where}
+       and i.work_state = 'open' and i.reason in ${NEWS} and i.fact_kind = 'record'
+       and ${replyStaff(pick.person)} and ${pick.where}
      order by i.id
        for no key update of i
   ),
@@ -123,7 +131,7 @@ export async function closeListedMentions(
   return closed.length;
 }
 
-/** A deleted message takes back the mentions it raised, whoever has read them; nobody closed them. */
+/** A deleted message takes back the mentions and replies it raised; nobody closed them. */
 export async function withdrawMentions(
   tx: TenantQuery,
   message: { readonly taskId: string; readonly commentId: string },
@@ -131,7 +139,7 @@ export async function withdrawMentions(
   await tx.query(
     `update public.inbox_items set work_state = 'withdrawn', closed_at = now()
       where business_id = $1 and subject_record_id = $2 and work_state = 'open'
-        and reason = 'mention' and fact_kind = 'record' and fact_id = $3`,
+        and reason in ${NEWS} and fact_kind = 'record' and fact_id = $3`,
     [tx.businessId, message.taskId, message.commentId],
   );
 }

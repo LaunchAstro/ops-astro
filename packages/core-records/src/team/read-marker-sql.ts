@@ -75,7 +75,7 @@ export const MOVE_READ_MARKER: string = `
    returning 1`;
 
 /**
- * The reader's own mentions in what they say they were shown (#4055), by the
+ * The reader's own mentions and replies in what they say they were shown (#4055), by the
  * parameters of `MOVE_READ_MARKER` and, as $6, the thread shown: that thread's
  * root and replies, or with none the conversation's own messages, so a mention
  * inside a closed thread stays. It compares each message with the call's own

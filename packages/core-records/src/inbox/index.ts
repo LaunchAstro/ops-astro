@@ -7,6 +7,7 @@
 export { readInboxItems, countOwedItems, INBOX_HISTORY_PAGE, INBOX_HISTORY_SCAN } from './read.ts';
 export {
   INBOX_REASONS,
+  MAILED_REASONS,
   owes,
   toldAtOnce,
   raiseInboxItem,
@@ -35,6 +36,7 @@ export {
   raiseIncident,
   raiseRunSettled,
 } from './raise.ts';
+export { raiseReplies } from './replies.ts';
 export { raiseMentions, readMentions, seenBy, type Mentioned } from './mentions.ts';
 export { clearDecision, withdrawEndedGates } from './clear.ts';
 export { closeListedMentions, closeTaskMentions, readsTaskNow, withdrawMentions } from './news.ts';

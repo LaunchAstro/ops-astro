@@ -65,6 +65,9 @@ const MAP_TICKET = `(r.uuid_4 = any((select records from reach)::uuid[]) and ${m
 export const HELD: string = `(((select business from reach) or i.subject_record_id = any((select records from reach)::uuid[])
          or r.uuid_7 = any((select parties from reach)::uuid[]) or ${MAP_TICKET}) and ${CLIENT_SAFE})`;
 
+/** A reply on a task is staff's alone (#4056): one no longer staff is shown none. */
+const STAFF_REPLY = `(i.reason <> 'reply' or (select internal from reach))`;
+
 /**
  * `HELD`, but a conversation's item (C71) is held by its current members
  * alone, each from their latest join: an item raised before a re-join is
@@ -73,7 +76,7 @@ export const HELD: string = `(((select business from reach) or i.subject_record_
  */
 const heldOf = (chats: boolean): string => `(case when ${IS_CONVERSATION}
          then ${chats ? `(${inConversation('$2', 'i.raised_at')} and ${chatItemReadable('$2')})` : 'false'}
-         else ${HELD} end)`;
+         else ${HELD} and ${STAFF_REPLY} end)`;
 
 /** Every open item, access derived per row. */
 const openOf = (chats: boolean): string => `select ${COLUMNS}, ${NAMES},
@@ -111,7 +114,7 @@ const pageOf = (chats: boolean): string => `(select * from (
               select ${COLUMNS}, ${NAMES}, r.deleted_at is not null as trashed, true as held
                 from public.inbox_items i
                where i.business_id = r.business_id and i.recipient_person_id = $2
-                 and i.subject_record_id = r.id and i.work_state <> 'open'
+                 and i.subject_record_id = r.id and i.work_state <> 'open' and ${STAFF_REPLY}
                order by i.closed_at desc, i.id desc
                limit $3) h
            where not (select business from reach) and r.business_id = $1

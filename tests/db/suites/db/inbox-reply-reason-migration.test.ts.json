@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4056: the migration that adds the reason keeps every entry on a filled database and changes no other check"
+}

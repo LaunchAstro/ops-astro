@@ -187,3 +187,23 @@ export async function createReadMentionWorld(name: string): Promise<ReadMentionW
   const bell = bellOf(g);
   return { g, ada, mia, tess: g.chat.tess, ...bell, ...chatOf(g), ...tasksOf(g, bell) };
 }
+
+/** Who was told and why, by person, as a suite reads the stored entries. */
+export const of = (
+  ...people: readonly (readonly [Caller, string])[]
+): Readonly<Record<string, string>> =>
+  Object.fromEntries(people.map(([who, reason]) => [String(who.personId), reason]));
+
+/** One person reads and comments on one task alone, by the two grants returned. */
+export async function grantOn(
+  w: ReadMentionWorld,
+  who: Caller,
+  id: string,
+): Promise<readonly string[]> {
+  const { db, alpha } = w.g.chat.harness.world;
+  return await db.app.withBusiness(alpha, async (tx) => {
+    const member = who as unknown as Member;
+    const scope = { kind: 'record', id } as const;
+    return [await grantTo(tx, member, 'read', scope), await grantTo(tx, member, 'comment', scope)];
+  });
+}

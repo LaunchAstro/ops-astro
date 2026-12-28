@@ -18,7 +18,8 @@ export interface InboxItem {
     | 'mention'
     | 'incident'
     | 'client_comment'
-    | 'delete_request';
+    | 'delete_request'
+    | 'reply';
   readonly workState: 'open' | 'cleared' | 'withdrawn';
   /** Derived by INB-1 at every read: only `readable` items name their task. */
   readonly access: 'readable' | 'withheld' | 'gone';
@@ -26,7 +27,7 @@ export interface InboxItem {
   readonly counted: boolean;
   readonly raisedAt: string;
   readonly closedAt: string | null;
-  /** The durable row it points at: a mention's is its message. Absent unless readable. */
+  /** The durable row it points at: a mention's or a reply's is its message. Absent unless readable. */
   readonly factId?: string | undefined;
   readonly task?: InboxTask | undefined;
   /** The team conversation a chat mention is about (C71); such an entry names no task. */
@@ -90,25 +91,28 @@ export function drawable(item: InboxItem): item is DrawnItem {
   return item.access === 'readable' && (item.task !== undefined || item.conversation !== undefined);
 }
 
+/** About a message, and closed by seeing it: a mention, or a reply in the reader's thread (#4056). */
+const isNews = (item: InboxItem): boolean => item.reason === 'mention' || item.reason === 'reply';
+
 /** What a drawn row opens and what it says: its task, or a chat mention's conversation. */
 export function doorOf(item: DrawnItem): {
   readonly to: 'task' | 'conversation';
   readonly key: string;
   readonly text: string;
-  /** The message a mention is about, opened at (#4055); undefined on every other item. */
+  /** The message a mention or a reply is about, opened at (#4055); undefined on every other item. */
   readonly messageId: string | undefined;
 } {
-  const messageId = item.reason === 'mention' ? item.factId : undefined;
+  const messageId = isNews(item) ? item.factId : undefined;
   if (item.task !== undefined)
     return { to: 'task', key: item.task.key, text: item.task.title ?? item.task.key, messageId };
   const { conversationId, name } = item.conversation;
   return { to: 'conversation', key: conversationId, text: name ?? 'A direct message', messageId };
 }
 
-/** The open mentions drawn, which "Mark all as read" closes; what is owed is never among them. */
+/** The open mentions and replies drawn, which "Mark all as read" closes; what is owed is never among them. */
 export function unreadMentions(items: readonly InboxItem[]): readonly string[] {
   return items
-    .filter((item) => drawable(item) && item.workState === 'open' && item.reason === 'mention')
+    .filter((item) => drawable(item) && item.workState === 'open' && isNews(item))
     .map((item) => item.id);
 }
 

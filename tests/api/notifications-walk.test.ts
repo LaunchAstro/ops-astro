@@ -2,8 +2,7 @@
 //
 // The walk for #4047: two made-up people, Ada (told) and Mia (writes), and every
 // way a person should hear of something, over the real HTTP routes. Each line is
-// one wanted behaviour. The lines for thread replies come with #4056, and those
-// for a task's unread messages with #4058.
+// one wanted behaviour. The lines for a task's unread messages come with #4058.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -113,6 +112,22 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Notifications walk'
     const id = await write(mia, place, { mentions: [ada.personId] });
     expect((await about(id)).map((item) => item.reason)).toEqual(['mention']);
   });
+
+  it.each(PLACES)('2a a reply under a message you wrote in a %s gives one item', async (place) => {
+    const root = await write(ada, place);
+    const id = await write(mia, place, { parentId: root });
+    expect((await about(id)).map((item) => item.reason)).toEqual(['reply']);
+  });
+
+  it.each(PLACES)(
+    '2b a reply in a thread you have written in, in a %s, gives one item',
+    async (place) => {
+      const root = await write(mia, place);
+      await write(ada, place, { parentId: root });
+      const id = await write(mia, place, { parentId: root });
+      expect((await about(id)).map((item) => item.reason)).toEqual(['reply']);
+    },
+  );
 
   it.each(PLACES)(
     '2c a mention inside a reply in a %s gives one item, the mention',

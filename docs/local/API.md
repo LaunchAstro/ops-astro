@@ -958,7 +958,10 @@ hold. The author is the acting actor and the posting time is the server's;
 neither is a payload field. `mentions` lists person ids. Each person
 mentioned is raised an inbox item in the same transaction (INB-1). If one of
 them cannot read the task, or is an outside party named in an `internal`
-comment, the whole comment is refused before it saves. The register keeps
+comment, the whole comment is refused before it saves. A reply also raises one item, of
+reason `reply`, for each member of staff who wrote in its thread and can read it
+now, less its author and those it mentions (#4056); one who cannot is passed
+over, and the answer never says so. A chat message's reply does the same. The register keeps
 that refusal naming each person by the identifier as sent, so a replay names
 nobody the author may no longer see.
 
@@ -3196,11 +3199,14 @@ that reads the name, so one whose access ends mid-read is named nothing. The doc
 Notifications panel and `/inbox/` draw both reads (`apps/web/src/screens/Inbox.tsx`,
 MP-7-3); the Projects board draws neither.
 
-A mention is news: its reader seeing the message closes it (#4055). It is
+A mention, and a reply in a thread the reader wrote in (#4056), is news: its
+reader seeing the message closes it (#4055). It is
 `cleared`, closed by them and stamped seen, by `chat.mark_read`, `task.mark_read`,
 `inbox.mark_read` or `inbox.seen`, never by a send or by opening the list, and
 stays findable among the closed items. Deleting the message withdraws it. Every
-other reason is owed and stays open and counted when it is seen.
+other reason is owed and stays open and counted when it is seen. A reply's item
+is shown to staff alone, is never emailed, and is no category of
+`notifications.set_channel`.
 
 The board's stream (INB-1f) is `GET <person prefix><business>/live` naming no
 `topic`, or the same stream as the topic `board` on C4's one stream per tab

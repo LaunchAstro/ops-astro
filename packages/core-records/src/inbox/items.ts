@@ -10,7 +10,7 @@
 // at each read from the recipient's live grants (`read.ts`). Read is not done,
 // delivered is not seen, and withheld is not gone.
 
-import { taskAccess } from './access.ts';
+import { replyStaff, taskAccess } from './access.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 
 /** Why the item is owed to the recipient: CS-16.8's reasons, one each. */
@@ -23,9 +23,18 @@ export const INBOX_REASONS = [
   'incident',
   'client_comment',
   'delete_request',
+  'reply',
 ] as const;
 
 export type InboxReason = (typeof INBOX_REASONS)[number];
+
+/** News, as an SQL list: closed by seeing its message (`news.ts`), where all else is owed. */
+export const NEWS: string = `('mention', 'reply')`;
+
+/** The reasons email may tell of: a reply in a thread is never emailed (#4056). */
+export const MAILED_REASONS: readonly InboxReason[] = INBOX_REASONS.filter(
+  (reason) => reason !== 'reply',
+);
 
 /** Where the fact lives. The item holds its identifier and nothing of it. */
 export type InboxFactKind = 'gate' | 'planned_run' | 'record' | 'operation' | 'delete_request';
@@ -172,12 +181,36 @@ export async function recordDeliveryAttempt(
   return id;
 }
 
+/** The recipient's own item as `stampSeen` judges it, a reply only while they are staff. */
+async function ownItem(
+  tx: TenantQuery,
+  personId: string,
+  itemId: string,
+): Promise<
+  | { readonly subject: string; readonly raisedAt: string; readonly messageId: string | null }
+  | undefined
+> {
+  const mine = await tx.query<{
+    readonly subject: string;
+    readonly raisedAt: string;
+    readonly messageId: string | null;
+  }>(
+    `select i.subject_record_id as subject, i.raised_at::text as "raisedAt",
+            case when i.reason in ${NEWS} and i.fact_kind = 'record' then i.fact_id::text end as "messageId"
+       from public.inbox_items i
+       join public.records r on r.business_id = i.business_id and r.id = i.subject_record_id
+      where i.business_id = $1 and i.id = $2 and i.recipient_person_id = $3 and ${replyStaff('$3')}`,
+    [tx.businessId, itemId, personId],
+  );
+  return mine[0];
+}
+
 /**
  * Stamp `seen` on the recipient's own attention row (INB-1d). The row is
  * written only for an item whose recipient is `personId` and whose task they
  * can read now, so nobody stamps another person's item or one about a task
- * they cannot read; a second stamp keeps the first. A mention is news, so its
- * recipient opening it closes it (#4055); with `closes` false, an agent key
+ * they cannot read; a second stamp keeps the first. A mention or a reply is news,
+ * so its recipient opening it closes it (#4055); with `closes` false, an agent key
  * acting for them, it stays open. Any other item is owed: seen leaves it open
  * and counted. False otherwise.
  */
@@ -187,19 +220,10 @@ export async function stampSeen(
   itemId: string,
   closes = true,
 ): Promise<boolean> {
-  const mine = await tx.query<{
-    readonly subject: string;
-    readonly raisedAt: string;
-    readonly messageId: string | null;
-  }>(
-    `select subject_record_id as subject, raised_at::text as "raisedAt", case when reason = 'mention' and fact_kind = 'record' then fact_id::text end as "messageId" from public.inbox_items
-      where business_id = $1 and id = $2 and recipient_person_id = $3`,
-    [tx.businessId, itemId, personId],
-  );
   // Opening needs read on the task now: an item about a task the recipient
   // cannot read (another client's, a lost grant, a conversation they left or
   // rejoined since it was raised) is answered as not theirs.
-  const held = mine[0];
+  const held = await ownItem(tx, personId, itemId);
   const readable = async (): Promise<boolean> =>
     held !== undefined &&
     (await taskAccess(tx, personId, held.subject, held.raisedAt, held.messageId)) === 'readable';
@@ -214,7 +238,7 @@ export async function stampSeen(
       `update public.inbox_items
           set work_state = 'cleared', closed_at = now(), closed_by_person_id = $3
         where business_id = $1 and id = $2 and recipient_person_id = $3
-          and reason = 'mention' and work_state = 'open'`,
+          and reason in ${NEWS} and work_state = 'open'`,
       [tx.businessId, itemId, personId],
     );
   }
