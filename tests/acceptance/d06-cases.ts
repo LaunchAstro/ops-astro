@@ -341,7 +341,8 @@ export const REFUSAL_LOGS: readonly string[] = [
 ];
 
 /**
- * Every public table's row count and newest row version, in one statement.
+ * The row count and newest row version of every table in `public` and `ops`, in one statement.
+ * `ops` holds what no business owns: sign-in codes, resets, mail, the installation.
  *
  * `max(xmin)` moves on any insert or update, and the count moves on a delete,
  * so the pair changes when anything is written and costs a scan rather than a
@@ -349,14 +350,18 @@ export const REFUSAL_LOGS: readonly string[] = [
  * on its own, because a refusal is supposed to write exactly one row there.
  */
 export async function durableProbe(harness: Harness): Promise<() => Promise<Durable>> {
-  const rows = await harness.world.db.admin.execute<{ readonly tablename: string }>(
-    `select tablename from pg_tables where schemaname = 'public' order by 1`,
+  const rows = await harness.world.db.admin.execute<{ readonly name: string }>(
+    `select case schemaname when 'public' then tablename else schemaname || '.' || tablename end as name
+       from pg_tables where schemaname in ('public', 'ops') order by 1`,
   );
-  const tables = rows.map((row) => row.tablename).filter((name) => !REFUSAL_LOGS.includes(name));
+  const tables = rows.map((row) => row.name).filter((name) => !REFUSAL_LOGS.includes(name));
+  // Both schemas are there, or the look would pass on nothing.
+  expect(tables).toContain('records');
+  expect(tables).toContain('ops.subject_resets');
   const sql = tables
     .map(
       (name) =>
-        `select '${name}' as t, count(*)::text || ':' || coalesce(max(xmin::text::bigint), 0)::text as v from public.${name}`,
+        `select '${name}' as t, count(*)::text || ':' || coalesce(max(xmin::text::bigint), 0)::text as v from ${name.includes('.') ? name : `public.${name}`}`,
     )
     .join(' union all ');
   return async () => {
