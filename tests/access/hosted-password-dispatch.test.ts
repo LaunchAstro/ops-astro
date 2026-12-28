@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Hosted password dispatch requires an unclaimed receipt spent by the API in the last minute, with races and lost answers consuming it once.
 /* eslint-disable max-lines-per-function -- complete behavioural cases share one fixture */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Hono } from 'hono';

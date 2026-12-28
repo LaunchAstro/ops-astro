@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C races on two connections: accept against revoke both ways, two accepts of one token, two invites for one client, invite against another business's accept or invite of the address
 /* eslint-disable max-lines, max-lines-per-function, no-await-in-loop -- each schedule keeps its interleaving in one place, on two connections */
 //
 // A client's login attacked on separate connections with fixed

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Proves two References imports of one voice source for two clients, each on its own connection, stage one copy and refuse the other by source id.
 //
 // Two imports of one voice reference at once, each on a connection of its own, naming two
 // clients of one business. Each import locks only its own client, so the client lock cannot

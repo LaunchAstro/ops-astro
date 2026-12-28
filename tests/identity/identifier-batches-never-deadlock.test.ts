@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: overlapping batches of identifier observations in one business both commit, whatever their order, and lose no person or link
 //
 // #901: a resolution waits only for the business's first-sighting lock. An
 // attach never waits for a link another transaction holds, a survivor's first

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Once a carried task call's send judgement passes, a client link or a lease handback from another connection waits until the send is written and the fence lets go, so nothing commits between the judgement and the send.
 //
 // The send fence of a carried task call (#1703, #1620 P5) holds its locks
 // through the send: once the send judgement has passed, a client linked to

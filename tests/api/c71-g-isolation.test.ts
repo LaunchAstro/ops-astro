@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: group conversations are isolated across another business, two clients with one grant each, an administrator outside the group and an agent under a live delegation, canaries in no foreign answer
 //
 // C71-G isolation (standing gate 9), over the real HTTP routes: two
 // businesses, two clients in each with one grant each (a share of one task),

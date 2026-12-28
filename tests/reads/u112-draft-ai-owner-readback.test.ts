@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: U112 the new-task draft's owner (a person, an AI agent or nobody) reads back as chosen; Assign to AI starts no run; the draft is offered only the reader's own agents
 //
 // U112 Core 04 5, against a real database: the new-task draft's owner, sent at
 // Create as the draft sends it, reads back as chosen. An AI agent reads back

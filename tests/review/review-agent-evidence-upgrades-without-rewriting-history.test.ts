@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A non-superuser schema owner can apply the migration while historical notes and decisions remain unchanged.
 /* oxlint-disable max-lines-per-function -- each database workflow keeps its setup, assertions and cleanup together */
 
 import { randomUUID } from 'node:crypto';

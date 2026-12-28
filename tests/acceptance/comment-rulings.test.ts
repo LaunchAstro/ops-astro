@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Nathan's first-slice rulings on `task.comment`, over HTTP (OWNER-CARD
 // section 6; events.log OWNER RULINGS 2).

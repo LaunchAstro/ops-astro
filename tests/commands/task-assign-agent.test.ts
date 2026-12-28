@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-8's Permissions table: `task.assignee changed` is `task:assign`, and an
 // agent may hold it "inside its delegation". So an agent whose delegation

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-10: every model call names itself to its provider. The request a task's
 // call sends carries the call's id as its operation id, so the reconciliation

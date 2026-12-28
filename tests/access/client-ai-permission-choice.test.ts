@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A real client login changes model-use permission and retains written on/off requests through the command and read paths.
 
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';

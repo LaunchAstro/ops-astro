@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-08 with AW-01's money: a plan's lease does its work through the broker,
 // and the worker hands every plan lease back for review. A call the broker

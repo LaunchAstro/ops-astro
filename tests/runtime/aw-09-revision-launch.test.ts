@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-09 with AW-08: the agent's revision after requested changes is its
 // output, so it is the reviewed output, and approving it is the launch (lead's

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C81: the overseas-services register through the real API: a change and an
 // approval at once, the refusals under `privacy:manage`, the three crossings

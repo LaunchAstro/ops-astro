@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // FR2-JSONB, R2-AUTHORITY-36 (P3): an external party holding a read share and
 // a provisioned record-scoped `comment` grant may write a client comment

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 // C71-D direct messages under concurrent change: authority read after the
 // lock waits, read order within one millisecond, and the seeded member bundle.
 // oxlint-disable no-await-in-loop -- clock steps and held-lock interleavings are sequential.

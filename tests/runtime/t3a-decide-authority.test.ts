@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T3a, decide authority over the revision loop's controls, over a real
 // database through the command entry: approve, reject, restart and cancel are

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a fresh database that fails to migrate is dropped before the error reaches its caller, so the shared server gathers no orphan databases (#103)
 //
 // A fresh database that fails to migrate is dropped before the error reaches
 // the caller (issue #103, leak C). The caller holds no handle on a database

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Client records migration (#2642) on an installed business: a client made before it gets its record, one made after gets it with it, and its data statements rerun change nothing.
 //
 // #2642: migration 20261208100000 on a business installed before it. A
 // client made before the migration gets its record (sharing its id, of the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The audit matrix's review.read probe is refused by authority, SCOPE_NOT_GRANTED, and its one audit row records that code rather than an operand error.
 //
 // S2061-4, through the real boundary: noah, holding no grant, sends the audit
 // matrix's own review.read probe. Authority refuses it SCOPE_NOT_GRANTED, and the

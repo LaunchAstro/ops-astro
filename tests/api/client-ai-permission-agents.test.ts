@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Real API delegated and standing credentials cannot make a client AI choice or read its history; the bound client can.
 
 import { expect, it } from 'vitest';
 import { DELEGATION_HEADER } from '../../packages/core-wire/src/index.ts';

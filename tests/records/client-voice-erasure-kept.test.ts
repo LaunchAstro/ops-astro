@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Privacy erasure of a client record kept for its Xero contact: the runbook still takes the client's brand voice and website records and their history on the application connection, keeps the client record and its Xero rows, and the runbook's owner-connection statement takes its submissions; nothing of another client or business changes, and the application still cannot delete a submission.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // The privacy runbook's erasure of a client record whose record must be kept: a client record

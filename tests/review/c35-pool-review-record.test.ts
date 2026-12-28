@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 (#2018, D17-14): a closed capture pool review is recorded only by a person with operations:manage in the business that operates the installation; another business, a holder scoped to one client, a person without the grant and an agent are refused and write nothing, no refusal names a planted review, the audit chain keeps the request as a digest, and the app role cannot change, remove or read back the evidence.
 //
 // C35 (#2018, D17-14): a closed other-company adversarial review of the capture pool is
 // recorded by one command, `operations.record_capture_pool_review`, a person's under

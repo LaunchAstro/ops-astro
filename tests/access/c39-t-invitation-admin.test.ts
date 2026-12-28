@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C39-T, piece P1: an administrator's invitation asks `access:manage`. Holding
 // `access:share` on the whole business lets a person invite and re-invite

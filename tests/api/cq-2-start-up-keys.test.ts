@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // CQ-2: the keys kept out of the process environment, and out of what start-up
 // prints when it stops. The fault text kept out of logs is in `cq-2.test.ts`.

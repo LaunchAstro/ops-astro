@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C39-T and AW-07b: the mail unit's invitation pass sends an owed invitation act once, under the business's worker; two passes at once make one provider request, and a resend in flight is a second act, two emails in all, never three
 /* eslint-disable max-lines-per-function -- one invitation world and the three passes that share it */
 //
 // The mail unit's invitation pass. A person's `invitation.create` leaves an

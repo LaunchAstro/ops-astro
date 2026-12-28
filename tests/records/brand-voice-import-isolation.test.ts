@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Brand voice import isolation: two businesses and two clients; an import never reaches the other business's client and is refused as an id naming nothing; a client person and a teammate never import; a planted marker in the file never reaches the receipt, a refusal, the audit chain or the console.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // Brand voice import isolation, a security proof: two businesses, two clients in the first and

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: An agent's Docs tree never shows a client's folder as a parent (#2930): a person moving a folder out of a client's folder while an agent's tree read is held after its tree statement leaves the moved folder out of what the agent gets, because what to leave out is worked out from the same rows the tree was read from.
 //
 // An agent reaches no client's folder even when a person moves folders while the agent works. Each
 // agent command runs on a connection of its own and is held just after a named statement answers;

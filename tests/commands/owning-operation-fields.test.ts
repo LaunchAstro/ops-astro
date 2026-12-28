@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Final review round 1, the placement lane's continuation: the five owning
 // operations need a field map, as `task.update` does (R1-THERMO-14).

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Standing credentials cannot assert or inherit a provider and revocation closes their stored agent binding.
 
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';

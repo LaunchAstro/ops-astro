@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: two runs on one approved occurrence at once leave one, a run cannot rest on an uncommitted occurrence, an activation writer does not hold up the origin check, and a cut or retried run insert leaves one run
 //
 // An occurrence's run against writers on other connections. The origin
 // trigger reads the occurrence's outcome and its activation's definition at the

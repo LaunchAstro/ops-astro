@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // The three other discovery-changed rollbacks: `task.propose`'s live-work
 // recheck (`propose.ts`, `lockProposal`), `task.handback`'s lease-binding

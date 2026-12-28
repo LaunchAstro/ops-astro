@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #2053: the site runner's own locate pass, configured for the business's own site, pins the correction the shipped agent runner drafted, and a runner for a client's site or another business leaves it and sends nothing; live_correction.list answers the pinned row to the owner at its version, and a member without task read, a member with a client's run grant and another business's owner list none of it.
 //
 // #2053 (#1624 R7b): the correction the shipped agent runner drafts goes the
 // whole way a person's does. The site runner's own locate pass (`locatePass`

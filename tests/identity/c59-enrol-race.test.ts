@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C59: a login holds one verified second factor, in every business it
 // reaches (0064), even when two businesses complete enrolments at the same

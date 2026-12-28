@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // `tenancy_conformance`: the invariant test T1a is split against. It passes
 // only with the migration linter and the transaction wrapper both landed, and

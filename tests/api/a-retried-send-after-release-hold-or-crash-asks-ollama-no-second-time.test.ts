@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a message handed to the exchange again on another instance asks Ollama no second time, whatever became of its call
 //
 // One message, one model call, durably. A person's message is asked once; the
 // same message handed to the exchange again, on another API instance whose

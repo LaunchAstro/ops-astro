@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: API-readable outside tables and directly granted partitions require row security regardless of platform ownership, PUBLIC or column grants and role membership; inaccessible tables and parent-only access remain unchanged.
 
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';

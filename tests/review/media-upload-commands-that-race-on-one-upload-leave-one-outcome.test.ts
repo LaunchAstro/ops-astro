@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2123 races on independent backends queued on the asset lock: two completions make one revision; abandon and complete in either order leave one consistent outcome; parts and abandon in either order leave the upload abandoned with nothing stored.
 //
 // #2123 (D2123-7's races): media upload commands that race on one upload, each through the real
 // envelope on a Postgres backend of its own, queued behind a fixture holding the asset's row

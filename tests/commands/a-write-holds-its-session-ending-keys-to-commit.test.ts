@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a sign-out of the session that sent a write either commits first and refuses the write, or waits for the write to commit, through the envelope and through availability
 //
 // A write asks its session once more after its last wait, and holds that
 // session's ending keys until it commits, so a sign-out either committed

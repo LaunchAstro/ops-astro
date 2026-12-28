@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // MP-6-2's `run:write` inside an agent's delegation (ORCH34 ruling): the `run`
 // collection carries one action, `write`. A delegation's reach is its

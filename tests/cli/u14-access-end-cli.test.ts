@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // U14 on the command line: C58's `access.end` sent through the CLI client and
 // straight to the API as the same caller (`cli-parity.ts`). Two teammates are

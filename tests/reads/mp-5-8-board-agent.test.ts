@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-5-8 isolation, the third crossing: another person under a live
 // delegation. An agent's pool is its one task and the board is not an

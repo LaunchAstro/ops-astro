@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the made-up guard (NATHAN-GUARD-A) passes #2708's live_record_links by exact name and owner only while ops_astro_link_path is no superuser, no BYPASSRLS, no member of the database owner, holds no role and has rights on no guarded table but record_links; a write through it is judged as its writer's; any other view over a guarded table still refuses
 //
 // S0-1 no production data, the owner's option A for the guard (NATHAN-GUARD-A),
 // beside the live links view. The guard refuses a view over a guarded table

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#475): an ask stays owed while its run has in-window events after its place, so a second queued delete is recovered too.
 //
 // Trace retention (#475): two accepted deletes for one run are
 // queued at the store. The first lands and retention confirms the run, which

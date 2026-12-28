@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: review.list across crossings: another business, another client in the same business and a person with no review key each list nothing foreign, refusals included.
 //
 // The Reviews page's read (`review.list`): the business's reviews the caller's `review:read`
 // covers, filtered inside the query as `review.read` is. Three crossings: another business

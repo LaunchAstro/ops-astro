@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Catalogue #422, OW-031.3 (Refs #422): the races on the reply's grant
 // re-check. The exchange keeps a reply only under the conversation's row lock,

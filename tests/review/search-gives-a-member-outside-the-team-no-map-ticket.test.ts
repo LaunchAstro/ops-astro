@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: search lists a map's tickets to the team only: a member outside it holding the map's grant finds none, as task.read refuses them
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { codeOf, wayfinderWorld, type Decider, type WayfinderWorld } from '../wayfinder/world.ts';

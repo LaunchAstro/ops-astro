@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an agent whose clock is an hour off still has its carried call answered
 //
 // The send deadline is the agent's own accept plus W, so the carriage claims
 // to need no agreement between the function's clock and the agent's. A real

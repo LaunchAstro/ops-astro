@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an access ending classifies the live work of an expired delegation on a recorded revocation without counting it, and keeps a marked agent attempt's full hold while telling every remaining task manager
 //
 // `access.end` revokes the delegations the ending person gave, and counts in
 // `delegationsRevoked` only those that were still live. One that has already

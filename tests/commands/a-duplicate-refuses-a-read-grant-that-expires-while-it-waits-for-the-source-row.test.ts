@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a duplicate refuses a read grant that expires while it waits for the source row
 //
 // `task.duplicate` asks read on the old task (`tasks-duplicate.ts`
 // `authorise`). The instant its grants are judged at must be read after its

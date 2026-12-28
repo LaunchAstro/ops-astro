@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a completed handback writes success once the attempt's own observation settled its marked step, the cost counted once, and still refuses a mark nothing settled
 //
 // A completed handback refuses success for a step-level unknown (design R2,
 // "Success refuses"): a step marked dispatched that nothing has accounted

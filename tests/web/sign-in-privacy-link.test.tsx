@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: the privacy link is on the sign-in page at every step and opens the installation's document; old business legal links open that business's document (#2719, #1999 proof 30)
 //
 // #1999 proof 30 (#2719): the privacy policy link is on the page at every
 // step and opens the installation's document: the operating business's

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: The copy finder lists an agent acting for more than one person as no one's, at the first search and at the search after an erasure (cases moved from c81-privacy-find-copies-links).
 //
 // The copy finder's shared agents (scripts/privacy/find-copies.mjs): an agent
 // acting for more than one person stands for none of them, at the first

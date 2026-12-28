@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite invariant isolation: an accepted plan's run and gate reach only their own conversation's work list and hold: never another business's, another person's conversation, or a reader without the client's task
 // PRV-oa-1111 finding 2: the `plan_records` half of a conversation's work
 // (`conversation-work.ts`) across the three crossings, every plan accepted
 // through `task.accept_plan` with its owner's conversationId, each

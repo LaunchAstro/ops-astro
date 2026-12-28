@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a client linked to the page task mid-answer: no client material reaches Ollama
 //
 // Ollama serves internal work only: no client's conversation is offered
 // either model (`offeredModels`), and owner line 72 refuses a client's page

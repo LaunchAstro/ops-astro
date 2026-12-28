@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: Submitting the brand voice questionnaire on screen: below 80 percent the submit waits, says how many more answers it needs and sends nothing; at 80 percent it submits and shows the day.
 /* oxlint-disable max-lines-per-function -- each case walks the screen in order */
 //
 // Submitting from the screen. Below 80 percent answered the submit waits and says how many more

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // R4 holds whatever other grant rows a non-member carries (Sol 6 AUTHORITY-2).
 //

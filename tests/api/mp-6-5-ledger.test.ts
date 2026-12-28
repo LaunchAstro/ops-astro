@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // MP-6-5, the token ledger's figures on the task read, through the real
 // boundary and a fresh Postgres. The allowance is the task's envelope, and

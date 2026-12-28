@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Review proof (SL12-19, MP-6-2 stored plan record, 20261003001115): `task.restart`
 // proposes a new run through `propose` in core-runtime, which passes no

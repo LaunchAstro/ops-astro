@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2094 (S2094-2): the phrase request suite, run on its own, drops the throwaway database and the two login roles it made.
 //
 // Sol's proof on #2094 (S2094-2), assertions unchanged: the phrase request
 // suite, run on its own, leaves no throwaway database behind. The child is

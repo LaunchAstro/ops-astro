@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the plan paths the positive fixtures miss (SEC3BFINAL L1 to L3: accept, handback with a successor, a revision after requested changes) write only the record kinds their commands declare
 //
 // S0-5, the effect metadata proved on the plan paths the positive fixtures miss
 // (SEC3BFINAL L1 to L3), on the person's route: the accept that clears the

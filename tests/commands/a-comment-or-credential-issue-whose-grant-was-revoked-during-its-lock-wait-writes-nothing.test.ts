@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1009: an agent task.comment whose comment grant was revoked during its task lock wait, and a credential.issue whose credential:write was revoked while it waited on the access lock, are each refused and write nothing
 //
 // #1009 items 1 and 2. An agent's `task.comment` parks on its task row while the
 // delegating person's comment grant is revoked; a person's `credential.issue`

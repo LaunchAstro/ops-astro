@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the idle limit passing while the login provider answers a renewal is refused AUTH_SESSION_IDLE, so the page keeps the drafts; a provider refusal, a sign-out, a password reset or access ended in that time is still told as itself
 //
 // A tab renews just before the eight-hour idle limit, and the provider answers
 // just after it. The renewal then met the idle end, so it is refused

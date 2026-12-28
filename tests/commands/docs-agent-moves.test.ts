@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Docs, the agent path after the folder moves (#2519): an agent's page move is asked as its save is (its task's docs:write delegation, the person's business-scope docs:write) and names its task and delegation; an agent never renames or moves a folder.
 //
 // Docs, the agent path (#2519) after #2517's moves: an agent's docs.update_page carrying a
 // folderId moves the page, asked exactly as its save is (the director's conditions 1 to 4, round

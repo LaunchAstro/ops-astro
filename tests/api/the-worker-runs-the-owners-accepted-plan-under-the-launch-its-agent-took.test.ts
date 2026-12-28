@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the owner's approved plan on his own task, launched to his own agent and taken by it, is picked up by the worker under the launch's credential and run on the plan route to a recorded end, with no delegation minted by hand
 //
 // BRIDGE1705 (#1705 item 6): production mints no delegation for the worker
 // on the owner's task except Launch's. So the owner proposes and approves the

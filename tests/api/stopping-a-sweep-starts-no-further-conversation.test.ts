@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: stopping a running conversation sweep lets the current conversation finish and starts no further one, and the database closes after the sweep
 /* eslint-disable require-await, max-lines-per-function -- a reviewer's proof, its body kept as written */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

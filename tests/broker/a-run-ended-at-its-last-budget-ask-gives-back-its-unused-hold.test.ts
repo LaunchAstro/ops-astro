@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A call past the ceiling after the last ask ends the run and its stopped hold, the unused rest back on the envelope; judged on real runs, reservations and envelopes.
 //
 // AW-05: a call past the ceiling after the run's last ask ends the run, and
 // the stopped hold ends with it as a person's end does: abandoned at its spend

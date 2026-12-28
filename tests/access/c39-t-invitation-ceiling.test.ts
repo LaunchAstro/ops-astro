@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C39-T, piece P1: an invitation's email takes its place under `email.send`'s
 // catalogued concurrency as AW-07b's inbox email does. One ceiling bounds the

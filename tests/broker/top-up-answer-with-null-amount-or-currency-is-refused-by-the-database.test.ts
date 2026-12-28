@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The database's top-up shape check must refuse a NULL amount or currency, so the run cannot leave its budget wait on such an answer.
 import { randomUUID } from 'node:crypto';
 import { expect, it as vitestIt } from 'vitest';
 import { noDatabase, s, useBrokerWorld } from './broker-world.ts';

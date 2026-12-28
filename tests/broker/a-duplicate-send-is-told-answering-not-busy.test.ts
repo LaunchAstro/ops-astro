@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: with the paid route's ceiling full, the same message is told it is answering and another message busy, nothing written or sent
 //
 // With the paid route at one call at a time and a call in flight, the same
 // message sent again (from another instance) is told its answer is on its

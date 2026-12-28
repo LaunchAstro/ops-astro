@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: carriage admission and the shared immutable guard pin their search paths, and link conformance refuses any other guard configuration
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { linkConformance } from '../../packages/core-records/src/records/link-conformance.ts';

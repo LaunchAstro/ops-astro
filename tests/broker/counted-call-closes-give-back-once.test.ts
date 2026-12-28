@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Sol's proofs on #762 (PRV-oa-762-R1, criteria 4 and 5), by behaviour: a
 // call a top-up or a stop counted at its maximum, then held unknown by the

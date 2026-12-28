@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's operands: an upper-case UUID names what its lower-case spelling names, a malformed correction id is NOT_FOUND, and unstorable request text is refused by name, never a database fault.
 //
 // C80's operands as sent. A UUID in upper case names the same person, version
 // or task as its lower-case spelling and gets the same decision; a correction

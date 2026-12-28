@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: MP-14-6 the agents' cost log: runs and totals stay inside one business and one client's reach
 //
 // What our agents cost us, the data half, in money minor units per run: the cost log for a period, one row
 // per run and agent, and spend per agent and per client taken from those same

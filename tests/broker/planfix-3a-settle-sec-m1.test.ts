@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // PLANFIX-3A settle, security finding M1: the deployment sweep holds a sent
 // call on a lease that ended as unknown liability with its drop recorded, and

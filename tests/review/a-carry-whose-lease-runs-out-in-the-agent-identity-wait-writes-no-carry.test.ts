@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35-X an agent's carry re-judged after its actor identity wait: a lease that ran out while the agent actor was held writes no carry.
 //
 // C35-X (#2165), Sol's proof on the re-cut: the agent path waits on its actor's `for share`
 // after the carry handler returns (`agent-standing.ts`). A lease that runs out in that wait is

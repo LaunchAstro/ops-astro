@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: direct, bound and graph entries on one real worker share the broker call limit
 // Exercise M3 through the worker's real call port and broker as well as the graph.
 import { expect, it, vi } from 'vitest';
 import { agentRunner } from '../../apps/worker/agent-runner.ts';

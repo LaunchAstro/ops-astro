@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: codes that never reach provider verification spend no wrong-code allowance, while actual verification faults remain counted
 /* oxlint-disable require-await -- Fetch fakes keep the asynchronous provider contract, including rejected promises. */
 //
 // The wrong-code lockout counts codes that may have reached the provider's

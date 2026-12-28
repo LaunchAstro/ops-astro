@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-13: an event whose transaction commits late still leaves. An event's
 // time is its transaction's start, so a slow writer's event can commit after

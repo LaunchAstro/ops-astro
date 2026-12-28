@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: its reason is in tests/db/suites-history.json
 //
 // MP-6-2's stored plan record (20261003001115), its security line against a real
 // database: a record of another business or of another client's task is

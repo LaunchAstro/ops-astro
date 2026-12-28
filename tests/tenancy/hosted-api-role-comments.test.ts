@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Comments on declared API-exposed objects must match the exact reviewed object and text, even when API roles cannot read table data.
 
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';

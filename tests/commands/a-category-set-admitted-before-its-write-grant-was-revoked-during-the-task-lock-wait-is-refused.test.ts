@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a category set admitted before its write grant was revoked during the task lock wait is refused, and writes nothing
 //
 // `task.set_category` asks the caller's write grant, waits for the task row
 // (`prepareCommand`), and asks again once it holds it. The writer's only write is a

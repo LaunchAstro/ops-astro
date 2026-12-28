@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R1: run.end through the real agent door commits its outcome and retirement as a retained refusal, replays it for the same operation id, refuses other operands, and commits nothing when its delegation or session ends while it waits.
 //
 // #1623 R1, design F1: a stop that retires its own authority still commits.
 //

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Catalogue #316: an agent credential's subject is held within the keys its
 // person ticked (API-2), so the list helpers answer only those keys, exactly

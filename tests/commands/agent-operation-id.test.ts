@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // An agent's operation identity is a string or it is no identity (Sol 6
 // AUTHORITY-4, the envelope half).

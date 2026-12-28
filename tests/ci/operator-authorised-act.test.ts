@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #970: production's acts run only under the operator's held grant with the gate asked again first; a grant revoked, a login mapping ended or a login remapped to another person since admission refuses the act with nothing begun, against a real database.
 //
 // #970: production's acts (the web deploy's Vercel calls, the promotion's
 // pointing and starting) run through `authorisedAct` (operator.ts): the

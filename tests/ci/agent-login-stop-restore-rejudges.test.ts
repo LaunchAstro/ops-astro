@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the agent login tool's stop and restore judge the operator and their admission again under their locks: an actor grant is held, a resumed restore refuses a credential revoked since, every live login is banned, and an expired operator makes no ban call
 //
 // The agent login tool's stop and restore judge again under their locks: an
 // actor grant of the operator's is held until the step commits; a resumed

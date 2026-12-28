@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-5-8's comment badge on the board (`MP-5-8 comment badge count and door`,
 // the server leg) and MP-5-12's owed count (`MP-5-12 count across surfaces`,

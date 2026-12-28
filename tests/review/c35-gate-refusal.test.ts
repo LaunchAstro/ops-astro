@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 first-client gate: review.open and review.capture are client-data and are refused GATE_SHUT, writing nothing, on a real-data installation with an item open.
 //
 // C35 (#2011): opening a review and asking its capture take in client material, so the
 // catalogue classes both `client-data`. On an installation holding real data with a gate

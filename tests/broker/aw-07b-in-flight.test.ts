@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b, the catalogued ceiling of `email.send` (concurrency 4) as the send
 // path counts it. The declaration bounds the provider calls in flight, and one

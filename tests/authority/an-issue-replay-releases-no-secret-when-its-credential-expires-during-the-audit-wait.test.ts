@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an issue replay judges its credential's expiry after its audit chain wait: a credential that runs out during that wait releases no secret
 //
 // An issue replay judges its credential's expiry after its last wait, the
 // business audit chain key: a credential that runs out while the replay waits

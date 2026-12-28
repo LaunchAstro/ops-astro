@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A verdict waits for a concurrent revision writer and then refuses the now-stale revision without evidence.
 /* oxlint-disable max-lines-per-function -- keep the concurrent transaction and its cleanup together */
 
 import { randomUUID } from 'node:crypto';

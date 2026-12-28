@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: the mention picker's read offers only staff who can read the task, never another client's reader or another business's staff, and names nobody to a caller who cannot read the task or the people directory
 //
 // #1245: the internal comment's mention picker offered every person in the
 // business (`person.list`), so it offered staff who cannot read the task and

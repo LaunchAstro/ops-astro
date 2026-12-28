@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 read under revocation: a review:read grant revoked between the covered review query and the read of its revisions, with a revision opened after it, answers NOT_FOUND and never carries that revision (S2061-1).
 //
 // C35 (#2061), Sol's proof for S2061-1: the team review read checks its grant in the covered
 // review query, then reads the review's revisions and captures in statements of their own. A

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1710: a launch no runner takes within 15 minutes shows in plain words and Launch again ends it, retires its delegation and opens a fresh run; within the bound and once taken Launch is refused; a take and a Launch past the bound, in either lock order on separate connections, leave one open run.
 //
 // #1710: a launched run that no runner takes within its bound (15 minutes
 // from `launched_at`, read when the statement runs) shows in plain words on

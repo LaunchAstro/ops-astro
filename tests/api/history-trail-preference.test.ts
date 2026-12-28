@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // The dock task panel's trail fold (`preference saved`, not audited) is the
 // person's own key in the one preference store, `history.showTrail`. Folded,

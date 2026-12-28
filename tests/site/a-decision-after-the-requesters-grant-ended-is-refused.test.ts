@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's decision side: an approval reads the requester's run:write at the correction's client again after its locks and holds the page the correction names, so a correction whose requester lost their grant, or whose page is no longer bound, is never approved.
 //
 // A decision reads the requester's run:write at the correction's client again
 // after its locks: once the person who asked has lost it, the approval is

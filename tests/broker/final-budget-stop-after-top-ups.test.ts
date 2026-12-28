@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Three real stops, top-ups and replacement pickups precede the terminal reserve or pickup stop; exact totals prove spend is counted once.
 import { expect, it as vitestIt } from 'vitest';
 import { catalogue, REPLAY_COMPOSE } from '../../packages/core-connectors/src/index.ts';
 import {

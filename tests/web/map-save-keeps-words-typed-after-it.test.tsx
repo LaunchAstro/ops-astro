@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the map page over the composed API: notes and graduate titles typed while their save is on its way stay on screen once it applies, and a graduate form whose fog patch another writer removed stays visible, explained, to copy or dismiss, with no save offered against it
 /* eslint-disable max-lines, max-lines-per-function -- one suite over one world */
 //
 // Words typed on the map page are never lost to a save: text typed while an

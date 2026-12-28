@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an agent run state write whose delegation expired during the run lock wait is refused
 //
 // On the agent route, `run.revise_state` resolves the credential's delegation,
 // waits for the run row, and resolves the delegation again once it holds it.

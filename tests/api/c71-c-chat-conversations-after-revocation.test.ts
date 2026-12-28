@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a conversations read under way when chat access is revoked does not name the group by a name given after
 import { expect, it } from 'vitest';
 import { executeRead } from '../../packages/core-commands/src/index.ts';
 import { connect, type Database } from '../../packages/core-records/src/index.ts';

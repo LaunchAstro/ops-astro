@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Separate connections prove reader/binding/grant-revocation order, session ending on both sides of the audit-chain hold, and bearer expiry; no timeout counts as successful proof and no refused binding or audit commits.
 
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';

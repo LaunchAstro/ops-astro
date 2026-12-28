@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Docs, the agent path (#2519): an agent writes Docs only under a delegation carrying docs:write for the task it names, never on a client's task, never past its person's business-scope docs:write, and each write names its task and delegation.
 //
 // Docs, the agent path (#2519, #2493 piece 3), to the director's five conditions (round events
 // 2026-11-15T10:37:31Z): (1) an agent's docs write names the task it works under and is

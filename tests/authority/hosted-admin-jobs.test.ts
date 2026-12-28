@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: The hosted key holder settles only the factor and ending jobs recorded for the caller's business; completed jobs never repeat provider effects.
 /* eslint-disable max-lines-per-function -- each job keeps its tenant and replay assertions together */
 import { describe, expect, it } from 'vitest';
 import { runAuthAdmin } from '../../apps/auth-admin/run.ts';

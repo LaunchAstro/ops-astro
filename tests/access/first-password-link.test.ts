@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: First-password link owed and mailed: a made login owes one link, mailed once through custody as a 72-hour token kept as its hash; replays, ended logins, a shut gate and an inactive worker get none
 /* eslint-disable max-lines-per-function -- each case keeps its steps in one place */
 //
 // An invited login's first password, from the provider's make to the mail.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 /* oxlint-disable unicorn/consistent-function-scoping, no-await-in-loop, no-unmodified-loop-condition, max-lines-per-function -- the review's proofs, kept as written */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

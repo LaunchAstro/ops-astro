@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-01 personal information stays local, S3: a field's business-internal
 // source is the broker's finding from the row it is bound to, never the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // REVIEW-3A-17: a quarantined hold is still held. The classifier keeps a
 // marked attempt's full hold as `quarantined` for its reconciliation owner

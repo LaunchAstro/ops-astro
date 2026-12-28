@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Partial score writes change the one canonical caller-wide rank pool, retain untouched task revision and produce one audit effect; canonical reads append only their own audit rows and preserve the score operation effects.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {

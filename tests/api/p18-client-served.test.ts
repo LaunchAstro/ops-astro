@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Served production API over real PostgreSQL; own-side positive controls and cross-business/person/task/client or delegated/shared DTO refusal and leakage assertions.
 // P18 through the actual API process, verified bearer/JWKS and real PostgreSQL.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';

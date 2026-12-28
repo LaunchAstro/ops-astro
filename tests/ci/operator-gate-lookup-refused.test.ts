@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // The operator gate reads the business key as the lookup identity (0046) on
 // DATABASE_ADMIN_URL. An admin login that may not take that identity, as

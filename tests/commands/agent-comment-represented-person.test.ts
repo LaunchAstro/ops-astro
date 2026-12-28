@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an agent's comment records the person its delegation acts for, never a payload's, and an agent edit or delete must match that person as well as its own actor (catalogue #414, OW-036.1)
 //
 // Catalogue #414: an agent's comment records the person its delegation acted
 // for, from that delegation and never the payload (the wire refuses an

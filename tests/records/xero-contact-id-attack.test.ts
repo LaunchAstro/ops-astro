@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: Xero contact id race attack (#2643), schedules beyond the races suite, each step seen in pg_stat_activity: three setters of one ContactID; a loser whose retry meets a second holder (refused, never a raw 23505); a swap; a clear racing a set; one id in two businesses; two sets of one client chaining in their own order; one operation id sent twice; a revoke, an archive and a lapsed step-up meeting a waiting set; a record erasure racing a set, in either order (#2689); in the reversed order the client has an edited fact, so the record delete is refused by the Xero key alone and the field history it would cascade (#2681) is kept.
 /* eslint-disable max-lines-per-function, max-lines -- each attack is one schedule, its steps in order */
 //
 // #2643 race attack (a fresh agent's, not the builder's): schedules the hardened

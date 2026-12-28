@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #3822: an agent's review.open, review.capture and review.record_run_review never wait for the delegating person's grants while they hold the task, so each and access.end of that person settle with no deadlock and the write is refused.
 //
 // #3822, as #2402 was for a pin: `access.end` takes the person's grants, then
 // the tasks their live work holds. An agent inside the person's delegation

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-3-4 isolation and MP-3-5 isolation: the crossings of MP-3-1 isolation
 // (tests/web/mp-3-1-isolation-api.test.tsx, whose world this shares) through

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // D05: `preset.plan` is a real dry run over the domain, not a SQL constraint
 // wearing a planner's name.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a top-up on a stop whose step was recorded as happened differently after the stop is refused with words saying the outcome was recorded after the stop, nothing written and the reopened work's replacement still held, and the end still answers the stop
 //
 // A person's own lease stops at its ceiling, and that person observes the
 // applied step at a priced cost above the hold, which is kept whole. A

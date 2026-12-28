@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // An occurrence run carries no plan (no lineage, no version), and a
 // conversation that started one still counts it as its work: open while

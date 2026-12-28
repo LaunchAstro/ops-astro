@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Clients and Leads live signals reach only the people client.board shows that client to, by business, client and person
 //
 // #3356, the Clients and Leads boards alone. Both draw one `client.board` read
 // and follow the `clients` publisher that already exists. Each case runs the

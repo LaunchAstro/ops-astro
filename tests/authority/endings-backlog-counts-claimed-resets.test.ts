@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a claimed factor reset is still counted in the owed backlog, and a fault fails the pass
 //
 // SOLOW-D D3 (Sol OW-070.3, the factor-reset half of the same pass): the
 // endings loop's backlog counts a factor reset another settle holds claimed,

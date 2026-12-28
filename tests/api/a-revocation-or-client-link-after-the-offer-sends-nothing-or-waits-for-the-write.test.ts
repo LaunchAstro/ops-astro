@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: authority ending after the offer sends nothing, or waits for the write
 //
 // Between a carried call's offer and its send, its authority can end: the
 // grant revoked, a client linked to the page task, the agent's membership

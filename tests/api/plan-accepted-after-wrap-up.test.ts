@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a plan accepted after a conversation's quiet wrap-up is activity there, so the stale wrap-up never releases the body and the next one lists the run and gate
 //
 // PRV-oa-1111 finding 1, in conversation-retention-work's world: a plan
 // accepted in a conversation after its quiet wrap-up was written is activity

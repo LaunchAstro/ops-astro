@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: with a hosted project's default grants in place before the migrations, the foreign data check refuses reach into public through a user mapping for PUBLIC or an API role, USAGE on a foreign server or wrapper, a privilege on a foreign table, or a relation an API role may read or write over one; it passes on the migrated database leaving search_path as found, and where no API role exists
 //
 // Reach into `public` through foreign data, on a hosted-shaped database
 // (`hosted-shaped-database.ts`), that `20261209085758_api_roles_foreign_data_check.sql`

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // T2c2 through the served API: the worker proposes, a person approves that
 // version, the worker hands the work back for review and the person launches

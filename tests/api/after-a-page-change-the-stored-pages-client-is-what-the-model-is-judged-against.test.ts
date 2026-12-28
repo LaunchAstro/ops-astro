@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a conversation opened on an internal task and given a client's task page is judged against the stored page's client: no model call, and the client's models offered
 //
 // Sol's proof for S1930-1 on #1930 (01a326f), moved by behaviour (register
 // 78), rebuilt on main with S1930-2's cases. A conversation opened on an internal task, then given a client's task

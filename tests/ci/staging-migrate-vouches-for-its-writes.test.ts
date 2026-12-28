@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: Staging's migrate window: on a marked made-up database the real migrate command applies a backfill of a tenant table and staging's preflight passes, while an owner write after it, one on the run's session outside its transactions and one on another session still refuse; the tag never shows in an error, and a database the guard never stood on gets nothing of the guard's.
 // S0-1a, staging's migrate window: on a marked made-up database the migrate
 // run vouches for its own writes, so a reviewed migration that backfills a
 // tenant table leaves staging's preflight passing. The run is the repository's

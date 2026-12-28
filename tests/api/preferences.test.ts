@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-2-11a: the one preference store (supporting checklist lines C14 and C15).
 //

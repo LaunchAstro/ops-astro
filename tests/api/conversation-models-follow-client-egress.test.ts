@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the models a conversation is offered follow its client's model egress, and a choice no longer offered refuses the exchange before any call
 //
 // CS-7.30 over CS-7.40, through the server's own composition root and a fresh
 // Postgres: what `conversation.models` offers a conversation follows its

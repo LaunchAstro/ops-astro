@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A delegation never carries a key no agent may hold (#2649): a mint asking decide keeps DELEGATION_EXCLUDES_DECISION (I07); a mint asking share, manage, a money key, a catalogue key no agent holds or a pair that is not key-shaped is refused DELEGATION_WIDENS naming the pair, before a grant is read, and writes nothing; a child mint is refused the same way; a row written before the rule answers DELEGATION_OUT_OF_PURPOSE on such a key at every call; record:write and the task work's keys are unchanged.
 /* eslint-disable max-lines-per-function -- one world, its proofs in order */
 //
 // #2649: a delegation never carries a key no agent may hold. `agentMayHold`

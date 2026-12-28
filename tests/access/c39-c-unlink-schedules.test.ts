@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C unlink against acceptance: a contact unlinked while the acceptance of their invitation waits on the client's row or the person's row is never seated
 /* eslint-disable max-lines, max-lines-per-function -- each schedule keeps its interleaving in one place */
 //
 // A client's contact unlinked while the acceptance of their invitation waits,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C57: a person files one change request from a client pin with bounded text; an internal pin, a foreign or malformed id and a second filing write nothing; filing and approving make no task.
 /* eslint-disable max-lines-per-function -- one pin's filing and its refusals, top to bottom */
 //
 // C57 (#2016): a person holding `proposal:write` files one change request from a client

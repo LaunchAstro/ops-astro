@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // PICKUP-REPLAY proof group 4 and the legacy limit (group 5, the derivation,
 // is in pickup-credential-derivation.test.ts).

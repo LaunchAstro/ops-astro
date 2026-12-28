@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the agent login tool resolves the operator again once it holds their grants, so an operator whose membership ends while the act waits on their grant stops it before anything is admitted or written
 //
 // The agent login tool resolves the operator again once it holds their
 // grants: an operator whose membership ends while the make waits on their

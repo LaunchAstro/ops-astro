@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1738 (U103's AW-10 on the new runner): the shipped worker's agentRunner turn on the replay provider meets each of the three drops (provider down, connection cut, worker lost mid-turn), and each is read on the task with its kind, whose fault and where the work got to, the hold kept whole and a person told; no two collapse.
 //
 // #1738, criterion 2 (U103's AW-10 checklist on the new runner): the shipped
 // worker computes the owner's accepted plan with `agentRunner` on the replay

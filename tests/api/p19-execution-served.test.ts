@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Served production API over real PostgreSQL; own-side positive controls and cross-business/person/task/client or delegated/shared DTO refusal and leakage assertions.
 // P19 served execution reads. Synthetic event bulk is fixture setup, not a workflow claim.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

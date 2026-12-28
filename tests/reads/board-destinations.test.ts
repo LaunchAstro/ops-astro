@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Aggregate selected and unboarded board reads preserve typed admission, open pool exclusions, canonical rank, constant batched evidence and audit boundaries across synthetic businesses
 import { randomUUID } from 'node:crypto';
 import { beforeAll, afterAll, expect, it } from 'vitest';
 import { scopeWorld, scopeRead, type ScopeWorld } from './typed-todo-scope-world.ts';

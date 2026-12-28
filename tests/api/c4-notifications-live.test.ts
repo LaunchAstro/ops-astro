@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C4 notifications live, against a real database: the board's stream (INB-1f)
 // is one topic, `board`, on the tab's one C4 stream, so a tab holding the board,

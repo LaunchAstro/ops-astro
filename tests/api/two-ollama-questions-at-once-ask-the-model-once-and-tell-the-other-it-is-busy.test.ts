@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: two Ollama questions at once: one reaches the model, the other is told it is busy
 //
 // Ollama runs one model at a time on the M5, so its conversation operation
 // declares one call at a time per business (`OLLAMA_CONVERSATION.concurrency`).

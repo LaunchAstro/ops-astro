@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: Agent cost reads cost a run whole: a helper's calls are its own, an open call started or not leaves the whole run unpriced in every row, a run's first start places it in one period, only an accepted handback finishes it, and an impossible date is refused
 //
 // A run is costed whole (Sol PRV-oa-1137-R1). A helper's calls are its own,
 // though they spend on its parent's lease and reservation. A call held and not

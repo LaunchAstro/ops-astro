@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A written-off call that settles late must give nothing back to an envelope that never carried it; the write-off, the top-up answer and the settle run on a real database.
 //
 // A person's write-off charges a hold whose call was sent and never answered:
 // the charge is final, and at 0 the step's effect stays unknown, so a pickup

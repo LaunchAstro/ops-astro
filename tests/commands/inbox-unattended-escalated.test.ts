@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // FIX-B1 review round 1, rs-6 (beside the p03-1 review proof,
 // review-p03-unattended-escalated-decider.test.ts). An escalated gate is

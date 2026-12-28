@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Review proof (SL12-18, the mail-timing and mail-hook joins): the daily
 // batch (fork A) sends one email for several items and records the same

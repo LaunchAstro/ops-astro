@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: With client sign-off required, a task with no client launches its reviewed output and dispatches; a task with a client is still refused CLIENT_SIGNOFF_REQUIRED at the launch and at dispatch.
 //
 // Where the business requires the client's sign-off
 // (`client_sign_off_required`), only a task with a client waits on it. A task

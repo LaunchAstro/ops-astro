@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: Concurrent calls, a lost response, an expired lease and a failed link each leave one change-request task or none, with no request text in audit or refusals
 /* oxlint-disable max-lines-per-function -- one world per file, its cases in one describe */
 //
 // C57 part B (#2117): two calls at once on separate connections, a lost response asked again

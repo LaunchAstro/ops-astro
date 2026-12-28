@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: R6 part 2: a held model call's start reads the task's source after its last lock wait, so a non-owner write committed while the start waits on the run, the lease, the delegation or the held step's reservation releases the call unsent and never started (LOCAL_MODEL_REQUIRED); the same waits with nothing written send the owner's work, and a write before the call is refused at once.
 //
 // R6, part 2: a model call is held in one transaction and started in another, and the start
 // reads its facts again under the same locks (`lockFacts`): the task shared, then the run,

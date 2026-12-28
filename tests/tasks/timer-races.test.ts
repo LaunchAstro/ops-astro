@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Two timer starts for one person on two connections leave one running entry, and a timer stop ends the entry at the time it stops it, after a newer start or a wait on its row, never before the entry started; the table refuses an entry that ends before it starts. Races need a real database and two connections.
 //
 // Timer races, each on two connections whose transactions are open at once:
 // the application pool is `max: 1`, so two transactions through it alone would

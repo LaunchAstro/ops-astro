@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #1224: assigning another person's agent refuses an agent:assign grant that expires while it waits for the audit-chain lock; the owner needs no grant
 //
 // `task.assign` hands a task to an agent its assigner does not own only on a
 // business-wide `agent:assign` (`authority/agents.ts`). That grant is judged

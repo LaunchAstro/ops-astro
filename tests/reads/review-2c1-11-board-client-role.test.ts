@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // REVIEW-2C1-11, red proof, against a real database: task.board serves
 // internal fields (estimateMinutes, actualMinutes, rank and the rest) to a

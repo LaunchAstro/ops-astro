@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an activation change whose transaction began before the last change committed is refused or stamped after it, on two connections
 //
 // `activations_change_one_step` (20261114112200) asks that a change stamps
 // `changed_at` with `now()`, the time its transaction began, not the time it

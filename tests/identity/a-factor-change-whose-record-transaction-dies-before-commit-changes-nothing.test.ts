@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a factor change whose record transaction dies after its check and before commit changes nothing
 //
 // A factor act's record step runs its check and writes its event, then asks
 // the session and the caller's standing again (`judged`). A fixture holds the

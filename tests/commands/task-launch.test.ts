@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite invariant: Launch from the task: a person who directs the task's agent opens one waiting run under a task-scoped delegation; a task with no agent, a client's task, a switched-off agent, a caller who may not direct it, an agent caller and a second Launch are refused writing nothing; two Launches at once open one run; a task in the bin, also when the bin lands while the Launch waits, is answered as a missing one (#3794)
 // Launch from the task: a person who may direct the task's agent clicks
 // Launch, and a run is opened for that agent and task with a fresh delegation
 // scoped to the task, waiting for the runner. Assigning started nothing; the

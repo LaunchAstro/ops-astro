@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-01's fair share across businesses (ORCH-DECISION SL11 AW-01): a provider
 // route has one ceiling for the whole installation, and a business with work

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Historical secret maintenance admits only reviewed Supabase event-trigger identities and refuses name, function, ownership, event, tag and firing-mode drift.
 import { afterEach, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { migrateSecretDigests } from '../../scripts/ops/secret-digest-migration.ts';

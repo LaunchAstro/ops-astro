@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: migration 20261208230000 refuses to grant its two sign-in identities anything while an API role is a member of either, directly or through a role between, so no API role takes the read across businesses
 //
 // #2717: migration 20261208230000 grants its two sign-in identities the read
 // across businesses (`ops_astro_sign_in`) and the login columns behind it

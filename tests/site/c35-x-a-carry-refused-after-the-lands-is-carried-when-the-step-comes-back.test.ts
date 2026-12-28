@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35-X: a carry refused after every width landed is retried on the task's next pickup: once the API's recovery pass (sweepLostWorkers) reserves the step again, the runner finds no width to land, sees the newest revision's carry still due, and calls review.carry_pins once under the new lease; the pin is carried once and client B's due carry and the beta business are untouched.
 //
 // C35-X: the runner's lease runs out between the land that answered `carryDue` and its carry, so
 // the API refuses the carry and the pass fails with every width landed. The API's recovery pass

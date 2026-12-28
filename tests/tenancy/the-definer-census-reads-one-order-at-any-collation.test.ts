@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the definer census reads the catalogue in one order whatever the collation
 //
 // The definer census reads the catalogue in one fixed order, whatever the
 // database's collation, so the intended functions pass on any locale.

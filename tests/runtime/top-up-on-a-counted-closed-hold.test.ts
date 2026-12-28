@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a stop raised on a closed hold whose open call a top-up already counted, and no person closed, takes a top-up as any closed stop does; only a call a write-off or outcome closed refuses it
 //
 // A hold topped up while still held counted its open call at its maximum.
 // When the pickup later closes that hold and a stop for room lands on it, the

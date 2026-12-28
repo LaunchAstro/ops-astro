@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Who reads a client's Xero contact id (#2643, director's answer 01:30:53Z): an internal team reader whose grant reaches the client sees it with no billing key; agents (delegated or standing), a client login, an outside party and a member outside the client get nothing, and no refused answer carries the ContactID.
 /* eslint-disable max-lines-per-function -- one reach proof, its readers in order */
 //
 // #2643, the director's answer of 01:30:53Z on who reads a client's Xero

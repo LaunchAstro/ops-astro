@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: Brand voice answers saving on their own: a lost save keeps the answer in the tab and says so, the next save that lands clears both, the draft survives a reopen, and a waiting answer is sent before the section changes.
 /* oxlint-disable max-lines-per-function -- each case walks the screen in order */
 //
 // An answer saves on its own after a pause. When the save is lost, the answer stays in this

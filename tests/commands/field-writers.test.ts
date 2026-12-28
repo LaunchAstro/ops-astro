@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: P21: every command that owns a task field records the names of the fields its write actually changed, and [] for a no-op; the command list, the cases and the audit column's constraint stay in step
 //
 // P21 (U115): each command that owns a task field records, on its applied audit event, the names
 // of the fields its write changed, `[]` for none. One case per command in `FIELD_WRITES`; the list,

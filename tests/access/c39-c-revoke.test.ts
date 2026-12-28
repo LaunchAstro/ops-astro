@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C revoke: a live client login is refused at its next request, a pending one's link dies, the same person is never given a login again under the address their ended login holds, and the login is named on the client where the contacts list no longer lists it
 /* eslint-disable max-lines-per-function -- each case keeps its schedule in one place */
 //
 // A teammate ends a client's login: a pending invitation ends with its link,

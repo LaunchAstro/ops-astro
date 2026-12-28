@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #1999 proof 23: one login-in-two-businesses signal through the real outbox and forwarder raises one alert of that kind with the catalogue's words at the sink, listed for the operating business and no other
 //
 // #1999's alert for a sign-in refused because its login belongs to two
 // businesses, end to end: the API's real outbox records the signal, the real

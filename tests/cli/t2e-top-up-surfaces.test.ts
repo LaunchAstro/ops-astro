@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // T2e, `budget.top_up` on every surface, against the real served API: the
 // command line as its own process, the HTTP routes it posts to on the agent

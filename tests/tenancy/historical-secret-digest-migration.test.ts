@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Offline secret operation migration preserves rows outside its cutoff, replay, tenancy binding and append-only guards without changing audit evidence.
 import { afterEach, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { readMigrations } from '../../packages/core-records/src/tenancy/migrate.ts';

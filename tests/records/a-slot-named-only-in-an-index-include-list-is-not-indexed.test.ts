@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a slot named only in an index INCLUDE list reads from the catalogue as unindexed, is refused by slot planning, and fails index conformance when a field is assigned to it
 //
 // A slot is indexed when an index on `records` can search it: the slot column
 // is one of that index's key columns. A column carried in an INCLUDE list is

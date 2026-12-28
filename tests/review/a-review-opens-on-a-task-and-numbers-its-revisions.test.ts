@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 review records: a review opens on a task for a bound page of its holder and each open of that page adds the next numbered, digested revision under the review lock, two at once included; the read lists them in order.
 //
 // C35 (#2011): a review is opened on a task for one of its holder's bound pages, and each
 // open of the same page adds the next revision, numbered from one and digested. The read

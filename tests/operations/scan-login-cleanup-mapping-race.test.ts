@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 // Another business maps the scan sign-in to a person or an agent before or
 // while `scan-login remove` is cleaning it up. Real migrated Postgres, the real CLI
 // as a child process, and an HTTP stand-in for GoTrue's admin API. Every

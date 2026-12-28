@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 task read and the audit chain (ORCH-2114-AUDIT 2): an audited event committed in the business while a task read is served leaves the read applied, every audit position taken once and the chain intact.
 /* eslint-disable max-lines-per-function -- one interleaving, read top to bottom */
 //
 // C35 (#2114), ORCH-2114-AUDIT condition 2. `task.read` answers from one snapshot taken

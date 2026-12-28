@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: hook message claims older than a day are removed by the upkeep job; the application group claims by digest alone
 //
 // A Send Email hook message's claim (`ops.auth_hook_messages`) only matters
 // while the message could still be replayed, and the hook's signature check

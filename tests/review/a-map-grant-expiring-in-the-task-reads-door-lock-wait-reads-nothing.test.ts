@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 task read judged at its door through its map: a map grant that expires while the door check's locking read of the ticket waits on a writer answers SCOPE_NOT_GRANTED and never returns the ticket (S2114-5).
 /* eslint-disable max-lines-per-function -- Sol's proof, one lock wait read top to bottom */
 //
 // C35 (#2114), Sol's proof for S2114-5, at the door (ORCH-2114-T5: an admitted read

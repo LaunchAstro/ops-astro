@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the live token route lists only the channel topics the board, task and conversation checks admit, for the caller's own business, signed with the live key for at most 300 s
 //
 // #1277 PR 2: `POST /api/b/<business>/live/realtime` mints a short ES256 token
 // for Supabase Realtime that lists only the channel topics today's admission

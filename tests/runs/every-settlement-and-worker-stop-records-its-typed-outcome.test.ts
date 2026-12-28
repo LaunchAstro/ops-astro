@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R1: each settlement and run.end stop (usage missing, lost answer, plan limit, nothing happened, an undeclared release reason, definition mismatch, tracing, a door refusal) records its one typed outcome, with no re-ask or handback after a restart or clock advance.
 //
 // #1623 R1 (F2), every settlement and `run.end` stop has a writer. Each stop
 // records the attempt's one outcome, with its exact typed code, in the

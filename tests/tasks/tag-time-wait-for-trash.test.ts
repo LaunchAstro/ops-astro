@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a tag add, timer start or logged entry that reaches a task while a trash holds it waits for the trash and answers no-task, writing nothing
 //
 // A tag or time write and a trash of the same task at once. The trash holds
 // the task's row until it commits; a tag add, a timer start or a logged entry

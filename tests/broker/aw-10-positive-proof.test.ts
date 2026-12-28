@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-10's invariant, `positive_proof_or_stop`: after a provider fault, the
 // work resumes only when the provider answers the lookup with a code the

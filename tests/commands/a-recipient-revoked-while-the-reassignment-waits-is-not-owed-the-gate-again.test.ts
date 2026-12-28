@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A reassignment reads who decides an escalated gate after its task-row wait, on separate connections: a recipient whose decide was revoked meanwhile keeps their item withdrawn.
 //
 // A reassignment judges who is owed an escalated gate after it has waited for
 // the task, on two separate connections. A second connection holds the task's

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: The copy finder judges a login given back with --id by who holds it now and who held it (cases moved from c81-privacy-find-copies-links).
 //
 // The copy finder's logins given back (scripts/privacy/find-copies.mjs): a
 // login on a person's --id line is theirs or shared by who holds it now and

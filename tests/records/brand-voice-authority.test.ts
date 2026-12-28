@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2715: questionnaire:write is a client person's at their own client: a teammate with record:write and a reader are refused, Settings ▸ Access gives read and never write; a caller holding the read key nowhere is SCOPE_NOT_GRANTED; an agent never answers and reads only inside a delegation minted for that client's record.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // Who may answer and read a client's brand voice questionnaire (#2715, spec #2712).

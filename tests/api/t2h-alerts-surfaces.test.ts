@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T2h through the served API and the command line: the worker proposes, a
 // person approves, the worker hands the plan's work back and the person

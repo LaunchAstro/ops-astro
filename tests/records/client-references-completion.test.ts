@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Validates declared type and size before storage, removes mismatched bytes, and permits ready status only after a consuming scan passes. Notes persist independently and archived clients refuse writes.
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { withReferenceScanner } from '../../packages/core-commands/src/index.ts';

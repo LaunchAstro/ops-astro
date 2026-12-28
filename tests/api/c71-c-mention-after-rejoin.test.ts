@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a send queued before a rejoin delivers its mention when the message is written after the rejoin
 import { expect, it } from 'vitest';
 import { changeGroupMembers, connect } from '../../packages/core-records/src/index.ts';
 import { lockConversation } from '../../packages/core-records/src/team/conversations.ts';

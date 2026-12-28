@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R3: the settlement of the limit-th call writes call_limit / CALL_LIMIT_REACHED and retires the work; a final answer at the limit is never success and a fourth call reserves nothing.
 //
 // #1623 R3, the server's call limit (design R4 and F2), at limit 3 through the
 // real agent door. The settlement of the limit-th call writes `call_limit /

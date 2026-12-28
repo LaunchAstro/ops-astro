@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // INB-1: restart is a command-layer caller of the proposal writer, so its new
 // gate raises decision items in the restart's own transaction, and the

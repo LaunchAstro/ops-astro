@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C59 (SEC-B1 M4): a reset's provider step is claimed one row at a time, so a
 // pass slower than one claim never lets a second settle send a row the first

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Forced schedules for letting an ended client login's address go: a make in flight or lost is let go only after its late user is banned, an ending reopened mid-release keeps the mapping, a same-address re-invite is refused until the mapping is off, and one link accepted twice seats one login made once
 /* eslint-disable max-lines-per-function -- each schedule keeps its steps in one place */
 //
 // Forced schedules between letting an ended client login's address go and the

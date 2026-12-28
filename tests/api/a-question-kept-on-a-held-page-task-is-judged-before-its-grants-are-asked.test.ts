@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a question kept on a page task neither reads nor locks a task its sender may not read, and asks its conversation:write grant after the page task's share lock wait (Sol PRV-oa-1088-SC1)
 //
 // The keep of a question on a page task (`conversation.start` citing it,
 // `conversation.message` in a conversation scoped to it) reads the task's

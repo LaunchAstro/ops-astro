@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: each stored guard naming a nullable column refuses the row with that evidence missing: a keyed credential with no key id, a dispatched step with a NULL marker, a marked attempt abandoned with no abandonment, a top-up answer with no amount or currency
 //
 // A CHECK constraint passes when it evaluates to NULL, so a guard that names
 // a nullable column in a comparison lets a row through with that evidence

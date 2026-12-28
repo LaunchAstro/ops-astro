@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an escalation holds its recipient's decide grants, so access.end or a revocation of that grant waits for it to commit
 //
 // An escalation names a recipient who can decide the gate when it commits.
 // The recipient's decide grants are what the check rests on, so they are held

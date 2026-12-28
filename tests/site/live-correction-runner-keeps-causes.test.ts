@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C80's runner keeps what went wrong: a failed receipt holds the guarded calls' refusals beside its own code, a failed task call stays the run's failure when the ask's settle fails too, and the register takes an effect only at the lease's own fence.
 //
 // C80's runner keeps what went wrong: a failed receipt holds every refusal
 // the guarded calls recorded beside its own code, a task call that failed is

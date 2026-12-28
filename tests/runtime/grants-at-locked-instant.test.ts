@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Final review round 2 at 3eb0cc1, lane FR2-RUNTIME continuation: the rest of
 // R2-RUNTIME-4. Each site read the claimant's grants through `now()`, the

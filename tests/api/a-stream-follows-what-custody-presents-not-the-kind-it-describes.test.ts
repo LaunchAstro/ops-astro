@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an answer streams only where custody presents nothing, whatever kind it describes
 //
 // Whether the answer streams follows only what custody presents for the
 // route's credential, and custody answers the describe and the dispatch from

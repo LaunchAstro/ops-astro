@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "Bounded cloud-mail discovery must not let ineligible items or spent daily windows starve eligible recipients."
-}

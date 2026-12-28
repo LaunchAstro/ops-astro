@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A sealed secret is bound to its business, name and scope; copying the stored value onto another real row must not open it.
 //
 // A sealed secret is bound to where it was set: its business, its name and
 // its scope. Someone who can write the table but not open a value cannot

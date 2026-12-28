@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C58's session contract, the person's side: a person sees their sessions and
 // ends the others, signs out of this one, and a second-factor change ends the

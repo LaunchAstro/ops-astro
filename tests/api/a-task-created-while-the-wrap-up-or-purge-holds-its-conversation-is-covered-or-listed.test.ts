@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a task created from a conversation while the wrap-up or purge holds it, in either order, leaves the wrap-up not covering or listing the task, keeps the body, and never names a purged conversation
 //
 // A task created from a conversation is activity there. Here it races the
 // wrap-up and the purge, each on a connection of its own, in both orders.

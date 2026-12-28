@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: two carried answers at once each reach only their own function; no cross-call or cross-business join
 //
 // Two people's carried answers written at the same moment (the business's
 // one-at-a-time limit raised to two, so both are in flight): each function

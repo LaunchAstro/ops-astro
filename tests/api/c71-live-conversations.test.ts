@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: CS-7.42: a message stamps and notifies its conversation topic; a tab follows conversation:<id> on its one stream, admitted for a current member alone and refused to another person, another business and a member who left as a fabricated id is; the board stream tells a conversation's current members alone
 //
 // CS-7.42, team chat's live delivery over the existing sync (C4), against a
 // real database and a real LISTEN connection: a message stamps and notifies

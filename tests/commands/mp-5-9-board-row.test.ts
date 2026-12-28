@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-5-9: what the Projects board's row does, against a real database,
 // through the same commands its controls call. Rename in place is

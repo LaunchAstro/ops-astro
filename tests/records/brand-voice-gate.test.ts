@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2715 S0-5 gate coverage: questionnaire.answer is classed client-data, and with the first-client gate shut on a real-data installation a client person's answer is GATE_SHUT naming the open item, writing nothing.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // S0-5 gate coverage for the brand voice questionnaire (#2715): `questionnaire.answer` writes

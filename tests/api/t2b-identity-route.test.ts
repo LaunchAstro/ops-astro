@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `T2 identity local` over a composed API with a real ledger: the
 // served-identity route answers on loopback only (T2b, spike RN-03). Moved out

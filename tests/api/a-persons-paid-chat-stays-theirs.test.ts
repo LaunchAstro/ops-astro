@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: another person is refused A's paid spend, cannot record A's held outcome or have A's message answered, and hears only their own pieces
 //
 // A person's paid chat stays theirs. Once A has a paid reply settled, B, with
 // billing's decide and listed for the paid model too, is refused A's

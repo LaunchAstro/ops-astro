@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 /* eslint-disable max-lines, max-lines-per-function -- the review's proofs, kept as written on one shared world */
 // Review proofs for PR #355 at 3fac44c (Sol round 1, R/sol/PRV-oa-355-R1.md) and c653fda (round 2,
 // R/sol/P14-FIX1.md): one case per finding.

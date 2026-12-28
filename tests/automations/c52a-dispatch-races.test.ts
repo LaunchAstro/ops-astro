@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: PORT-P11 (C52-A standing approvals): a revoke or turn-off racing a dispatch, each on its own connection.
 //
 // C52-A: a revoke or a turn-off racing a dispatch, each on a connection of its
 // own (the world's app pool holds one, which would serialise them first). The

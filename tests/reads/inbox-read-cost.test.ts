@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // INB-1: the inbox read's cost (ORCH-DECISION 22:46Z, found by d06). The list
 // and the owed count read what the caller can be shown: every open item, and

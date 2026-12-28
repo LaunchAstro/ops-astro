@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: race attack on the sign-in page: a second submit by every route a person has, while the first is out at each step, starts nothing and lands once (#2719, #1999 D4)
 //
 // Race attack 1 on the sign-in page (#2719, #1999 D4), over the real API
 // (`sign-in-page-world.tsx`): a second submit while the first is out, by every

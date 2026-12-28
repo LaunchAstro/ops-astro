@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C33: occurrences, claimed once per due time or event, against a real
 // database (U36, #483). Each case is named after the supporting checklist line

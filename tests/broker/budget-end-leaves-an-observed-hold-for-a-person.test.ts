@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite invariant: ending a budget-stopped run is refused while an observation kept its hold whole, so the step's priced cost is never released to the cap as unspent and a person's outcome still answers the hold; once that outcome says the step happened, a top-up is refused so the finished step never runs again, even when that outcome's transaction began before the stop
 // SEC P3 r2 L1: a person's own lease stops at its ceiling, and that person
 // then observes the applied step with a priced cost. The cost and the calls
 // come to more than the hold, so observation keeps the hold whole for a

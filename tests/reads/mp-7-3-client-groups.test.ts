@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-7-3 client groups, the read's half: an `inbox.read` entry carries its
 // task's client, id and name, only where the reader reaches that client by

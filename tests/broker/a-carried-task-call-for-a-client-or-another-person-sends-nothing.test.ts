@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Inside one business, a client's task, another agent presenting its own token for the holder's call or joining its line, and a carrier for another person are each refused before any send, nothing offered, and the refusal names no client.
 //
 // Data separation inside one business for a task's carried call (#1703,
 // #1620 P5): a task linked to a client is never carried, and its refusal

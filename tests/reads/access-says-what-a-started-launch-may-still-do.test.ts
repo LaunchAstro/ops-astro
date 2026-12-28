@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: Access says of a launched agent, before and after it starts, what task.read, task.comment and task.update answer under its credential, and the read waits on no lock a command holds
 //
 // `access.read` says of a launched agent what the server still lets it do.
 // Before the agent takes its launch, the keys shown are the ones `task.read`,

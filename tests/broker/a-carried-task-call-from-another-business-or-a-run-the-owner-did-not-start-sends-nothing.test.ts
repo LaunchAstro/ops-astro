@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A run staff queued on an owner's task, another business's run and another business's agent are each refused before any send of a carried task call, and the other business's agent cannot join this business's call topic.
 //
 // Who a task's carried call is for (#1703, #1620 P5, criterion 3): only a run
 // the owner started, in the carrier's own business. A run staff queued on a

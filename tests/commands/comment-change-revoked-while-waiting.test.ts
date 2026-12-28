@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an agent's comment edit or delete that waits on a row lock changes nothing once a delegation or grant revoke commits (catalogue #414, PRV-oa-743-R1 criterion 5)
 //
 // Catalogue #414, Sol round 1 (PRV-oa-743-R1, criterion 5): an agent's edit or
 // delete of its comment that waits on a row lock changes nothing once a

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's live correction decision: only the configured approver, a staff member, approves; the requester never approves their own change; the approval names the pinned version.
 //
 // C80 approver and C80 no self-approval (TR-S-R4-5): only the configured staff
 // approver approves, on the exact version; any other account, the requester

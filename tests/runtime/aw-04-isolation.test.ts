@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // AW-04 isolation: the plan accept across the three crossings. Another
 // business's gate, a same-business task outside the caller's own client

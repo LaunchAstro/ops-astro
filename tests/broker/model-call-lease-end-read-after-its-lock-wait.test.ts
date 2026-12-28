@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A model call's start that waits on its lease row while the lease is shortened tells custody the shorter end, and a start whose commit is cut then retried sends once; the races need separate real connections and a cut relay.
 //
 // A task's model call is marked started under its lease's lock and hands
 // custody the lease's end as it stands then (`leaseEnd`). The lease row is

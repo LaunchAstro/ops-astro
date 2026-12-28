@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // The surface, checked against the model rather than against itself. Minimum contract 5.3's fourth
 // assertion is the one this file exists for: "for each protected field, the owning operation named

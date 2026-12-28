@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // G2, the business lookup login (the Vercel re-plan, section 6; the
 // orchestrator's ruling G2 (a)). The function on Vercel holds no admin login,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a group read receipt for a hidden reply in the same millisecond counts the next visible post unread, and marking twice changes nothing
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ChatMessageView } from '../../packages/core-wire/src/index.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';

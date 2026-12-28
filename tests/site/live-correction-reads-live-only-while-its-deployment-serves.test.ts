@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's runner reads a correction live, or reverted, only while the written deployment is the project's production deployment before and after the page capture and the page's host is assigned to it; another commit promoted around the capture, a foreign host or a failed serving read is unknown with one person task, never live and never sent again.
 //
 // A correction reads live, or reverted, only while the written commit's deployment is the one
 // serving the bound page: the project's current production deployment, read before and after

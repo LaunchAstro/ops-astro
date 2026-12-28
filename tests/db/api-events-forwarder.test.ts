@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 // oxlint-disable max-lines -- failure-path proofs share one migrated database fixture
 //
 // S0-2 error outbox, the forwarder's half (the Vercel re-plan, section 11 step

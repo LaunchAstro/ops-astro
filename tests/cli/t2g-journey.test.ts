@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T2g's invariant, `journey_parity_cli` (split 1.2, T2-R9; product issue 17).
 // The whole journey runs twice against the real served API: once with every

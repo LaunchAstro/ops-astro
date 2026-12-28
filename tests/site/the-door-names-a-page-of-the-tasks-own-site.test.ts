@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #1693: the door resolves a typed page on the task's own site only, inside the insert; an unbound, foreign or ambiguous name answers one body storing nothing, a body naming a revision or file is refused, and another business, client or delegation reaches nothing.
 //
 // #1693, gap 4 and criterion 2: the door names a page as a person types it,
 // and the server resolves it on the task's own site only, inside the insert.

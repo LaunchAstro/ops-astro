@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: A ticket that leaves its granted map after the board rows are read gets none of its later board details from any later statement
 /* eslint-disable max-lines-per-function -- one schedule and its seeded details, read top to bottom */
 // A reader whose only task read is a record grant on map M reads the board
 // with no board. Once the board rows statement has answered, a second

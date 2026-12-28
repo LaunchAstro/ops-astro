@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: security re-bind SEC-B1A-R6 R6-1 (C52-A, with C40's reset): a completing factor verify and a reset's ending in another business take the ending keys in one order, so neither deadlocks; the act is refused, its window open.
 //
 // A completing factor verify against C40's reset ending in another business
 // (security re-bind SEC-B1A-R6, R6-1). The verify ends the person's other

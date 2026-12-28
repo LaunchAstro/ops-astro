@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Record shape migration on installed businesses: the client type's seventeen preset fields take the kind, place and tracked mark the preset held in code, and the upgrade drill's comparison finds no row changed in a column it had before.
 //
 // The record shape migration on businesses installed before it. Each has a
 // client, so its client type's seventeen preset fields exist without a kind.

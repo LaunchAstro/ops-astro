@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's runner captures only through the C18-1 fence: a stored page outside the catalogue stops the run before anything is read, sent or fetched.
 //
 // C80 capture through the fence: the runner's capture port is the C18-1 fence
 // itself (the catalogue pool, a resolver and the pinned transport), never a

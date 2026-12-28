@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C39-T and AW-07b: the mail unit sends an owed invitation only under an active worker of the business, held inside the send's reservation; a deactivated or foreign worker writes no token and no asked row, and the provider hears nothing
 //
 // The mail unit sends an owed invitation as system work under the business's
 // worker. The worker is held, active, inside the send's reservation: a

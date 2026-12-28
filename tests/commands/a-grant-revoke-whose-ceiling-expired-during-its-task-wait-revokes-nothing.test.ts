@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #1517's kind on grant.revoke: a manager ceiling grant that expires while the revoke waits on the task lock of the work the grant carries refuses it SCOPE_NOT_GRANTED; the grant stays live and no applied event is kept.
 //
 // #1517, the same kind on `grant.revoke`: the manager's ceiling (manage and the revoked pair) is
 // asked under the grant row lock, before the runtime's locks on the work the grant carries. A

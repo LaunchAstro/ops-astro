@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Every change to who may do what waits for the business's access lock, and
 // the caller's `access:manage` is first asked before that wait. A manager

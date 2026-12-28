@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Own run, Docs and replay custody. Pauses at committed reservation, subscription admission and M5 carriage to change authority or page size before rebinding.
 import { beforeEach, expect, it } from 'vitest';
 import {
   reserveModelCall,

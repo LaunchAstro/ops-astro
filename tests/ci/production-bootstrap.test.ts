@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Production's bootstrap writes the first business, its owner and grants, the operating business and the installation's operator in one transaction, refused when a business exists; it must be judged on a real migrated database, by the command through its address as well.
 //
 // Production's bootstrap, on a new migrated database: it refuses when any
 // business is already there, and writes everything in one transaction: the

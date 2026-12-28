@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: C52-A owner check: a turned-off scheduled activation gets no occurrence or run from the sweep after its next due time, and its history shows the turn-off with actor and time
 //
 // The C52-A owner check, with the scheduler as it is: an adopted hourly
 // activation fires through the occurrence sweep (`sweepOccurrences`), a person

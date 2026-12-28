@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Exercises an invited and enrolled client downloading an owned ready reference, then proves client-login revocation closes reads and removal.
 import { expect, it } from 'vitest';
 import { withMediaStore, withReferenceScanner } from '../../packages/core-commands/src/index.ts';
 import { asLogin, readAs } from '../access/c39-c-world.ts';

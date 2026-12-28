@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: First-password link under concurrency: two settles, two passes, an ending at each point of the mail, a spend against an ending, a second live token, a resend against an accept
 /* eslint-disable max-lines-per-function, max-lines -- each schedule keeps its steps in one place */
 //
 // The first-password link under concurrency, each schedule on connections of

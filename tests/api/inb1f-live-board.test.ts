@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 /* eslint-disable max-lines -- one database world and its open tabs, and the cases that share them */
 //
 // INB-1f, the board moves live, against a real database and the real

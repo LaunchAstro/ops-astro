@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A model reply that fails part way through being kept, rolled back or with its backend ended, keeps nothing; asked again it is kept once in the conversation's current epoch and then answered from what was kept. Judged on a real migrated database with the local model.
 //
 // A model's reply that fails part way through being kept, its transaction
 // rolled back or the process serving it dead with its connection, keeps

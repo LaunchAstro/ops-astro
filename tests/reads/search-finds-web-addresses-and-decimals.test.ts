@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: how the index splits a web address, an email address or a decimal, and that a reader finds only tasks they may read, are Postgres's own answers
 //
 // #3826: the index keeps a web address, an email address or a decimal as one
 // word, so `task.search` asks for a piece written with such signs whole, or by

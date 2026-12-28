@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // SEC3B F1, beside PLANFIX-3B-1 (`planfix-3b-1-planning-outcome.test.ts`): a
 // planning reply held unknown whose owner's access has since ended (C58

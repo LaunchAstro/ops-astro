@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #1518 agent task.propose: a delegation that expires while the proposal waits on the task lock refuses it DELEGATION_NOT_LIVE; nothing is written.
 /* eslint-disable max-lines-per-function -- one lock wait read top to bottom */
 //
 // #1518: an agent's `task.propose` resolves its delegation before the task lock. A delegation

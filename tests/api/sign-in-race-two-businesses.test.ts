@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: a login's businesses changing under a sign-in (#2717): a login made in a second business mid-sign-in gets no key, one removed is ended and reported once, and an abandon mid-call ends only its own session while the two-business error is still reported once
 //
 // #2717 race attack 4: a login's businesses changing under a sign-in, and an
 // abandon against a business call (attack 2 is sign-in-race-concurrent). The API runs over pools of its own (four

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: a client-to-client task.create crossing reaches the grant check on the app's client, the CLI and the API alike, so the named isolation suite proves the grant, not the body shape
 import { describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { clientOne, rows, task, useIsolationWorld } from './api-1-isolation-world.ts';

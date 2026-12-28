@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #714 and #715 across another client: map A client A's and map B client B's, every ticket carrying its map's client (asserted non-null); a map grant reaches its own map's tickets on the unattended list (recipient and operator), task.rank's neighbour and the live board digest, never the other client's, and a client-view operator of client A is shown client A's ordinary task and no map ticket of it
 /* eslint-disable max-lines-per-function -- one world of two clients' maps, shared by the three surfaces */
 // #714 and #715 (Sol round 3 of #355, R/sol/P14-FIX2.md) across a real crossing: map A is client A's,
 // map B is client B's, and every ticket carries its map's client. A grant on one map reaches that

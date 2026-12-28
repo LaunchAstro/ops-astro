@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // S0-6 no edge caching (ticket S0-6, the new line of the Vercel re-plan): the
 // API is served behind Vercel's edge network, so every `/api` answer tells

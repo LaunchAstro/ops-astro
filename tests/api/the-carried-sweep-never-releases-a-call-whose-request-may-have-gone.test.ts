@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the carried sweep reads a request_at committed after its snapshot, skips a send in flight, and releases only a call whose request was never sent
 //
 // The lost-call sweep for a carried call (`sweepCarried`) reads `request_at`
 // and releases a call whose request was never sent. Its rows are locked

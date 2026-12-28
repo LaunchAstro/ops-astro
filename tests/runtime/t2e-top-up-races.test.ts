@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T2e's races, over a real database: the second approval against a first
 // approver's revocation, a first approval that commits while the second is in

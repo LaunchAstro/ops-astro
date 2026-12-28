@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-05's top-up at the budget stop pairs its approvers by the core's one
 // four-eyes rule (`core-runtime/src/four-eyes.ts`), the rule T2e's top-up and

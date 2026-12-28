@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35-X gate:decide is a person's at the review's holder: a member without it and an agent are refused, another client's or business's review is not found, and a revision or mode changed during the lock wait is read again.
 /* eslint-disable max-lines-per-function -- each refusal beside the key it lacks */
 //
 // C35-X (#2014, #2076): deciding a review and recording Astra's review of it are

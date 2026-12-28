@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // API-2 interim review (SL09-API2-1): proofs for the agent credential on the
 // agent route. Each case fails on ca9bd2dbd and names the defect it holds shut.

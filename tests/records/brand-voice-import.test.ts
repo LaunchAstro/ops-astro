@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Copying the voice app's answers: three made-up spaces copy with their answers, unmapped answers and a submission marked copied from the voice app, and the receipt counts match the file; the file's digest is unchanged; a dry run writes nothing; another business's client, an unknown id, an archived client and a client already answered are refused by name while the rest copies; a teammate without the key, a client person and an agent are refused.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // Copying the voice app's answers onto Ops Astro clients. The shipped command line reads a

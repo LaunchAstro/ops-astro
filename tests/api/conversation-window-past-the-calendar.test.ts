@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: A conversation window set through its command past what the calendar reaches back keeps a wrapped body with closed work as not due, from the purge and the sweep, without a date-arithmetic fault.
 //
 // A conversation window longer than the calendar reaches back. The settings
 // commands accept any whole number of days, so a business can set one; a

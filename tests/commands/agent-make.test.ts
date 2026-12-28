@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Make my agent: agent.create, agent.rename and agent.mine reach the caller's own agents only, across another person, another business and a person who is not a member; the agent made is handed a task and read back by name
 //
 // Make my agent (Assign to AI): `agent.create` makes an agent the caller owns,
 // `agent.rename` renames one of the caller's own, and `agent.mine` lists the

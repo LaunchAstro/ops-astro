@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // API-2 quota: an agent credential's calls are held to per-credential,
 // per-person and per-business limits on requests a minute, calls in flight

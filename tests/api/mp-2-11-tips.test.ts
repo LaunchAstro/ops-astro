@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-2-11: guided tips in the one preference store. `preference.dismiss_tip`
 // merges one dismissal, keyed by page, tip id and text version, into the

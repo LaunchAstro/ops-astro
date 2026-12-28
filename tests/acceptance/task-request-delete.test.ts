@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: task.request_delete: an agent's request shows on its task with a reason and a seven-day expiry; Confirm deletes softly as the person's own act and Keep closes it; a stale, expired, binned, own, money-holding or unauthorised answer changes nothing; a pickup agent asks nothing outside its own task
 //
 // #2351: an agent asks to delete a task, and a person confirms it in Ops Astro.
 //

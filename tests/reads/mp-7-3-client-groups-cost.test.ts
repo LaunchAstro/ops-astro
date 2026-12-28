@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-7-3 client groups, the read's cost (an interim review finding): the inbox read names
 // the clients of the tasks it lists, so its cost follows the page, never the

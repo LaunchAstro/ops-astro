@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A staged import completed through the ordinary upload command remains copied after removal, preventing retry failures and file resurrection.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { withReferenceScanner } from '../../packages/core-commands/src/index.ts';

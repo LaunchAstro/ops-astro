@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-11 on the command line: `run.delegate_child`'s answer carries the
 // helper's credential, which is saved beside the delegation file, readable by

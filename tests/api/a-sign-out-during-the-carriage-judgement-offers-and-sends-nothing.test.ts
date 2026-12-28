@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a sign-out during a carriage judgement offers and sends nothing
 //
 // The person signs out of the session their message came from, on another
 // connection, while a carried call's offer or send judgement waits on a lock

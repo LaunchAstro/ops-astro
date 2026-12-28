@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a time note saved again after a different note is stored as a new intent, read back from the time entry row through the real command envelope
 //
 // The same as the mounted case, against the real command envelope on a
 // migrated database: the stored note is the one saved last.

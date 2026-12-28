@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Docs grant revocation uses grantable access management and refuses missing, narrow or expired authority without retiring work.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { agentWorld, codeOf, type AgentWorld } from './agent-fixture.ts';

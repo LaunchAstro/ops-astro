@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a credential the provider echoes across streamed records never reaches the reply or the kept message
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { conversationWorld, type ConversationWorld } from './aw-03-fixture.ts';

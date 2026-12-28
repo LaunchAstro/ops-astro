@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an application transaction on a repeatable-read snapshot older than a credential cannot change its agent's kind, and the credential guard refuses another business's rows and another person's issue
 //
 // An agent credential's agent stays an agent against an application
 // transaction whose repeatable-read snapshot predates the credential, and the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Person and client separation for contacts: no record:write, a client outside the caller's grants, a contact of one client through another (CONTACT_NOT_OF_THIS_CLIENT), another business's ids and an archived client are each refused with nothing written; a person linked to two clients is reached only through the one the caller holds; record.update of a client record is unchanged.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // Who may reach a client's contacts (production variant: person and client

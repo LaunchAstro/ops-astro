@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: One standing mandate per filing under attack: each read-then-write of a filing met by a revoke, a grant revoke, another client or another value on a second connection, a crash at each step, a lost answer retried both ways, and the trigger raced directly under read committed and Repeatable Read
 /* eslint-disable max-lines, max-lines-per-function -- one world, the read-then-writes of one filing */
 //
 // Every read-then-write in a standing mandate filing (#1427), attacked over

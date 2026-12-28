@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A budget answer by a client-wide decider: judged on the task's client read under the task lock, on separate connections, refused with nothing moved when the task moved client meanwhile; a first approver whose client grant was revoked does not pair.
 //
 // A client-wide budget answer is judged on the client the task has once the
 // answer holds the task, not the one it read before waiting. On two separate

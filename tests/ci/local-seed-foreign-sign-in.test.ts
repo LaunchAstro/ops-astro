@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the made-up guard refuses a sign-in auth:seed did not write, even at a made-up .local address: one written before auth:seed, one at a seed address auth:seed did not create, and one written between documented runs
 //
 // The made-up guard refuses a sign-in `auth:seed` did not write, even
 // at a made-up `.local` address: one written before `auth:seed` runs, one at a

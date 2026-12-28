@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // RECOVERY-ENTRY: TRANSACTION-CONTRACT lines 84 and 92 through the real
 // startup caller. Every case starts `apps/api/server.ts` as its own OS process

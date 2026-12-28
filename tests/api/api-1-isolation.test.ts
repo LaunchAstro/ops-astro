@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // API-1 isolation, against the real boundary and a fresh Postgres: for every
 // command in the catalogue, the CLI and the API answer a caller exactly as the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1717 R8b, Sol S2092-2: the shipped worker's agent graph is sized from the plan's call limit, so a six-turn accepted plan (five task reads, then a final answer) completes, hands back and applies its reviewed successor below the twelve-call limit.
 //
 // Sol's proof for S2092-2 on #2092 (copied unchanged but for its names, two type annotations, and its turn script
 // and `main()` call moved out of the test body for the line limit; #1717 R8b).

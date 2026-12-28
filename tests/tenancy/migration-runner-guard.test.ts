@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // FR6-RUNNER: the migration runner refuses to apply anything beside a session
 // that could be using the old schema: active, in a transaction, or holding a

@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "Each test uses its own person, task, delegation and expiring grant in a disposable database."
-}

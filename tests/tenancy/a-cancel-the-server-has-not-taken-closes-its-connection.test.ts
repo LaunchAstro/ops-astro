@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2240 (S2243-3, S2243-4): a cancel the server has not taken in time closes its connection, so it cannot cancel the pool's next transaction, and the server limits each statement to the time left
 //
 // #2240 (Sol's S2243-3 and S2243-4). The driver's cancel request for the
 // statement running at a transaction's deadline travels on a connection of

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's party-site store under concurrency: a client's site cannot be unbound or moved while a correction of it is open, and an unbind and a request on one page are held in either order on two connections, the waiting side observed, so a request never stores against an unbound page and an unbind never strands an open correction.
 //
 // While a correction of a client is open (requested up to live), no page of
 // that client's site is unbound and its providers do not move: a decision, a

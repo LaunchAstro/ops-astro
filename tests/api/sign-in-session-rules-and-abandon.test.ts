@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: sign-in with no business field (#2717), its session rules and abandon: an ended session or an open reset is refused with nothing ended of the server's own, no cookie is set or read, a dead end ends the half-made session once and abandon ends only its own, the session helper runs as the application role, a client login lands by its shares, and with no sign-in login the routes answer unavailable
 //
 // #1999 PR 1 (#2717): sign-in finds the login's one business on the server,
 // the second half: proofs 10 and 12 to 15, #2712's client login, and 17. The

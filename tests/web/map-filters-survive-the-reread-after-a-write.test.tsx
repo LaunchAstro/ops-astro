@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the map page over the composed API: a blocking set from the filtered tickets view keeps the view, the filters and the filtered rows through the reread after the write
 //
 // The map page reads the map again after every write it applies, and that
 // reread redraws the views from the server's answer. The filters are held

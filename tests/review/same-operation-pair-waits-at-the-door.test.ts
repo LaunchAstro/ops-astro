@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Catalogue #413, #932: one operation identity presented on two tasks at once.
 // The second request waits at the envelope's door, before any lock or record of

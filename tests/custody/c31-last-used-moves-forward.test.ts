@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createControls, type Controls } from '../api/controls-fixture.ts';
 import { connect, type Database } from '../../packages/core-records/src/tenancy/database.ts';

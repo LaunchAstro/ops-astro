@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // FIX-2B1 review RS2, proof: a tab that leaves while each real live route
 // still awaits its door, through the composition root (`composeApi`), not a

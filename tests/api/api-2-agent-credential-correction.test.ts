@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: API-2 and C80: a standing agent credential never requests a live correction; only a pickup's delegation for its own task does.
 //
 // API-2 and C80: a standing agent credential cannot request a live correction.
 // The permissions table gives an agent `run:write` only inside its delegation,

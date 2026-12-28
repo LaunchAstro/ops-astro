@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // S0-5, the effect metadata proved on the money paths the positive fixtures
 // miss (SEC3BFINAL L4 to L7): each needs the broker's calls, which the

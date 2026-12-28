@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a paid page send holds the caller's task read grant from its admission until custody has the request, so a revocation of the read waits for the send
 import { expect, it } from 'vitest';
 import type { Admit } from '../../packages/core-custody/src/custody.ts';
 import { connect, heldScopes } from '../../packages/core-records/src/index.ts';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // A foreign gate and a fabricated one answer the same public `NOT_FOUND`
 // (minimum contract 8.2 cases 1 and 2; root ruling 2 of dd30aa8).

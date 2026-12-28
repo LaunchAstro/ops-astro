@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // C31: `expectedRevision: 0` on secret.set means "this name must not exist
 // yet". A first set from a screen whose list did not hold the name sends it, so

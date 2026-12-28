@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C73 upload calls: parts, completion and abandon whose review grant ends while they wait on the asset lock of a landing scan answer NOT_FOUND, not UPLOAD_NOT_OPEN, and ask the store nothing (S2484-4).
 //
 // U89 (#2039, C73), Sol round 2 on #2484 (S2484-4): parts, completion and abandon
 // each judge the caller's grant at the review's holder, then wait on the

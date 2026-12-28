@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Public recovery requests preserve the same response, refuse unmapped logins and coalesce concurrent requests.
 /* eslint-disable max-lines-per-function -- the suite keeps each public-request scenario together */
 import { describe, expect, it } from 'vitest';
 import { Hono } from 'hono';

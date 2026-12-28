@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1774: statements queued when a backend ends are all refused, and a stale savepoint never writes into the next business's session
 //
 // #1774, from Sol's review of PR #1865 (head 08fe660): hostile connection
 // loss. A transaction whose backend ends with statements in flight and many

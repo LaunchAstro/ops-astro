@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // FR1-JSONB: bodies the stores cannot hold as sent (final review round 1,
 // #11, #12 and #18).

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // L6 W02 (c): `task.heartbeat`'s maximum `leaseSeconds`, through the agent
 // route.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-01: a settled model call records the model that answered and the units
 // the answer says it used (ORCH37, for MP-14-9's in/out split and MP-14-6's

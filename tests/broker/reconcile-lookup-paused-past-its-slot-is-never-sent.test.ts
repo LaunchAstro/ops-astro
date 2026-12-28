@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A reconciliation lookup that reaches custody after its slot has ended is never sent; the slot is the real lookup_until on the call row.
 //
 // A reconciliation lookup takes its slot on the asked call (`lookup_until`),
 // which the route's ceiling counts until it ends, the operation's timeout plus

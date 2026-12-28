@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: an open board's live stream says nothing when time, a gate's expiry or a name changes on a task under another client or in another business
 //
 // An open board's digest takes what its rows derive from other rows: the
 // Actual total from time entries, the approval wait of a pending gate, and

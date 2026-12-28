@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R3: each bounded turn parser refuses TURN_MALFORMED before any hold and ends the attempt cancelled.
 //
 // #1623 R3, the broker's bounded turn parsers (design R7). A turn out of shape
 // is refused `TURN_MALFORMED` before any hold or send, never re-asked, and the

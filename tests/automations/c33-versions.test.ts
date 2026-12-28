@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C33: released versions, the activations pinned to them and the registry
 // they are read back as, against a real database (U36, #483). Each case is

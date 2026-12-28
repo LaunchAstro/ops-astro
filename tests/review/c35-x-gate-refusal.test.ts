@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35-X first-client gate: a new revision, its decision and Astra's review are client-data and are refused GATE_SHUT, writing no review row, on a real-data installation with an item open.
 //
 // C35-X (#2014): a new revision, the decision on it and Astra's review of it take in client
 // material, so the catalogue classes each `client-data`. On an installation holding real

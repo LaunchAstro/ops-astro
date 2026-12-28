@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: money: a step's provider start and a drop's cause, on the attempt and its held call, are written once, so the pass never loses a step that may have acted
 //
 // The evidence that a step reached its provider is written once. A marked
 // step whose worker recorded its provider start, and whose silent broker call

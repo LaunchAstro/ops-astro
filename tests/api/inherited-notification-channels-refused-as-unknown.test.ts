@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a notification channel named for an inherited object key such as __proto__ or toString is refused FIELD_VALUE_INVALID as an unknown channel, never answered with a server fault
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { createControls, type Controls } from './controls-fixture.ts';

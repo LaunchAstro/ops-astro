@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's party-site store under concurrency: two unbinds of one client's pages run at once on two connections, the second seen waiting while the first unbinds a second page, so every unbind takes the client's site row before its page and neither ends in a deadlock.
 //
 // Two unbinds of one client's pages at once, each on a connection of its own.
 // The first unbinds page one and stays open; the second starts on page two and

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Lease and review-grant expiry during a real second-connection audit wait roll back the verdict.
 /* oxlint-disable max-lines-per-function -- each database workflow keeps its setup, assertions and cleanup together */
 
 import { describe, expect, it } from 'vitest';

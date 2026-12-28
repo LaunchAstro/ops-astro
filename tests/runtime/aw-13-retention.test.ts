@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-13 retention: the product is the trace store's deletion authority. A
 // pass enumerates the runs whose events are all exported and older than the

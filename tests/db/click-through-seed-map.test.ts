@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: SR-1: the click-through seed charts one made-up Wayfinder map the P20 views draw (sections, typed blocking tickets, a decision, frontier, fog), read back through map.view and map.frontier, and refused to readers of another business or without a grant
 //
 // SR-1: the click-through seed's Wayfinder map. The map page's four views
 // (P20: map, tickets, frontier, fog) draw from `map.view` and `map.frontier`,

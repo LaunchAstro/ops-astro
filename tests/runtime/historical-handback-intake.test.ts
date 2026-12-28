@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // A superseded agent's handback is retained, not refused unread (T4 lines 76
 // and 78, runtime review C2, L6 W03).

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-11: the helper's work, from its one-call pickup to the parent's merged
 // result. The parent's holder hands part of its work over on its own lease

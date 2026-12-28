@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-02 lease race (S-AW02-1): the pinned read takes the caller's lease row
 // under the runtime's lock order before it records anything. A lease released

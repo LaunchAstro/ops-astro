@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // D01, D02, D04 and D05: the model's negatives, one per member rather than one
 // per rule.

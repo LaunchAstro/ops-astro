@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: two agent credential revocations at once leave the first one stamped, a cut or retried revocation keeps the stamp, and a found-time change parked behind a status change is refused
 //
 // The two written-once times against writers on other connections. An agent
 // credential's first revocation is stamped by its trigger with the database

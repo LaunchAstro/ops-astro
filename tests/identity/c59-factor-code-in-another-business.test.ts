@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: a code entered in a business holding no factor row is checked only against the factor the login verified elsewhere, and refused once that factor is removed
 //
 // C59: a login that verified its authenticator through alpha is asked for its
 // code in bravo too, so bravo's factor step checks that code against the same

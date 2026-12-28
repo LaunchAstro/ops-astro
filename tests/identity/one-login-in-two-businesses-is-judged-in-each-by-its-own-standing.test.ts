@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2454: one provider login mapped into two businesses is served in each by its own rows; access ended in one refuses it there and leaves the other serving it.
 //
 // #2454: one provider login mapped into two businesses is judged in each by that business's own
 // rows. Noah is a member of alpha and of bravo under one subject. His own write (`preference.save`)

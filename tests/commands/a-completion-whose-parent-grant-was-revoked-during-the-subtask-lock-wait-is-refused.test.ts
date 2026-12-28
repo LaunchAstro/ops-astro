@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a completion whose parent grant was revoked during the subtask lock wait is refused
 //
 // `task.complete` asks the caller's write grant on the parent, locks the
 // parent row, and then locks its unfinished subtasks (`lockSteps`), asking

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2240: at the pass deadline the driver cancels the running statement (57014) without ending the session; nothing goes uncaught, and the next request's pass recovers on the same session
 //
 // #2240 (Sol's design check on #2243): at the pass deadline the statement in
 // flight is cancelled through the driver's own cancel request, never by

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: the database refuses an occurrence run whose origin occurrence is not approved or whose definition is not the one its activation runs, past the dispatch code
 //
 // A run an occurrence starts names that occurrence and its definition, and
 // the database holds both past the dispatch code: the occurrence's outcome is

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2091 gap v2-2: a task call holds nothing only as model.agent_turn on a cloud subscription route, the exception true and never unknown on a null fact, in every state it reaches, settled at nothing.
 //
 // The agent's turn on the owner's plan holds nothing (#2091, design v3, gap
 // v2-2), as PostgreSQL itself keeps it. A task call that is not refused may

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C80's revert on the effect register: a revert the provider read back as landed is registered with its first take's time, so a lease lost before its receipt leaves the next run observing it, not asking a person.
 //
 // C80's revert on the effect register: a revert the provider read back as
 // already landed is registered as the send's answer would be, with the time

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // An export asks the operator gate again before each part's read reaches the
 // store, not after the store has handed the part out (D1 security review F3).

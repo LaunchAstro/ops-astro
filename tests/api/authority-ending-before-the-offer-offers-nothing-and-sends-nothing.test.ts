@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: authority ending before the offer offers nothing and sends nothing
 //
 // A purge, a client linked to the page task, the agent deactivated or its
 // membership closed, each committed on another connection after the call was

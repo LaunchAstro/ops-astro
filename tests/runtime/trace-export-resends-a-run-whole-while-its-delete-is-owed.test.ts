@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace export (#475): while a run's delete is owed, an export holding any of its events sends its in-window tail whole.
 //
 // Trace retention (#475): a delete the store accepted can land at any time.
 // When it lands between two exports of a run's fresh events, the trace it

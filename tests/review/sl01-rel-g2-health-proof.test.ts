@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 // Narrow re-check proof: the health route must measure the runtime login.
 // Guard only (ORCH40): skipped without a database, as the other database suites are.
 

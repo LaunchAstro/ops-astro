@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": true,
-  "why": "Proves business, client and uploader boundaries for references and their counts, including revoked logins."
-}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // The gate proof (G01, G03, G04, G06, G07) and the decision chain (G02).
 //

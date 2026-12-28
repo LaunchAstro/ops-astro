@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Proves the submitted handoff signs only its client references and rejects a cross-client reader result.
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { withSession } from '../../packages/core-records/src/index.ts';

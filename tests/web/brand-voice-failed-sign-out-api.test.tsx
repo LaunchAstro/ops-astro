@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: A mounted questionnaire's newest failed answer persists through the API before sign-out ends its session, with working or absent tab storage.
 /* oxlint-disable max-lines-per-function -- each case follows an answer through failure, sign-out and read-back */
 
 import { afterEach, describe, expect, it } from 'vitest';

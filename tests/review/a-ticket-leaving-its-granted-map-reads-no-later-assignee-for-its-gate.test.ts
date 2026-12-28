@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: A ticket that leaves its granted map after its gate is read has no later assignee read for the board reader's own decision
 // A reader whose only task read is a record grant on map M, and who holds
 // decide on ticket T, reads the board while T waits at a gate. Once the board
 // has read T's gate for the reader's own decision, a second connection takes

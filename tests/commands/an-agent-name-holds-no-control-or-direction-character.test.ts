@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The actors table refuses an agent name carrying a C0 or C1 control, DEL, a line separator or a bidi control when the row is written directly, and keeps accented names and emoji with the joiner
 //
 // An agent's name is read by everyone who reads a task it holds, so it holds
 // no character that draws nothing, breaks a line or reorders the text around

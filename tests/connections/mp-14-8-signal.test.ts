@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: MP-14-8 grants, tripwires and night round: each list stays inside one business and one client's reach
 /* eslint-disable max-lines -- one ticket's named cases over one seeded world */
 //
 // MP-14-8: grants, tripwires and the night round on Connections & signal,

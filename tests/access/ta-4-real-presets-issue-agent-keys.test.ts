@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: TA-4 (follow-up #3471): through the real credential.issue route, the owner and the administrator, each holding a real role's grants, get an agent key; a member, a client-portal person and an outside party are refused and nothing is written.
 //
 // TA-4 presets (follow-up #3471): an agent key is for the owner and
 // administrators only. Each person here holds a real role's grant list, not a

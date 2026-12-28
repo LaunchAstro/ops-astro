@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-01's durable limit as the one limiter (#483: C33's occurrence rates and
 // its run ceiling reuse it, with no second limiter). The count is read back

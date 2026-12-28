@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Run references stay within their run and business; upgrades preserve valid history and refuse inconsistent rows atomically.
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { applyMigrations } from '../../packages/core-records/src/tenancy/migrate.ts';

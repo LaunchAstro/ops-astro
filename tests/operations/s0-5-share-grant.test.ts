@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // S0-5 and MP-4-10: the task share grant (`task.share_with_client`) under the
 // gate before the first real client data. A share gives the task's

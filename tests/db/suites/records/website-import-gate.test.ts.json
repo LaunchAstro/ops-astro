@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "The existing client-data gate refuses website sections in dry run and apply, without writing product data."
-}

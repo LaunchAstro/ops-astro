@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a paid stream cut before or after its pieces, an error event or a 503 holds the most and keeps no reply; a 402 releases; the reconciliation pass leaves the held call to its owner
 //
 // A paid stream that breaks after OpenRouter's 200 may have charged: before
 // the first piece, after pieces, or with an error event, the call is held at

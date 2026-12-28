@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Client archive (#2209): client.archive and client.unarchive under record:manage hide a client from client.list, mark it archived on the Access read, and bring it back, audited; a client with open tasks is refused with the count; no task links to an archived client; another person, a manager held at one client, the client person, an agent and another business are refused and change nothing.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // A client archived and brought back (#2209): `client.archive` hides a client

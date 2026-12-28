@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 a person's claim or land re-judged after the envelope's last wait: a person's own lease that ran out while the audit chain was held refuses the call, so the claim takes no width and the land stores nothing.
 //
 // C35 (#2121, Sol S2121-4): a person's claim or land under their own lease judges that lease
 // again after the envelope's last wait. Held on the business's audit chain, where the call first

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #2193: an agent with an open launch on a task is refused that task's work without the launch's credential, writes nothing, and holds nothing the launch's revoke does not end; a launch committed while the pickup waits is seen; a revoked launch, once ended, still refuses until a person launches or approves again
 //
 // #2193: while an agent has an open launch on a task, it picks up that task's
 // work only under the launch, whose revoke ends what the pickup minted. A

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a held grant stops the pieces without a throw or a wait, a repeat asks once, a client link keeps the pieces as the reply
 //
 // The streamed answer through the mounted API, on the fixture's
 // one-connection pool (the pool the command, each judgement of the pieces,

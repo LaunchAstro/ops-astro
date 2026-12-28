@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: a renewable sign-in in use is served and renews 30 days after its first sign-in, and idle 8 hours is refused at the door and ended at its renewal without asking the provider; no answer names a fixed end
 //
 // A renewable sign-in has no fixed end (the owner's ruling of 11 December
 // 2026): in use, it is served and renews however long ago its first sign-in

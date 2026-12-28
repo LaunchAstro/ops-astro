@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: Settings > Access previews nothing for a person whose login was unlinked, and only reads and the no-membership writes for a client, never another business's client
 //
 // Settings ▸ Access previews only what the person could do on a sign-in now.
 // A person whose login is no longer linked is refused at sign-in, so they are

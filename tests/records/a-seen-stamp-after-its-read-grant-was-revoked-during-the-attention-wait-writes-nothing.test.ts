@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a seen stamp admitted before its read grant was revoked during the attention wait writes nothing
 //
 // `stampSeen` asks whether the recipient can read the item's task, then
 // inserts their attention row. The insert waits on any other transaction

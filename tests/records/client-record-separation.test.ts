@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Client facts (#2642) separation: a person without record:write, another business's client, a client outside the caller's grants, an archived client and a task record are each refused and change nothing; two businesses with a client each and one grant each never cross.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // #2642's separation proofs (production variant): a client's record is read

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // S0-3e: the installation's operating business is installation state
 // (migration 0045, `ops.operating_business`), written once by the owner. With

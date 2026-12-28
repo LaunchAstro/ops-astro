@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-03's task origin on the audit chain (0093, ORCH25-SL12-ORIGIN2): which
 // conversation created a task is a fact of its creation audit event, in a

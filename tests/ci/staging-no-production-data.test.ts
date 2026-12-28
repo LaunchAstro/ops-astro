@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 // S0-1a: staging's database holds made-up data only, so the seed refuses a
 // database it cannot vouch for from its own mark and guard: no mark, a write
 // the seed and the application did not make, a sign-in that is not a made-up

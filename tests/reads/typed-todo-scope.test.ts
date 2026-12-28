@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Permitted task.todos person/client intersections, direct UUID vocabulary checks, member and grant revocation, persisted owning commands and separate businesses through the fresh scratch database lifecycle
 import { randomUUID } from 'node:crypto';
 import { readAuthenticationAttempts } from '../../packages/core-records/src/identity/authentication-attempts.ts';
 import { readAuditEvents } from '../../packages/core-commands/src/commands/audit.ts';

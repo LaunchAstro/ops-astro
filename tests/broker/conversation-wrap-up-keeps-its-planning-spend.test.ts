@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The stored wrap-up of a quiet conversation keeps the settled planning spend its ledger records, written through writeWrapUp on a real database.
 import { expect, it as vitestIt } from 'vitest';
 import { writeWrapUp } from '../../packages/core-commands/src/commands/conversation-lifecycle.ts';
 import { noDatabase, s, world } from './broker-world.ts';

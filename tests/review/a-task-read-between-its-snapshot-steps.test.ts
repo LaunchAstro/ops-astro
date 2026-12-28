@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 task read in three steps (ORCH-2114-WIDEN ii, ORCH-2114-SEAM catch 1): a membership ended between the charge and the snapshot is refused; a 40001 in the snapshot step runs that step alone again, charged and signed in once; a second 40001 refuses VERSION_STALE, audited.
 /* eslint-disable max-lines-per-function -- each case is one interleaving, read top to bottom */
 //
 // C35 (#2114), ORCH-2114-WIDEN (ii) and the 40001 catch of ORCH-2114-SEAM. `task.read`

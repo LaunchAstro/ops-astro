@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // AW-06's security line, against a real database: the execution graph is
 // never read across a business, a client or a person, the channel that tells

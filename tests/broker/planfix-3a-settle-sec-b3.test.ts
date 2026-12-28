@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // PLANFIX-3A settle, security finding B3: a hold that spent on model calls
 // now closes `actual`, and pickup replaced only an `abandoned` one, so a run

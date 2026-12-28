@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: a move whose descendant lock waited behind a creation asks about the grandchild that creation committed, and refuses a mover without write on it, leaving every board unchanged
 //
 // A move asked about the descendants it locked, then walked the subtree again
 // to rewrite it. A grandchild committed under a locked child in between was

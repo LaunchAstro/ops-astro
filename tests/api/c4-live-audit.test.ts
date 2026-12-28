@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C4 live-sync 6, against a real database: the live channel adds no audit
 // entry and no view record of its own.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#475): the recovery tests fail when only an old span, not the fresh one, comes back.
 //
 // Trace retention (#475): the database-fault and
 // late-delete retention tests run unchanged, except that every export after

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-8, CS-4.12: `task.read`'s `client` follows `client.list`'s rule. A
 // reader is sent the task's client id only when their grants reach that

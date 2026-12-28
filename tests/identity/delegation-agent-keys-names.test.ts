@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A delegation never carries a key no agent may hold, at its edges (#2649): run asked for manage or share alone is refused DELEGATION_WIDENS naming the pair and the run ceiling; a collection named __proto__, toString or constructor is refused at the mint, both child mints and a call, never a TypeError; a pickup asking nothing its launch carries is refused and writes nothing.
 /* eslint-disable max-lines-per-function -- one world, its proofs in order */
 //
 // A delegation never carries a key no agent may hold, at its edges: `run`

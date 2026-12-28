@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Tagged historical secret fingerprints are accepted only for secret.set, with append-only runtime privileges retained.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { insertActor, insertBusiness, insertPerson } from '../identity/fixture.ts';

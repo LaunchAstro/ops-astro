@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: PORT-P11 (C52-A standing approvals): automation:manage refusals, agent refused, audit readback, isolation over bravo's own approval and a real client grant.
 //
 // C52-A's authority cases through the real API route (U36): the refusal for
 // `automation:manage`, the agent refused, the audit readback, the isolation

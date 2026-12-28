@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C81: the manual privacy runbook (`docs/local/PRIVACY-RUNBOOK.md`) and its dry
 // run on made-up data. The page must name who owns each request, the response

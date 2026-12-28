@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Under a launch taken to answer, the agent entry admits reading the task and refuses a comment, an update or a proposal DELEGATION_EXCLUDES_OPERATION writing nothing; a launch credential before any take keeps its minted actions
 //
 // A launch taken to answer runs under its own delegation, and the server holds
 // it to reading its task and that delegation (the whole matrix is

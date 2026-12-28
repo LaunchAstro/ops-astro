@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C re-invite: a person whose client login was revoked is a contact again and is given a login under another address; the ended login's address stays held here and elsewhere, and a second revoke ends only the second login
 /* eslint-disable max-lines-per-function -- each case keeps its steps in one place */
 //
 // The same person given a client login again after theirs was revoked. Once

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C73 media store: a video declared as anything but H.264 or HEVC in an MP4 is refused before the store opens or signs anything, and no review or asset row is written; a review render starts.
 //
 // U89 (#2038): a video declared as anything but H.264 or HEVC in an MP4 is a
 // camera original, refused before the store is asked anything: no upload is

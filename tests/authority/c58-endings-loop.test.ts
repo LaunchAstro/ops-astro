@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C58's provider steps off the API process (ORCH46 ruling B, ORCH47): the
 // endings loop runs on the environment's machine and is the only process that

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // RUNTIME-RESIDUALS items 4b and 5, through the mounted command entry.
 //

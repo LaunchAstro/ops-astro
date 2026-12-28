@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: a renewal's endings (the cookie given back at sign-out, an idle renewal, the idle sweep on another adoption) take the session-ending keys and wait for a write's last ask of that session, so a sign-out never answers while a write of its session can still commit
 //
 // The renewal's endings take the session-ending keys (`ending-keys.ts`) as
 // every other ending does: a write asks after its session last with the

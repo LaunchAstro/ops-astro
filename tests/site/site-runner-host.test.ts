@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The site runner (#1692) with real custody in front of the providers: custody alone sends the planted canary credentials and none of it reaches the runner's records, outcomes or output, the providers are reached only through custody's two catalogued destinations, and a runner stopped after its publish in a process of its own is followed by one on a new lease that observes again and never sends twice.
 //
 // The site runner's host pieces (#1692) with real custody in front of the
 // providers' double, served over loopback: custody alone sends the planted

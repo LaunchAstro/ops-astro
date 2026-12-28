@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Client archive race (#2209): a link holding the client for share makes the archive wait and count it (CLIENT_HAS_OPEN_TASKS); an archive holding it for update makes the link wait and refuse NOT_FOUND. No open task is left on an archived client.
 //
 // A task linked to a client and that client archived, at once (#2209). The
 // archive locks the client's row `for update` before it counts open tasks; a

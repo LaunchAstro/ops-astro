@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: race attack on the sign-in page's cleanup: retries racing a newer sign-in, keepalive on departure, a page shown again after pagehide, the cleanup map, the rewrite after a sign-out in flight, and the first read's outage words (#2719, #1999 D4)
 //
 // Race attack on the sign-in page's cleanup and its edges (#2719, #1999 D4), over the
 // real API (`sign-in-page-world.tsx`): retries, keepalive, pagehide, what is owed, the

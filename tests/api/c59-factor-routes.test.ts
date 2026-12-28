@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C59: a person's own second factor through the real API, against a stand-in
 // sign-in provider on a loopback port (`c59-factor-routes-world.ts`): first

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a sign-out from a session already signed out is refused as an ended session and ends nothing more (catalogue #690)
 //
 // C58, a stale sign-out: a person signs out of a session, and that session's
 // bearer then asks to sign out again. The second is refused as the door

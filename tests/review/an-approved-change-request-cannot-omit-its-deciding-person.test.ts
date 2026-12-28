@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C57: the change-request table refuses any decided row without its deciding person and time, through the application role's granted UPDATE (#2122 round 1).
 //
 // C57 (#2016): the table itself refuses a decision with no deciding person, through the
 // application role's granted UPDATE, whatever a handler sends. Sol's proof (#2122 round 1),

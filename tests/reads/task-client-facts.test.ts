@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-4-8: what the dock panel's Client field reads from `task.read`, against a
 // real database. A member's detail names the client the task is under (by id,

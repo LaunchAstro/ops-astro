@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C39-T, piece P1: the invitation's send keeps AW-07b's rules for every
 // broker email. It leaves only from the installation's verified sending

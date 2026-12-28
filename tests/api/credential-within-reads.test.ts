@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Security review 2b2, finding 3: an agent credential's subject carries the
 // keys its person ticked (`within`, API-2). The subject reads that do not go

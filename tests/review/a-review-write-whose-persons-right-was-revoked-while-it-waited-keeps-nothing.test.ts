@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #3822: a person's review:write revoked while their agent's capture, verdict or open waits for the review, by the store or by access.revoke, refuses the write and nothing it wrote is kept.
 //
 // #3822: a person's `review:write` taken away while their agent's write waits
 // for the review takes effect for that write, whatever the write waits on. The

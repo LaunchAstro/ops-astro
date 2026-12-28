@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C71-D direct messages under races: two first sends of one pair start one
 // conversation, a message committed after the reader's marker still counts

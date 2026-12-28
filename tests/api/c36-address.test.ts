@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // C36 address refusals (TR-S-B3-7): a conversation's address keeps AW-03's
 // refusals, read through the real boundary and a fresh Postgres by the id the

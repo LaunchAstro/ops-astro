@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Sol's PR #382 round 1 proofs, criteria 3 and 5, under ORCH77-C40B: the
 // reset runs on our own one-time token, so no recovery session exists. The

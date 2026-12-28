@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // AW-11 child graph isolation: the helper entries on a run's node never cross
 // a boundary. Three real crossings, each with its status and a stored canary

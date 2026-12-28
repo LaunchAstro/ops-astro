@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: task.todos carries each to-do's category and whose move it is (Review at a waiting gate, Agent under a live lease, Team otherwise), the facts the to-do chips filter on
 //
 // MP-7-1's filter chips need two facts on each to-do (XC 7, XC 10): the
 // task's category as `task.set_category` stored it, and whose move it is.

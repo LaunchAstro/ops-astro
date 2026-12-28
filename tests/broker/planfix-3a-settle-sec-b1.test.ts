@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // PLANFIX-3A settle, security finding B1: a hold the classifier keeps for an
 // unknown model call goes to a person, and "nothing happened" released it

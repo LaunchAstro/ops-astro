@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a new conversation answers on the free model; an unlisted person cannot start on or move to the paid model
 //
 // The paid model is used only when the person picks it. A new conversation
 // with no choice answers on the free model, nothing sent to OpenRouter. A

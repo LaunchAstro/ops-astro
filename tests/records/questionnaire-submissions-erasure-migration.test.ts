@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The submissions-to-client-record key migration on an installation where an earlier erasure left a submission: it completes and deletes nothing, the key stays unvalidated, and it still refuses a new submission for the erased client and still cascades a client record's submissions.
 //
 // The migration that ties each brand voice submission to its client's record, on an
 // installation where an erasure made under the earlier runbook took a client record and left

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R2, TEST F5 option 1: a committed Launch decision survives stopping the real API process; nothing is claimed or applied while it is down; a fresh API and worker apply it once, and the receipt cites the decision, its version and effect identity, as a live-API control does.
 //
 // #1623 TEST F5, option 1 as ruled (design R6, split plan PR A2): the owner's
 // Launch decision D commits, the real API process is stopped and seen to exit,

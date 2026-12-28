@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a carried call judged late, sent again or purged writes at most once and keeps nothing purged
 //
 // A carried call between its offer and its answer, on schedules ordered by
 // what Postgres reports waiting:

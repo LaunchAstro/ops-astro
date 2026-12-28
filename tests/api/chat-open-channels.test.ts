@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Only staff in the same business discover and join open channels, joining retains message windows, names stay unique under concurrency and only managers edit descriptions.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bearer, call, personPath, type Answer } from '../acceptance/world.ts';

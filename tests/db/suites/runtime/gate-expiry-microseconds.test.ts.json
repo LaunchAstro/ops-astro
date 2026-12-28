@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "A gate decision checks its deadline at full microsecond precision and records no decision at or after expiry."
-}

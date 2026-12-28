@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // INB-1g: inbox items read back identically after a restart (supporting
 // checklist: "Inbox items read back identically after the API, the worker and

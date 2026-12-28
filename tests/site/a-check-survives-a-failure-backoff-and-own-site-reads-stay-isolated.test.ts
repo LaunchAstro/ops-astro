@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1922 races on separate connections: a check that succeeds while a failed check's backoff commits keeps its stamp (schedules move only forward), and own-site correction reads refuse another business, client and person.
 //
 // Sol's proofs on #1922, round 1 (S1922-1, and its isolation control), copied with their
 // assertions unchanged: a check that succeeds while a failed check's backoff commits keeps its

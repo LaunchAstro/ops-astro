@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an end refused for an unresolved cost names the restore only when the task is trashed after the end's lock wait, whichever of a trash, a restore and the end queues first, and the refusal writes nothing
 //
 // The end of a budget-stopped run is refused while its stopped step's cost is
 // unknown (`observedRefusal`). The refusal reads, under the end's task lock,

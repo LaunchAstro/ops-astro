@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Docs live signals reach only that business's Docs readers, by business, client and person and with no content
 //
 // #3202: a committed Docs change tells the business's Docs readers, and nobody
 // else. Who may read Docs decides who hears of them: by business, by client and

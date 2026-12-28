@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a login holding the application group through a middle role holds TEMPORARY before this upgrade and not after
 import { expect, it } from 'vitest';
 import {
   createEmptyDatabase,

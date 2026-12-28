@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a child agent write whose parent delegation expired during its lock wait is refused
 //
 // A child delegation's call is its parent's call too, so the parent's expiry
 // is judged when the child's write applies, as the child's own is. On the

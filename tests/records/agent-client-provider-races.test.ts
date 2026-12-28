@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Real delegated questionnaire reads serialise client permission and agent provider revocation on separate PostgreSQL connections.
 
 import { describe, expect, it } from 'vitest';
 import { serverUrl, type Answer } from '../acceptance/world.ts';

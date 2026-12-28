@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: First-client gate in front of the website form: with the gate shut on a real-data installation a website answer and submit are GATE_SHUT naming the open item, writing nothing.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // The first-client gate in front of the website form: a website answer and a website submit are

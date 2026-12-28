@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an agent task update whose delegating write grant was revoked, and a task create whose write grant expired, while each waited on a row lock are refused and write nothing
 //
 // #1506 and #1507, from Sol round 2 on #1412 (criterion 1), renamed for what they
 // prove and otherwise as written. An agent's task update parks on its task row while

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an end or top-up with no askId whose run stopped again since discovery rolls back and is retried against the new ask's own hold, never holding twice
 //
 // The end with no askId answers the run's open ask. It finds the ask's hold
 // before its locks; if, in that gap, ask 1 is topped up, its replacement is

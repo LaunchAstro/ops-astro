@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The client-lock harness traces a review capture through its revision and review to its task, so review_captures is held by the task-client lock proof.
 //
 // S2061-6 (Sol's proof): review.capture writes only review_captures, which name a
 // revision, not a task. The client-lock harness has to follow capture to revision to

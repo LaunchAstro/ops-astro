@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: proof 6 of the sign-in definers judges each cluster role as it stands at its call: a dotted name is called as itself, a role gone or a superuser by then is left out and named, and a lasting role the function runs for is still reported
 //
 // #2717: how sign-in-definers.test.ts's proof 6 judges the cluster's roles
 // (sign-in-definers-roles.ts), each case forced rather than raced. The Gate

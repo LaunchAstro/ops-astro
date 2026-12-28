@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #2403 task read through a map: a reader with no grant on the ticket or its map is refused SCOPE_NOT_GRANTED at once while a writer holds the ticket, as for a fabricated id, so the denial neither waits on the writer nor shows the ticket exists.
 //
 // #2403: the task read's map fallback asks the map grant before it takes its locking read of
 // the ticket. A reader holding no grant on the ticket or on its map is refused at once while a

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C local owner check: a contact invited, sent one mock invitation, accepted, its first password set through the reset route, reading only its own questionnaire
 /* eslint-disable max-lines-per-function -- the walk keeps its steps in one place */
 //
 // The local owner check, on made-up data: a teammate invites an existing

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 /* eslint-disable max-lines -- one world and its three crossings read as one suite */
 //
 // U09's Security lines over HTTP: the board machine sees only what `task.board`

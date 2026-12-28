@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: U116 isolation: two businesses, two clients, one grant each; a reader's history and direct lookup hold only the tasks it may read, and the shared view carries no history and no lookup
 /* eslint-disable max-lines-per-function -- one world, its isolation case */
 //
 // U116 isolation: two businesses, two clients, one grant each. A reader is

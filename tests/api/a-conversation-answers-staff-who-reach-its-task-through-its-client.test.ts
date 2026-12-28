@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Conversation reach (#3812): staff on the task's client start and read a conversation on it, a map's reader sees its ticket's; other clients' staff are told nothing of the task, a key out of reach and one that names nothing are one answer, and a client's task reaches no model.
 //
 // A conversation on a task answers whoever `task.read` answers (#3812): staff
 // who reach the task through its client, and a map's reader for its tickets. A

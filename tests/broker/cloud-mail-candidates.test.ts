@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Bounded cloud-mail discovery must not let ineligible items or spent daily windows starve eligible recipients.
 import { expect, it as vitestIt } from 'vitest';
 import { emailDailyBatch } from '../../packages/core-custody/src/email-timing.ts';
 import { whomToTry } from '../../packages/core-custody/src/mail-candidates.ts';

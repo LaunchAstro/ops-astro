@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: SR-1: the click-through seed refuses another database, a role past row security, a missing or half key, a concurrent run, an item left halfway and a guard ledger entry, before its first write
 //
 // SR-1: every refusal of the click-through seed comes before its first
 // write. On a database local-seed has cast, each case below is refused and

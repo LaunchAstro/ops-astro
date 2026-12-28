@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: with a hosted project's default grants in place before the migrations, the indirect reach check refuses each route into public around the reach check (views, materialized views and rules elsewhere over public, security definer routines an API role may run whose owner reaches public, membership in the owner of a checked relation's schema or of a function, type or collation public depends on or its schema, REPLICATION, pg_monitor and pg_read_all_stats, defaults to PUBLIC or an API role by any role a migration may act as), leaves the platform's superuser's definers and defaults alone, passes on the migrated database leaving search_path as found, and passes where no API role exists
 //
 // #2682, #2683, #2684 and #2685: reach into `public` that goes around the
 // checks of `20261208150000_api_roles_reach_check.sql`, on a database shaped as

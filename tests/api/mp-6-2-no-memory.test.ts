@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // MP-6-2, CS-16.4: no memory activates in version 1 (RA-10). A run's revised
 // knowledge and unknowns are the writer's text, kept on that run and shown;

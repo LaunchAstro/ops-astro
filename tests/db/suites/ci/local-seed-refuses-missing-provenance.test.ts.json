@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "losing installed sign-in provenance metadata cannot clear an owner-written sign-in"
-}

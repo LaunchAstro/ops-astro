@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an offer judgement that waits past a seal's life still hears, settles and keeps the carried answer
 //
 // An offer judgement that waits on its locks longer than a seal lives, on
 // clocks that agree. The wait is the function's, not the agent's clock

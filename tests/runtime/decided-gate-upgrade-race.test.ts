@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // SOL-R3R-1, migration 0030 during its own upgrade: a decided gate keeps its
 // version even when the application moves it while 0030 is running.

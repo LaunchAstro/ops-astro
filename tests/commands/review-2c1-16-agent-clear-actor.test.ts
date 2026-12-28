@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // REVIEW-2C1-16, as the assignment now stands: a person's command that ends
 // an agent's work (task.cancel, task.propose's supersession, grant.revoke and

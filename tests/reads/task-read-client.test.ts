@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // SL12-19-F2, ported onto main (SL12-24-AW04): `task.read` carries the task's
 // client as `client`, and only where the reader's grants reach that client

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C58 read window: a teammate's read, the task stream's admission at the door and on recheck, and the board's join, stopped at their grant reads while the teammate's access is ended and a task shared with them, are refused as ended, never served on the share
 /* eslint-disable max-lines-per-function -- each schedule keeps its steps in one place */
 //
 // A teammate's read, the live channel's admission of their task stream at the

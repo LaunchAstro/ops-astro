@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the application role cannot rewrite when a privacy incident was found, and an agent credential revocation is stamped with the database clock rather than the time the writer sends
 //
 // Two times a record keeps as history, held by the database against the
 // application role's own update grant: when a privacy incident was found,

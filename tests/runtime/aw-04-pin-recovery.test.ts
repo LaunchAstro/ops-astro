@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-04 pin recovery, through the production accept command against a real
 // database and a real instruction root on disk. The store the files are read

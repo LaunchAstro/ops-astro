@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Docs piece 4a isolation (#2514): a folder rename, folder move or page move never reaches or files into another business's folder or page; a docs:write grant held at one client reaches none; an agent under a docs:write delegation reaches none; a canary never reaches an answer.
 //
 // Docs piece 4a isolation (#2514, standing gate 9): a folder rename, a folder move and a page move
 // never reach another business's folder or page, and never file into one; a docs:write grant held

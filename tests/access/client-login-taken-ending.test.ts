@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A client login the provider refused as taken is ended by the revoke like any other, first login or second: its person is a contact again, its bearer stays refused while the next login stands, and the endings loop settles it through the real adapter, banning our own user and never the address's holder
 /* eslint-disable max-lines-per-function -- each case keeps its steps in one place */
 //
 // A client login the provider refused as `taken` (the address held there under

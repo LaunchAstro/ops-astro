@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Two distinct database backends hold a real website answers reply while the final required answer and submission commit. The older read omits the late submission; the next read has ready progress and the committed answer snapshot.
 /* eslint-disable max-lines-per-function -- one deterministic two-connection schedule on one database */
 
 import { randomUUID } from 'node:crypto';

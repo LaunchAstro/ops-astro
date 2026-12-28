@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a carried call is released only on proof nothing was sent, otherwise held
 //
 // A carried call is released only on proof that nothing was sent: the agent
 // never accepted (its machine away), or refused before custody wrote

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a carried send record or settlement against the sweep ends the call once
 //
 // A carried call's send record and its settlement, each on the function's
 // connection, against the lost-call sweep on another, ordered by what

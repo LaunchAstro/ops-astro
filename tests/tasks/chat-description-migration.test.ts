@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Chat descriptions install without an indexed slot, upgrade existing businesses idempotently, and refuse a conflicting non-core field.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readMigrations } from '../../packages/core-records/src/tenancy/migrate.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Reaction desired state is idempotent and person-owned, with tenant, staff, membership, join-window and lock-wait authority boundaries.
 import { DELEGATION_HEADER } from '../../packages/core-wire/src/surface.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

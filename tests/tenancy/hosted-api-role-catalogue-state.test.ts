@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A hosted catalogue refuses widened withheld grants, altered statistics filters and large-object compatibility, including stored settings for API sessions.
 
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';

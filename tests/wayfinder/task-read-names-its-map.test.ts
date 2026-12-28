@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: task.read names a ticket's map only to a member whose grants reach that map; null for a reader holding the ticket alone, on a map and on a task on no map; absent for an agent credential
 /* eslint-disable max-lines-per-function -- one shared world and its readers */
 //
 // A ticket's detail names the map it belongs to, as `map`, so the task page

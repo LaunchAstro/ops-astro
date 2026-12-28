@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // I14: the tenant barrier has two halves, and this is the proof that each one
 // holds the door on its own.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C59: the wrong-code lockout (five in fifteen minutes) is the login's, not
 // one business's. The provider holds one factor per sign-in login, so a code

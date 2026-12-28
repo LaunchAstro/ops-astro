@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: a departed group draws only what a read asked since its departure answers, never a message from an earlier membership window
 //
 // A departed group's archive through the real API: a reader who leaves, is
 // re-added and leaves again sees nothing from their first membership window,

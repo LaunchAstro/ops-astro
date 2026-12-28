@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A live child may spend on its parent lease at the final judgement, but cannot renew it, change its fence or spend after expiry during an identity wait.
 
 import { randomUUID } from 'node:crypto';
 import { expect, it as vitestIt } from 'vitest';

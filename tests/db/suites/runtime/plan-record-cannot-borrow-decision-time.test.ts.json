@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "a plan record binds only in its decision's transaction; one the product's role writes later with the decision's time copied in never becomes the task's plan (#436)"
-}

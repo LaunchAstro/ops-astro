@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // A lease's holder is written once, by the pickup path (`20261004040200_lease_pickup_path`).
 // 0111 refuses a reviewed output its lease's holder did not propose, which is

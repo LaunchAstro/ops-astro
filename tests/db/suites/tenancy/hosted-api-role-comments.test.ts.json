@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": true,
-  "why": "Comments on declared API-exposed objects must match the exact reviewed object and text, even when API roles cannot read table data."
-}

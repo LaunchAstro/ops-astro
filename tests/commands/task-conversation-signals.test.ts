@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-5's server step against a real database, part two: the Answered, owed
 // and Not acknowledged signals derived at read (a reply to a client message

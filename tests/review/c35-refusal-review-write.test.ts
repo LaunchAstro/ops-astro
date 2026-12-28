@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 review:write: a member without the review key and a pickup agent whose delegation never carries review are refused open and capture, storing nothing.
 //
 // C35 (#2011): opening a review and asking its capture are `review:write` at the review's
 // holder. A member holding the correction keys and no review key is refused at the door,

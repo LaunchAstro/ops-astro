@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Mail that waited while delivery was off never goes without the owner's choice, of any kind and beside a pass that starts at the release; with it each goes once, and a lapsed or revoked invitation goes in neither.
 /* eslint-disable max-lines-per-function -- each case keeps what waited, the release and what was heard together */
 //
 // Mail that waited while delivery was off (#3890). Without the owner's choice not one of it goes,

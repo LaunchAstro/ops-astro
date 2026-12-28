@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Hosted mail is released for one named class while the other stays as it was, the switch and its audit event commit together or not at all, one of two runs at once is refused, missing parts are named without a database fault, and a pause closes the switch even when its record cannot be written.
 /* eslint-disable max-lines-per-function -- each case keeps the act, the switch and the audit it left together */
 //
 // Releasing one class of hosted mail and pausing it again, on a real database (#3890): the other

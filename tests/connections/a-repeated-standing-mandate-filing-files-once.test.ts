@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: One standing mandate per filing: drafts and identical payloads on two connections, revoked and expired bindings, another client's or business's filing, and the database backstop
 //
 // One standing mandate per filing (#1427), over HTTP against a real database
 // (`mandates-world.ts`). A filing is told apart from a retry of it by its

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Final review round 2, R2-AUTHORITY-56 and R2-AUTHORITY-57: what
 // `session.capabilities` and `person.list` tell an external party (R4).

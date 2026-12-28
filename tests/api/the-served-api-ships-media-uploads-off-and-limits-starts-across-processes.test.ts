@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2123 composed API: the shipped default answers MEDIA_STORE_OFF on the route and the command line and writes nothing; ApiConfig.mediaStore makes a start apply on both; upload starts are counted from committed rows across two composed APIs on one database, per credential and per business.
 //
 // #2123 through the composed API (`composeApi`: its business lookup, sign-in, quota gate and
 // middleware), on C35's world over one throwaway database:

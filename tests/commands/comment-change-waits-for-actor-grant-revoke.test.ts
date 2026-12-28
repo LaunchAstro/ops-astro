@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: An agent's comment edit or delete under a Launch delegation holds the grant that admits it, on the launcher's person or actor, so a revocation of it waits for the change, or commits first and the change is refused DELEGATION_NARROWED writing nothing
 //
 // An agent's comment edit or delete under a Launch delegation holds the grant
 // that admits it, on the launcher's person or on the actor the Launch was

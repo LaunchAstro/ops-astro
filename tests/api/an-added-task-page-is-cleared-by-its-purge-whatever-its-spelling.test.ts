@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an added task page resolves inside its own business and owner, and a purge clears it however its address spells the task, advancing the conversation's context epoch
 //
 // #1467: a task page added to context is resolved inside its own business and
 // its conversation's owner alone, and a purge of the task clears the added

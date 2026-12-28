@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // AW-13 isolation: one business's export carries only its own runs and moves
 // no other business's cursor; two clients' tasks in one business leave as

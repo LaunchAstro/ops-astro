@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: a client's face kept across a reload, and a session kept before the mark dropped with nothing read (#2724)
 /* eslint-disable max-lines-per-function -- each case keeps its tab and its reload in one place */
 //
 // A client's signed-in tab across a reload. The face the sign-in landed in is

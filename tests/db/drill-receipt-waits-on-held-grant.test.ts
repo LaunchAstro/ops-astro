@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a drill's receipt and tested-restore stamp are written only under the operator's held grant, asked again under the hold: a revocation before that answer writes neither, and one begun after it commits only after the stamp
 //
 // A drill's receipt in the store and the tested-restore stamp are written
 // under the operator's held grant, after the gate is asked again under that

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a thinking prefix cut anywhere in the stream never reaches the browser's pieces
 //
 // A model that opens its answer with a thinking block, streamed in chunks cut
 // anywhere (inside the `<think>` tag, inside a JSON line, inside a character):

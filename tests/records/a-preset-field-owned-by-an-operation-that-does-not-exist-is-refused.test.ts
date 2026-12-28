@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a preset plan refuses a field whose owning operation is a well-formed name no write in the command catalogue answers to, and plans one owned by a real write
 //
 // A preset field's owning operations are checked against the command
 // catalogue, not only spelled as `collection.action`: a well-formed name that

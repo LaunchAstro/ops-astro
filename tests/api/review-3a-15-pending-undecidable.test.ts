@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // REVIEW-3A-15: `gate.pending` must not promise a decision the reader cannot
 // make. The list is filtered by the caller's `decide` grant alone

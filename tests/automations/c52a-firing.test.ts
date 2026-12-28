@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: PORT-P11 (C52-A standing approvals): an occurrence dispatches only under a live standing approval of its pinned version; revoke, turn-off and a newer adoption between claim and dispatch start nothing.
 //
 // C52-A: firing under a standing approval, against a real database (U36). An
 // adoption is a person pinning an exact released version and approving it for

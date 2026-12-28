@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a revoked grant or chat read drops its topic; a deactivated identity, ended session or ended access is refused; grant expiry caps the token; over 64 topics is refused
 //
 // #1277 PR 2: the next mint lists only what access allows now. A revoked
 // grant, a revoked chat read, a deactivated acting identity, an ended session

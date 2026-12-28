@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Voice import isolation for the roadmap and consent sections: two businesses and two clients; a sections call never reaches the other business's client and is refused as an id naming nothing; no other client's answers or consent history change; a planted marker in roadmap answers and receipts never reaches the receipt, a refusal, the audit chain or the console.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // Voice import isolation for the roadmap and consent sections, a security proof: two

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-4-8 Client field on real sources: task.read sends a client id only to a
 // member whose grants reach that client; the shared view sends neither field.

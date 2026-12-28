@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: P20 upgrade: a chain written before field names existed keeps every event and hash, its old events stay unknown and are never backfilled, and new names chain on with the chain verifying
 //
 // P20 (U115) upgrade: a business whose chain was written before the field
 // names existed keeps every event and hash as it was. Its old events stay

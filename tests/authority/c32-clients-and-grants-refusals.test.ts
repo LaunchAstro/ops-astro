@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C32 (CS-2.15): the client record, and grants given and revoked on Settings ▸
 // Access. A client is a row of its business (`client.create`, the tracked

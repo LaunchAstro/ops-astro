@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #3032: a party task:read grant reaches a client's tasks in the inbox, inbox email and live digest for staff only; an outside person is withheld an unshared task of that client and still reads the one shared with them
 //
 // #3032. A party `task:read` grant reaches a client's tasks for staff only
 // (`clientTaskRead`, #3038): an outside person stands on the client through it

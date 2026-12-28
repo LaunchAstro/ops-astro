@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Client facts by an agent (#2642, round register 38): inside a delegation minted for the client record the write lands as the agent's; a delegation for another client or a task, and a client with no agent edits on, are refused and change nothing.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // #2642, round register 38 (roadmap#980 question 8, Nathan's answer): an

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: PORT-P10 (C33 commands): a racing release asked again, one change per revision, each on its own connection.
 //
 // C33's two races through the real API route, each request on a connection of
 // its own (`RegistryWorld.asWide`; the fixture's pool holds one, which would

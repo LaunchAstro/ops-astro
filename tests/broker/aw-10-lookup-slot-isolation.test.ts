@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // AW-10 data separation for a lookup's slot. The slot is on the asked call's
 // own row, so it is read and written only in that call's business: another

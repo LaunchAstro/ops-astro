@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C expiry: two client-login invites whose expiry sets are each other's lapsed invitations both apply with no deadlock, and each lapsed invitation is expired once with one audit event
 /* eslint-disable max-lines, no-await-in-loop, max-lines-per-function -- a wait polls the database in turn; the schedule keeps its interleaving in one place */
 //
 // Two client-login invites at once whose expiry sets are the same two lapsed

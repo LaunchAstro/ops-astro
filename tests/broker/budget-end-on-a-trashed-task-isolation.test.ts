@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: ending a budget-stopped run on a trashed task is refused to a person without gate:decide on it, to a second business and to a caller naming another task, with nothing named and nothing moved
 //
 // The end reaches a trashed task, so the crossings must hold there too. With
 // the task in the trash, `run.end_at_budget_stop` through the command entry is

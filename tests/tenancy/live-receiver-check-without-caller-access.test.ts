@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A caller without Realtime access can check the receiver's exact schema and messages privileges. Grants on a different schema or table cannot substitute.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh-database.ts';
 import { RECEIVER_CHECK as CHECK } from '../support/storage-routines-check.ts';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the live receive policy admits only a token this API minted for the topic's business listing the topic; sign-in, other-business and carriage tokens hear nothing
 //
 // #1277 PR 1: a token the API minted for one business and its listed topics
 // is the only thing the receive policy lets hear a `live:` topic. Where

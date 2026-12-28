@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a tag add or remove, timer start or logged entry refuses a grant that expires while it waits for the task row, and writes nothing
 //
 // `task.add_tag` and `task.remove_tag` are admitted on `task:write` of the
 // task, and `time.start` and `time.log` on `time:write` of the business; each

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // S0-1 staging reset refuses production, its record (REVB1SL01S34D, the whole
 // family): before anything is emptied the run's record must be a real file in

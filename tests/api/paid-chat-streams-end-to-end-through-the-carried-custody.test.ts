@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a carried paid answer streams through the model agent's custody and settles once at its reported cost
 //
 // Paid chat end to end on a carried deployment: the person picks the paid
 // model in the side panel, the function holds the reply's most against the

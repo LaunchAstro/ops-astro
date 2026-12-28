@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C token: a client's invitation is bound to its client and address, works once, lasts 7 days, and its token never reaches a stored row, answer, log or audit payload
 /* eslint-disable max-lines-per-function -- each case keeps its schedule in one place */
 //
 // A client contact's invitation link: bound to that client and the contact's

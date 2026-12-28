@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-04: the plan accept is the only activation. One person's approval of the
 // plan's gate pins the entry file and captures the accept-time manifest in the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a schedule changed while a sweep waits on the activation lock is the schedule the sweep claims
 //
 // The occurrence sweep reads each activation's `every_minutes` in its list
 // transaction, before the claim takes the activation's lock. A schedule change

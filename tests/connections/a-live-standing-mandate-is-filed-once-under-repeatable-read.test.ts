@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: races: two Repeatable Read writers whose snapshots predate either insert cannot both file one live standing mandate past standing_mandates_one_live_filing
 /* eslint-disable max-lines-per-function -- one world, the two transactions step by step */
 //
 // One live standing mandate per filing (#1427), also between two Repeatable

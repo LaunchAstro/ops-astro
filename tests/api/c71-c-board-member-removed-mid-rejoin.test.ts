@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: removing a member while the board rejoin is in flight prevents the pending conversation frame
 import { expect, it } from 'vitest';
 import { followBoard } from '../../apps/api/live-board.ts';
 import type { LiveStream } from '../../apps/api/live-follow.ts';

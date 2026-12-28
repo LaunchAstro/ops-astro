@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: after an upgrade no role that holds the application group through a middle role, nor the middle role, keeps TEMPORARY on the database, so no temporary table can shadow records on a pooled backend
 //
 // 0031 revokes TEMPORARY from PUBLIC, the application group and each of its
 // direct members, so a login that holds the group through a middle role kept

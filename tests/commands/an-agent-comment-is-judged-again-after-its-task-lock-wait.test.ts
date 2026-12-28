@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: agent comments whose covering grant is revoked or delegation expires during a witnessed task-lock wait are refused by the final standing check and retain no comment
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {

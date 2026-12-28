@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #897: a resent start or later question, and a late lost replay, leave one durable question, reply, model call and provider send per question asked
 /* oxlint-disable max-lines-per-function -- keeps the send, replay and durable-count assertions in one scenario */
 //
 // Resends through `resend.ts` and the production client to the real

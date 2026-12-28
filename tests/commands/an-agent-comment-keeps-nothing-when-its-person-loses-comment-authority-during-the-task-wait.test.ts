@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an agent comment asks its person's comment grant again under the task lock: a grant revoked while it waits for the task row leaves no comment and no applied event
 //
 // An agent's `task.comment` asks its delegating person's comment grant again
 // under the task's lock: a `grant.revoke` that commits while the

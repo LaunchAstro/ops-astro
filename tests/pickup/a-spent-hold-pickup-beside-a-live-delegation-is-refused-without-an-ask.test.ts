@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a pickup at a spent hold whose agent already holds a live delegation for the purpose is refused and raises no budget ask
 import { expect, it } from 'vitest';
 import { mintDelegation } from '../../packages/core-records/src/index.ts';
 import { s, useBrokerWorld } from '../broker/broker-world.ts';

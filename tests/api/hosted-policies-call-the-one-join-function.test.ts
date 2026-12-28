@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: with Realtime installed the carriage policies ask the one join function, send on call topics only; without it, none are written
 //
 // Where Realtime is installed (the shim, standing where a hosted project
 // stands), the migrations write two policies on `realtime.messages` for the

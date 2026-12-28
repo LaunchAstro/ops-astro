@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: U112 a client's project holds only that client's work: another client's, another business's or an unreached project is refused as the draft's project part
 //
 // U112 Core 04 4, against a real database: a client's project holds only that
 // client's work. The new-task draft sends its project as `task.move` after the

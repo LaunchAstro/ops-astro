@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // PLANFIX-3A settle, security finding B2: a completed hand-back recorded its
 // outcome on the attempt, then the classifier kept the hold for an unknown

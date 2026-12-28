@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C58 sign-out without membership (the Opus-after review's proof on abe5f48,
 // applied; titles made behaviours): the web sign-out ends its session only

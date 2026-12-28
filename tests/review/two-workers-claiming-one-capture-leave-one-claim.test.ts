@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 the claim race: two workers claiming one revision's capture at once, each on its own connection, leave exactly one claim; the other is refused CAPTURE_NOT_CLAIMABLE.
 //
 // C35 (#2011): two workers claim the same revision's capture at once, each on a connection
 // of its own, so each claim is a transaction of its own. A third connection holds the capture

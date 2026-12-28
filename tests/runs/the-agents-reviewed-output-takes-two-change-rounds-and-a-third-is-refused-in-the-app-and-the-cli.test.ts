@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1738 (U103's AW-09 round on the new runner): the agentRunner's reviewed output takes two request-changes rounds and a third is refused CHANGE_ROUNDS_EXHAUSTED offering approve, reject or escalate, with the gate left open, the same through the app's client and the command line's own entry.
 //
 // #1738, criterion 1 (U103's AW-09 round on the new runner): the shipped
 // worker computes the owner's accepted plan with `agentRunner` on the replay

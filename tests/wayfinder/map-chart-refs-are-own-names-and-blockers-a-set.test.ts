@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: map.chart through the envelope charts a repeated blockedBy ref as one blocking edge, and a ref spelled like an inherited object key maps to its own ticket and blocks as itself
 //
 // `map.chart` through the envelope: a ticket's `blockedBy` is a set, as
 // `task.set_blocking` treats it, so a repeated ref charts one blocking edge;

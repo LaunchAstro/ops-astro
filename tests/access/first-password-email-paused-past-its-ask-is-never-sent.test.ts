@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Send deadline (#3317): a first-password email that reaches custody after its place under the email ceiling has ended is never sent; the attempt is recorded failed, and the next pass mails one on a new token.
 //
 // A first-password email holds a place under `email.send`'s one ceiling, as an
 // invitation's does, until custody's timeout and a grace have passed since its

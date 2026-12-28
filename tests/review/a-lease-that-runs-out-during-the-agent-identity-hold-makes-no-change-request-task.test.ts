@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: A worker lease that runs out while the agent path waits on its identity hold makes no change-request task and leaves the request unlinked
 /* oxlint-disable max-lines-per-function, no-await-in-loop, no-promise-executor-return, unicorn/no-useless-undefined -- Sol's proof, copied */
 //
 // C57 part B (#2117), Sol's proof for S2143-5: a worker lease that runs out while the agent path

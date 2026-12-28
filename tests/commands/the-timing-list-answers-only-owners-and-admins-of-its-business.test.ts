@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Q77 timing list answers owners and admins of the business alone, over the tasks they may read.
 //
 // Ticket #3660 (owner decision Q77): `time.team` lists who is timing what now
 // for an owner or admin of the business, over the tasks they may read: the

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // SEC-374-R3 M1: a name the panel's list does not hold is set with the
 // expect-absent form (`expectedRevision: 0`), so a key another administrator

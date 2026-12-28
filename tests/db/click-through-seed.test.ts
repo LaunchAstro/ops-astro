@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: SR-1: the click-through seed makes each made-up item in its stated state as the cast, a second run changes nothing, and an unmarked database is refused with nothing written
 //
 // SR-1: the click-through seed adds made-up work on top of local-seed's cast.
 // Each item is read back the way the product reads it, a second run changes

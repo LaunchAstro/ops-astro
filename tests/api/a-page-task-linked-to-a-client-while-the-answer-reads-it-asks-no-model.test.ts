@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a client link committed while the answer reads its page task asks no model
 //
 // Owner line 72 at the moment the page is read: the exchange holds the
 // conversation's page task for share while it checks the client and reads

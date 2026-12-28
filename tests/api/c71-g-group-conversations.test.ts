@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a group conversation is started by chat.start_group with two or more staff teammates and a name, its messages sent by chat.send_group on the one comment record with audience group, each command audited, and a non-member, a client and an agent refused
 //
 // C71-G, team conversations' group half, over the real HTTP routes: each test
 // is named after its ticket line. A group conversation is a thread on the one

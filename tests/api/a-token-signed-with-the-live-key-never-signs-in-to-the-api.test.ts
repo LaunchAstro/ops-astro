@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a token under the live key id is refused as bearer and cookie, with or without minting on
 //
 // #1277 PR 2, LB-D30 and LB-D34: once the live key is imported into the
 // Supabase project its public half is in the same key set as the sign-in

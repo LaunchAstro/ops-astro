@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A client's website prefill offers through questionnaire.get: offered from the same client's brand voice answers only, reading writes nothing, accepting one is an ordinary answer, and an answered or submitted question is never offered over.
 //
 // A client's website prefill offers read through `questionnaire.get`: they come from the same
 // client's brand voice answers, reading them writes nothing, accepting one is an ordinary website

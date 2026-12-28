@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: An invitation email that reaches custody after its place under the ceiling has ended is never sent; the place is the real ask row and its window.
 //
 // An invitation's email holds a place under `email.send`'s one ceiling, as an
 // inbox email does, until custody's timeout and a grace have passed since its

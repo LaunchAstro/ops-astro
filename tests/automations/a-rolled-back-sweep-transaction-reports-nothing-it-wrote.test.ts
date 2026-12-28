@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an occurrence sweep transaction that rolls back leaves no occurrence or run and reports none
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sweepOccurrences } from '../../packages/core-commands/src/index.ts';
 import type { Database } from '../../packages/core-records/src/index.ts';

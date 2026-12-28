@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a file's database is a clone of one migrated template, so this proves the clone matches a migration from empty, catalogue entry for entry and privilege for privilege
 //
 // CI-SPEED (NATHAN-CF-RECORD item 1): every database-bound file used to
 // migrate its own database from empty, and migration 0008's lock on a

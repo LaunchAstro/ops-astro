@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Final review round 3, the placement lane. Each case below was written
 // first and failed at 61c167a (PROVE-BEFORE-FIX); the handback carries the

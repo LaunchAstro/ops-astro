@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C refusals: an address a teammate or another client holds, a second login for one client, an archived client, a person outside the client's contacts, no access:share at the client, and an agent, each refused writing nothing
 /* eslint-disable max-lines-per-function -- each case keeps its world in one place */
 //
 // Giving a client's contact a login is refused, each by name and writing

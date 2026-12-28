@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: ending a person in one business spares a subject live as an agent login in another business
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { createGoTrueLogins } from '../../apps/api/auth/logins.ts';

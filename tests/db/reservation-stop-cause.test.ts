@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // SL11-30 MONEY in the schema (`20261004040100_reservation_stop_cause`): a hold the
 // classifier settles `actual` at its calls' spend records the cause that

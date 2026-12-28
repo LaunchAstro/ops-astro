@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the map page over the composed API: words dropped while a stale save is on its way draw no conflict when its reply lands, and until the reread after a write lands no control sends against the old map or opens a graduate form over one kept to copy, and a fog, out of scope or graduate write whose answer was lost, pressed again, is the same operation and is on the map once
 /* eslint-disable max-lines, max-lines-per-function -- one suite over one world */
 //
 // A map write's reply, and the reread after it, can land after the reader has

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's runner on its site ports writes only the approved file atomically on the default branch, keeps concurrent edits and retargeted requests safe without merging, observes the written commit and reverts forward. Party, page, file and seam crossings send and capture nothing; unknown runs on another binding append no reconciliation receipt.
 //
 // C80's runner on its site ports through guarded provider calls. Publish
 // writes the approved file on the default branch and the request remains the

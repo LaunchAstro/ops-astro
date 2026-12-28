@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the carve-out takes only OpenRouter's cloud API key route of this installation; any other route is refused before any row or request
 //
 // A paid call leaves only by OpenRouter's own route: cloud, an API key, and
 // this installation's. A cloud route of another provider, an OpenRouter route

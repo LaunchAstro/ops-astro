@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1987: the person's door and the agent's request store a phrase request locating with the texts as sent, the agent's replay answers the same correction, and a phrase over two lines is refused with nothing stored.
 //
 // #1987 (spec #1994): the request's wire shape is unchanged, and its two texts
 // may be a phrase or a sentence. The person's door and the agent's request

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Final budget stops race on independent connections and survive before/after commit cuts with one terminal outcome and exact held money.
 //
 // A call past the ceiling after a run's third ask reads the ask count, then
 // ends the run, its lease and delegation, and tells a person once

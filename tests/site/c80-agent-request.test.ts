@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C80: an agent requests a live correction only under the delegation its pickup minted, inside that task, business and the delegating person's client parties, and the delegating person, recorded as requester, cannot approve it.
 //
 // C80 isolation, the agent's reach: `live correction requested` inside a
 // delegation (the permissions table: run:write, an agent may hold it inside

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Copying the voice app's roadmap answers and consent receipts: two made-up clients copy theirs and read them back, the receipt counts match the file and the file's digest is unchanged; a dry run writes nothing and a second apply copies nothing, saying why; a roadmap answer never overwrites one the client has; a voice app yes to outside AI never switches model use on; another business's client, an unknown id and an archived client are refused by name while the rest copies; malformed sections, a teammate without the key, a client person and an agent are refused.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // Copying the voice app's other sections onto Ops Astro clients: the standalone Scaling
@@ -10,7 +11,6 @@
 // why per client. A client of another business, an id naming nothing and an archived client are
 // refused by name while the rest copies; a teammate without `questionnaire:manage`, a client
 // person and an agent never copy. Every name, answer and receipt is made up.
-
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';

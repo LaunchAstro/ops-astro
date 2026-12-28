@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2240 (Sol's design check on #2243): the pass's business-key lookup waiting on public.businesses ends by the pass deadline, its transaction closed before the answer
 //
 // Sol's design check on #2243 (#2240): the pass reads each business key in a
 // lookup transaction of its own on the lookup login, before any phase. A

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: The copy finder lists a row naming a found person by their stored name alone, before and after an erasure.
 //
 // The copy finder's stored names (scripts/privacy/find-copies.mjs): a row
 // naming one of the people found by their stored name alone is a copy,

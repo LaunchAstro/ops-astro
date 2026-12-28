@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: The review read loads page text once, with the captures it answers, and a land loads none, while the carried pins and whether a carry is due stay as they were at every step.
 /* eslint-disable max-lines-per-function -- one review followed from its first land to its carry */
 //
 // A landed page is stored with its whole text and HTML. Finding a pin again needs them, so a

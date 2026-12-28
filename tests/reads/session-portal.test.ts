@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the caller's own face, from one snapshot: a teammate none, a client's login its one client, an outsider or a revoked login refused, a revoke inside either snapshot answered at one instant and ended at the next read (#2724)
 /* eslint-disable max-lines-per-function -- each case keeps its people and its read in one place */
 //
 // `session.portal`: where a signed-in session's face is, read at the real

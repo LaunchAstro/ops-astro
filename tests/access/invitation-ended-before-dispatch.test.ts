@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C39-T and AW-07b: a revoke or an expiry that lands between an invitation send's reservation and its dispatch is caught by the read just before dispatch: the provider hears nothing and the attempt ends failed, not_pending
 //
 // An invitation's send releases the invitation's lock when its reservation
 // commits, before custody is asked. A revoke, or the invitation's expiry,

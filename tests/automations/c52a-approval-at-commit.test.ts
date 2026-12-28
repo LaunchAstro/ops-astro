@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: PORT-P11 (C52-A standing approvals): who may approve, up to commit: a session signed out while a change waits on the activation, or a grant that runs out while it waits on the audit chain, refuses the change and applies nothing; each request on its own connection.
 //
 // Who may approve, up to commit (C52-A), through the real API route, each
 // request on a connection of its own (`RegistryWorld.asWide`).

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a conversation carrying another actor's person turn, or an extra field, never reaches OpenRouter, and the free model still answers it
 //
 // A paid call carries only the caller's own words. A conversation whose
 // earlier turns include a person turn another actor wrote is refused with no

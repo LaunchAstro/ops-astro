@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35-X (Sol S2165-4) a carry under a text operation id the agent envelope accepts writes its one carry and stores that id as given, never a database error.
 //
 // C35-X (#2075, Sol S2165-4): the carry keeps the operation identity the agent envelope
 // accepted, which is text (`OPERATION_ID`), not only a UUID. A carry under `sol-carry-0001`

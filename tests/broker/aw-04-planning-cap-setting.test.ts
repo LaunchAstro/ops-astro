@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // `AW-04 planning cap setting` (owner, NATHAN-STAGE1-TODAY 4): the AI planning
 // chat's budget is AUD 50 per business until a person moves it, and the

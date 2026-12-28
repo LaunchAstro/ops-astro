@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The real operator API and CLI return a submitted snapshot through the typed References seam, refuse changed and below-readiness answers, and audit each pull without content. The signed-download adapter is a stand-in until reference.sign_read exists.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { HandoffReference } from '../../packages/core-wire/src/index.ts';

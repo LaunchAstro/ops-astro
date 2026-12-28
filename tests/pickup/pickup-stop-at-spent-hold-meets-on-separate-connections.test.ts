@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: two pickups of a spent-whole hold on separate connections, and a pickup whose commit is cut or whose writes throw then sent again under its operation id, leave one budget ask on a waiting run
 //
 // A pickup of a hold its calls spent whole stops the run at its budget and
 // asks (`stopSpentWhole`, `stopAtSpentHold`): it reads the run's state, claims

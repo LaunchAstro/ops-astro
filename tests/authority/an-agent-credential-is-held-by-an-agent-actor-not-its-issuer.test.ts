@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an agent credential naming a person actor, its issuer included, is refused by the database as the application role
 //
 // An agent credential is held by an agent. The table checked the agent's id
 // only as an actor of the business, so a person actor, the issuer's own

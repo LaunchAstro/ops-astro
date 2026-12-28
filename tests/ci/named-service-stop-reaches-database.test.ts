@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 // A named database suite must reach the database even when it runs alone.
 
 import { spawnSync } from 'node:child_process';

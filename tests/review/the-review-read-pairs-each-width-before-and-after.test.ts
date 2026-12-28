@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 before and after: review.read pairs the latest revision's captures with the previous revision's at both widths; a first revision has no before.
 //
 // C35 (#2012): `review.read` pairs the revision under review with the one before it, at
 // laptop and phone size: the previous revision's captures beside this one's. A first revision

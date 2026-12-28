@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a call reserved and never sent on a hold its lease ended is never counted: the version room leaves room for it, and a top-up on a closed hold's stop releases it uncounted, so the sweep gives nothing back
 //
 // A call the broker reserved and never sent, left on a hold whose lease ended,
 // was never counted: the classifier closes the hold at its settled calls, and

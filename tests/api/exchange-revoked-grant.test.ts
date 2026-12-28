@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Catalogue #422, OW-031.3 (Refs #422; OW-031.4, the broker's dispatch, is
 // CAT-CUSTODY-2's under ORCH84 422SPLIT): the conversation exchange reads a

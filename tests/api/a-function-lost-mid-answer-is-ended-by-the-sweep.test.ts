@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the sweep releases a carried call that sent nothing after 60 s and holds one that may have sent after answer_by plus 60 s
 //
 // The lost-call sweep for a carried call, by what its carriers row proves.
 // Once offered, the request goes to the agent only after `request_at`

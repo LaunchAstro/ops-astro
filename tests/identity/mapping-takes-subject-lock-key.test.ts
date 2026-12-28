@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a live mapping holds the same subject lock key lockLoginFactors names, for a subject outside ASCII
 //
 // C58 (OW-028.2): the mapping trigger's subject lock is the key
 // `lockLoginFactors` takes, the SHA-256 hex of the subject's UTF-8 bytes. A

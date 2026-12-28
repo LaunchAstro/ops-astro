@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // The grants a worker's receipt holds are exactly the ones its check reads:
 // a grant issued after the hold does not carry the receipt, and a grant the

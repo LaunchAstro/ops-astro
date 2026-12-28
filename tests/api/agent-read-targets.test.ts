@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // A read's target on the agent prefix, as on the person prefix (Sol 6
 // AUTHORITY-3; `boundary-read-targets.test.ts` is the person half).

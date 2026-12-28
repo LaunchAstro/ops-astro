@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Once the agent's turn is written to the owner's plan through the carriage, any ending short of a complete answer (a named refusal, a cut 503, a usage limit in the stream, a lost connection) holds the call as unknown, never released, and a restart or an operation-id replay keeps it held without asking the plan again.
 //
 // The agent's turn on the owner's plan, end to end (#2091, after #1929): the
 // carried deployment's real turn operation and adapter, through the broker,

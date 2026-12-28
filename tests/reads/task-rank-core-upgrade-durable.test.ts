@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: R70 installed-business start-date metadata upgrade through the normal migration prefix/installer, preserved rows and fields, and actual task write/read rank equality
 
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';

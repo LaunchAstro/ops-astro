@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: #1999 D3 proof 22: the agent-login make and restore refuse an address another business holds before any provider user, login or mapping and print no address, a rerun completes once the hold ends; a grant that runs out during the hold's ending-key wait stops the act before it writes
 //
 // #1999 D3 in the agent login tool (scripts/ops/agent-login.ts): before it
 // makes a provider user, the provider phase asks whether another business

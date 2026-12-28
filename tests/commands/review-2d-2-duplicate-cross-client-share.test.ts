@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // REVIEW-2D-2 (REVIEW-BATCH #315, batch 2d): a duplicate that lands under a
 // different client than its source moves the work across clients, which

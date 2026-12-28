@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: OW-059.2: the backup store refuses a passed drill with no target major or table count, and a store made before the rule takes it from upgrade 1, run twice
 //
 // A passed drill is the last tested restore, so the store refuses one that
 // leaves out the target's major or the table count (OW-059.2). A CHECK whose

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C60 (CS-7.40): a client's privacy settings, stored once on the client record
 // and changed by one command, `client.set_privacy`, the tracked action `client

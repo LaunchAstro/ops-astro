@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // The task type as a model: its classification, its states, and the three
 // mechanics that are stated as absences.

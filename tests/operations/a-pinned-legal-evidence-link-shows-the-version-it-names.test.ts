@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: a public legal link pinned to a version and digest shows that version after a newer one is published; a wrong digest, half a pin, a draft or another business's version is the one 404
 //
 // A legal evidence link (`legalVersionPath`) names a version and the digest of
 // its words. Read through the public route, it shows that version after a

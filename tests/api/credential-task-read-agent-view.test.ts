@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Catalogue #418: Sol's OW-009 criterion 2 proof (title named by behaviour, body unchanged)
 // (R/sol/proofs/OW-009-4126931d1.patch), and the rest of the agent view

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: a client login's read share that lapses while its submit waits on the client row is refused at the envelope's last ask of standing, judged at that statement's time, and the submit keeps no submission, operation or applied event; a share that outlasts the commit lets the same schedule apply
 //
 // A client login stands on its read share: no membership, one party-scoped
 // questionnaire read share and the write grant beside it. Its submit is

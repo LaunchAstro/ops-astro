@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a conversation on a client's task, or one whose task read was revoked, asks no model
 //
 // Owner line 72, on the server: a client's material reaches no model while
 // no true local model exists, and the laptop's GPT runner (LA-1) is a cloud

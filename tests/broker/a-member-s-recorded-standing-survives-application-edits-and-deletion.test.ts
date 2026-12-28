@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A member's proposal and decision carry the owner standing the database stamped as they were written; the application can neither edit the version's stamp, update or delete the decision, nor change either stamp by deleting the member's membership.
 //
 // A member's recorded standing on a run (#1909): the database stamps whether
 // the proposer and each decider held the owner role as their rows are

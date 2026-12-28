@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: The d06 harness can keep a bounded statement log, so d06-generated's whole run does not hold every statement it sends until the worker runs out of heap (#2512); the default log stays whole for the proofs that read it.
 //
 // #2512: run whole, `d06-generated.test.ts` died of a worker heap out of
 // memory after 20,423 of 23,583 cells. The fixture's statement log kept every

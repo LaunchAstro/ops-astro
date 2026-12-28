@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: map.list lists a map only to a reader whose grant reaches that map itself (business-wide or on the map), never up from a ticket or down to a nested map; refuses a grantless member and a client login; leaves out trashed, retyped and other businesses' maps
 /* eslint-disable max-lines-per-function -- one shared world and its readers */
 //
 // `map.list`: the live maps of the business that the caller's grants reach,

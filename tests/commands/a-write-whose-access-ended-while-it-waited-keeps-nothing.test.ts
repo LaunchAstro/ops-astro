@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a write whose access ended while it waited is refused as the door now refuses it and keeps nothing, and a manager ending their own access keeps the act
 //
 // The envelope asks the caller's sign-in again after the command's last wait
 // (OWNER-3 A). A person's own write asks no grant and takes no access lock, so

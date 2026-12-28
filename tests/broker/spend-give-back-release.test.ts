@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // catalogue #756: a call still reserved, never sent, that a top-up or the end
 // at a budget stop counted at its maximum gives that maximum back when it is

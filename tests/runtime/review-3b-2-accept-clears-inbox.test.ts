@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // REVIEW-BATCH-2 #313, batch 3b, defect 2: accepting a plan leaves the gate's
 // inbox decision items open. `task.propose` raises a decision item on the new

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // An agent's operands are read as the JSON they arrived as (Sol 6 AUTHORITY-2).
 //

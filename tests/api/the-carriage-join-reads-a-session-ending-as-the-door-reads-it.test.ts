@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the carriage join refuses every token the door refuses for a session ending, on the same rows and the same claims text, at each time edge and session id spelling, and never raises
 /* eslint-disable max-lines, max-lines-per-function -- one database, five endings, and the tokens asked of each */
 //
 // The carriage join (`ops_carry_may_join`) and the API door read the same

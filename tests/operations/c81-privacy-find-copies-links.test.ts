@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // Review FIX-2A (RP): find-copies follows the person's own id one hop only.
 // Rows naming the person by their login or their acting id, and rows left

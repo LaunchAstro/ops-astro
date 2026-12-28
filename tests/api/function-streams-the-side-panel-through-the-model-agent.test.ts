@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a carried answer streams through the model agent and settles once at nothing
 //
 // End to end on a carried deployment: the person asks in the side panel, the
 // function offers the call, the model agent accepts, the function's send

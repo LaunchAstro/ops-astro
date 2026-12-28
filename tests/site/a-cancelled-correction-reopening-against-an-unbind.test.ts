@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's party-site store under concurrency: a decided cancelled correction reopened to unknown makes an unbind of its page wait on a second connection, observed, and refuses it; the other order, an unbind while the correction is cancelled, is recorded as a red the rulings leave open.
 //
 // A decided correction cancelled after its dispatch is closed, but a publish
 // result the runner records afterwards moves it to unknown, which is open

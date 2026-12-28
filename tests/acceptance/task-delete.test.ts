@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #2345: task.delete bins a plain task, hides it from reads and lists, audits it and task.restore returns it; a task with money, run or client history, a parent whose subtask has run history, a member without task:decide and an agent credential are refused, leaving the task readable
 //
 // #2345: a person deletes a task, and an owner can bring it back.
 //

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b, one lock order on inbox items: a daily batch and the provider's
 // hook both lock the items one email covered, each in its own transaction.

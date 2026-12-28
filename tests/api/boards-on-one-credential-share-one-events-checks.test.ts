@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: two board streams on one credential share one bearer check and one set of admission and digest reads for one task event
 /* eslint-disable max-lines-per-function, no-promise-executor-return -- a reviewer's proof, its body kept as written */
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createApi } from '../../apps/api/app.ts';

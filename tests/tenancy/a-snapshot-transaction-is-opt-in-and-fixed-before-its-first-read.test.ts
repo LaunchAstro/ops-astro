@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #2337: withBusiness runs read committed unless asked, whatever the login default; repeatable read on request fixes one snapshot at the business setting, before the caller's first statement, and still reads it after a lock; the snapshot transaction keeps one business; an isolation it does not offer is refused before the server sees it
 //
 // withBusiness's isolation option (#2337, ORCH-2114-SEAM). Every transaction
 // is read committed unless its caller asks for repeatable read, and then the

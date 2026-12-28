@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-4-9 marks command on the API and command line: cases kept beside task-
 // scores.test.ts, each file under the line limit.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a staging reset refuses before emptying while another session is connected, an idle one of its own login included, by the migration runner's own rule, so the refusal leaves the database as it was
 //
 // The migrations refuse to run while another session is connected, and the
 // session pooler keeps a login's connection open, idle, after its client has

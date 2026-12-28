@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Catalogue #419: a refused mention names a staff member only to an author
 // who may read the people directory (`person:read`, what `person.list` asks).

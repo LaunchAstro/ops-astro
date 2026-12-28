@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `AW-09 isolation`: the review round on agent output reads and changes only
 // its own business, client, person and delegation. Each crossing is real and

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // REVIEW-BATCH-2 #313, batch 3b, defect 1: a planning reply's hold is never
 // released. A planning call carries no reservation_id, and every path that ends

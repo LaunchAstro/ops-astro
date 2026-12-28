@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Catalogue #412: Sol's PRV-oa-745-R2 proof (title named by behaviour, body
 // unchanged; R/sol/proofs/PRV-oa-745-R2-e5e33a4be.patch). The list's own

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: codes that never reach provider verification spend no wrong-code allowance, while actual verification faults remain counted
 /* oxlint-disable require-await -- Fetch fakes keep the asynchronous provider contract, including rejected promises. */
 import { createHash, randomUUID } from 'node:crypto';
 import { settleUnsent } from '../../packages/core-commands/src/commands/account-factor-checks.ts';

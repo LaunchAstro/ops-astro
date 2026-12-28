@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2123 first-client gate: the four media upload commands class client-data; with the gate shut, start, parts and complete are refused GATE_SHUT, change no media row and ask the store nothing, and abandon still applies as a stop control, aborting the store upload.
 //
 // #2123 (D2123-4): the four media upload commands take in client media or reach the media
 // store for a client, so the catalogue classes each `client-data`. With the first-client gate

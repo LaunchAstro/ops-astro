@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's request side of the approver rule: a correction is stored only while an approver is configured and an active staff member, and an unset of the setting in flight is waited for on a second connection, so a request never commits without an approver.
 //
 // A correction is requested only while an approver is configured and is an
 // active staff member of the business: with none, or one who has left, the

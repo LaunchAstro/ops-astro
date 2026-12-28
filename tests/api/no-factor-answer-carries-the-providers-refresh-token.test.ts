@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the account factor verify answers the new access token and never the provider's refresh token
 //
 // The provider's refresh token stays on the server: a person's factor verify
 // through the account routes answers the new access token, its life and the

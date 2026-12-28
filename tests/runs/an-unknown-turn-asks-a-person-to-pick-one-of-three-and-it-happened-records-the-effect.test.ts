@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1738 (U103's AW-10 outcomes on the new runner): an agent turn whose outcome nobody can prove is the story the Agent pane asks the owner to pick one of three outcomes on; 'it happened' records the call as the effect at its maximum with the owner's name and the worker makes no second turn, and 'nothing happened' releases the hold and the agentRunner resumes the work to review.
 //
 // #1738, criterion 3 (U103's AW-10 outcomes on the new runner): the shipped
 // worker's agent turn is cut, and the provider's lookup never gets through,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace export (#963): an export stalled after its renewal, sending a stale body after a takeover and a delete, hides no later span from recovery.
 //
 // Trace export (#963, Sol PRV-oa-963-R1.1): export A reads batch X (E151)
 // while run R's delete is owed, renews its lease for its first body, and

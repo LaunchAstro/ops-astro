@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a replacement the reconciliation pass reserved before a write-off at nothing recorded before #2282 is off the agent queue, and the next pass stops it as a write-off does today: its lease ends, its delegation is revoked and its hold goes back once; another business's replacement for a step not written off there stays held and offered
 //
 // #2321: a write-off at nothing recorded before #2282 stopped no replacement the
 // reconciliation pass had already reserved for the step. #2313 refuses its pickup, but the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a carried call's start against a model pick, purge or deactivation in flight writes no carriers row for a closed membership, records the close after the call, and neither side is aborted
 /* eslint-disable max-lines -- one world and the call start's schedules against each closer */
 //
 // A carried call's start (`carriedIn`, then the call and its carriers row)

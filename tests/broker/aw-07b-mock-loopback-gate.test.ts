@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b sender, mock delivery (SEC10 A2 kept): a mock setup report verifies a
 // send only when the send's custody is the one core-custody started for the

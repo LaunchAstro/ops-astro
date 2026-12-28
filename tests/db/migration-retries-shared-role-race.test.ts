@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // OW-007.3 through the runner. 0046 repairs the cluster's lookup role when it
 // differs, so two databases migrating at once can both judge the old row: the

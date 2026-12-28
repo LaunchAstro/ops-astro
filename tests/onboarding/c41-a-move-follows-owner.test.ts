@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C41-A: a step's move follows its assignee and its client (U38 owner rule), with two races over held locks
 //
 // C41-A's inbox raise follows the owner rule (U38, CS-15.4): the reviewers'
 // proofs on the draft and the follow-up cases, each red with its fix undone.

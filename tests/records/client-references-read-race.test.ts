@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Separate connections prove remove against sign in both orders and remove waiting for annotation.
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';

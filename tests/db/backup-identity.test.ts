@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // S0-3b: the backup job and its two identities (ticket S0-3, lines C1 and C11).
 //

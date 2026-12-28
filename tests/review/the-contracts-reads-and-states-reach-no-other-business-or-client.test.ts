@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C73 contract crossings: another business's member and a party-B-only grant cannot sign or read party A's asset, and another business's transaction scans and lands nothing on it.
 //
 // U89 (#2039, C73 isolation): the contract's reads and states stay in their
 // business and client. On party A's passed asset, another business's member

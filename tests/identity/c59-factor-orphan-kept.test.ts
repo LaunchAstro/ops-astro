@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C59, security review 2b2 rounds 7, 8 and 10: only a lost enrolment removes
 // anything at the provider (`c59-factor-orphan.test.ts`). A step-up, a tab

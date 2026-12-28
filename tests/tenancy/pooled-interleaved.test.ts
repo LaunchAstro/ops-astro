@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // S0-6 pooled transactions (the Vercel re-plan, section 11 step 1): behind
 // Supabase's transaction pooler one server backend carries many requests'

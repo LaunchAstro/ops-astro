@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the replay stand-in conversation is priced, so the unpriced conversation seam refuses it before any row or send (#1508 option B)
 //
 // #1508, option B, on the install the API's composition root configures
 // with the replay stand-in (`OPS_AGENT_PROVIDER` unset): the stand-in prices

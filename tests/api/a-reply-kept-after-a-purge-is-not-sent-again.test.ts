@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A model reply kept after a purge committed, to a question asked before it, is not sent in a later question's earlier messages: a reply is judged by its question's time against the conversation's context start. Judged on a real migrated database through the API, with the exchange paused at the reply's lock.
 //
 // A reply the model gave to a question asked before its task was purged, but
 // kept after the purge committed, is cut from the conversation's context with

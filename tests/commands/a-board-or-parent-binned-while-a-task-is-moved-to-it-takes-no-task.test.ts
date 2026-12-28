@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #3808: a board binned while a task is moved onto it, or created on it, and a parent binned while a task is put under it, takes no task: the waiting command is refused and the task and its subtask stay where they were; a live board with no client still takes the task.
 //
 // #3808: a task moved onto a board, put under a parent or created on a board,
 // while another connection bins that board or parent. The move had looked the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // The last-manager guard counts only managers who stay effective after the
 // act. A grant cut from the one being revoked, or from a grant held by the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A standing credential without a trusted provider receives one content-free refusal for client facts, lists and Docs, whatever the client's mark or the supplied identifier.
 
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';

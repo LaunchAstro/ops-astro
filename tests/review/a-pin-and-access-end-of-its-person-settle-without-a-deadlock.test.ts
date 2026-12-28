@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2402: a pin holds its covering grants before its task, the order access.end takes them, so a pin and access.end of the same person crossing at the task lock both finish with no 40P01.
 //
 // #2402: `access.end` takes the access lock, then the person's grants, then the tasks their
 // live work holds a reservation on. A person's pin takes the access lock shared at the door,

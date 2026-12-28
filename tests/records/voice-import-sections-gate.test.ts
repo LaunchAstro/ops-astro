@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The voice sections copy behind the first-client gate: with the gate shut on a real-data installation, a sections dry run and apply are each refused GATE_SHUT and nothing is written.
 //
 // First-client gate coverage for copying the voice app's roadmap answers and consent receipts:
 // a sections call is `questionnaire.import`, classed `client-data`, so on an installation

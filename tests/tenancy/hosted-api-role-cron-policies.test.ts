@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: the outside-public policy guard admits only the exact platform-owned pg_cron policy catalogue shape and refuses widened conditions, role or command changes, missing extension membership, replaced ownership and disabled row security
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh-database.ts';
 import { RECEIVER_CHECK as CHECK } from '../support/storage-routines-check.ts';

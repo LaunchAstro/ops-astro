@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2132: a worker whose turn's answer and whose run.end both go unanswered keeps the work and tells the stop again, sending only run.end, until RUN_ENDED or a refusal answers it; the attempt's one outcome is then ANSWER_LOST (or OPEN_CALL_AT_STOP beside an open call) and the sweep starts no new attempt, so no turn is paid and no Docs page made twice; with no turn sent the stop is refused and the sweep's new attempt runs.
 //
 // #2132: the worker loses the answer of a turn the server settled, and its
 // `run.end` gets no answer either. The shipped worker computes an accepted

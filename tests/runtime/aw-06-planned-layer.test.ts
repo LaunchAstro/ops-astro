@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 // AW-06, the planned layer of the execution graph, against a real database.
 // The plan is AW-04's structured record, bound to the decision that approved
 // it by the real accept. The graph projects a record only where that binding

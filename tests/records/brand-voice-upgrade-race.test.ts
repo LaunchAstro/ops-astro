@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Answers saved while an upgrade runs, each on its own connection: an answer held open is carried; an upgrade held open refuses a waiting answer naming the earlier release and leaves the earlier answers unchanged, while one naming the new release lands on it; two upgrades at once make one new record; an archive held open refuses the waiting upgrade.
 /* eslint-disable max-lines-per-function -- one suite on one database, its cases in order */
 //
 // Answers saved while an upgrade runs, each writer on its own connection. An upgrade locks the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // SL11-30 GIVEBACK (FIXMONEY's left): a call counted at its maximum gives the
 // envelope back what it did not spend when it ends lower, once, wherever its

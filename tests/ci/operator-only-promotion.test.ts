@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // S0-1e and S0-6d: `S0-1 operator only`, continued: the promotion's saved
 // report and arguments, Sol's criterion 14 proof, the operator's staging

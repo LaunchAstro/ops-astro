@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-11 on the execution graph: a helper's work sits under its parent's run.
 // Each helper handed part of the run's work is an entry on the run's node,

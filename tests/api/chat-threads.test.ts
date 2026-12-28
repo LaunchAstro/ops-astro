@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: One-level replies require a same-conversation readable root across join windows, deletion and tenant boundaries.
 import { enrolCaller } from '../acceptance/cast.ts';
 import { CHAT, writeAcrossChange } from './c71-d-lock-world.ts';
 import { randomUUID } from 'node:crypto';

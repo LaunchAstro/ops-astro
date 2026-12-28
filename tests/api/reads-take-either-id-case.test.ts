@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A receipt by attempt id and a record-scoped board read answer the same for either letter case of the id, because a read's identifier fields are lowercased where it is parsed. It must be judged on a real migrated database through the API and the worker.
 //
 // The reads that name a record by id answer the same for either letter case
 // of the id: a receipt by its attempt, and a board scoped to one record.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: An API-2 read repeats grant authority after the audit wait and records only the final outcome.
 // oxlint-disable max-lines-per-function -- the suite groups two independent authority races
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';

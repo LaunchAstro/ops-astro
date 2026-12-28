@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a helper's comment change racing delegation.revoke of that helper does not deadlock, and the revoke wins (catalogue #414)
 //
 // A helper's comment change on a task its agent holds (Assign to AI), racing
 // `delegation.revoke` of that helper. The task names the helper's agent, not

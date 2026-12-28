@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A real history read holds admission while login revocation waits; subsequent reads refuse the ended login.
 
 import { expect, it } from 'vitest';
 import { withSession, type TenantQuery } from '../../packages/core-records/src/index.ts';

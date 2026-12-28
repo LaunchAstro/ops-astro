@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C73 sign: a playback sign whose review grant ends while it waits on the asset lock of a landing scan answers NOT_FOUND and asks the store to sign nothing.
 //
 // U89 (#2039, C73), Sol round 1 on #2484: a playback sign judges the caller's
 // grant at the review's holder, then waits on the asset's row while a scan

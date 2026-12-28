@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: a sign-in the page asked to renew: a browser-session cookie the door serves past the 12 hours while the person gives input, refused after 8 idle hours, its refresh token kept on the server; a session nobody adopted keeps the 12 hours under any cookie name
 //
 // A sign-in the page asked to renew: a browser-session cookie (no `Max-Age`,
 // so closing the browser drops it) that the door serves for as long as the

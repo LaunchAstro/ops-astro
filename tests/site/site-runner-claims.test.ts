@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The site runner (#1692) takes its lease through the real queue: a person's approved site_publish step is picked up as its agent actor, its task's correction published under that lease, the lease renewed while followed and handed back once settled; work with another purpose stays on the queue; a renewal or a hand-back answered with a fault loses neither the followed publish nor its settled work (#3782).
 //
 // The site runner's claims through the real queue (#1692): a person's
 // `site_publish` step, approved, is picked up as the runner's agent actor, its

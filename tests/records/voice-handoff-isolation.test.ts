@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Operator handoff requires questionnaire manage at the client, refuses client logins and agents, and discloses no sibling or foreign business client.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // REVIEW-BATCH-2 #313 finding 3b-1, beside its proof
 // (`review-3b-1-planning-hold-released.test.ts`): a planning reply held

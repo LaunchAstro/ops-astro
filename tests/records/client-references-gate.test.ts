@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: All reference writes are client-data and the real-data gate refuses them before storage.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { GATE_ITEMS } from '../../packages/core-commands/src/index.ts';

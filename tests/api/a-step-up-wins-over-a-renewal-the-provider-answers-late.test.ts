@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: a renewal the provider answers after a committed step-up verify, or verify and trade, hands its cookie no token and ends nothing, and the cookie the step-up replaced is refused STEP_UP_REQUIRED on a money action
 //
 // A step-up wins over a renewal that was already at the provider. The
 // renewal asks the provider with the session's kept refresh token; while it

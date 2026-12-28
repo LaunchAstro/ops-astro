@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C57 across crossings: a party grant on another client and a grant in another business reach no change request by id; planted client words never reach refusals, audit rows or logs.
 /* eslint-disable max-lines-per-function -- the crossings and the canary over one world */
 //
 // C57 (#2016): a change request is filed and decided at its review's client. A party grant on

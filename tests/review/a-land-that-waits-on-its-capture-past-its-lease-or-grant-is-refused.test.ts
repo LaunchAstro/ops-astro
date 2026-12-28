@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 a land re-judged after its capture lock wait: a person's lease, or an agent's delegating write grant, that lapsed during the wait refuses the land and stores nothing.
 //
 // C35 (#2011, Sol S2121-1, S2121-2): a land re-judges its lease and the authority behind it
 // after the capture lock wait. A person's land held on the capture row until its lease expires,

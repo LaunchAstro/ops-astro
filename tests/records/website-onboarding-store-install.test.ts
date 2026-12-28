@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The agency preset's website_onboarding type: the migration installs it on every business that keeps clients and on no other, the same as installWebsiteType gives a business made after it; installs at once make one; an earlier submission reads as brand voice.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // The `agency` preset's `website_onboarding` record type: one field per question code of the

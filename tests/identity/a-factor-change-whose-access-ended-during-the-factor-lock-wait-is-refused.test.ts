@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a factor change whose access ended during the factor lock wait is refused, and changes nothing
 //
 // Each second-factor act records its change in a second transaction that
 // resolves the caller, then waits for the login's factor lock (`liveFactor`

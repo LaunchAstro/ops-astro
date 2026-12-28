@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the sign-in code step (#2717): a password-only token for a login with a verified factor is asked for its code with no business named, and a factor, session or membership change committed first is seen by the business transaction
 //
 // #1999 PR 1 (#2717), proofs 9 and 11: the second factor before any business
 // opens, and a change committed on another connection before the business

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-5-10: the Projects board's in-place cell editors, against a real
 // database, through the commands they call. The assignee is `task.assign`

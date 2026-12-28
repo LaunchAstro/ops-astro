@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a credential issued while its agent actor changes on another connection waits and is judged on the settled row; a stored credential's agent and issuer actors keep their kind and person
 //
 // An agent credential is held by an agent actor and issued by the issuing
 // person's actor (`agent_credentials_held_by_an_agent`, 20261114112200). The

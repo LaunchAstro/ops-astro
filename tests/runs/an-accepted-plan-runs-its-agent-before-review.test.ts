@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R2: an accepted plan with no Launch runs its injected runner's compute under the plan's lease before review; a scripted success hands back once with one success row, and a tool refusal or a person's cancel never reaches review, comment or observe; a runner that computes nothing still hands back and applies once launched.
 //
 // #1623 R3, an accepted plan runs its agent before review. The worker's plan
 // is accepted and nobody has launched it. Its pass meets `LAUNCH_NOT_DECIDED`

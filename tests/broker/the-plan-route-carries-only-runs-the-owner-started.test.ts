@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The chatgpt-plan route carries only runs the owner started: an owner-started task with no client reaches the plan unattended and records credential_kind subscription; a staff-started task is refused SUBSCRIPTION_NOT_OWNER_STARTED before any route with nothing sent; a client's task keeps its own refusal.
 //
 // The `chatgpt-plan` route through the real broker and custody (#1620 P4),
 // the replay provider standing in for the M5's answer: a run nobody attends

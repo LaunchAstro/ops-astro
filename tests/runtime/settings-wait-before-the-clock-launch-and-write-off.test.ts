@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // The launch decision and the write-off read a business setting under their
 // locks (the client sign-off, the four-eyes band). Either may wait on a first

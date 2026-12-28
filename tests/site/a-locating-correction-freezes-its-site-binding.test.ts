@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1693: a locating correction holds its site's providers and page still; a pin finding another repository settles SITE_CHANGED, and a pin racing an unbind on a second connection is never made on a gone page.
 //
 // #1693, gap 1: while a correction is `locating`, its holder's site holds
 // still, so the pin can only name the binding the request resolved. A move of

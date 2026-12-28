@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35-X a pin found again moves (unchanged document carries every selector; a unique quote with its context carries the quote and no coordinate); repeated text, a changed region or a missing quote is carried lost with no anchor, stays open and reads first; the comments and first anchors are unchanged.
 /* eslint-disable max-lines-per-function -- one revision's carry read top to bottom */
 //
 // C35-X (#2075, #2014 slice A): the worker carries a review's pins onto its new revision. A

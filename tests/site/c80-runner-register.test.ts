@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C80's runner on the effect register: the dispatch is taken under the lease so two runners never send one correction, a registered effect is observed again and never re-sent, and an entry written by anyone but a lease holder on the task is not the effect.
 //
 // C80 on the effect register: the runner's publish and revert ride main's
 // operation register (T2c2), one idempotency and reconciliation mechanism in

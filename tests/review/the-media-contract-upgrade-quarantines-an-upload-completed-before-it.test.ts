@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C73 upgrade: the contract's migration applies over a media upload completed before it, keeps the row and admits it quarantined, so it signs no read until a scan passes.
 //
 // U89 (#2039, C73), Sol round 1 on #2484: the contract's migration on a database that already
 // holds a media upload completed under #2038's table, before any admission existed. The

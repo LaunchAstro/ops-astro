@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // INB-1 and R4 (REV186A criterion 13): an external party, standing on a read
 // share with no membership, opens their own inbox item on the shared task and

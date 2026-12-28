@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1988 (S2100-2): a phrase the side chat's site plan approves on the business's own bound page is accepted by the existing live_correction.request, so an approved plan can be drafted; needs #1987's phrase envelope (#2094).
 //
 // #1988, from Sol's review of #2100 (S2100-2): a phrase the site plan approves
 // is one the existing correction request accepts. Needs #1987's phrase

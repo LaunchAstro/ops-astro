@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #1206 (Sol proof): a task.rank reorder, which writes only board_rank, keeps its history transition and its lookup
 // A reorder is a placement transition, whose board order the reader sees.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

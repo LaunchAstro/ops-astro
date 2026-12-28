@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: live_correction.receipts answers a correction's receipts only in reach, cut to the receipt text limit, and answers another business, another client party and a member without task read exactly as an id that names nothing; a delegated agent reads none.
 //
 // #1694: `live_correction.receipts` answers a correction's receipts (the
 // outcome, commit, deployment id and the places the runner checked, cut to

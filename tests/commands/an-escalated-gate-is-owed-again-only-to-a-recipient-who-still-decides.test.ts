@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: An escalated gate is owed again on reassignment only to a recipient who still holds decide across the business; the stored recipient alone raises nothing.
 //
 // An escalated gate names the person it was escalated to, and that name stays
 // on the gate as history. Their inbox item follows authority instead: when the

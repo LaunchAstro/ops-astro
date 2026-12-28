@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Review proof (SL12-18, MP-6-2 placement): a run's log rows keep the plan it
 // was proposed under when a later plan is accepted on its successor's gate.

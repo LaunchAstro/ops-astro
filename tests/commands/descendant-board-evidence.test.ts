@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #1207: a move or reparent gives every descendant whose board it carried an applied audit event of its own naming board, in the mover's business, and a matching history entry; the audit chain verifies
 //
 // #1207: a move or reparent carries the new board down the task's subtree, and
 // every record whose board it changed gets an applied audit event of its own,

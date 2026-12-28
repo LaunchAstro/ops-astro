@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an activation change rolling its revision back, skipping ahead or back-dating is refused by the database as the application role
 //
 // An activation's revision serialises two changes, and its standing approval
 // names the revision it wrote. The application role wrote both the revision

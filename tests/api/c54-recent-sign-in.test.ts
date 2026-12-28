@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // `C54 recent sign-in`: the Agent pane's money answers ask C59's step-up, the
 // one check in the envelope (`prepare.ts`), and no second copy of it. Each

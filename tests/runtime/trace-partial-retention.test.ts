@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Committed terminal receipts survive exporter interruption and retention restores only nonterminal spans under the trace role.
 /* eslint-disable require-await -- deterministic async transport and query ports */
 
 import { expect, it } from 'vitest';

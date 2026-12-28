@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Frontier rows D02 to D04: a protected field is protected on every surface a
 // caller has, and a refusal leaves the record exactly where it was.

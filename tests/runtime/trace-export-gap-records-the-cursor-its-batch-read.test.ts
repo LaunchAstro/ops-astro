@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-13 export: two exports at once start on the same batch; the faster
 // waits while the slower holds the business (#963) and waits on the target,

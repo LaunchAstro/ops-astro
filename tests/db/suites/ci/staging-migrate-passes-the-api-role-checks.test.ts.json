@@ -1,5 +1,0 @@
-{
-  "kind": "conformance",
-  "isolation": false,
-  "why": "a marked database on a server with the hosted API roles takes a migration: the guard's watch runs as its caller, so the API-role checks pass and judge the very watch the run commits; one an older install left with its owner's rights is put in place first, and a migration that gives it them is refused"
-}

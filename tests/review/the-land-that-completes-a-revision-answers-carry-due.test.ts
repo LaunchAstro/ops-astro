@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35-X the land that completes a revision's last width answers carryDue true while a pin before it is not carried, every other land false.
 //
 // C35-X (#2075, S2165-2): `review.capture_land` tells its worker when to carry. The land that
 // completes a revision's last width answers `carryDue: true` while a pin before it is not yet

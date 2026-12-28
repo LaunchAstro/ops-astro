@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: A chat card's assignment at the create's revision, racing another writer at that revision on separate connections, is serialised on the task's row: one lands, the other is refused VERSION_STALE, nothing is lost. A lost answer replays the create's first revision and the assignment under its one id; the same id with another person is refused OPERATION_ID_REUSED and the first assignment stands.
 //
 // A chat card's create and its assignment under races and lost answers, on a
 // fresh Postgres through the server's composition root.

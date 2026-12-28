@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: The brand voice questionnaire's richer choices against the real API: a priority built from earlier ticks, an exclusive tick saved once, paragraph columns, the searchable dropdown and the website words each save and read back.
 /* oxlint-disable max-lines-per-function -- each case walks the screen in order */
 //
 // A client person answers the questionnaire's richer choices on the screen, against the real

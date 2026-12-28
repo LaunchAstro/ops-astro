@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "All reference writes are client-data and the real-data gate refuses them before storage."
-}

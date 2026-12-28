@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a factor change sent again after its access ended is refused at the door and changes nothing
 //
 // A factor act sent after its caller's access ended here, and sent again by a
 // client that retries. The ending has committed, so each is refused

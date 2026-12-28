@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a task an earlier exchange's card created, given a client before the paid or carried handoff, stops the send
 //
 // #1666: an earlier exchange whose card created a task carries that task's
 // words in the history a later question sends. The task is judged with the

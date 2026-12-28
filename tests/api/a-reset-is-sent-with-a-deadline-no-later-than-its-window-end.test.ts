@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a reset's call to the login provider carries a deadline no later than its window's end on the database clock, however slowly that end is read
 //
 // The deadline a reset hands custody (`deadlineAt`) is its window's end, read
 // on the database's clock and carried onto this host's: never later than

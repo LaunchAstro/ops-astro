@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // AW-13 readers: reading a run's trace (`trace.read`) takes `operations:read`,
 // the key the install gives the owner and administrators and never a member

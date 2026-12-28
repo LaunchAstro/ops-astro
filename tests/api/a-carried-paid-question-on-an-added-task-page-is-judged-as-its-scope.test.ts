@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a carried paid question on an added task page is judged at the handoff and the send as a task scope is: answered with the title when internal and readable, and nothing sent once a client is linked before the send
 //
 // #1467: a paid, carried question in a conversation opened on no task, with a
 // task's page added to context, is judged at the handoff and again at the send

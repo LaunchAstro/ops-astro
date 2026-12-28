@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // A top-up at a budget stop reads the four-eyes band under its locks. It may
 // wait on a first settings install; a billing grant that ends during that wait

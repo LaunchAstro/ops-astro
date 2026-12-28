@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: An enrolled client login reaches its own onboarding reads and session rows only, refuses unrelated writes and receives no live token (#2742)
 /* eslint-disable max-lines-per-function -- each walk keeps its steps in one place */
 //
 // #2742: an enrolled client login reads what its four onboarding pages need

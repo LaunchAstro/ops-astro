@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: run.end ANSWER_LOST or CALL_LIMIT_REACHED is judged by the attempt's records: a call still dispatched records unknown_provider_outcome / OPEN_CALL_AT_STOP with CALL_LIMIT_REACHED kept as cause, ANSWER_LOST (itself unknown) leaving none, and the work retired; with nothing open CALL_LIMIT_REACHED needs the attempt's latest call settled and ANSWER_LOST any settled call, after which the sweep starts no new attempt; otherwise the end is refused and writes nothing.
 //
 // The worker's `run.end ANSWER_LOST` or `CALL_LIMIT_REACHED` is a claim about
 // its calls, and the server judges it by the attempt's own records (design R1,

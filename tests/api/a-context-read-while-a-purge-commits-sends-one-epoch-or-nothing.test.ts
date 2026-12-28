@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The exchange's context read and a purge of the conversation's task at once, on two connections: the read is refused and asks no model, or, after the purge, sends nothing from before it; never the old epoch's messages with the task dropped. Judged on a real migrated database with the local model.
 //
 // The exchange's context read and a purge of the conversation's task, at
 // once, on two connections. The read finds the question and its page task in

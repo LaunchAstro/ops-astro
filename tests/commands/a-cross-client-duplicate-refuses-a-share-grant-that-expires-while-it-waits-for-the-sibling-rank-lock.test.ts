@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a cross-client duplicate refuses a share grant that expires while it waits for the sibling-rank lock
 //
 // `task.duplicate` across clients asks share at the new client
 // (`tasks-duplicate.ts` `authorise`). The new task is ranked after the

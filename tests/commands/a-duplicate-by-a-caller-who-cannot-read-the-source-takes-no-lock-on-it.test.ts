@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a duplicate by a caller who cannot read the source is refused without waiting on its row
 //
 // `task.duplicate` asks read and write on the old task before it locks that
 // task's row (`tasks-duplicate.ts` `authorise`, SEC-B1B F1). A caller who

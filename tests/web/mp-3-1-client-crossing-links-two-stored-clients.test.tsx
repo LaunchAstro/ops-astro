@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant isolation: the dock's client crossing crosses two stored clients: each one-grant reader's task is linked to its own client, never two tasks with no client at all
 import { expect, it } from 'vitest';
 import { isolationWorld, serverUrl } from './mp-3-1-isolation-world.tsx';
 

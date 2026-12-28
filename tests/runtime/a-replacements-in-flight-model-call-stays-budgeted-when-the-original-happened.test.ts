@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a person's happened on a step never stops a replacement whose broker model call is in flight: the replacement keeps its hold and lease, so the call's answer is charged once inside the envelope; with no call out the replacement is stopped and its hold goes back
 //
 // #2289: a person's `happened` stops the step's replacements, but never one
 // whose broker model call is already in flight, as a write-off leaves it

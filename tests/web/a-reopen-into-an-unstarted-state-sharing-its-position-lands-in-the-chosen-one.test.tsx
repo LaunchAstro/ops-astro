@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a reopen from the status select lands in the unstarted state the task read lists first when two share a position, read back through the real command envelope
 //
 // Two unstarted states may share a position. Leaving Complete for the one
 // the task read lists first reopens the task, and the reopen must land in that

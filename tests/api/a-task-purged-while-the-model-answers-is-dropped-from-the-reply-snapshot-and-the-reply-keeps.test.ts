@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: a created task purged while the model answers is dropped from the reply's snapshot, and the reply is still kept
 //
 // #1666, review S1852-2 (Sol's proof, its steps unchanged, split into helpers for the line
 // caps): a created task purged after the context is read but before the reply is kept leaves

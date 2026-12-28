@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a carried deployment offers a priced operation nothing: no call, line, doorbell or request
 //
 // A carried deployment carries an unpriced Ollama chat and nothing else. Its
 // start-up refuses any other provider, a provider credential or destination,

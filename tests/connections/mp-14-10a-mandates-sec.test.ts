@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: MP-14-10a mandate commands: the label grammar, expiry years and demote while a refusal holds the class
 //
 // MP-14-10a, the security read's fixes (SEC-P05B-PR): a mandate's label is a
 // closed grammar, an expiry year the column refuses is refused by name, and

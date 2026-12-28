@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#475): recovering one run never sends again another run that a batch confirmed gone.
 //
 // Trace retention (#475): retention A selects
 // run A at cursor C0 and is held at its delete; meanwhile a fresh A event and

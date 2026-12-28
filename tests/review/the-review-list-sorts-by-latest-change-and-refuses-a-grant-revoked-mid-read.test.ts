@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: review.list puts the review with the newest pin or change request first, and refuses SCOPE_NOT_GRANTED, not an empty list, when the caller's only review:read is revoked mid-read.
 //
 // The Reviews page's read (`review.list`, #2157), Sol round 1 on #2487. The list is newest
 // change first, and a pin or a change request is a change to its review, though neither

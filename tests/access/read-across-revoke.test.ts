@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C read window: a client login's read, or the live channel's recheck, stopped after its login resolved while the login is revoked and its person given grants again is refused as ended, never served on what came after the ending
 /* eslint-disable max-lines-per-function -- each schedule keeps its steps in one place */
 //
 // A read resolves its login, then judges its grants in later statements of the

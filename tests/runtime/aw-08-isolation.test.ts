@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // `AW-08 isolation`: the launch gate reads only the caller's own business.
 // Three crossings, statuses checked, a stored canary (the task's title) absent

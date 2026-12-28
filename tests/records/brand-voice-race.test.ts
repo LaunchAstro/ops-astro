@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2715 race: first answers on a client with no brand voice record, each on its own connection, make exactly one record and one link: the second waits on the client row while the first is open; six at once keep every change; an archive racing an answer leaves the answer before it or nothing.
 /* eslint-disable max-lines-per-function -- one suite on one database, its cases in order */
 //
 // First answers at once (#2715, spec #2712): a client with no brand voice record gets exactly

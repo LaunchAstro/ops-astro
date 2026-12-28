@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // I10 in flight: a read admitted and still open in its transaction while
 // `grant.revoke` commits, then the next call (ledger I10; transaction contract

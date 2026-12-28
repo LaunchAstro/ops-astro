@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Staff edit only their own profile. The Team read stays inside one business and excludes clients and guests. Presence requires live board connections.
 //
 // Staff profiles on a real database: staff save only their own profile, the Team
 // read sees it, presence shows only where board streams reach this process, and

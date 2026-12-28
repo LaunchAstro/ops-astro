@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: a client login lands on its own questionnaire in the client's frame, and a teammate lands as before, over the real API (#2724)
 /* eslint-disable max-lines-per-function -- each case walks one sign-in in order */
 //
 // A client's login signs in with an email and a password and lands on its own

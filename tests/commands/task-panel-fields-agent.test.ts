@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-8 isolation, the third crossing: another person's task under a live
 // delegation. An agent picks up one task from its decider; the panel's edits

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R1: once a stop has recorded an attempt's outcome and retired its work, the old credential cannot read, dispatch or hand back, and its late calls leave the one outcome row as written.
 //
 // #1623 R1, `sol-1623-ended-attempt-cannot-call-or-handback`: once a stop has
 // written an attempt's outcome and retired its work, the old holder's

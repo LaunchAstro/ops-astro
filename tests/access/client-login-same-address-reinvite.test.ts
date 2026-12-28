@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A revoked client login's person is given a login again at the same address only once the ending has settled and the provider's user has let the address go (re-keyed, still banned); the old bearer stays AUTH_ACCESS_ENDED, the new login stands, another business's live login still holds the address, and a teammate's ended login is never let go
 /* eslint-disable max-lines-per-function -- each case keeps its steps in one place */
 //
 // A revoked client login's person given a login again at the same address.

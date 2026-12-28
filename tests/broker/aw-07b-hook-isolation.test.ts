@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b isolation, on the inbound side: a verified delivery event moves the
 // attempt of the message it names and nothing else, across each crossing the

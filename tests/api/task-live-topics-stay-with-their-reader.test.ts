@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: task list live topics stay within business, client and person reach
 //
 // Spec #3649, ticket #3650: the topics the task lists ask for (the board, the
 // people and client pickers, and the reader's own updates) are admitted to the

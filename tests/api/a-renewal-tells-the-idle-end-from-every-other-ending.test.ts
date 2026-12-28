@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: a renewable session ended at its idle end is refused AUTH_SESSION_IDLE at every renewal after, whether the renewal or the sweep ended it, and every other ending stays AUTH_SESSION_EXPIRED
 //
 // The page keeps a renewable sign-in's unsaved drafts only at its idle end,
 // so the renewal says which ending it met. A session that ended after 8 hours

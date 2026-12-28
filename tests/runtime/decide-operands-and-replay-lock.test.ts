@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // FR3-DECIDE: final review round 3 at 61c167a. Each case was run red at that
 // head first (PROVE-BEFORE-FIX, 24 Sep 2026).

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a seen stamp under way when the recipient is removed from the conversation writes no attention
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { executeCommand } from '../../packages/core-commands/src/index.ts';

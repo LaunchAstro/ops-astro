@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A client's contacts over the real application: a contact added with hand-entered addresses and no login, membership or grant; one main contact under concurrent moves; an email changed by observation with old and new value kept; removal keeps the person; a shared address never merges; every command repeat-safe on operationId.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // A client's contacts kept over the real application (CS-7.10, CS-7.11,

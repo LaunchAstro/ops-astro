@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 // AW-03 under races and crashes, on a fresh Postgres.
 //
 // Two transactions at once on one conversation: the first holds the

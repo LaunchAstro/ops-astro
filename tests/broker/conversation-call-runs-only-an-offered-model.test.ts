@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A conversation call naming a model its provider does not offer is refused with no row, and an answer naming another model is held; judged on real call rows.
 //
 // A conversation call, and a priced planning reply, run only a model their
 // operation's provider offers (CS-7.30, `conversationModelsOf`). The broker

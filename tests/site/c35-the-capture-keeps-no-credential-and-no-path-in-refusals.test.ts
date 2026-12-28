@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 (#2013): a capture the fence refuses is reported by code alone: no printed line, call after the pickup, hand-back report or stored row names the refused path, its token or the pickup credential, and no fenced request carries a credential header.
 //
 // C35 (#2013): a capture the fence refuses says so by code alone. The agency's page answers
 // with a redirect to a members' path carrying a token, which the fence refuses. Nothing the

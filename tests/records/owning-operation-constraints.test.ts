@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // The two checks migration 0009 put on `field_defs.owning_operation` when it
 // became `text[]`, each refusing a bad row by name (product issue 54). The

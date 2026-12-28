@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: A worker lease that runs out while the agent path holds its actor or login leaves no new record row and no link on the change request
 /* oxlint-disable max-lines-per-function, no-await-in-loop -- one hold per wait, polled until it waits */
 //
 // C57 part B (#2117), S2143-5's row count: the agent path's identity waits come after the

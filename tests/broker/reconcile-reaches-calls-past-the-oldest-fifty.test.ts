@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Reconciliation must reach a call past the oldest fifty unproved calls on a later pass; the rotation is the real selector over real rows.
 //
 // catalogue #440: one pass asks about at most 50 calls in a business. A call
 // whose lookup proved nothing goes to the back of the line, so fifty old

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A sent invitation with a long provider message id is recorded as sent while no enrolment token is stored; judged on the real attempt rows.
 //
 // An invitation's send and the provider's message id. The email adapter
 // admits ids of up to 64 characters of [A-Za-z0-9-], so a provider whose ids

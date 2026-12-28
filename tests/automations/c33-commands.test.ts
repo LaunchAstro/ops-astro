@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: PORT-P10 (C33 commands): owner check, release numbering and value refusals, mode and pin refusals, no run without approval.
 //
 // C33's commands through the real API route (U36, #483): a person releases a
 // definition version (`definition.release`, `automation:manage`) and changes an

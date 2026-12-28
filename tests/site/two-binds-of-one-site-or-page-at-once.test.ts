@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's party-site store under concurrency: two binds of one repository, project or page at once, on two connections with the second observed waiting, leave each bound once in the installation or business, the second refused only when the first commits; and a bind racing a request stores no correction for a page the bind has not committed.
 //
 // Two binds at once, each on a connection of its own, the second seen waiting
 // in pg_stat_activity behind the first. A repository or a project is bound

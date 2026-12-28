@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A real questionnaire.get read holds its answers reply while another connection completes the answers and submits. The late submission is absent beside older progress, then appears with ready progress on the next read.
 /* eslint-disable max-lines-per-function -- one deterministic two-connection schedule on one database */
 
 import { randomUUID } from 'node:crypto';

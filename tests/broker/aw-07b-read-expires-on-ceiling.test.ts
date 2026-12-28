@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b, a client read that expires while a send waits on the ceiling's lock.
 // The recipient's read is judged again after that wait, at the moment it is

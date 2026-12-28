@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: CRM and questionnaire live signals preserve client scope, old and new links, transaction deduplication and rollback without publishing content
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { installBrandVoiceType } from '../../packages/core-records/src/voice/brand-voice-type.ts';

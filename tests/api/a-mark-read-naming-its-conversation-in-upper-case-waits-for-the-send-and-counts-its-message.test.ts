@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: marking a conversation read with its id in upper case waits on the same lock as a send into it, so the marker counts the message the send commits
 //
 // Team chat: `chat.mark_read` naming its conversation in upper case takes the
 // same conversation lock a send holds, so it waits for the send rather than

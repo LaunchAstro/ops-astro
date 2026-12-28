@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a task read that waited on a credential row lock reports a gate that expired in the wait as expired, judged on the statement's clock
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { executeCredentialCommand } from '../../packages/core-commands/src/commands/credential-envelope.ts';

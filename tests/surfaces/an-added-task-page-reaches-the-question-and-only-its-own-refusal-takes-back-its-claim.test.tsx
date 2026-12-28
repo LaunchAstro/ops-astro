@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance: a task page added before the first question reaches the first model request, an unreadable added page asks no model and keeps no claim it was read into context, and a late refusal for an older page leaves a newly added readable page's claim alone
 //
 // #1467 in the assistant drawer, against the real server and the replay
 // stand-in: a task page added before the first question rides in that first

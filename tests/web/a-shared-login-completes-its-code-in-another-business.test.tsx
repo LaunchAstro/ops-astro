@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: a shared login completes its authenticator code in a business other than the one that recorded its factor
 //
 // #1999 proof 31 (#2719): this file once proved a login held in two
 // businesses could finish its authenticator code in the one it typed. The page

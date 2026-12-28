@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 under a delegation: the review, revision and captures an agent writes name the agent's actor, its delegating person and its delegation, never the person's own actor.
 //
 // C35 (#2103): what an agent writes under a `review:write` delegation names the agent's own
 // actor as the writer, its delegating person as the person it wrote for, and the delegation it

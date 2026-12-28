@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a map grant reaches only what its reader may read one by one: map steps, the rank pool, a board after a ticket moves, and no gate the map decider cannot decide
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';

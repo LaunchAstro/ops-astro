@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C81: versioned legal documents through the real API: two publishes at once,
 // the public read with no sign-in, the refusals under `privacy:manage`, and an

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: A worker lease that runs out while the agent path waits on its identity hold is refused the change-request task already made, and the request keeps its one task
 /* oxlint-disable max-lines-per-function, no-await-in-loop, no-promise-executor-return, unicorn/no-useless-undefined -- Sol's proof, read top to bottom */
 //
 // C57 part B (#2143), the #2276 review's S2276-3: a request that already has its task answers that

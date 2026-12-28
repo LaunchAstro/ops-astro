@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The worker as its own process against a served API over real PostgreSQL, its bearer expiring every few seconds: it signs in again, resends the same call and keeps being answered.
 //
 // The staging worker went dead an hour after it started: its one bearer
 // expired and every pass after that was refused `AUTH_SESSION_EXPIRED`

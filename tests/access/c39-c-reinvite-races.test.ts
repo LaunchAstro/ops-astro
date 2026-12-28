@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C re-invite raced: a card edit or unlink against the same person's second accept in both orders, the second login's revoke against its accept in both orders, and the first login's late or lost provisioning answer after the second login was made, each on separate connections with the wait observed
 /* eslint-disable max-lines, max-lines-per-function -- each schedule keeps its interleaving in one place, on its own connections */
 //
 // The same person's second client login raced, each interleaving forced on

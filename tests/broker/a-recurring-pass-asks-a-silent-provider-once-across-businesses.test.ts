@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1395: one recurring pass asks a silent provider once across businesses, though the business that asked then fails.
 //
 // One recurring pass asks a provider that does not answer once, however many
 // businesses hold a call with it (#1395), and still does so when the business

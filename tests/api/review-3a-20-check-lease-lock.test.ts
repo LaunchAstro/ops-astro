@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // REVIEW-3A-20: MP-6-1's "a check and a handback on one lease at once
 // serialise on the lease lock" asserts only that the check row count matches

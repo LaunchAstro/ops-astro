@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2123 audit: a start, a parts ask, a refused completion, a completion and an abandon each leave one row in the business's chain, in order, naming caller and review; the chain still verifies.
 //
 // #2123: each media upload command leaves one audit row in the business's one chain, in the
 // command's own transaction: a start, a parts ask, a completion and an abandon, each applied

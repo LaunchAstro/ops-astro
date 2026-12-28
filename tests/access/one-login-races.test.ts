@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: #1999 D3 races on separate connections: two accepts, two creates, create beside accept or resend across expiry, a late resend beside another business's create, and an accept beside the other business's provisioning leave at most one hold that can become a login, with no deadlock
 /* eslint-disable max-lines-per-function, no-await-in-loop -- each case keeps its schedule in one place, its rounds one at a time */
 //
 // One email, one login, under concurrency (#1999 D3): every act that makes or

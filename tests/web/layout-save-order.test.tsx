@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 /* oxlint-disable consistent-function-scoping, max-lines-per-function -- Sol's proof, kept as written */
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';

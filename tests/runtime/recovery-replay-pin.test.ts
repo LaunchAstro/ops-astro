@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // A pin on the set restart replay finds, one row for each way a hold becomes
 // eligible and one for each way it stays claimable.

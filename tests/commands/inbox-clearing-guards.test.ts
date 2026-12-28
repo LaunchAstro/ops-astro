@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // INB-1 clearing's guards (INB-1c, lines C15, C17, C33 and C34, and the
 // separations): no notification path writes a decision or clears without one,

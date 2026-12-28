@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C81: the data-class register. Each class of personal information is set by
 // `privacy.set_data_class` under `privacy:manage`, never an agent's, with its

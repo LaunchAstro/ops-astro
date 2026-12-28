@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: PORT-P11 (P11b, C33 ceiling and intake): the run ceiling and the bounded event intake on the durable limiter, racing dispatches on separate connections; one business at its bounds never delays another.
 /* eslint-disable max-lines -- one world, the ceiling and intake cases and the race that shares them */
 //
 // C33: the run ceiling and the bounded event intake, against a real database

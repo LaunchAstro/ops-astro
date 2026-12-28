@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: two API occurrence sweepers on one business start its due run once, a stop mid-pass resolves only after that pass commits and starts no further business, and a pass still running holds the next back
 //
 // The API's occurrence sweeper (`startOccurrenceSweeper`) when more than one
 // runs, or one stops mid-pass. Two API processes, each with its own pool,

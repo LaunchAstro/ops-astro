@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: P10 task page and board use actual canonical reads, distinct restricted app backends and an acknowledged real rank-pool reply barrier around an atomic canonical writer commit in an owned fresh database.
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';

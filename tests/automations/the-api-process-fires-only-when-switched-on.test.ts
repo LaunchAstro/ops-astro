@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the real long-running API process fires an adopted one-minute activation only for exact on, reports its process switch once, and drains a blocked sweep before exiting
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { shutDown, shutdownStages } from '../../apps/api/server.ts';

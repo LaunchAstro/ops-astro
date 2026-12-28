@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Reset room (#1037): at most the catalogued number of password resets are with the login provider at once, across businesses and API processes, counted from the reset windows; one more keeps its token, a settled or lapsed window frees its place.
 //
 // How many resets may be with the login provider at once (#1037): as many as
 // `auth.update_user_password` is catalogued for, across every business and every

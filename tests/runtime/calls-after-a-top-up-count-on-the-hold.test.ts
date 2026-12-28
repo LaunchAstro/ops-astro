@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: after a budget-stop top-up the run's pickup replaces the hold, so calls made after the top-up count at observation, keep the hold whole while open, and give nothing back when they settle, and a call the top-up moved counts once
 //
 // SEC1 M2: a budget-stop top-up moves the spend to date, the calls that existed
 // at its answer, to the envelope's actual (AW-05, `budget-answer.ts`). Calls

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: giving a grant by a manager revoked during the access lock wait is refused, and gives nothing
 //
 // `access.grant` is admitted on the caller's `access:manage`, then waits for
 // the business's access lock. A manager whose only grant is revoked while it

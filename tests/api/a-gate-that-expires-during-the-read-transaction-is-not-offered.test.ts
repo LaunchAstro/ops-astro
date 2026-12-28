@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a gate that expires during the read transaction is not offered after its deadline
 //
 // `gate.pending` and the board's approval wait offer only a gate a decision
 // could still meet (`awaiting-review.ts`, `awaiting.ts`). The instant a gate's

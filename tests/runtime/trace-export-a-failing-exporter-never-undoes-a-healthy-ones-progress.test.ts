@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace export (#963): with two exporters on separate connections, a failing one's gap never moves the cursor behind a healthy one's progress, and a later run is delivered.
 //
 // Trace export (#475, #963): two exporters start from the same cursor while
 // run R's delete is owed. The failing one waits on the target while the

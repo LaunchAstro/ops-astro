@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: every sign-in refusal before landing reads the same (#2719, #1999 proof 26): one message, one browser path for the business step's refusal, no business in any answer or on the page
 //
 // #1999 proof 26 (#2719): every refusal before landing reads the same. A wrong
 // password, an unknown email and a provider refusal in other words show the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: its reason is in tests/db/suites-history.json
 //
 // MP-6-2's pinned versions, the read half (CS-6.7): `task.read`'s proposal
 // versions carry what their run was given at run start, the run's pin (kind,

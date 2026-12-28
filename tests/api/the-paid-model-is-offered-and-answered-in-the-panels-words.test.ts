@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the picker, start and set-model offer the paid model only to a listed person on a page with no client, by its label
 //
 // The picker, a new conversation and a change of model agree on who is
 // offered the paid model: a listed person on a page with no client, by its

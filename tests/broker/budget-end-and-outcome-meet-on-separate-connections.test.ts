@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an end and a person's outcome at a budget stop, on separate connections in either order and through a cut or thrown commit retried under its operation id, record the cost once, raise one ask and end the run once
 //
 // A run waits at its budget on one ask, its stopped step's cost unknown and
 // its one call having spent the whole hold. Two writes read and then act on

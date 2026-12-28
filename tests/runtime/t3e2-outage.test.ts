@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T3e2: one report per outage, not one alert per run. `one_report_per_outage`:
 // fifty runs dropped by one injected provider outage, ten at a time, give

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Client-scoped staff task reads and timing stay within business, client and person boundaries; external client logins still need explicit shares.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';

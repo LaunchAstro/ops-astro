@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: one paid message on two API instances makes one call and one charge; a twin is told it is answering, an insert meeting the unique index holds nothing
 //
 // One paid message, one call and one charge, whichever API instance asks.
 // While the first instance's call is with OpenRouter, the second is told the

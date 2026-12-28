@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // API-2 quota on export when reads run at once (Sol OW-001, criterion 5).
 // Two reads let in together both saw room at the door; the one whose answer

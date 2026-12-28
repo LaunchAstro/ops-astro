@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: The brand voice questionnaire screen against the real API: a client person's Yes with its follow-up, pick, tick and scale save on their own and come back after a reload; a follow-up box shows with Yes and goes with No, its words kept.
 /* oxlint-disable max-lines-per-function -- each case walks the screen in order */
 //
 // A client person answers their brand voice questionnaire on the screen, against the real API

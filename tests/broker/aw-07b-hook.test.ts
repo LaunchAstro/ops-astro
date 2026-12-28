@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b hook signature and AW-07b no decision, on the inbound side: the
 // provider's delivery and bounce events through the real hook route, over a

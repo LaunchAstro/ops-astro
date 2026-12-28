@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 // R4 and I09 over HTTP: a real external party reads only its shared record.
 // Enrolment and sharing use their owning interfaces, with no fixture rows.
 // Assertions inspect the real application's responses.

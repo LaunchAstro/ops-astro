@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: a client's contacts at their edges: a teammate made while a card edit waits is refused once the lock comes; a teammate never listed; an address another source holds becomes the card's when typed; a trashed card not linked back; a link-back role checked by name before any lock
 //
 // A client's contacts at their edges, in the records package. A person who
 // joins the team while a card edit waits for its lock is refused once the

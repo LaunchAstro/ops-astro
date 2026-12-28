@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // S0-7: CI tests on the hosted database's major. The hosted database runs
 // Postgres 17 (LF-3), so the required database jobs, the local database, the

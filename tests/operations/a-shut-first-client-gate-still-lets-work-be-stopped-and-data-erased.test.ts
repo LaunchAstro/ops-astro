@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a first-client gate shut after go-live still lets a person cancel a run, revoke a delegation or mandate, end a run at its budget stop, write off a spend, and trash and purge a task
 //
 // S0-5: the first-client gate shut on a real-data installation after go-live,
 // one item reopened. The gate keeps new client data out, and it must never

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The first-client gate no longer asks for the OAIC opt-in: from empty the readiness function and the table drop it, and a database that recorded it keeps the row whole in ops.gate_items_retired, out of the application's reach, with every other item's row unchanged
 //
 // #2713: the first-client gate no longer asks for Agency Astro's entry on the
 // OAIC's Privacy Opt-In Register (`privacy-opt-in`). The owner is under the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // G02 (b): two approvals that both fit, decided at once on two backends, on
 // the one business decision chain.

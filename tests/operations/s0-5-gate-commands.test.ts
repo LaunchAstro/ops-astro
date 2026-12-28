@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // S0-5: the gate's own commands, through the real API on a throwaway database.
 // `operations.record_gate_item` ticks one item with its https evidence link

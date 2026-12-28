@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the answer reads the page title and bounded earlier messages, and cites the page
 //
 // What the exchange sends beside the person's message, and what the answer
 // cites, through the server's own composition root, the replay stand-in on

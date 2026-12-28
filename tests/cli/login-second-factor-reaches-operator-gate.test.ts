@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the restore drill's sign-in: once the operator's login has a verified authenticator the operator gate refuses a password-only token and admits the stepped-up token cli login --second-factor saved
 //
 // The restore drill's sign-in, end to end. Once the operator's login has a
 // verified authenticator, the operator gate (`requireOperatingOperator`, the

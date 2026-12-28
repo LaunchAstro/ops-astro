@@ -1,5 +1,0 @@
-{
-  "kind": "conformance",
-  "isolation": false,
-  "why": "a fresh database that fails to migrate is dropped before the error reaches its caller, so the shared server gathers no orphan databases (#103)"
-}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: SR-1: the click-through seed's helper read lasts the hour it asks, past the pickup's default lease, and a rerun refuses by name a waiting review whose gate has expired
 //
 // SR-1: the click-through seed's helper keeps its read for the hour it asks,
 // not the fifteen minutes a pickup's default lease would leave it, and a rerun

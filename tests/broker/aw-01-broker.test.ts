@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-01 on the database: a priced model call made through the broker, with
 // custody's real process and the replay provider on loopback, against work

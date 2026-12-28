@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A priced planning reply sends the conversation's chosen model, through the real hold and settle on the planning ledger.
 //
 // A priced planning reply sends the model its conversation chose (CS-7.30),
 // as the unpriced conversation call does, rather than leaving it to the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a conversation start citing a task the starter cannot read is refused without waiting on its row
 //
 // `conversation.start` citing a task asks `task:read` before it takes the
 // task's row (`conversations.ts` `citable`): a starter who cannot read the

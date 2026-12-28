@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A replay returns capabilities from after its audit wait and preserves its original receipt.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // oxlint-disable max-lines-per-function -- one coordinated database race and its receipt assertions

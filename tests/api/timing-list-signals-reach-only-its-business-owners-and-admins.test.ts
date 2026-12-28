@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Q77 timing list signals reach only a token minted for its business listing the topic.
 //
 // Ticket #3660 (owner decision Q77): a timer starting or stopping tells each
 // active owner and admin of its business, at commit, once per transaction, on

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Website import preserves distinct draft and submitted snapshots, source bytes and client answers; dry runs and repeat copies write no product rows; receipts count copies; malformed data writes nothing.
 /* eslint-disable max-lines-per-function -- one suite shares the client world */
 
 import { randomUUID } from 'node:crypto';

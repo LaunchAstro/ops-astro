@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Audit proof (PR #940, criterion 5): a heartbeat admitted before its lease
 // ran out commits its renewal after the sweep has locked the unsent call but

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a replacement kept for its in-flight model call is refused task.dispatch under the step lock once its step is written off, with a refused audit row and the envelope, cap and step mark unchanged; a step recorded as happened differently still dispatches; another business's replacement still dispatches
 //
 // #2305: a replacement whose broker model call is in flight keeps its hold and lease when a
 // person writes its step off (S2282-2) or records that the first attempt happened (#2289), so

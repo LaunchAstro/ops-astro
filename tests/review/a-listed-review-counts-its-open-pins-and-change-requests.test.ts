@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: review.list counts a review's live pins not yet filed and its change requests waiting for a decision, and names its client.
 //
 // The Reviews page's counts (#2157): a listed review names its client and counts the live pins
 // on its revisions not yet filed as a change request, and the change requests still waiting for

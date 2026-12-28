@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a narrowed child delegation is still found by the late report after its parent expires in the same transaction
 /* eslint-disable max-lines-per-function -- one race proof: mint, narrow, wait past the parent's expiry, report */
 //
 // #1030 for a child delegation. A child whose parent's grants were cut answers

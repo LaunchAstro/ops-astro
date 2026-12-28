@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a parent delegation that expires while minting waits on its row lock refuses DELEGATION_EXPIRED and mints no child
 import { expect, it as vitestIt } from 'vitest';
 import { mintChildDelegation } from '../../packages/core-records/src/authority/delegations.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';

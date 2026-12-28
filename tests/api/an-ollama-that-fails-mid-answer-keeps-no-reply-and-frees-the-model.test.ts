@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: Ollama failing mid-answer keeps no reply and frees the one call at a time
 //
 // Ollama failing under the side panel, through the API's own composition root
 // on `OPS_AGENT_PROVIDER=ollama`: an answer of 500, and a socket closed

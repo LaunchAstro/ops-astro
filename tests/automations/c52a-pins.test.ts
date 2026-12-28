@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: PORT-P11 (C52-A standing approvals): no silent skill change, no older approval named, isolation over bravo's own approval.
 //
 // C52-A: what a run, a release and an edit may not change, and the records'
 // isolation over a real crossing, against a real database (U36). Bravo has

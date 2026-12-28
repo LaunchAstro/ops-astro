@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: #1999 D3 proof 20: POST /api/enrol refuses an address another business came to hold with LOGIN_HELD_ELSEWHERE, spending no token and seating nothing, and the same link accepts once the hold ends; an accept whose invitation, token or inviter lapses during its wait after seating is rolled back
 /* eslint-disable max-lines-per-function -- each case keeps its schedule in one place */
 //
 // #1999 D3 where an invitation is accepted: an accept whose address another

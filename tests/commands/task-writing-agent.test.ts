@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-7 under a live delegation: an agent writes the description and its
 // brief on its own delegated task through `task.update`, reads the brief back

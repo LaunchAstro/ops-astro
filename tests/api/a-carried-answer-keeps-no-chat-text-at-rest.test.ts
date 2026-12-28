@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a carried answer keeps no chat text at rest, and the stored doorbells hold ids only
 //
 // A carried answer's words travel only in transit: on the call's line, as
 // WebSocket broadcasts, which Realtime stores nowhere. At rest there is only

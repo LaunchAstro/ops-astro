@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a map-only read judges reach in each statement: a ticket rank counts its sibling while a map writer waits, and a grant lapsing after admission reaches no map content
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import type { Database, TransactionQuery } from '../../packages/core-records/src/index.ts';

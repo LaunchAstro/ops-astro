@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-01 on the database, continued from aw-01-broker.test.ts: unknown liability
 // held by the lease-expiry sweep, the copy register, and the three isolation

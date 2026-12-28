@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 import { expect, it } from 'vitest';
 import { KeysPanel } from '../../apps/web/src/screens/settings/keys.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';

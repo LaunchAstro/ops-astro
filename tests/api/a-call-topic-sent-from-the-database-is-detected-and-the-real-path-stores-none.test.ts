@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: with Realtime installed, an offer stores only an ids-only doorbell on the agent topic; a call topic sent from the database is detected (control)
 //
 // What the database keeps of carriage on a project with Realtime. Hosted
 // Realtime stores a database broadcast in `realtime.messages` (three days,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Audit proof, PR #954 finding FIX1.1 (criterion 5). `access.end` checks the
 // caller's `access:manage` before it waits for the business's access lock and

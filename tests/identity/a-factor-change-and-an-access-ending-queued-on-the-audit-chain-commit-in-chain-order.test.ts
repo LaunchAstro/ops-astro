@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a factor change and an access ending queued on the audit chain commit in that order, without deadlock
 //
 // A factor act's record step asks the caller's standing after it holds the
 // business's audit chain, and `access.end` writes its own event on that chain

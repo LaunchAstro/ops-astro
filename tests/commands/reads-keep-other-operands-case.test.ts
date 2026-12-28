@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A read keeps the case of operands that are not identifier fields, such as a preset name that looks like a uuid, judged on a real migrated database.
 //
 // Only a read's identifier fields are lowercased: a preset name that happens
 // to look like a uuid keeps its case.

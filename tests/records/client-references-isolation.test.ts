@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Two-business, wrong-client and same-client second-person isolation; agents refused; names and notes stay out of errors, logs and receipts.
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { readOwnedReferences } from '../../packages/core-records/src/voice/references.ts';

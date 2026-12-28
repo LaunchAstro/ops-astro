@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Website onboarding isolation: two businesses and two clients with one grant each, plus a same-business wrong client and a read-only second person: through questionnaire.get, answer and submit for the website form, on the person route and the command line, nothing of another client is read, offered, listed, counted or changed, and a foreign client answers as an id naming nothing.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // Website onboarding isolation (security): two businesses and two clients, a client person at

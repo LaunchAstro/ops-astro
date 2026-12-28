@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Second-factor codes are kept only as long as they count (migration 20261002105957,
 // security review): the daily upkeep job (`backup.mjs expire`) deletes every

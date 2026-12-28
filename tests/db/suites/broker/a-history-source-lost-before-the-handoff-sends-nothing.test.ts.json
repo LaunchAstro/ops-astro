@@ -1,5 +1,0 @@
-{
-  "kind": "conformance",
-  "isolation": false,
-  "why": "a task an earlier exchange's card created, given a client before the paid or carried handoff, stops the send"
-}

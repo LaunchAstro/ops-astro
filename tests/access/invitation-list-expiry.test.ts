@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-T invitation.list judges a pending invitation's lifetime on the clock at the read: one expiring while the read waits in login resolution is listed as expired
 /* eslint-disable max-lines-per-function -- the case keeps its schedule in one place */
 //
 // The invitation list judges a lifetime on the clock when it reads, not at

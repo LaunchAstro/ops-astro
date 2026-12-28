@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The operator alone binds, changes and revokes an active same-business agent provider; binding and operator audit commit together or roll back together, and refusals print no secrets.
 
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

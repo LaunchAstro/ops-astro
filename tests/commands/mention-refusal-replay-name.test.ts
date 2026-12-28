@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Catalogue #419, Sol round 1 (PRV-oa-744-R1): the register keeps a refused
 // mention naming each person only by the identifier as sent, so replaying the

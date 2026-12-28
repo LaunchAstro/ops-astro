@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: an outside reader's shared task read fetches only the shared fields and the client comments: no private field value or internal comment body reaches the serving process
 //
 // A reader outside the business, holding a read share on one task, is served
 // the task's shared fields and its client comments. The private fields and the

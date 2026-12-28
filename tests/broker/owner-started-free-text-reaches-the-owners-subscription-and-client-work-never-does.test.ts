@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Owner line 72 by source: an owner-started task with no client sends its free text to the owner's subscription and records it; a client task is refused by name before any route; a client contact's or agent's write, a staff-started task or an owner who stepped down keeps the text local.
 //
 // Owner line 72, by source, through the real broker and custody: a task's free
 // text goes to the owner's own subscription only when the owner started the

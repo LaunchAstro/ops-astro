@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // MP-6-1 refusal preference:write, MP-6-1 own preference only and MP-6-1 no
 // audit for unaudited: the job list's show or hide (CS-6.2) is the person's

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // The status select's Waiting on client and On hold (Stage 1 adds). The
 // lifecycle three pick a state by machine category (specification 14.5), and

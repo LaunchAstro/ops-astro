@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1411: the hosted function's reconciliation pass runs on its own connection and a request waits on it for at most RECOVERY_WAIT_MS, so a pass stalled on a lock holds no request past the bound (Sol's proof from #1368, unchanged)
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createFunctionHandler, RECOVERY_WAIT_MS } from '../../apps/api/function.ts';

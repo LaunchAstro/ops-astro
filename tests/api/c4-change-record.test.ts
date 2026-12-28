@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C4 (#429), the data layer (CS-15.19): the change record behind the live
 // invalidations serves *changes since* for agents (API-4), on a real database.

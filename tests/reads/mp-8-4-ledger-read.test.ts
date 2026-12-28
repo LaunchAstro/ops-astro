@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // The activity ledger's read, `task.ledger` (MP-8-4, CS-8.9).
 //

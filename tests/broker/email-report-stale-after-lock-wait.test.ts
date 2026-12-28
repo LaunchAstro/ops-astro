@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: AW-07b: a send's sender report is judged after its last lock wait; one that aged past its freshness while the send waited writes no token and no asked row, and the provider hears nothing
 /* eslint-disable no-await-in-loop -- each wait observes the preceding database state */
 //
 // A send's sender report is judged after the send's last lock wait, not only

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A detail read holds and rechecks client task reach after a concurrent client move.
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';

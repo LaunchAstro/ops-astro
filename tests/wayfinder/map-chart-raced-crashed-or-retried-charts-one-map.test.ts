@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: map.chart sent again after a lost answer, sent twice at once on two connections, or aborted before its write or its commit charts one map with each blocking edge once
 //
 // `map.chart` writes a map, its tickets and a blocking edge per blocker in one
 // transaction, under one operation identity. Attacked through the envelope:

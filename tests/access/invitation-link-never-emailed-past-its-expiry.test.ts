@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: An invitation send stalled past its token's expiry must email no link; the expiry is read by the statement that mints the token on a real database.
 //
 // An invitation's link and its lifetime. A send whose ask committed while the
 // invitation was live, then stalled (a slow commit, a paused host) until the

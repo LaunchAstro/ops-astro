@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C41-A: a person or client-wait step parked with an inbox item to whoever owns its move, closed with the step, and never raised or shown across a business, a client or an agent
 /* eslint-disable max-lines -- one ticket's named cases over one seeded world */
 //
 // C41-A's inbox raise (U38, #495; CS-15.4 `inbox item raised (owns_the_move)`):

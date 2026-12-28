@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the comment on_behalf_of migration gives an older comment type the field row installTaskSpine writes now, and leaves a type that has it alone (catalogue #414)
 //
 // Catalogue #414: migration 20261006143500 gives a comment type installed
 // before `on_behalf_of` was declared the same field row `installTaskSpine`

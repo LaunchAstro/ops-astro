@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C36 isolation: a conversation's address, resolved to its id as a pasted one
 // is, read through the real boundary and a fresh Postgres by each crossing,

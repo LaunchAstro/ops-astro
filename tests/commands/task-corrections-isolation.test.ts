@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-14 isolation: the finished task the corrections draw is read through
 // task.read and nothing else, so another business's finished task and another

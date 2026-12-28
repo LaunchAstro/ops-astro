@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T2c1, migration 0033: the three constraint changes that let a step be
 // marked dispatched (spike RN-05).

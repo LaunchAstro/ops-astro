@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#475): a delete asked before a database fault is still recovered, because the ask is written before the delete.
 //
 // Trace retention (#475): retention selects an
 // old exported run, a fresh handback of it exports, the delete removes the

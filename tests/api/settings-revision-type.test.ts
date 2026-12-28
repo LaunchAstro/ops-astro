@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Final review round 2, R2-SURFACE-67: a mistyped `expectedRevision` on a
 // settings command is an operand refusal, not a stale write.

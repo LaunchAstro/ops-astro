@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -19,7 +20,6 @@ import { createControls, detailOf, PROPOSAL, type Controls } from './controls-fi
 import { grantTo } from '../commands/fixture.ts';
 import type { Answer } from './fixture.ts';
 import { acceptBody, useInstructionRoot } from '../runtime/aw-04-world.ts';
-
 // Conversation retention holds for created work, decided gates and an unreadable window.
 let w: ConversationWorld;
 let c: Controls;

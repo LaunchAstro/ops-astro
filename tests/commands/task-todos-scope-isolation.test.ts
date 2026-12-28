@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-7-2 isolation: the scoped `task.todos` (a teammate, a client) makes the
 // three crossings, each a real one with its status checked and a stored

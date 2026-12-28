@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The reference list says whether a file can be sent, by the installation's store, and lists its files either way.
 //
 // `reference.list` says whether a file can be sent (#4003): `off` where the installation has no
 // store, `open` where it has one. The files that are there are listed all the same.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Forced schedules for the holds on an ended client login's address: a re-invite is refused until the release's transaction commits the mapping off, then applied; two businesses inviting the let-go address at once leave one pending and one refused in either lock order; the new link accepted twice seats one login made once
 /* eslint-disable max-lines-per-function -- each schedule keeps its steps in one place */
 //
 // Forced schedules between letting an ended client login's address go and the

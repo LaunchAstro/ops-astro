@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C73 media store: completion compares the store's size and digest with the declared ones first; a mismatch removes the object, abandons the upload and writes no revision, a match becomes revision one.
 //
 // U89 (#2038): completion compares the store's size and digest with the
 // declared ones before any revision exists. A different digest, or a

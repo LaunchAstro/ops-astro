@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #2307: a replay waiting on the business's audit-chain lock while its grant, credential, delegation or lease expires is refused as a fresh call would be, its replayed event is taken back, and the operation and its record stay as the first call left them
 /* eslint-disable max-lines -- one world: a replay case per standing each envelope judges */
 //
 // A replay is a call, so its stored success goes out only to a caller the door

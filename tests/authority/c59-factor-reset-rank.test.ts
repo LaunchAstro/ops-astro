@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C59 (ORCH66-FACTORM2): no reset upward. `access.reset_factor` is refused
 // FACTOR_RESET_REFUSED, in the one set of words, unless the caller holds every

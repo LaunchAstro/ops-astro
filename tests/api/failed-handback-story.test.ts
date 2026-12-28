@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 import { describe, expect, it } from 'vitest';
 import { runStories } from '../../packages/ui/src/state/agent-run.ts';
 import type { RunLineage } from '../../packages/ui/src/state/run-projection.ts';

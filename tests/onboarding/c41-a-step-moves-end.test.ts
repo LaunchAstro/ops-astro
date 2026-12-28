@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C41-A owner rule at its ends: an onboarding's stop withdraws every open step move, and a person step that opened while its task was in the trash is parked with its owner on restore
 //
 // Where a step's owed move ends and comes back (C41-A, CS-15.4): an onboarding
 // that stops withdraws every open move of its steps, since none of them takes

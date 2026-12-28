@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an agent's comment edit or delete after its delegation or the delegating person's grant was revoked is refused, and writes nothing (catalogue #414)
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { connect, connectAsAdmin } from '../../packages/core-records/src/index.ts';

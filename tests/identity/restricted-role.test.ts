@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // I01 R6 and the expired session: the two halves of "authority the application
 // cannot grant itself".

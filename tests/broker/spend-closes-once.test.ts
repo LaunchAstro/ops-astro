@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // A call closes once (AW-01, AW-10): settled at its answer, released, or held
 // as an unknown liability, whichever comes first. A call already closed, by

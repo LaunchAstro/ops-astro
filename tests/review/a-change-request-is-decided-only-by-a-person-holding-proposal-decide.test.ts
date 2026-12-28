@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C57: filing is proposal:write and deciding proposal:decide at the review's client; an agent credential never decides; a request is decided once; each attempt is audited under its command.
 /* eslint-disable max-lines-per-function -- each refusal beside the key it lacks, read top to bottom */
 //
 // C57 (#2016): filing is `proposal:write` and deciding is `proposal:decide`, each at the

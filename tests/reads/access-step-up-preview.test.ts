@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `access.read` marks the permissions the money step-up (C59) stands in front
 // of, per key: a permission previewed as usable now carries `stepUp` exactly

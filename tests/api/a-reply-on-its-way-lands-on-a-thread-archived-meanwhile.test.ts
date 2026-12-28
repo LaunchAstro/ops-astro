@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A model reply to a question asked before its side-chat thread was archived, kept after the archive committed, lands on the thread and the thread stays archived and off the tab row until its owner brings it back. Judged on a real migrated database through the API, with the exchange paused at the reply's lock.
 //
 // #2209 C: a reply the model gave to a question asked before its thread was
 // archived, kept after the archive committed, still lands on the thread, and

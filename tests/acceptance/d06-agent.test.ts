@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 /* eslint-disable max-lines -- one journey, its bodies and both forms of its cells’ proof read as one */
 //
 // D06 on the agent prefix, generated the same way as `d06-generated.test.ts`.

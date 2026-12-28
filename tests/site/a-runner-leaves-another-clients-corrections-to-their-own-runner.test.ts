@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The site runner's locate (#1693) takes only its configured holder's due corrections: a runner for client A pins A's own and leaves client B's locating, unread and unsettled, for B's own runner to pin, never settling it unlocated SITE_NOT_CONFIGURED.
 //
 // #1693 on a real database: a site runner takes only the due corrections of
 // its configured site's holder. Party B's own runner pins B's correction first

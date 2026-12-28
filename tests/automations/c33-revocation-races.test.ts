@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: PORT-P10 (C33 commands, Sol PRV-oa-977-R1 F1): a write never applies after its grant is revoked, in either order, each on its own connection.
 //
 // C33 criterion 5 under revocation, through the real API route, each request
 // on a connection of its own (`RegistryWorld.asWide`). A write and a

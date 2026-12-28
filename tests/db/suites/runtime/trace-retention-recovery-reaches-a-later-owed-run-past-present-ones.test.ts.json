@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "Trace retention (#475): owed runs whose traces read present do not stop the read-back reaching a later owed run."
-}

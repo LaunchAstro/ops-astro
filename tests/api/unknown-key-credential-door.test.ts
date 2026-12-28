@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Catalogue #764: a credential that is not live gets the same answers at a
 // business key that exists and at one nobody holds, including once the door's

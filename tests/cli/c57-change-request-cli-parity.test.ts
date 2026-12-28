@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C57 part C parity: review.propose_change, review.decide_change and review.make_change_task through the CLI and the person API give the same answers, repeats included; a member without the keys and bravo's person are refused the same on both, and no refusal carries the pin's client words
 //
 // C57 part C (#2119, spec #2085): `review.propose_change`, `review.decide_change` and
 // `review.make_change_task` on the command line against the real served API, beside the same

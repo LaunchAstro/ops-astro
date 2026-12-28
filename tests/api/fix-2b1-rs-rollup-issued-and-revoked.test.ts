@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // FIX-2B1 review RS, proof 2: `readRollup` now takes the grant fingerprint
 // again after compute and holds the answer only when it did not move. A grant

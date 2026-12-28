@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-7-10 (#470) on a real database: a person sets their own availability
 // with a reason (CS-7.27, `availability set`, audited), on the person prefix

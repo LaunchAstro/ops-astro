@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Catalogue #420: an agent credential (API-2) reaches the agent-reachable task
 // rows through the person's handlers, as its agent. It is held to what a

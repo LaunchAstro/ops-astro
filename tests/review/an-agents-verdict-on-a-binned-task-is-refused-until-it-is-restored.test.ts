@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #3822: review.record_run_review finds no review while its task is in the trash, a bin under way included, and stores nothing; once the task is restored the same lease records its verdict.
 //
 // #3822: an agent holding a live `astra_review` lease records no verdict on a
 // review whose task is in the trash: `review.record_run_review` finds no review

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: databases configured on one server share the template builder's lock, and a clone's catalogue matches its template's
 import { randomBytes } from 'node:crypto';
 import { expect, it } from 'vitest';
 import {

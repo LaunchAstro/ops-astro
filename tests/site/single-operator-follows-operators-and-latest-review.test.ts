@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: R5: ending the sole operator turns single-operator mode off; Astra's latest review of a version is the one that counts; recording a review and deciding stay within the caller's business, client and configured person.
 //
 // R5 (#1689): single-operator mode stands only while the business has exactly
 // one operator, so ending the sole operator turns it off as adding a second

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#475): owed runs are read back in turn order across places, so unanswered runs wait behind the rest.
 //
 // Trace retention (#475): owed runs are read in turn order, whatever place
 // their asks hold. A run that answers, asked at one place with three runs that

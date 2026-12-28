@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Final review round 3 (61c167a), lane FR3-PROPOSE: `task.propose` through the
 // person command entry, against a real database, proved before the fix (owner

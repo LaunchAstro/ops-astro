@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C2 (#471) through the real live stream (C4's one stream per tab), on a real
 // database. A tab's stream is handed a seat; each task it watches seats it in

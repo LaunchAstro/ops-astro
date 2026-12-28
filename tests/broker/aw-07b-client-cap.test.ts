@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b client cap (owner answer 20, CS-16.9): relationship mail to a client
 // is one email a week per client across every source, in the send path; a

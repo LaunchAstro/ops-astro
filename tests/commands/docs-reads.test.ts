@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Docs reads (#2493): docs.tree lists the business's folders and page titles with no body and docs.page answers one page's Markdown and version, under docs:read on the business; another business's page is NOT_FOUND and never named, and a grant held at one client or a member without docs:read reads nothing.
 //
 // Docs, the thin slice (#2493 piece 2): the business's folder tree and one page, read under
 // `docs:read` at the business against a real database. Each read is the business's own: another

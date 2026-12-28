@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 under a delegation: a review:write delegation for one task is refused open and capture on another task of the same client, another client's task, another business's task and a fabricated id, unsteered by a stray recordId and on replay, writing nothing and showing no foreign id or marker.
 //
 // C35 (#2103): a `review:write` delegation minted for one task opens and captures on that task
 // and nowhere wider. Another task of the same client, another client's task and another

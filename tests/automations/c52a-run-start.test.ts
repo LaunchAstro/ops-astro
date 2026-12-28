@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: PORT-P11 (P11b, U36 through AW-01 J): an approved occurrence starts one run through the worker, refused once its approval was revoked, ended or superseded; another business neither starts nor sees it.
 //
 // C52-A's run start (U36, #483 and #484): after dispatch rechecks the
 // activation and its standing approval under the activation's lock, the

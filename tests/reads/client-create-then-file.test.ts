@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Add client: client.create makes a client that client.list names and a new task can be put under; a person without record:write is refused and nothing is made
 //
 // Add client, against a real database: `client.create` (C32) as the Clients
 // page sends it makes a client that `client.list` then names and a new task

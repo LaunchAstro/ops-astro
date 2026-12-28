@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an agent's onboarding step result and its stop report record the person its delegation acts for, and an API-2 credential's records the credential's person (catalogue #414)
 //
 // Catalogue #414 on the onboarding step result (C41-A): an agent's result,
 // and the report a second failure adds, record the person its delegation

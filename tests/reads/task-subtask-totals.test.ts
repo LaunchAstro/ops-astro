@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Task time totals stop at unreadable subtasks and exclude other businesses and private entries.
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';

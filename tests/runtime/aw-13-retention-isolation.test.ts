@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // AW-13 retention isolation: one business's pass deletes and records only its
 // own runs; a pass names no task, title or client, so a client of the same

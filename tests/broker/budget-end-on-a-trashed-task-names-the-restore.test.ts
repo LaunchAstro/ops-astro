@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an end refused for an unresolved cost on a trashed task names the restore, and restore, outcome and end then answer the hold
 //
 // The end of a budget-stopped run reaches a trashed task, and it is refused
 // while the stopped step's cost is unresolved (`observedRefusal`): a person

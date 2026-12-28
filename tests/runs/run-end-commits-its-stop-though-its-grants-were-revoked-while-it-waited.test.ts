@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1886 beside design F1: run.end whose delegating person's grants were revoked while it waited on the run still commits its stop, judged on its delegation alone.
 //
 // #1886 beside design F1. The final standing check asks a write's grants again
 // after its last wait, but a retained stop is judged on its delegation alone:

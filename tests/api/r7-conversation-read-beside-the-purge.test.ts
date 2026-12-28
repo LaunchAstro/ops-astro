@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: R7: an owner's conversation read that overlaps the scheduled purge answers the transcript before it or the wrap-up after it, never an empty transcript marked unpurged
 //
 // R7: an owner's `conversation.read` that overlaps the scheduled purge
 // answers one whole record: the transcript as it was before the purge, or the

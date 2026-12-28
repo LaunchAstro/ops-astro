@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: PORT-P11 (P11b security read SEC-P11B-1): a run's origin keys reach a real occurrence and definition of its own business, and a dispatch's run key a run of its own; another business's rows are refused by the database.
 //
 // AW-01 J joined to C33 (P11b security read SEC-P11B-1, minor): a run's
 // origin names a real occurrence and a real definition of its own business,

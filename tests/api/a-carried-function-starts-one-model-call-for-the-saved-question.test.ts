@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a configured carried function starts one model call for a signed-in person's saved question
 //
 // A carried deployment's function, configured as hosted (a carrier, its
 // route, the carry key, the Realtime address and the publishable key),

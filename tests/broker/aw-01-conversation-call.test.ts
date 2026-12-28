@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-01's conversation seam (ORCH35 option a): a person's model call from
 // their own conversation, local routes only and unpriced. The row carries the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's party-site store under concurrency: a request and a move of its client's providers are held in either order on two connections, the waiting side observed, so a move never commits after an open correction of the client does; and a request rolled back after its insert, wholly or to its savepoint, or two requests on one page, leave a waiting unbind refused only when a correction is stored.
 //
 // A request in flight and a change to its client's site, each on a connection
 // of its own, the waiting side seen in pg_stat_activity. A move of the

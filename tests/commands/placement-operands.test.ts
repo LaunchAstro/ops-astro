@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Final review round 1, the placement lane: what `task.update` and
 // `task.reparent` answer when the body is wrong, and the parent cycle.

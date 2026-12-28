@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a conversation started with a long subject and no title opens with a title cut to fit
 //
 // `conversation.start` accepts a subject of up to 200 characters and no title,
 // and then titles the conversation from its subject. A title holds at most 120

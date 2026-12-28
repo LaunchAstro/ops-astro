@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // 20261005063514: the admin login may take the two identities it acts as. On
 // hosted Supabase (Postgres 17) the admin login is not a superuser, and each

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: ending a person's access revokes a grant given to their acting identity as well as their own grants (catalogue #691)
 //
 // C58: `access.end` ends every live grant the person holds, and a grant can be
 // given to the person's acting identity (an `actor` subject) as well as to the

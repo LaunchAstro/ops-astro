@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: with OpenRouter configured, a run's step asking the paid operation with free text is refused with a refused row and nothing sent
 //
 // With the OpenRouter route and its paid operation configured, and the
 // business's owner on the outside list, a run's step that asks that operation

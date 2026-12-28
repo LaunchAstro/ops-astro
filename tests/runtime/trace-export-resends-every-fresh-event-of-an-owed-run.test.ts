@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace export (#475): a delete landing between two exports still leaves every fresh event of the owed run in the store.
 //
 // Trace export (#475): an owed run with 101 fresh events behind
 // the cursor when its delayed delete lands. The export that follows sends the

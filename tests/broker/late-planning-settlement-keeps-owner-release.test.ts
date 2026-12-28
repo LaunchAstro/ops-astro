@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 import { expect, it } from 'vitest';
 import { callModelForPlanning, sweepModelCalls } from '../../packages/core-custody/src/index.ts';
 import type { Database } from '../../packages/core-records/src/index.ts';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-05's answers, part 2: the one-click end, and what no one else may do.
 // At the budget stop a person holding `gate:decide` ends the work with one

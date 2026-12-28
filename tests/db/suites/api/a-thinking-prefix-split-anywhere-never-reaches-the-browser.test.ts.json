@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "a thinking prefix cut anywhere in the stream never reaches the browser's pieces"
-}

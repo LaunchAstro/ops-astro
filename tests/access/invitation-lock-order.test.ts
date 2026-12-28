@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: One lock order for invitation acts across addresses, on separate connections: a resend waiting on its address or account limit lock holds no invitation row; a create of x, a two-row locker and a resend of y sharing the account limit all end with no deadlock counted; the worker's expiry sweep ends the lapsed invitation a waiting resend names; a resend queued behind another resend of the same invitation judges its lifetime after the address lock
 /* eslint-disable max-lines, max-lines-per-function, no-await-in-loop -- each schedule keeps its interleaving in one place; a wait polls the database in turn */
 //
 // One lock order for invitation acts across addresses: every act takes its

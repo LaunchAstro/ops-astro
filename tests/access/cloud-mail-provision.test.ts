@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Cloud mail provisioning creates only its scoped inheriting login and a missing worker while off, preserves an existing verifier, refuses unsafe authority and enabled modes, and reports unsent staff and client invitation acts before queue preparation.
 /* eslint-disable max-lines-per-function -- provisioning and restoration form one isolated role lifecycle */
 import { describe, expect, it } from 'vitest';
 import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';

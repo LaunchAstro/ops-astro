@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // INB-1: a mention of someone who cannot read the comment is refused, naming
 // them, but only to a caller who could already see that person: a staff

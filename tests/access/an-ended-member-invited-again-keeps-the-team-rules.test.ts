@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C58 team: a member ended by access.end keeps their old login refused, their address taken, and a re-invite under another address makes a new person whose login stands
 //
 // A teammate whose access was ended (`access.end`) and who is invited again
 // keeps the team's rules as they were: their old login is refused with

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // MP-7-11 hostile provider, on AW-03's exchange: an answer that is oversized,
 // redirected, malformed, slow or longer than a message may be comes back as a

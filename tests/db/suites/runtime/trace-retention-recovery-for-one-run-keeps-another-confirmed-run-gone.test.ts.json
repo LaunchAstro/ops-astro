@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "Trace retention (#475): recovering one run never sends again another run that a batch confirmed gone."
-}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a revocation during the send waits for the agent's write or its deadline, never sends after
 //
 // Once the function's send judgement passes, its locks hold until the model
 // agent reports the write, or W after the accept was heard. With the real

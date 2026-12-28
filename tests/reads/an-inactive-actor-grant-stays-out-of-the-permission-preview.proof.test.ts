@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a grant left on an inactive acting identity stays out of the permission preview, which shows only what the active session is granted
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { enrol } from '../commands/fixture.ts';

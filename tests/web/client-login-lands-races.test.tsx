@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: the landing raced: a revoke or a grant change against the page load and each sign-in step held (#2724)
 /* eslint-disable max-lines-per-function -- each case keeps its schedule in one place */
 //
 // The landing's races, each forced by holding one request of the browser

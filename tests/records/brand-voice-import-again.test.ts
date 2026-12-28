@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A voice app export sent again: a second apply lists each space as copied earlier, exit 0; an answer lost after the server copied a space, then the file sent again, writes nothing twice, lists that space as copied earlier and still skips a client answered in Ops Astro; a copy stays copied after its answers change, and another person's answer under an import's operation id never makes a client read as copied.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // A voice app export sent again. A client an earlier run copied is told apart from a client who

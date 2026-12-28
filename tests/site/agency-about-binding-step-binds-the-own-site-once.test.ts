@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: The operator step binding agencyastro.com's About page to Agency Astro: the business's own site with its repository, branch, Vercel project and host, the exact page row, the stored revision printed and recorded, the capture pool's agency-pages entry named, a second run changing nothing, and every other spelling of the page refused with nothing written, against a real database.
 //
 // The operator step that binds agencyastro.com's About page to Agency Astro
 // (scripts/ops/bind-own-site.ts), run against a fresh local database only. It

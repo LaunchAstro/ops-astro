@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // The transaction wrapper's half of `tenancy_conformance`: the barrier holding
 // between two real businesses, the setting living and dying inside one

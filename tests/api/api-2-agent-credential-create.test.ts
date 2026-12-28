@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // API-2: an agent credential adds a task (ORCH47). `task.create` is reached
 // by a credential only inside its delegation: the ticked `task:write`, the

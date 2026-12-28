@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: First-password link replaced only when its mail provably never left: refused or lapsed sends replaced, an ask with no outcome never resent, at most five tokens
 /* eslint-disable max-lines-per-function -- each case keeps its steps in one place */
 //
 // A first-password mail that provably never left is replaced. When every

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: The mounted Leads and Clients routes create and convert the same client through the real API and card editor, preserving every other fact; the agency rollup refreshes both lists while the converted card stays open beside the page.
 // New lead and conversion through the mounted route and existing card editor, using the real
 // API and database. No post-conversion rows are supplied by the test.
 import { randomUUID } from 'node:crypto';

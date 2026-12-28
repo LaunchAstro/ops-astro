@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Add client (#1735): a client made by client.create is listed by its own business after reread and the same operation id returns it; another business, another client's holder, another person and an agent acting for the owner never see or receive it
 //
 // Add client (#1735), against a real database: a client made by
 // `client.create` as the Clients page sends it is named by its own business's

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `AW-08 client sign-off`: where the business requires the client's sign-off
 // (`client_sign_off_required`), agency approval alone never releases the

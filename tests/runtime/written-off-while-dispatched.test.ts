@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a hold written off at 0 while its call was still dispatched leaves that call open with no outcome; a pickup of the closed hold is refused, so no stop is raised on it for a top-up, the hold is never read as counted, and a later release of the call gives back nothing the envelope never carried
 //
 // A person writes a hold off while its call is still `dispatched`: the
 // write-off records its outcome only on calls already held unknown, so this

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: a carriage topic admits only the call's owner and its member agent, or the doorbell's own agent, in the topic's business only
 //
 // The carriage join judgement (`ops_carry_may_join`), asked directly with the
 // claims Realtime would set. A call's topic admits its conversation's owner

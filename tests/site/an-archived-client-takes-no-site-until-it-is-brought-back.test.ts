@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #3822: client.bind_site on an archived client answers as on a made-up one and writes no site or page, an archive under way included; once the client is brought back it binds as before.
 //
 // #3822: `client.bind_site` on an archived client answers as on a made-up one
 // and writes nothing, as `onboarding.start` does. An archive under way is

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C39-T, piece P1: who may invite, and what one business, client or person
 // can reach of another's invitations. `invitation.create`, `invitation.resend`

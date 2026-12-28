@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the agent login tool's make refuses every case its admission names, and an operator, session or owner lost while it waits on the agent's lock stops it before any write or provider call
 //
 // The agent login tool's make, up to its admission (scripts/ops/agent-login.ts):
 // it refuses a person, an inactive agent, an agent whose owner left, an

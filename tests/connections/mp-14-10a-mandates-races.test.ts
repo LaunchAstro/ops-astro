@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: MP-14-10a mandate commands: races on two connections and crossings into another business's client, class and mandate
 //
 // MP-14-10a, the command half's races and isolation crossings, over HTTP
 // against a real database (`mandates-world.ts`). Every race runs on a pool of

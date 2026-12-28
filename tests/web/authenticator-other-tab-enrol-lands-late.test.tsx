@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 /* oxlint-disable max-lines-per-function -- Sol's proof, kept as written */
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { AuthenticatorSetup } from '../../apps/web/src/screens/settings/authenticator.tsx';

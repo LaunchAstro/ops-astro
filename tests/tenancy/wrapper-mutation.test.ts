@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T04 and T05 as named negative mutations of the tenancy wrapper, with the
 // restored run beside them (LEDGER:49, :50, :105).

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #3822: review.capture, review.record_astra_review, review.decide, review.propose_change and review.decide_change find no review while its task is in the trash, for a person and an agent, a bin under way included, and store nothing; a bin that comes second waits; once the task is restored all of them apply.
 //
 // #3822: a review whose task is in the trash is off the reviews list, and
 // `review.open` refuses the task; so its capture, its recorded verdict, its

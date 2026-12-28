@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a carried call custody handed to Ollama with no send on its carriers row is not released by the sweep as unsent
 //
 // A carried deployment's call that custody has already handed to Ollama, with
 // no send recorded on its carriers row, is not released by the sweep as unsent

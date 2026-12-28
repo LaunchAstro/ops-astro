@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 difference isolation: another client and another business read none of a review's text and stylesheet difference; the planted marker shows in no answer.
 //
 // C35 (#2105), isolation for the difference read: a review on client A's task and one on
 // client B's, each with a second revision landed whose text names a planted marker. dee holds

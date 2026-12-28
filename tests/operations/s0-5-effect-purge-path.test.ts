@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an aged purge writes only the record kinds task.purge declares
 //
 // S0-5, the effect metadata proved on the purge the positive fixture misses:
 // that fixture's trash is inside the retention window, so it purges nothing.

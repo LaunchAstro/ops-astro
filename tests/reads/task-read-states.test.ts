@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // The status select's choices (Stage 1 adds): `task.read` for a reader inside
 // the business carries the business's own task states in the workflow's

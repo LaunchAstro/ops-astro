@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a factor reset finds and removes the member's factor by the member's own login, never the owner's, and leaves the owner's factor verified
 //
 // A factor row belongs to one login, so every read and change of one names the
 // login that holds it. A factor reset is the owner's act on a member's factor:

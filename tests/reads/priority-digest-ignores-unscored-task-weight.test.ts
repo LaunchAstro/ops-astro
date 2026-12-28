@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A task reader without settings access, whose only task is unscored, keeps the same live board digest when a priority stage write weights that task, because none of their visible ranks change, in an owned fresh database.
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { boardReach, joinLiveBoard } from '../../packages/core-commands/src/reads/live-join.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';

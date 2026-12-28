@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the You settings over the composed API: an older sign-in's appearance save that lands after the newest one cannot leave the older choice stored
 // Proof from the independent review of the preference saves, retitled by what it proves; its body is as written.
 // @vitest-environment jsdom
 /* oxlint-disable max-lines-per-function, require-await -- the review's proofs, kept as written */

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2123 start operands: a camera original is refused naming the review render preset, a malformed declaration FIELD_VALUE_INVALID by field; neither writes a row or asks the store anything.
 //
 // #2123: `media.upload_start` refuses a camera original in plain words that name the review
 // render preset, so the person knows what to export; a declaration it cannot read is refused

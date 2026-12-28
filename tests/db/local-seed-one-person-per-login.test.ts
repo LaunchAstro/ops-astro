@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #2417: the local seed run before auth:seed and again after it adds no person with a membership, and each cast login maps to the person the first run made
 //
 // #2417, #2426: the local seed run before auth:seed and again after it (the
 // trial kits' order) keeps one person for each of the cast. The first run

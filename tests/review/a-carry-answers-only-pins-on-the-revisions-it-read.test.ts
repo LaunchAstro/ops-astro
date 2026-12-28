@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #2165 beside #2404: a pin on a revision committed while the carry reads is neither carried nor counted; the carry writes the read revisions' pins alone
 /* eslint-disable max-lines-per-function -- one carry, interleaved top to bottom */
 //
 // C35-X (#2075) beside #2404: the carry reads the review's revisions, then its pins, in

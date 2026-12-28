@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // MP-7-11, the assistant panel's conversation tabs on the server: the list of
 // the person's own conversations the tab row draws (CS-7.32, switch), a new

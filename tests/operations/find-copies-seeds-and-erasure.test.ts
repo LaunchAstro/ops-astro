@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: The copy finder's seeds: which people a request's text stands for, which ids follow from them, and the search after an erasure, across two businesses.
 //
 // The copy finder's seeds (scripts/privacy/find-copies.mjs): which people a
 // request's text stands for, which ids follow from them, and how the search

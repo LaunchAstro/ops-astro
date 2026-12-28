@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: First-password link spent: sets a team or client password once, refuses a replay, an ended login and a link past 72 hours, keeps reset tokens to 30 minutes and binds a token to its own login
 /* eslint-disable max-lines-per-function -- each case keeps its steps in one place */
 //
 // The mailed first-password link, spent on `POST /api/password/set` as the

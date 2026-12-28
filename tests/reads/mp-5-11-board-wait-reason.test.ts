@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-5-11: the reason a task waits, read by task.board against a real
 // database, so the Projects board prints it after its group's heading.

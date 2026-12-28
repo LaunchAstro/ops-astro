@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: Subtask archive mark (#3803): a subtask archived by its parent's completion is live again when moved under an open task or the top level, or restored from the bin after that parent reopened; under a completed parent it stays archived.
 //
 // Completing a task archives its unfinished subtasks, and reopening it brings
 // them back. A subtask moved away, or in the bin when that happens, is out of

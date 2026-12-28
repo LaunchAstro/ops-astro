@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-2-11's two windows: both declared `settings:manage`, which no agent
 // holds, and the cases that need a world of their own. An agent under a live

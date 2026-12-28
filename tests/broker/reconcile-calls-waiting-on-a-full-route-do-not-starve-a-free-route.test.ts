@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Reconciliation must reach a newer call on a free route when fifty older calls wait on a full one; the selector and the slot are SQL and are judged on real rows.
 import { expect, it as vitestIt } from 'vitest';
 import {
   callModelForPlanning,

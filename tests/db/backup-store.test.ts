@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // S0-3b: the backup store. `S0-3 identity scope` on the store,
 // `S0-3 backup scheduled` and `S0-3 backup retention`.

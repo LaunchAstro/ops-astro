@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T3d1, Sol review 1 on #146, criterion 2: a person's `happened` says the work
 // is finished, so the replacement the pass reserved when it proved the first

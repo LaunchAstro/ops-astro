@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 (#2013, TR-P-1): a review of a client's page, its capture approved and queued, is refused by the fence while the pool's reviews are open: no request reaches the client's site, no browser opens, nothing is stored or landed, and the lease is handed back failed by code.
 //
 // C35 (#2013, TR-P-1): while the pool's reviews are open the runner captures the agency's own
 // catalogued pages and nothing else. A review of a client's page, its capture approved and on

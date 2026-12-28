@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an issue replay returns its secret only to a caller still standing when it answers: a revocation of the credential or a ticked key, or a sign-out, committed while it waits returns no secret, a crash at the replayed event records the failed attempt, and the same operation sent again returns the one secret
 //
 // The issuer's replay of `credential.issue` derives the secret again, which
 // is a read of the credential row, the clock and the issuer's grants, then a

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: two access.reset_factor calls at once in one business, on separate connections, take the access lock in one mode and record no deadlock
 //
 // `access.reset_factor`'s handler takes the business's access lock exclusive,
 // so the shared preparation before it takes the lock in that mode too: two

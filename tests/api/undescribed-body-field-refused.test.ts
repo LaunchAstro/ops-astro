@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createIdentWorld, type IdentWorld } from '../acceptance/ident-audit-cases.ts';

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: MP-11-1 portal isolation: every page and route for two client logins of two businesses draws the shared refusal and sends no read (#2724)
 /* eslint-disable max-lines-per-function -- one landed client walks every address in turn */
 //
 // A client's login, landed on its questionnaire, types other addresses: every

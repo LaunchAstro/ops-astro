@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A person's budget.record_outcome or budget.write_off after an unknown settlement's stop and before the recovery pass classifies its hold is refused LIABILITY_NOT_UNKNOWN with words naming the wait, moves nothing, and applies after the pass; every other LIABILITY_NOT_UNKNOWN reads as before.
 //
 // An unknown settlement's own stop ends the attempt, and its hold is
 // classified only by the next recovery pass. A person who answers in that

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Four eyes is asked gate by gate: a pickup proposal keeps its agent's owner out after the task is handed to a person, the owner is refused only the gate their agent proposed and named once when also its launcher, and the board marks a task as awaiting a reader only when one open gate admits them on both the escalation and four eyes checks
 //
 // Four eyes asked gate by gate. P owns the agent and directs every agent. A
 // pickup's proposal keeps P out after P hands the task to a person. P is

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // S0-3 upgrade drill (roadmap S0-3a, checklist line C12; product issue 53).
 //

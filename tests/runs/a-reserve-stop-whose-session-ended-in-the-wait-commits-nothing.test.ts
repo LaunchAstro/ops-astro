@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R1: a retained rate or budget stop whose agent session ended while it waited on the run, on a separate connection in either order, is refused AUTH_SESSION_EXPIRED and commits nothing; on a live session it commits one outcome, one retirement and one audit.
 //
 // #1623 R1, F1 fix (director ruling DIRECTOR-1623-SPLIT-1330): a reserve stop
 // that writes its outcome and retires its own work is judged on the caller's

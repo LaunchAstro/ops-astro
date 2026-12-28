@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: P20 isolation: two businesses, two clients, one grant each; field names are recorded only for an allowed write, only in the writer's business, and a refused write records none and names nothing of the task
 //
 // P20 (U115) isolation: two businesses, two clients, one grant each. Field
 // names are recorded only for a write the caller is allowed, only in the

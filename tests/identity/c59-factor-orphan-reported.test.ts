@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C59, security review 2b2 round 11: a factor that lost under the lock is ended
 // there, so a later verify cannot record it verified (r11-1); and a good code

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a decision rediscovers its envelope and cap under the locks, so an envelope opened on another cap meanwhile ends in CAP_BINDING_MISMATCH with no decision or hold
 //
 // A decision locks the cap its task's envelope draws on, or the cap it names
 // when the task has no envelope yet. An envelope another approval opens while

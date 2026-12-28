@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#475): three unanswered reads in a row end the pass's owed read-back.
 //
 // Trace retention (#475): every owed run is read back each pass, one read at
 // a time. A store that answers no read is read no more that pass after a few

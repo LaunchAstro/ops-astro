@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: a held address in another business is offered back only once that business's probe admits the new session (#2719, #1999 proof 28, a retained guard)
 //
 // #1999 proof 28 (#2719), a retained guard: a held address in another
 // business opens the board, and the switch back is offered only once the

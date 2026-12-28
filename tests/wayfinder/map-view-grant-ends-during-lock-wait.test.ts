@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: map.view judges the map grant again once its share lock is held: a grant ending during the lock wait gets not-found and no section, ticket or version is fetched after the wait
 /* eslint-disable max-lines-per-function -- one schedule, run once with an ending grant and once with a lasting one */
 //
 // `map.view` judges the reader's grant at the door, then waits for a share

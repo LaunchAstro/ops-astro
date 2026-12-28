@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // M01 and M02. The migrations apply from empty in order, and the tenancy
 // catalogue, the composite-key linter and default deny hold after every one of

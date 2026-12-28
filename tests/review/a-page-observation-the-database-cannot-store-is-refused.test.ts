@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 an observation Postgres cannot store as jsonb is refused FIELD_VALUE_INVALID before any write, never a database fault.
 //
 // C35 (#2011, Sol S2121-3): a page observation Postgres cannot keep as jsonb (a NUL character,
 // or half a surrogate pair, in a value or a key) is refused as a field, never raised as a database

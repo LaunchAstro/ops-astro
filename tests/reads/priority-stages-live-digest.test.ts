@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: P11 priority stage writes move the live board digest of task readers only, notify only their own business, and an open board stream says resync without its recheck, in an owned fresh database.
 //
 // P11: a change to the business's priority stages reaches every open board
 // through the board's own live stream, at once, not on its 30-second recheck.

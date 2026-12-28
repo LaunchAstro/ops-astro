@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Client task authority is re-evaluated after grant expiry, membership ending or a client move.
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { blockedBefore, holdRow, waitPast } from '../support/lock-wait-race.ts';

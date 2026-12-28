@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // REVIEW-BATCH-2 #313, batch 3b, finding 3 (weak test): `budget.set_planning_cap`
 // holds a money key (`billing:decide`), so C59's step-up applies to it, but

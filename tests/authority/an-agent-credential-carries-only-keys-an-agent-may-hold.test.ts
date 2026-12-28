@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: credential.issue refuses each key the capability catalogue says no agent may hold, even one its issuer holds, and writes no credential
 //
 // The permission key catalogue (`docs/design-system/CAPABILITY-SLICES.md`)
 // says, key by key, whether an agent may hold it. Every agent credential is

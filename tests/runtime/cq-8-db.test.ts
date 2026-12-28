@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // CQ-8 against a real database: the lease refusals follow one wording rule,
 // the command layer's locks come before any lock `acquire` takes, and moving

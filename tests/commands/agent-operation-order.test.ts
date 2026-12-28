@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // The agent route's refusal code, and its audit trail, for every agent
 // operation under every credential it can arrive with, pinned before the

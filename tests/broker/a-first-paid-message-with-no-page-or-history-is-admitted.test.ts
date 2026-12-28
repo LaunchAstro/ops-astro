@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a paid call carries the message alone, with its page, or with its history, and nothing else; no message is refused
 //
 // The carve-out takes the message alone, or with the page, or with the
 // earlier turns, and nothing else: a fresh conversation's first message (no

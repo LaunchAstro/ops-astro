@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1693: no caller supplies a revision, a file or a digest; a retired operand is refused on the agent path storing nothing, and the storage refuses a pin not in its commit and sha256 forms.
 //
 // #1693, gap 2: no caller supplies a revision, a file or a digest. The person
 // and the agent send the same four operands, and a body naming a retired one

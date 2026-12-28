@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Race review of #1525: a session's own stalled cookie rewrite does not delay its sign-out's revocation, so its bearer is refused once it signs out
 // Race review of f3d38c88c: a session's own rewrite, sent and never answered, must not hold back
 // that session's server-side revocation. Only the cookie clearing has to follow the rewrite; a
 // revoked bearer restored to a cookie admits nothing. A transport hold around the real API and

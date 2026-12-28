@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C39-T, piece P1 (records): a team invitation is created, resent, revoked and
 // expired as records with their audit events; an invitation is emailed only

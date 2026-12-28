@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C40's reviews, on the reset token (ORCH77-C40B): one token sets one
 // password however many requests carry it; a password the provider refuses

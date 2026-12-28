@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Separate database connections order completing, annotating and submitting against uploads through the client lock.
 import { expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';

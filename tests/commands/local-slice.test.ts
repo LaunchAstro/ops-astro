@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // The local working slice, end to end against a real Postgres: one person
 // makes a task, works it, and reads it back, and the people who should not see

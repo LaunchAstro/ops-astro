@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a credential issue's keys, expiry and session stand when it commits: a ticked key revoked, the asked expiry passed or the session ended while it waits on the access lock mints nothing, a crash at the insert mints nothing and records the failed attempt, and the same operation sent again mints one
 //
 // `credential.issue` reads, then mints: it judges the expiry, waits for the
 // business's access lock, walks each ticked key against the issuer's grants,

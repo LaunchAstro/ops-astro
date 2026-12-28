@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an agent comment asks its person's grant again after the audit chain wait: a grant that runs out during that wait keeps no comment
 //
 // An agent write asks its person's grant again after its last wait, the
 // business audit chain key: a comment grant that runs out while the comment

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 an agent's claim or land re-judged after its actor identity wait: a lease that ran out while the agent actor was held refuses the call, so the claim takes no width and the land stores nothing.
 //
 // C35 (#2121), Sol's proof on the re-cut: the agent path waits on its actor's `for share` after
 // the claim or land handler returns (`agent-standing.ts`). A lease that runs out in that wait is

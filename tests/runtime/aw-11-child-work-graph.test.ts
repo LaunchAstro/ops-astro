@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-11 and the execution graph: a helper's hand-over and handback are events
 // on the parent's run, and they never stand in for the run's own last move.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Sol review 1 on #154, criterion 3: the worker's money at each step when an
 // answer is lost. The provider is called only once the step is marked, so a

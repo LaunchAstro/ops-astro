@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a hold a person wrote off at 0 with a call still unknown is never picked up again, before or after the call settles late, so the step never runs again, no stop is raised on the hold for a top-up to answer and no money moves
 //
 // A person's write-off closes a hold whose call was sent and never answered:
 // the call stays unknown, its outcome recorded, and nothing resolves it again.

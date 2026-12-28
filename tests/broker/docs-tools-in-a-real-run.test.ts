@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Own business, picked-up task, Docs grants, custody process and loopback replay provider; proves the five model tools through production command doors.
 import { beforeAll, expect, it } from 'vitest';
 import { noDatabase, s, useBrokerWorld, world } from './broker-world.ts';
 import { bridge, command, grantDocs, replied, runDocs, workOf } from './docs-turn-world.ts';

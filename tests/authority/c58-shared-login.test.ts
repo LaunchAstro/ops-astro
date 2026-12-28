@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C58 and a login shared across businesses (ORCH46 ruling A). A GoTrue user is
 // one person's across every business, while a login row is one business's

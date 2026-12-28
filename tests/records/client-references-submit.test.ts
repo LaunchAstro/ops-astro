@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Pending references block submission with only the submitter’s own identifier disclosed; ready or removed references permit submission.
 import { describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
 import { harness, tia, tiaToken, useClientsWorld } from '../authority/c32-clients-world.ts';

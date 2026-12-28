@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // FR2-PROPOSE continuation, left-open item 4: does any caller reach
 // `refuseRestart`'s LINEAGE_NOT_ON_TASK in `core-runtime/src/propose.ts`,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // FIX-MAIN-2B1 P2-F2 (I13): every sign-in attempt is recorded exactly once in
 // authentication_attempts. `availability.set` is a signed-in write, so one

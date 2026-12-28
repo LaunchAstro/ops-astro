@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a side-chat thread its owner archives leaves the tab row and stays whole at its address, takes no message, title, page or model until unarchived, is archived even once purged, and a repeat is refused naming its state
 //
 // #2209 part C: a side-chat thread is archived and brought back by its owner.
 // `conversation.archive` takes the thread out of the tab row

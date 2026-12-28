@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: Cancel, unmount and pagehide at every sign-in step end the provider session and any issued cookie, a late answer opens nothing, and a landed sign-in keeps its session (#2719, #1999 proof 27)
 //
 // #1999 proof 27 (#2719): Cancel and leaving the page (unmounted, or the tab
 // hidden away with `pagehide`) at every step after the password abandon the

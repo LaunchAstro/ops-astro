@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: client access cannot share a task with a person whose client standing was revoked before the share insert
 //
 // Client access reads the client's people (outside the membership, on the
 // client through a live party `task:read`) and then issues each a read share

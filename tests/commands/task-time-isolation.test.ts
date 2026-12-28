@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-6 isolation for the `time.*` commands and `task.read`'s time: another
 // business, another client in the same business, another person (RS-VAULT-9:

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #1623 R3 with owner line 72: a turn's subscription send is judged again at the handoff from the rows, so a task made outside after the start never reaches the seat (data separation).
 //
 // #1623 R3 with owner line 72: a turn's subscription send is judged again at
 // custody's handoff from the rows, as a fields call is. A task an agent's

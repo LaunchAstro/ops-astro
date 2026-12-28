@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: A parent's completion or reopening carries an archive mark to its unfinished steps; the work log does not label those steps Completed or Reopened
 //
 // A parent's completion archives its unfinished steps and its reopening takes
 // the mark off, each with an applied event on the step. The step was neither

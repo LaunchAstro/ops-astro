@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-05's answers, part 2: restart across the budget stop. A restart replays
 // the recorded transitions; at each of the four points around the stop it

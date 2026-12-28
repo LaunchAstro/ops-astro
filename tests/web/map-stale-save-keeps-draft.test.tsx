@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the map page over the composed API: a notes edit, a fog line and a graduate form refused VERSION_STALE after another writer revised the map keep the typed words over the reread map, show the conflict, and a second notes save writes them
 /* eslint-disable max-lines-per-function -- one suite over one world */
 //
 // A save the server refuses VERSION_STALE, because someone else revised the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // MP-6-2's placement against a real database, with the plan record stored at
 // proposal (20261003001115, ORCH49). The race the time order could not see: an accept

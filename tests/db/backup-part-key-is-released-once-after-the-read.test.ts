@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #742: read_part hands a part out sealed with no receipt; release_part writes the receipt and hands its key out once, to the login that read it, while it is still appointed, in read committed, within the key's life
 //
 // #742: a part is read in two steps (deploy/staging/backup-store-upgrade-3.sql).
 // `backups.read_part` hands the part out sealed under a key of its own and

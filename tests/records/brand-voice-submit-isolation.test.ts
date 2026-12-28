@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: brand-voice submit isolation: two businesses and two clients with one grant each, plus a same-business wrong client: through questionnaire.submit and questionnaire.get, on the route and the command line, no submission or snapshot of another is read, counted or written.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // Brand voice submit isolation, a security proof: two businesses and two clients, a client

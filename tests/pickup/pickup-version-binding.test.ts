@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // L6 W02 (a): the version binding a pickup's `handbackShape` describes is the
 // one the handback enforces. A superseded version cannot settle the work.

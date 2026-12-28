@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1625 R9: the ChatGPT plan's usage allowance, unavailable (503) and sign-in (401) answers end the run in their own outcome (waiting_plan_allowance, plan_unavailable, cancelled) with custody asked once and never again; the codes count only where the operation declares them; task.restart starts a fresh attempt and the stopped one keeps its row.
 //
 // #1625 R9 (register 107): the owner's ChatGPT plan answering at its usage
 // allowance ends the run `waiting_plan_allowance`, the plan unavailable (503)

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Two `task.update` calls presenting the same `expectedRevision`, interleaved
 // so that both have read the record before either has committed.

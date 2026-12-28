@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an escalation and access.end on its recipient lock in one order and close no deadlock cycle
 //
 // An escalation and `access.end` of its recipient take their locks in one
 // order, so neither closes a cycle through the other. `access.end` locks the

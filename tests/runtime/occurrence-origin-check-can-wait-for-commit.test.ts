@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the occurrence origin check is deferrable, so a transaction can ask for it at commit
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
 import { openSchedules, type Schedules } from './schedules-harness.ts';
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-04: the plan accept as a command. `task.accept_plan` is one person's
 // click, at parity on the API and the command line: in one transaction it

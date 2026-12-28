@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C58 end other sessions in every business (ORCH47 on the interim review's
 // finding 2; its proof applied, titles made behaviours). "End my other sessions"

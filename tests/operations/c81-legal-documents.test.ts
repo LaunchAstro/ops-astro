@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C81: the legal documents, each a run of versions: drafted
 // (`legal.draft_version`, `legal document version drafted`), approved as that

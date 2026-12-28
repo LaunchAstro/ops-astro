@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: upgrade to one login per factor row: a live row takes the one subject that verified it, else the person's one login; a removed row keeps no login; an unattributable live row is ended and held removed for every login it could be
 //
 // A business's factor row belongs to one login (20261114122500). Rows written
 // before it name only the person, so the upgrade attributes each live row to

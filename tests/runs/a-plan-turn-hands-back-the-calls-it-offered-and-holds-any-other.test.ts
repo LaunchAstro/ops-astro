@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: An agent turn on the owner's plan hands back, under the catalogue's names, only the calls in shape for tools the turn offered; an answer asking for any other is held as unknown and reaches no runner, and the turn itself leaves no correction for the task.
 //
 // The agent's turn on the owner's plan may call the agent's two tools
 // (#2115). Commit A's text-only proof, changed on purpose: a turn offering

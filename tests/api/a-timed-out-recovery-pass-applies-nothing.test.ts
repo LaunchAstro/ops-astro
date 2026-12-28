@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2240 (Sol's review of #2243): a reconciliation pass whose lock wait passes its deadline rolls back whole before the request answers, applying nothing to budget caps, reservations, task envelopes, leases or attempts
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createFunctionHandler } from '../../apps/api/function.ts';

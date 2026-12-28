@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #1483: contextOf asks the owner again in the earlier-messages read's own statement, so the owner cannot change between the check and the read, and an ownership change committed before the read refuses the former owner
 //
 // #1483: `contextOf` asks the owner again in the statement that reads the
 // earlier messages. An ownership change that tries to commit while the read

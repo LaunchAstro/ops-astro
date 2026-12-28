@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the operations view keeps the oldest open privacy incident, overdue, behind two hundred newer ones, and still lists the most recently found first
 //
 // The operations view lists a business's privacy incidents. An open incident
 // is one somebody still has to act on, and the oldest open ones are the ones

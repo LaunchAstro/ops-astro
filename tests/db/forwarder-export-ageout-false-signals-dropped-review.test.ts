@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Review proof (REVIEW-MAIN-B1 p02-1, red on d25e97e02). The export rule's
 // window (detect.ts RULES.export, 60 minutes) equals the forwarder's

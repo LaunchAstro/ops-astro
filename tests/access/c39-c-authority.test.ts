@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C authority: an accepted client login holds exactly two questionnaire grants at its client, answers and submits there, and every other write is refused as an external party
 /* eslint-disable max-lines-per-function -- the walk keeps its steps in one place */
 //
 // A client contact given a login, end to end on made-up data: invited by a

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance: a page that is not a task's, added to context, is answered with no page sent and the drawer never claims it was read into context
 //
 // #1467 in the assistant drawer, against the real server and the replay
 // stand-in: a task page added before the first question rides in that first

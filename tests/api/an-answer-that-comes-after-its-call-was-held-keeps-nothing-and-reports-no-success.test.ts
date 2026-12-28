@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an answer after the sweep held its call settles nothing, keeps no reply and reports no success
 //
 // An answer that reaches the side panel's call only after the sweep has held
 // that call (the server was paused, or the model took too long) settles

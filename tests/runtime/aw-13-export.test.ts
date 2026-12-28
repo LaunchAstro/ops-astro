@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-13's exporter against a real database and a stand-in target reached
 // through custody's egress. The invariant is `a_dead_exporter_corrupts_nothing`:

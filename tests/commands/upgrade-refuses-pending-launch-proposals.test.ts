@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: An upgrade across the version's Launch link refuses while an agent's proposal on a launched task, written before it, is still pending, and links and withdraws nothing; once a person has decided them it applies
 //
 // No version written before 20261011155623 records the credential it was
 // made under, so the upgrade cannot tell which Launch, if any, an agent's

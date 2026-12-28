@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: The to-do sort preference: the closed todos.sort shape, caller-only person_preferences rows across two people and two businesses, operation replay, no audit event, and no agent route.
 //
 // U113 (MP-7-1, CS-7.24): the to-do list's sort is the person's own key in
 // the one preference store, `todos.sort`, saved with `preference saved` (not

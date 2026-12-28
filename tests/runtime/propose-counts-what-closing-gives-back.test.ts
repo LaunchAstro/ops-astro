@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a proposal's preflight counts only what superseding the live version gives back, so a settled call's spend stays committed and an open or marked hold stays whole
 //
 // A new version of a lineage may ask only for the room superseding its predecessor gives back,
 // and that is what the classifier releases, not the predecessor's whole hold (#836). A hold

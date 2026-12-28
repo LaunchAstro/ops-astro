@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: a login remapped to another actor sends the same operation id again; the register treats the two actors apart, and each actor's applied change raises its own authority alert
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createAlerts, type SinkEvent } from '../../apps/api/alerts/sink.ts';

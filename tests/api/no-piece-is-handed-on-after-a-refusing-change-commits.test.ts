@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: no piece is handed on after a revocation, sign-out, purge or access ending commits, before, during or between judgements
 /* oxlint-disable max-lines -- every refusing change at each of three moments, in one world */
 //
 // The answer's pieces are heard under the authority its reply is kept under.

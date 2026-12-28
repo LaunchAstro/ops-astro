@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: R1706-F1: a model.call answered with no words (a lost reply replayed from the ledger, or a send that was not ok) ends the agent's turn ANSWER_LOST; nothing is handed back and no COMPLETED is recorded.
 //
 // A turn whose answer the worker never saw ends `ANSWER_LOST`, never success
 // (R1706-F1, design D1/R1). The shipped agent runner computes an accepted plan

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // FR1-JSONB continuation 2: can a settings write carry NUL or an unpaired
 // surrogate into `business_settings.value` (jsonb) and fault?

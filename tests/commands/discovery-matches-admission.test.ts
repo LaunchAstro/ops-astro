@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: discovery lists every read and command to exactly the callers its real door and handler admit
 //
 // Discovery and admission are one answer: every read and every command is asked of its real door
 // by callers holding each key it asks about, at each scope, and `reachableBy` must list it to

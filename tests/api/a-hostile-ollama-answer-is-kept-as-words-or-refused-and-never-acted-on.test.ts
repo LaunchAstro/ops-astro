@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a hostile Ollama answer is kept as words or refused, never acted on
 //
 // Ollama's answer is the provider's words, and a model's words are never a
 // command. Through the API's own composition root on

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Starts a private reference upload using a granted person and identifier-only signed part URLs.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { storedDigestOf } from '../../packages/core-records/src/review/storage.ts';

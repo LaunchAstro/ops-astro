@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: sign-in with no business field (#2717): a verified subject is found in its one business and admitted by the door's own rule, a client login by its live shares; another business, a revoked share, a two-business login and every bad bearer get the one wrong-password answer, and nothing before sign-in names a business
 //
 // #1999 PR 1 (#2717): sign-in finds the login's one business on the server.
 // The proofs numbered as #1999 lists them, the first half: 1 to 5 and 8; the

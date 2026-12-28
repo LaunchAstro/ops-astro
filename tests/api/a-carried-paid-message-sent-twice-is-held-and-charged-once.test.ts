@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: one carried paid message sent at once on two instances, or again after it was answered, released or held, makes one call, one hold and one charge
 //
 // One paid message, one call, one hold, one charge, however often and from
 // however many instances it is sent, on schedules ordered by what Postgres

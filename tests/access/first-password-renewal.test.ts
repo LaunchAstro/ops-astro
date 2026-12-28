@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Explicit owner renewal retires expired or uncertain first-password links, preserves one live token, and cannot renew a completed password.
 /* eslint-disable max-lines-per-function -- complete behavioural cases share one fixture */
 import { describe, expect, it } from 'vitest';
 import { as, c, codeOf, noDatabase, useClientLoginWorld, w } from './c39-c-world.ts';

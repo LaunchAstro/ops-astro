@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C4 (#429) *changes since* answers exactly what `task.read` would let its
 // caller read, on a real database. A grant on a map covers the map and its

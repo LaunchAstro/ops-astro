@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a later message advances activity even when its transaction began before the message before it
 //
 // A conversation's last activity moves forward with every message
 // (`conversation.message`). The instant it moves to must be the message's

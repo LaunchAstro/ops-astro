@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C1 past the cap: a server caller (the ledger's search, MP-8-4) may ask
 // `searchTasks` for more than the twenty hits the ⌘K read answers, up to a

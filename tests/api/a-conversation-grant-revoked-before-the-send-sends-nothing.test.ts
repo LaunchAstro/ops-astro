@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a conversation grant revoked after the call's row commits is judged again at the send, so the question reaches no provider and the call's row is released
 //
 // #1509: a person's conversation grant revoked after the call's row commits
 // and before custody sends. The send must be judged again at the handoff, as a

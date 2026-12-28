@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a sign-in provider outage leaves a task's stream, a tab's topic stream and the board's stream open and silent, and a change made meanwhile is told once the provider answers
 //
 // A sign-in provider outage (its key set unreachable, the verifier's
 // `unavailable`) is not an ended session. Through the real routes over a real

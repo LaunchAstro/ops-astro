@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the worker recovers its own lost proposal by identity and picks up only a version it proposed, never another actor's work on its task
 //
 // The worker's proposal is its own, by identity. A proposal that committed and
 // lost its answer is asked again under the identity it was first sent with, so

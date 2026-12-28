@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `AW-08 approval gate` (standing gate 5): nothing leaves before the launch
 // decision on its exact version. The plan accept lets the agent work and

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a write-off, at nothing or above, means the step never runs again through any hold: a replacement the reconciliation pass reserved before the write-off is refused at pickup with nothing written and no money moved, while with no write-off, or after a person says nothing happened, it is picked up and dispatches
 //
 // #2277 (S2282-1): once a person writes off a step's attempt, at nothing or
 // above, no hold for that step dispatches it again. The reconciliation pass

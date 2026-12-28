@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C80's party-site store across a crossing: a request naming another client's page, a page no client holds or another spelling of its own stores nothing, and another business's binding never satisfies a request or shares a site's repository or project.
 //
 // A live correction is stored only for a page its own client's site holds.
 // The party is the task's client, read in the insert, and the page is found on

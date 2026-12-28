@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2240 (Sol's design check on #2243): one UPDATE waiting on two held rows, and one discovery read waiting behind two relation locks, hold the request no longer than the pass deadline
 //
 // Sol's design-check probes for S2243-2 (#2240). One statement can wait on
 // several locks in turn: an UPDATE on each row it changes, a read on each

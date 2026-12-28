@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: an access ending whose provider user is already gone is stamped done in its own business and never asked or counted owed again, while another business's ending and every transient or doubtful answer stay owed
 //
 // An access ending whose provider user is already gone (GoTrue's 404
 // `user_not_found`) ends in a final done state: both steps stamped on that

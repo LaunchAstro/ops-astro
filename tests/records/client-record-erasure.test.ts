@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Privacy erasure of a client record (#2681): the runbook's record erasure, run as written on the application connection, completes on a client record with edited facts and takes its field history with it, touching no other record's; the application may only add and read field changes, never change or delete one; task.purge over aged trash never removes a client record or its history.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // #2681 (found by #2643's race attack, R3a2): the privacy runbook's record

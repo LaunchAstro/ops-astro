@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Launch judges a business-wide agent:assign again after the audit-chain wait: a grant that expires while the launch waits is refused SCOPE_NOT_GRANTED and no launch or delegation is kept, and the owner launches their own agent across the same wait
 //
 // `task.launch` runs an agent its launcher does not own only on a
 // business-wide `agent:assign` (`authority/agents.ts`). That grant is judged

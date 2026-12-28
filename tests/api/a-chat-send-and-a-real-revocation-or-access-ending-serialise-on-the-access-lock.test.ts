@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a chat send and a real grant revocation or access ending take the access lock in turn, so a message is never written after the change commits
 //
 // Team chat: a send and a real `grant.revoke` or `access.end`, each sent
 // through the command path, serialise on the business's access lock. The send

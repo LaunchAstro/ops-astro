@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: one case per API-3 checklist line through the agent verb CLI over the composed API: verbs, detail levels, stable pages and quota refusals
 /* eslint-disable no-await-in-loop, max-lines, max-lines-per-function -- calls in order; one suite per ticket: one case per checklist line on one composed API */
 //
 // API-3, the agent CLI: one case named after each supporting-checklist line

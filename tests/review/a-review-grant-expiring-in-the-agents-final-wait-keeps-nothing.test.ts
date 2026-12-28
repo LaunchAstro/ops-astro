@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 under a delegation, after the final wait: an agent's open or capture whose delegating person's review:write expires while the call waits on the agent actor's for share is refused DELEGATION_NARROWED, keeping no revision or capture.
 //
 // C35 (#2103, Sol's S2109-1 proof): an agent's open or capture under a `review:write`
 // delegation is judged again after the agent entry's last wait, the agent actor's `for share`.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: P20: a failed applied audit write rolls back the task, the register row and the field names together; the identical retry applies and records the names once, and a replay, also after a revoked grant, records none
 //
 // P20 (U115): the field names are written in the command's own transaction.
 // When the applied audit event cannot be written, the task, the register row

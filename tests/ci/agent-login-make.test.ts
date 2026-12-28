@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the agent login tool's make binds one login proved by signing in as the agent, resumes from its phase with the stored credential, waits on the agent's lock so two runs leave one of everything, and prints or stores no secret
 //
 // The agent login tool's make, phase by phase (scripts/ops/agent-login.ts):
 // it binds a new sign-in to an agent and proves it by signing in as the agent

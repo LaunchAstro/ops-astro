@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T2d data separation, over a real database (split from `t2d-settle.test.ts`,
 // on the same harness): a settlement moves no other business's envelope, and

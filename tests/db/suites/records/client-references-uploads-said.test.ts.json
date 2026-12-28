@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "The reference list says whether a file can be sent, by the installation's store, and lists its files either way."
-}

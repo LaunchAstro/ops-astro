@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // Stage 1 adds: task.set_state under a live delegation, kept beside
 // task-set-state.test.ts. The status is a person's call: an agent holding a

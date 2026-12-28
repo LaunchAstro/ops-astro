@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a conversation's started runs and gates are listed through the origin-conversation indexes on planned_runs, gates and plan_records, never by reading the whole business under the conversation lock, and the list holds exactly its own direct and accepted-plan work
 //
 // Every wrap-up and purge check lists the runs and gates a conversation
 // started while it holds the conversation's row lock (conversation-work.ts).

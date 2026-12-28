@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R1: a start refused COPY_NOT_REGISTERED sends nothing, records cancelled / COPY_NOT_REGISTERED for its attempt and releases the lease, as every other recorded refusal does.
 //
 // #1623 R1, a named start refusal: a reserved call whose prompt copy was never
 // registered is refused `COPY_NOT_REGISTERED` at its start and sends nothing.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a delegation's expiry is judged after the lock it waited on, on the statement's clock: a replay lookup, a revocation, a child mint and a narrowed late report
 //
 // A delegation's expiry is judged when the judgement runs, after any lock it
 // waited on, never at the transaction's start. Each case begins its

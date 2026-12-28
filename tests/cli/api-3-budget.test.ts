@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the brief and standard levels and the page size keep an agent's reads of a 40-ticket fixture map within their token budgets
 /* eslint-disable no-await-in-loop, max-lines-per-function -- calls in order; one fixture map, one case per budget line */
 //
 // API-3's token budgets (CAPABILITY-SLICES section 15a), counted by the

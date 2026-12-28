@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // N10-M2 data separation: two businesses, one route. A business at its fair
 // share waits for its lookups; that wait is its own, so the other business's

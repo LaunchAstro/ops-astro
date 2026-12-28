@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: S2333-2 (#2316): two client.bind_site calls naming the same two pages in crossing order, on two connections, end with one applied and one refused PAGE_BOUND_ELSEWHERE, never a fault; in the store a deadlock victim's error stays the server's, which the envelope's retry knows.
 //
 // S2333-2 (#2316): two binds of two clients of one business, each on a
 // connection of its own, naming the same two pages in crossing order. Each

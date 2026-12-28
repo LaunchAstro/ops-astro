@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // S0-5 isolation: the first-client gate, crossed three ways through the real
 // API on a throwaway database. The gate's tables are installation-wide: they

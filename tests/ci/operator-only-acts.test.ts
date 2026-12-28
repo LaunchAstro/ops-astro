@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // S0-1e: `S0-1 operator only`, continued: the operator prepares staging, a
 // record folder that is not named, the promotion past the gate refusing a

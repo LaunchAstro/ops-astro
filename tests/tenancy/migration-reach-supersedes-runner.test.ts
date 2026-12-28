@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: a reach check that supersedes an earlier one, through the real migration runner on a hosted-shaped database: the authorised change commits, unrelated reach under it refuses with the run rolled back, and both files keep their ledger checksums
 //
 // A replacement API-role check through the runner (applyMigrations), on a
 // hosted-shaped database: fresh install and upgrade. The authorised change is

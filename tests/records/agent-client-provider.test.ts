@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Real agent API reads require client AI permission and a provider bound to the acting identity.
 
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';

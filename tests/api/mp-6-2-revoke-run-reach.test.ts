@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // `delegation.revoke` over a delegation that reaches `run` (ORCH34 ruling on
 // MP-6-2), through the real boundary and a fresh Postgres. The revoke reads

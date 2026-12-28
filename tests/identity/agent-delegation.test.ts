@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // I01 R5, I07 and I08: the agent signs in as itself, acts inside a purpose,
 // and is narrowed by the delegating person's live grants on every call.

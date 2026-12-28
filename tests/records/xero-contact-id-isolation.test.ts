@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Xero contact id isolation (#2643): two businesses, two clients, one billing:manage grant each; every crossing (the other client, the other business by id, by path or by its ContactID) is refused, writes nothing, and no answer carries a foreign record id or ContactID.
 /* eslint-disable max-lines-per-function -- one isolation proof, its crossings in order */
 //
 // #2643 named isolation test: two businesses, two clients, one grant each.

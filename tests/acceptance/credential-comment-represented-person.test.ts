@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an agent credential's comment records the person the credential acts for, and the credential can still edit it (catalogue #414)
 //
 // Catalogue #414: an agent credential (API-2) writes a comment as its agent
 // actor through the person handler, and the comment records the person the

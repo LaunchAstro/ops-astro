@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: The agency About binding step runs only as a person holding operations:manage over the whole business, on the application's connection: a person without the grant, another business's operator and an owner connection are refused with nothing written, and another business binding the same site in its own business is refused and reads none of it, against a real database.
 //
 // The agency About binding step (scripts/ops/bind-own-site.ts) runs only as a
 // person of the business holding `operations:manage` over all of it, through

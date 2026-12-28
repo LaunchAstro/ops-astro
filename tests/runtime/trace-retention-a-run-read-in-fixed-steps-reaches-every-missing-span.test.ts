@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#963, Sol R3.1): a run read in fixed steps under the store's allowance still reaches every missing span.
 //
 // Trace retention (#963, Sol PRV-oa-963-R3.1): two owed runs, R sorting
 // first, both asked at C0 with their deletes queued. R's fresh E1..E3, S's

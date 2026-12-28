@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2240: a hosted instance may be frozen once it answers, so the function answers only once its reconciliation pass holds no transaction; a pass left open past the answer sat idle in transaction on staging holding budget_caps locks
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createFunctionHandler } from '../../apps/api/function.ts';

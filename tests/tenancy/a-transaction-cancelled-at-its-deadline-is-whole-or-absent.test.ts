@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2240: a transaction cancelled at its deadline, by the driver's cancel or by the statement_timeout backstop on its COMMIT, is applied whole or not at all as reported, and its connection goes on serving
 //
 // #2240: a transaction given a deadline (`tenancy/deadline.ts`) has its
 // running statement cancelled at it, the commit-time checks included, which

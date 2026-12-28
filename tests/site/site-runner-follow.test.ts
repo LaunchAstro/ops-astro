@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The site runner (#1692) follows an accepted publish while its deployment builds until it serves the change, raises one person task at the ten-minute cap and stops, and a lease lost while following or under the run writes no receipt and raises a task.
 //
 // The site runner (#1692) following an accepted publish, on the site doubles
 // and a real database: a deployment still building observed again until live,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Proves reference removal is committed before storage deletion, survives final audit rollback, retries the same operation, prevents a pending upload from reopening during cleanup, and lets an owner find and finish a removal that stopped part way on another person's upload.
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { tokenFor } from '../acceptance/cast.ts';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-02: the pin slot and the stores' grants. Every case that needs an
 // activated run (the plan accept activating a file, a moved file refused at

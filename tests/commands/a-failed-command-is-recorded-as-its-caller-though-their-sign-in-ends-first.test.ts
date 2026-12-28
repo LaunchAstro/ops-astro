@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #1616: a person's command whose database write raises leaves exactly one failed audit event under the actor it was admitted as, though the person signed out or lost their membership before it was recorded; the kept actor authorises nothing, and the first fault is still the caller's.
 //
 // #1616, a person's command whose database write raises, when the person's
 // sign-in or access ends after the rollback and before the failure is

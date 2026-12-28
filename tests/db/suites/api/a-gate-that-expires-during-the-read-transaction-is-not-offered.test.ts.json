@@ -1,5 +1,0 @@
-{
-  "kind": "conformance",
-  "isolation": false,
-  "why": "a gate that expires during the read transaction is not offered after its deadline"
-}

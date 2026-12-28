@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Xero contact id (#2643): a person with billing:manage sets, replaces and clears a client's Xero ContactID, shown unverified, each change kept with old and new and audited, a resend replayed; one ContactID to one client of a business, refused in plain words naming neither; not a GUID refused naming the field; no billing:manage, a client outside the grant, a stale step-up, an archived client, a task and nothing are refused and write nothing.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // #2643 (spec #2641, CS-12.30, RC-16; roadmap#980 answer 6): a person holding

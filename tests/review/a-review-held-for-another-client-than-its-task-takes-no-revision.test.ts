@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #2123 holder re-check: a media or page review whose client is not its task's (forced with the administrator's role) takes no upload or revision; each is refused NOT_FOUND and the store is asked nothing.
 //
 // #2123 (the director's note on #2126): a review keeps the client it was opened for, and the
 // client lock refuses moving a task that has one, so a review whose client is not its task's

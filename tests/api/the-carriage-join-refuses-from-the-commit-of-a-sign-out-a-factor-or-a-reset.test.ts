@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the carriage join and the door admit a session while a sign-out, factor change or reset is in flight and answer alike from its commit, in either order, ordered by lock waits; one subject's change never refuses another, and a login's change holds in every business
 /* eslint-disable max-lines, max-lines-per-function -- one database, each ending raced in each order */
 //
 // The carriage join (`ops_carry_may_join`) and the door (`standingOf`) on the

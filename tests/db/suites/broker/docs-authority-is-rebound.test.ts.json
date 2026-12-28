@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": true,
-  "why": "Own run, Docs and replay custody. Pauses at committed reservation, subscription admission and M5 carriage to change authority or page size before rebinding."
-}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // R2's remaining half: a reservation that fails after the decision is written
 // aborts the whole transaction.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: Sol's proof PRV-oa-956-R2.1: an unrelated record holding a value too long for the text-search parser does not abort the copy finder's inventory.
 //
 // Audit proof PRV-oa-956-R2.1: an unrelated record holding a large string must
 // not abort the privacy inventory of a person found by their stored name.

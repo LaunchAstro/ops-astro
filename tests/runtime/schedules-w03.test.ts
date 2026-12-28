@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // W03: handback racing the classifier and a new proposal, and the stale-version
 // handback, all through the production command entry.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // catalogue #439, #943: a call's row records the provider and credential that
 // carried it. Two configured routes may share its key, reach, provider and

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: only the conversation's owner gets a streamed answer, in any id case
 //
 // The event stream answers only the conversation's owner, in the business the
 // path names. Another person's message to the owner's conversation, in either

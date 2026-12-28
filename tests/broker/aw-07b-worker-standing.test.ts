@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b, the delivery worker's standing: a pass chooses whom to try under an
 // active worker, and each send reads the worker again in its own transaction

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Administrative slot identity across business-owned task types and real within-type duplicate detection with exact synthetic transaction rollback on a normal fresh database
 
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { rankCoreWorld, type RankCoreWorld } from './task-rank-core-world.ts';

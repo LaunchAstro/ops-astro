@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite invariant isolation: C80's revert on the effect register: a revert whose answer never reached the register is never sent blind again, and an entry another business holds under the same identity is never this correction's effect.
 // C80 on the effect register, the edges security reviews found: around the
 // dispatch taken under the lease, a revert answer the register never held, and
 // entries that are not the effect. Every provider here is a double.

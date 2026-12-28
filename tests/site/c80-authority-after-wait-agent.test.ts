@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's agent request reads its delegation again after its task lock wait, so a delegation that expired while it waited stores no correction.
 //
 // C80's agent request reads its delegation again after its last lock wait. A
 // request made under a pickup's delegation, parked on its task's lock while

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the team review read under read committed: a revision and a pin on it committed between its revisions and pins statements never answer a pin whose revision the answer does not hold.
 /* eslint-disable max-lines-per-function -- one read, interleaved top to bottom */
 //
 // #2404 (from #2114's review thread): the team review read reads the review's revisions,

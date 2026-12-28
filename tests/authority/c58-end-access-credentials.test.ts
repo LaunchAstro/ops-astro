@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C58 and the agent credentials an ended person issued (API-2). Ending a
 // person's access revokes every live credential they issued in that business,

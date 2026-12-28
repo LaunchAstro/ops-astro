@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: two spellings of an address that login_address_held_elsewhere treats as one (a final capital sigma, a dotted capital I) take one address lock on separate connections, as do case and surrounding spaces, and the database's folding is idempotent per character
 //
 // One email, one login: the address lock and the lookup that asks whether
 // another business holds an address fold the address the same way, the

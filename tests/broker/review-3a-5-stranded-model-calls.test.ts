@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // REVIEW-BATCH-2 batch 3a, defect 5: stranded model calls are never swept.
 // core-custody's sweepModelCalls (broker.ts) has no product caller: the API's

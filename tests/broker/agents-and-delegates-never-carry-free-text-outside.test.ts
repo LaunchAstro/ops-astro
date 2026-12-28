@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an agent, a delegated session, unattended work, another person or another actor's words never send a paid call; refused before any row
 //
 // Only the conversation's owner, in their own session with nobody between,
 // sends a paid call. An agent's own call, a delegated session, unattended

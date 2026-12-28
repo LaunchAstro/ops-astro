@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: the sign-in page's races over the real API: a second submit or Continue, an older attempt's late answer, and cleanup racing its own late cookie (#2719, #1999 D4)
 //
 // The sign-in page's races (#2719, #1999 D4), over the real API
 // (`sign-in-page-world.tsx`): a second submit or Continue while one is out,

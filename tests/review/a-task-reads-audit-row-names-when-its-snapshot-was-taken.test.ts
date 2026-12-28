@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #2370 a task read's audit row names when its snapshot was taken (served_at, before the row's own time) and the hash covers it; no other row carries one, a row without one hashes as before, and a caller cannot set it.
 /* eslint-disable max-lines-per-function -- each case reads the audit rows top to bottom */
 //
 // #2370 (ORCH-2114-AUDIT condition 1): `task.read` answers from one snapshot and writes its

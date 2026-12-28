@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: The password-set route's switch: off unset, on only with its credentials file and an https or loopback issuer, any other value stops the server naming the setting, the hosted function refuses it
 //
 // The password-set route's own switch. `PASSWORD_SET=on` mounts it in the
 // API server, with custody holding the login provider's service key from the

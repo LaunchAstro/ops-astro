@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #1517 delegation.revoke: a manager read grant that expires while the revoke waits on the task lock refuses it SCOPE_NOT_GRANTED; the delegation stays live and no applied event is kept.
 //
 // #1517: `delegation.revoke` asks its ceiling (the manager's `read` grant among it) before it
 // waits on the runtime's task lock. A grant that expires during that wait must refuse the revoke

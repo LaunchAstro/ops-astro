@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: the WF-4 views' isolation crossings (another business, another client, a live delegation, and person to person in one business and client: P granted map A reads its views and graduates and blocks, Q granted the client's other map is refused each, and a reader change through the screen registry shows neither Q nor the next holder of map A P's unsaved graduation) with canaries absent from every page and answer, and a blocks link from outside the map never drawn
 /* eslint-disable max-lines-per-function -- one case over one world */
 //
 // `WF-4 isolation` (#637): the real crossings for the tickets, frontier and

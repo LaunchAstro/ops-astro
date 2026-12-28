@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: An enrolled client uploads only its own references under its questionnaire grant, with no storage access across client or grant boundaries.
 import { expect, it } from 'vitest';
 import { withMediaStore, withReferenceScanner } from '../../packages/core-commands/src/index.ts';
 import {

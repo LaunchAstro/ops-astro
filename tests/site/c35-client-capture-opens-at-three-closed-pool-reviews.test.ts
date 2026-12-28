@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 (#2018, TR-P-1): the runner reads its capture pool from the rows: a client's bound page stays refused with two closed reviews or with reviews of another pool version, a failed pool read fails the pass with nothing fetched, and three closed reviews admit the page, again after a restart.
 //
 // C35 (#2018, TR-P-1): the runner's capture pool comes from the rows. For a review of a
 // client's page it reads the page, if the client's site still binds it, and the installation's

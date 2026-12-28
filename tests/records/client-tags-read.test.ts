@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: client_tag.list answers this business's client tags by name, never a task tag or another business's; a person holding nothing is refused, a client login told NOT_FOUND, and no agent reads it.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // The business's client tags, the list a client's tag box offers as a

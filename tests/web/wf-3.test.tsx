@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the WF-3 map view mounted over the composed API: every section drawn from map.view, a notes edit through map.revise read back as the new version in the history, the edit and its reads audited in order, a refusal per key with the key named and the draft kept, and CLI parity on result and refusal
 /* eslint-disable max-lines-per-function -- one suite over one world */
 //
 // WF-3 (#636), the map view: the screen mounted over the composed API and the

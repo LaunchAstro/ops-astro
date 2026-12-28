@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // `AW-04 set planning cap` (U10, ORCH43 on BUILDABLE-SCAN-4 (b)1): the command
 // that sets a business's planning cap, `budget.set_planning_cap`. `decide` on

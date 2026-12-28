@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // The installation-wide operator commands answer to the installation's
 // operating business alone (OW-063.1's root, round 2): staging preparation

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1710: the task read answers a waiting run's time left on its bound from the database's clock in the statement that judges its state, and none once the run is unanswered or taken, so the browser never sets its own clock against the server's.
 //
 // #1710: the task read answers how long a waiting run's bound has left
 // (`boundLeftMs`), worked out in the statement that judges its state, so a

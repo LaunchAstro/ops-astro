@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the agent login tool's stop switches the agent off, ends its sessions everywhere and bans its provider user, or records the subject shared, or owes the ban on a committed receipt; its restore makes a new user and refuses what it did not switch off
 //
 // The agent login tool's stop and restore (scripts/ops/agent-login.ts). A stop
 // switches the agent off, revokes its delegations, refuses its old bearers in

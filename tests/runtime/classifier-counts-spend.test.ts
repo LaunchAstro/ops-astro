@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // SL11-29 MONEY: a hold whose work stopped is never abandoned "at no cost"
 // while the broker's calls under it spent. The classifier's abandon step reads

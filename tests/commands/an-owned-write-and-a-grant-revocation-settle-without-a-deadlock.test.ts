@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an owned agent write paused after its task lock and a grant revocation waiting on it settle without a deadlock, and the covering grant hold reads no grant of another business
 //
 // Sol's proof S1882-1 on #1882 (criterion 3), renamed for what it proves and guarded
 // for a run without a database, otherwise as written. An agent update paused after its

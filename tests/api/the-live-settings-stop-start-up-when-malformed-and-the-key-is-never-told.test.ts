@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: malformed live settings stop start-up without telling their value; without the key the route is 404; the key and token reach no log or refusal
 //
 // #1277 PR 2: the two live settings. A malformed one stops the function from
 // starting, naming the setting and never its value; with no signing key the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // SL11-29 FIXMONEY (MONEY's left findings 2 and 3): the envelope counts a
 // stopped step's spend once, at what it came to.

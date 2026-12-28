@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A take hands over a run's credential only if its login and delegation still stand after its last wait: a login unlinked during the launch-row wait and a delegation expired during the audit-chain wait each get no credential and leave the launch unstarted; another business's launch and a person's take are refused and change nothing
 //
 // `task.take_launch` hands over a run's credential only if the login and the
 // delegation still stand after its last wait.

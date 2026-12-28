@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // The statement sequence of each discover, lock and recheck site, pinned
 // before those sites moved onto one rediscovery module (ARCH candidate 4). The

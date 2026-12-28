@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the scheduled sweep entry never sweeps a business its keys do not name, though that business has a worker and a due activation
 //
 // The scheduled sweep entry (`apps/automations/sweep.ts`) sweeps only the
 // businesses its own `AUTOMATION_BUSINESS_KEYS` names. A second business with

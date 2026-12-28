@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Proves delegated reference data is confined to one client and requires its held AI permission and trusted provider.
 import { randomUUID } from 'node:crypto';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import { expect, it, vi } from 'vitest';

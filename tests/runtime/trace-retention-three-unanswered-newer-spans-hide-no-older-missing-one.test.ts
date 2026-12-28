@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#963): three unanswered newer spans in a row, which end a pass, hide no older missing span.
 //
 // Trace retention (#963, R2.2 with three spans; security re-read of round
 // 3, F1): run R's delete is owed and

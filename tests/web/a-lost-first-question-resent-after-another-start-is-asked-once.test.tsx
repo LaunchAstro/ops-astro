@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: #897: a lost first question resent after another question started the tab replays its first start, so no second question, reply or provider send is stored
 //
 // A first question whose start committed but lost its answer, then a
 // different question that starts the tab, then the first question resent

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite conformance: MP-14-10a mandate commands: filing, revoking, promoting and demoting standing mandates over HTTP, each case an acceptance line
 // MP-14-10a, the command half: filing, revoking, promoting and demoting
 // standing mandates over HTTP against a real database. Each case is named
 // after the acceptance line it proves (U39). The races and the isolation

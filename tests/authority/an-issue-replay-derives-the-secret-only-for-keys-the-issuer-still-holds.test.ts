@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the issuer's replay of credential.issue returns the secret only while the issuer still holds every ticked key
 //
 // The issuer's replay of `credential.issue` derives the secret again, so it
 // is an issue of that credential once more and is judged as one: each ticked

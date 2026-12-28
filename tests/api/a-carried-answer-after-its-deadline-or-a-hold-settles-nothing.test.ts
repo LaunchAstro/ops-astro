@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a carried answer after its answer_by or a hold settles nothing
 //
 // A carried call's answer settles only through its fence, under the call's
 // lock: the call still dispatched, the runner its send recorded, and before

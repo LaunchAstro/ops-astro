@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // L6 G05: the seven-day server maximum on `task.restart`'s gate, through the
 // route.

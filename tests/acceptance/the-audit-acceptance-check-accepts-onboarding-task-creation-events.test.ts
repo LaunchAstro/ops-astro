@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: The audit-per-operation expectation accepts onboarding.start writing its own row plus one task creation event per laid-out task.
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { createControls, detailOf } from '../api/controls-fixture.ts';

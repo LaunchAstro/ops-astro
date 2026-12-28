@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A client's contacts behind the first-client gate: the five contact commands are client data, so with a gate item open on real data a person and an agent inside its delegation are refused GATE_SHUT and nothing is written.
 //
 // The first-client gate stands in front of a client's contacts: each of the
 // five contact commands writes client data, so the catalogue classes it

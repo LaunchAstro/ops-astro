@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an agent task update whose delegating write grant was revoked during the final standing check lock wait is refused
 //
 // #1886, from Sol round 2 on #1882 (S1882-2) and Sol round 1 on #1890 (S1890-1),
 // renamed for what it proves. An agent's task update has applied and parks on its

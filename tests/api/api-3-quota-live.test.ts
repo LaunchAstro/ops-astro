@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a live stream holds its caller's concurrent slot until it ends, and the presence routes are charged to the request quotas like every other admitted request
 /* eslint-disable max-lines-per-function -- each case reads top to bottom over one composed API */
 //
 // `API-3 quota` on the live channel (TR-SEC-4): a stream answers at once and

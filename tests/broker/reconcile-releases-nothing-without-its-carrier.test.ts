@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // catalogue #439, #943: the pass releases a held call only through the
 // provider, credential and account its row recorded at the send. A row that

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-12: the page link (CS-4.22, DP-29, DP-30). A task links to the page it
 // is about: an in-product address, its path and hash, stored as the task's

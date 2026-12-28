@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Business separation for the services list: service.list answers this business's live services by name and never a second business's; a person holding nothing is refused SCOPE_NOT_GRANTED, a client login NOT_FOUND, and an agent never reads it.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // The business's services, the list a client's services card picks from

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: The brand voice questionnaire's row answers against the real API: repeatable text, repeatable fields and repeatable lines each save, a row added or removed saves, and a reload reads them back.
 /* oxlint-disable max-lines-per-function -- each case walks the screen in order */
 //
 // A client person fills in the questionnaire's row answers on the screen, against the real API

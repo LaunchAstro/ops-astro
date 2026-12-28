@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // CQ-1: sign-in claims, the 1 MiB body limit, isolation, the canary and hono's audit.
 

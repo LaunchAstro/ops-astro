@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: its reason is in tests/db/suites-history.json
 //
 // MP-6-2's hero tokens cell, its read half: `task.read`'s proposal versions
 // carry the token units their run's model calls recorded (input and output,

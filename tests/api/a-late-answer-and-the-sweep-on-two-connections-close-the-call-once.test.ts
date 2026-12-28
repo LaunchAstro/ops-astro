@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a late answer and the sweep on two connections close the call once
 //
 // The settle of a side panel answer and the sweep, each on its own
 // connection, queued on the same call row in an order the database reports,

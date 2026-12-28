@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: Sol's controls: a map grant reaches no map content after its last ticket leaves and expiry, and a retyped map grants nothing on its former tickets
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import type { Database, TransactionQuery } from '../../packages/core-records/src/index.ts';

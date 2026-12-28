@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": true,
-  "why": "the wrong-code count starts again at a reset of the login's own factor, and for nobody else"
-}

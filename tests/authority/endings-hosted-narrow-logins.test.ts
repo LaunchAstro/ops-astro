@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: the hosted endings worker finds every business's recorded jobs on two narrow logins of its own, and does not start on a login that can do more
 //
 // The hosted endings worker on logins of its own and none of the owner's: it
 // finds every recorded job of every business as the lookup and application

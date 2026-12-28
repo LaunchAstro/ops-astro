@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // S0-2 error outbox, the API's half (the Vercel re-plan, section 11 step 2; the
 // orchestrator's ruling STEP2-SHAPE). An API instance keeps no count and

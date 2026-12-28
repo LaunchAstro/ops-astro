@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: automation.history is settings:read at the business, never an agent's, and another business's activation answers as unknown with none of its rows or canary
 //
 // Who may read an activation's history, through the real route. It is
 // `settings:read` at the business, as the registry is: a holder of it reads

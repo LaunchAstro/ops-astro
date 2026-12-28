@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1911 S1911-1: a worker-seen call limit ends through run.end CALL_LIMIT_REACHED as one call_limit row with the work retired, and only when the attempt has a settled call; with none it is refused and writes nothing.
 //
 // #1911 S1911-1, the server's half: when LangChain's own limit stops the
 // agent before the server's does, the worker ends its run through `run.end

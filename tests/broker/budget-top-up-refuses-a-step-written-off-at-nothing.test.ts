@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a top-up on a stop whose step was written off at nothing is refused with nothing written, as after a write-off above nothing, and the end still answers the stop
 //
 // A person's own lease stops at its ceiling after its effect applied, and the
 // observation keeps the hold whole for a person. A write-off at nothing

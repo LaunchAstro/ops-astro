@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#475): an event that commits late is expired once it is past the window, by transaction order, not time.
 //
 // Trace retention (#475): a run's next event
 // is written in a transaction T on a separate tenant connection that stays

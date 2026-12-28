@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: the sign-in page asks for email and password only (#2719, #1999 proof 24): no business field, hint, list or chooser at any step, over the real sign-in routes
 //
 // #1999 proof 24 (#2719): the sign-in page shows email and password only, and
 // the code step where one is set up. No business field, hint, list or chooser

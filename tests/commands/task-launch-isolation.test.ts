@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Launch from the task isolation: the delegation one Launch mints acts on its own task only, refused on another task, a client's task, by another agent and in another business, and a person of another business cannot launch the task; a canary title never reaches an answer
 //
 // Launch from the task, separation: the delegation one Launch mints acts on
 // its own task and nowhere else. Presented by its agent it comments on that

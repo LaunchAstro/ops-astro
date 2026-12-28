@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: An agent reaches no client's Docs folder (#2930): under a docs read and write delegation on a task with no client, its tree names no client folder, nothing under one, nor the client's name or id; a page in one is NOT_FOUND as a made-up page is; a write naming a client folder or a page in it is refused NOT_FOUND and writes nothing; a clientId is refused; the business's own Docs read and write as before.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // An agent reaches no client's Docs folder. Under a delegation carrying docs:read and docs:write

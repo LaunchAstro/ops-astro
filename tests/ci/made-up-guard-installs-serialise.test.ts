@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: two made-up guard installs at once never leave the guard without the sign-in list: a refresh cannot install a list it read before another install wrote one, and a list install leaves no moment a refresh reads it empty
 //
 // Two made-up guard installs at once never leave the guard
 // without the sign-in list. A refresh, an install given no list, must not

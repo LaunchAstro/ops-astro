@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: R5: a second operator added on a separate connection while a self-approval waits on the mode's row is seen and refused with nothing written, and turns the mode off in its own transaction; a grant expired during the wait refuses; turning the mode on again and a revert ask on the marked correction are refused once there are two operators.
 //
 // R5 (#1689): single-operator mode against a second operator and the lock
 // waits. Beta's one operator (eve) has made the business's first single-operator

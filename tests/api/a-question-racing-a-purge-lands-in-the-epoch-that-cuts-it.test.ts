@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A question and a purge of its conversation's task at once, on two connections, in both orders: the question lands in the epoch on its side of the purge, the old one with its task and cut from later context, or the new one with no task; a start citing a task the purge holds is refused. Judged on a real migrated database through the API, each side on its own connection, stopped at a named statement and ordered by what pg_stat_activity reports.
 //
 // A question and a purge of its conversation's task, at once, on two
 // connections, in both orders. The purge bumps the conversation's context

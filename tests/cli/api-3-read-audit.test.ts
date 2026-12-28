@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: each agent CLI read writes exactly one audit event (I13)
 /* eslint-disable no-await-in-loop, max-lines-per-function -- one read at a time, each counted; one suite over one world */
 //
 // API-3's reads and the audit chain. The ticket's line TR-S-B3-1 ("reads add

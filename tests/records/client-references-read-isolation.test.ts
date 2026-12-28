@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Proves business, client and uploader boundaries for references and their counts, including revoked logins.
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { withMediaStore } from '../../packages/core-commands/src/index.ts';

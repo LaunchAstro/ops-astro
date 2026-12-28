@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: the wrong-code count starts again at a reset of the login's own factor, and for nobody else
 //
 // C59: the wrong-code count is about the factor the login holds. A reset ends
 // that factor, so codes sent before it no longer count: the member's new

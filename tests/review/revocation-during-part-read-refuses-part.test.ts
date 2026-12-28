@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // A part read holds no lock a revocation waits on (D1 security review L1): a
 // revocation of the operator's `operations:manage` grant, issued once the

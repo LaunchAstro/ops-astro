@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: PORT-P11 (C52-A standing approvals): one adoption and one turn-off per revision, on separate connections.
 //
 // C52-A's races through the real API route, each request on a connection of
 // its own (`RegistryWorld.asWide`; the fixture's pool holds one, which would

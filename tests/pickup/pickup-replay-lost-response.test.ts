@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // PICKUP-REPLAY proof groups 1, 3 and 6, on the mounted agent route.
 //

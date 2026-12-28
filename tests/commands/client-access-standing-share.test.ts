@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: the Client access tick counts only read shares that stand along their whole grant chain: a derived share whose parent is revoked leaves it off, as its holder is refused
 //
 // Client access (MP-4-10, R45) is on exactly when someone outside the
 // membership holds a read share on the task that still stands: the share's

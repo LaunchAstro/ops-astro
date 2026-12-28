@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the migration runner's lock-first rule against real sessions: a reader queued behind the run's locks whose transaction already read an old function definition and holds an advisory lock, and a single queued statement whose function already read the old definition, each still refuse the run with nothing in the ledger, and locking a public table does not lock its inheritance child in auth
 //
 // Limits on the runner's lock-first rule (#1984), from the cross-vendor review
 // of #2007 (findings S2007-1, S2007-2 and S2007-3), copied with their

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Final review round 2, R2-AUTHORITY-61: the application may create nothing,
 // not even a temporary table.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a marked database on a server with the hosted API roles takes a migration: the guard's watch runs as its caller, so the API-role checks pass and judge the very watch the run commits; one an older install left with its owner's rights is put in place first, and a migration that gives it them is refused
 //
 // A marked database on a server that has the hosted API roles takes a
 // migration. The API-role checks a migrate run ends with refuse any event

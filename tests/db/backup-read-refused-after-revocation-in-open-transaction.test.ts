@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a login whose appointment is removed reads no archive part or header from a repeatable-read transaction begun before the removal
 //
 // An appointment removed ends the operator's reads, even in a transaction
 // that began before the removal committed. A repeatable-read transaction

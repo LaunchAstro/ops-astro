@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // REVIEW-BATCH-2 #312, batch 3a, n=9: aw-01-broker.test.ts's canary case says
 // the planted key reaches "no row, audit payload or answer", but it never reads

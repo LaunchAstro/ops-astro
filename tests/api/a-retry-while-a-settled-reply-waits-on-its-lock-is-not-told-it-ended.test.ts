@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a retry while a settled reply waits on the conversation lock past 30 s is never told the answer ended
 //
 // A retry of a message whose settled reply is still waiting on the
 // conversation's lock, past 30 seconds, is never told the answer ended: the

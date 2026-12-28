@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Cloud mail expires retained payloads while off, fences stale leases and reclaimed dispatch generations, closes the one owner test after uncertainty, and reconciles early and duplicate receipts without undoing a bounce.
 /* eslint-disable max-lines-per-function -- each database scenario keeps its ordered actions and assertions together */
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';

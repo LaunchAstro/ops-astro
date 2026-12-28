@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the side panel answers through the local GPT runner the launcher starts
 //
 // LA-1 end to end on the laptop, one command: `pnpm local-agent` starts the
 // runner and writes the API's settings. This test builds the broker with

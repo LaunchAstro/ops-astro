@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Separate connections serialise a website copy behind the client's first answer; concurrent copies create one record and submission; concurrent businesses each install and retain their own website type.
 /* eslint-disable max-lines-per-function -- one suite shares the client world */
 
 import { randomUUID } from 'node:crypto';

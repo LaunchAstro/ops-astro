@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Share idempotency race (#825): two callers sharing one record with one person at once both get the one live read grant; the second waits for the first to end, writes its own if that rolled back, and a share with another person never waits.
 //
 // Sharing a record with somebody it is already shared with answers the share
 // that stands (`issueShare`). Two callers at the same moment each saw none

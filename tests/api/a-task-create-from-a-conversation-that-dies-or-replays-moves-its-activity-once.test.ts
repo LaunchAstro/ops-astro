@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a task create that dies after its conversation write leaves the activity unmoved, its retry is the one create, and a replay moves nothing so its wrap-up still covers
 //
 // A task created from a conversation moves the conversation's last activity
 // in the create's own transaction, and only there. A create that dies after

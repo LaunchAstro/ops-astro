@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a stop of an agent login and an agent write at once never deadlock: whichever holds its locks first, the other waits behind it at each lock in turn and finishes
 //
 // A stop and an agent write at once never deadlock. The write's last
 // judgement takes the presented delegation, the agent actor and its login

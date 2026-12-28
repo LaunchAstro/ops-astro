@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C81: the data-class register's refusals, its lock and its three crossings.
 // Only a holder of `privacy:manage` sets a class; a change and a policy

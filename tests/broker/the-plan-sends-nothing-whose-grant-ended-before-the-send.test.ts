@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: S2100-1: a plan call whose context was read under the owner's run:write or conversation grant sends nothing once that grant ends before the send; the broker judges the bound pages and the conversation again under its locks, and with every grant standing the call goes out naming the page.
 //
 // S2100-1: a grant the chat's context was read under (`run:write` listing the bound pages, or
 // the conversation's) ended before the plan call is written: nothing is sent. Standing, the

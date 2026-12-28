@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: A map grant lists its tickets on the board, in search and in attribution, never a nested map, and nothing of another business, client or person
 //
 // A `task`/`read` record grant on a map reaches each direct child of the map
 // that is not itself a map. `task.read` honours that reach one ticket at a

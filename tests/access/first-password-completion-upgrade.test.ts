@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: An upgrade preserves first-password work for a second login when historical password audits identify only its person
 /* eslint-disable max-lines-per-function -- the upgrade is one before-and-after proof */
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';

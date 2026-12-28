@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: no piece comes from past the stream's end, an error body or a presented credential
 //
 // What never reaches the side panel's stream as a piece: words Ollama writes
 // after the line that ends its answer, an error body, and any answer to a

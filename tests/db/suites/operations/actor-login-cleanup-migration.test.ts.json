@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "The actor cleanup trigger upgrades existing mappings, permits deactivation, and refuses reactivation while provider cleanup holds the subject lock."
-}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Final stop and sweep take the unsent call in both orders on separate connections, then exact held money stays unchanged through another sweep.
 import { expect, it as vitestIt } from 'vitest';
 import type { Database } from '../../packages/core-records/src/index.ts';
 import { reserveModelCall, sweepModelCalls } from '../../packages/core-custody/src/index.ts';

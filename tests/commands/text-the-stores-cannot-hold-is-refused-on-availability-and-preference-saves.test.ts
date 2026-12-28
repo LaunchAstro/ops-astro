@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an availability reason or a preference value holding a NUL or a lone surrogate is refused FIELD_VALUE_INVALID by name, audited where the command is, and nothing is stored
 //
 // Text the stores cannot hold, a NUL or half of a split character, is refused
 // by name before it reaches Postgres, where a text column raises on a NUL and

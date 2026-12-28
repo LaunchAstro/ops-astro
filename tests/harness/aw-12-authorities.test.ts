@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-12 authorities at the runtime (TEST.md 2): A8 state transitions. The
 // harness's database role, a login in the restricted worker role and the

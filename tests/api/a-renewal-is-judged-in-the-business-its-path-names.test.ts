@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: a renewal judges the login in the business its path names, as the door does there: a business the person is not in refuses it before the provider is asked and ends nothing; one login in two businesses whose access in alpha ended renews through bravo alone
 //
 // The kept session belongs to the provider's login, not to a business: the
 // renewal judges the login in the business its path names, as the door does

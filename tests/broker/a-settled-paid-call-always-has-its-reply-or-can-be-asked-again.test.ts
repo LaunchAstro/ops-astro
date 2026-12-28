@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a failed reply insert or a process dying before the settle commits leaves no settled call and no reply; a twin is told it is answering; no settled paid call lacks its reply
 //
 // A paid call settles only with its reply kept, in one transaction:
 //

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the map page over the composed API: an add whose committed answer is lost, retried after a live reread moved the revision, replays its first operation and leaves one fog line
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { MapScreen } from '../../apps/web/src/screens/Map.tsx';

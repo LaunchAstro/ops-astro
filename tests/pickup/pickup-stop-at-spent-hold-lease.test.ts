@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // A pickup that meets a spent hold stops the run at its budget and keeps the
 // stop's ask (AW-05). It answers another holder's live lease on the task first,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: A restore and a completion's step archiving each leave an applied event on every record they change, naming the fields, and a restored task's history ends with its restore
 //
 // A command that changes records besides the one it names leaves an applied
 // event on each, naming what changed: a restore re-takes a subtask's board

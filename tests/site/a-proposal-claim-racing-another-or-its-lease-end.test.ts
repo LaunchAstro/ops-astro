@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Two claims of one correction's proposal at once write one row, the second waiting on the correction lock; a claim racing its lease's end waits on the other in either order, and claims nothing once the lease has ended. Each wait is seen in pg_stat_activity.
 //
 // A correction's proposal is claimed under its live worker lease, with the
 // correction row locked first. Two claims at once, each on a connection of its

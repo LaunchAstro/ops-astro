@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's proposal claim under overlap: a retry while the first run is still sending finds the claim inside its send window and settles nothing, so the sender's proposal is recorded and binds rather than being reconciled to unknown mid-send.
 //
 // A retry of a correction's proposal while its first run is still sending:
 // the claim is inside its send window, so the retry reads nothing from the

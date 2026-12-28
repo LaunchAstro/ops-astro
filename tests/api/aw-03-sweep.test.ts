@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // AW-03's idle sweep over a business, on a fresh Postgres: the deterministic
 // pass that writes the wrap-up at quiet and purges a body after its window,

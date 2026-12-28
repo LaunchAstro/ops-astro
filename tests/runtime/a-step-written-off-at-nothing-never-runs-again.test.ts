@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a step written off at nothing has an unknown effect, as after any write-off: its attempt records outcome unknown and a pickup of its hold is refused with no money moved, so the step never runs again; a person's nothing_happened outcome still lets it run again on a fresh hold
 //
 // #2277: a person who writes a step off at nothing (`amountMinor: 0`) says it
 // cost nothing, not that nothing happened. Its call was sent and never

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: a membership or share ended while the sign-in page is between steps shows the one message, opens nothing and ends the session (#2719, #1999 D4)
 //
 // A person's standing ended while their sign-in is between steps (#2719,
 // #1999 D4), over the real API (`sign-in-page-world.tsx`): a member's

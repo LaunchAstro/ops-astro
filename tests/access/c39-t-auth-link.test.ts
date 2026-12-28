@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C39-T: the invitation's link is ours. Every send mints its own token and
 // keeps only its SHA-256; the login provider is never asked for a link, so a

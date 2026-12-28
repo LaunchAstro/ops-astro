@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: CSV import through the shipped CLI and served API: dry-run writes nothing, twenty clients and main contacts with facts and links, repeat-safe matching, row refusals without partial clients, and agent refusal.
 /* eslint-disable max-lines-per-function -- the real CLI journey keeps its steps and assertions together */
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

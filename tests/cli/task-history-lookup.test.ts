@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: U116 parity: task get --history-event reads one history entry through the same task.read the app and the API call
 //
 // U116 parity: `task get --history-event` sends `historyEventId` to the same
 // `task.read` the app and the API call, and answers the entry the history

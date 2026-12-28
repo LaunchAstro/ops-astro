@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // The rest of what the records migration promises, against a database migrated
 // from empty: uniqueness written in the record's own transaction, links that

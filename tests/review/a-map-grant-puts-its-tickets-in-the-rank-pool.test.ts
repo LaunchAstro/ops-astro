@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: Sol's proof that a map grant's tickets are in the rank pool: the helper lists them and a ticket's rank counts its higher-scored sibling
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { readableRecordIds } from '../../packages/core-records/src/authority/readable-scope.ts';

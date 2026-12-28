@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C gate refusal: client invite, resend, send and accept are held while a real-data installation's gate is open, and revoke never is
 /* eslint-disable max-lines-per-function -- each case keeps its schedule in one place */
 //
 // The first-client gate on a client's login (C39-C gate refusal): giving a

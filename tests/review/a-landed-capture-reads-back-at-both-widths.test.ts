@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 a landed capture: both widths land under the claiming lease and read back with their exact picture bytes, digests and observations; a picture over the storage cap is refused PICTURE_TOO_LARGE and stores nothing.
 //
 // C35 (#2011): a capture claimed and landed at both widths reads back as it landed. Each
 // width's picture comes back from `review.picture` byte for byte with its digest, and

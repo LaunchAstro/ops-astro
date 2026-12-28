@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A space's brand voice answers before its roadmap: a dry run counts a roadmap answer the same space's brand voice answers will have written as kept, as the apply does; a roadmap copied first never makes a later brand voice copy claim its answers were copied; brandVoiceCodes on an apply or malformed is refused naming it.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // A space's brand voice answers and its roadmap answers land in one questionnaire, the brand

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Privacy erasure of a client record takes its brand voice answers: the runbook's erasure, run as written on the application connection, removes the client's brand voice records, their answer history and its questionnaire submissions, and leaves every other client's, person's and business's rows whole; once the client record is gone the database refuses a submission for it; a submit and an erasure racing on the client lock leave no snapshot behind; the application still never changes or deletes a submission.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // The privacy runbook's erasure of a client record (`docs/local/PRIVACY-RUNBOOK.md`, Erasure

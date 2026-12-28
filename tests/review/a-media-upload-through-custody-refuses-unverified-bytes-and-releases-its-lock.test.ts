@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: Exercises real custody media commands and the bounded business chain lock.
 import { admitCompleted } from '../../packages/core-records/src/review/upload-contract.ts';
 import { DATABASE_STORAGE } from '../../packages/core-records/src/review/storage.ts';
 import { randomUUID } from 'node:crypto';

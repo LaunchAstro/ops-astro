@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a paid chat reply holds its most in its envelope before OpenRouter has the request, then settles at the reported cost and frees the rest
 //
 // A paid reply sets aside its most before anything is sent: while OpenRouter
 // holds the request, the call is `dispatched` at the operation's most, in the

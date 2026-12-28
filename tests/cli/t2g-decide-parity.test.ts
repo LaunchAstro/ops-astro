@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T2g, the gate's decisions on the command line against the real served API,
 // beside the same request on the person's HTTP route the app posts to

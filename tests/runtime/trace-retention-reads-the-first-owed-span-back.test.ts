@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#475): retention reads the earliest sent owed span back, so a delete partway through a resend is found.
 //
 // Trace retention (#475): an owed run's tail longer than one export body goes
 // in several bodies, its earliest span first. A queued delete that lands

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C80 separation: a correction request's stored receipt is replayed only to a delegation that could make that request now, never to one for another person or client.
 //
 // C80 separation on replay. One agent actor works for two people at two
 // clients of one business: a pickup for ava on a task at client A, then, once

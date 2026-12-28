@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 // STAGING-FIX-2: a reset on hosted Supabase runs the migration runner and the
 // made-up check beside the platform's own services, which never stop. Both
 // accept those services by the exact role name each uses, and nothing wider:

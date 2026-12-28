@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C60 route recorded and C60 subscription in own session (LF-5), per client.
 // AW-01's provider seam records every call's route, credential kind and the

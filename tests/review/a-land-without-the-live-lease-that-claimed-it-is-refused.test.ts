@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 the land's lease: a land under an expired lease, a later lease that never claimed, another task's live lease or for another business's capture is refused (DELEGATION_NOT_LIVE, LEASE_NOT_OWNED, CAPTURE_NOT_CLAIMED, NOT_FOUND) and stores nothing.
 //
 // C35 (#2011): a capture lands only under the live lease, at its fence, that claimed it.
 // A lease claims a revision's captures and then runs out. Its own expired credential is

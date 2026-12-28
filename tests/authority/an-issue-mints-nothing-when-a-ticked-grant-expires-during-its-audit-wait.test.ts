@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a credential issue asks the grants for its ticked keys after its audit chain wait: a grant that runs out during that wait mints nothing
 //
 // A credential issue asks the issuer's grants for its ticked keys after its
 // last wait, the business audit chain key: a grant that runs out while the

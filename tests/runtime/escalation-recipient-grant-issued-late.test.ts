@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an escalation rests only on recipient grants it held before its locks, so a grant issued and revoked mid-escalation never lets it write
 //
 // An escalation holds its recipient's decide grants before its runtime locks,
 // so a revocation of one of them waits for it. A grant issued after that hold

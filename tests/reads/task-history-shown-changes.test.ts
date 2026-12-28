@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #1206: history lists a field command only for a change its reader is shown: an agent is told of no rank-mark edit, by history or lookup, a no-op field command is left out, and a cancel stays
 //
 // A field command is in a task's history only when it changed a field its
 // reader is told of. A repeat of the stored value changed nothing, and a rank

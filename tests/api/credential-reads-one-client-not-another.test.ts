@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // A standing task:read credential acts within its issuer's current grants
 // across clients of one business. The issuer reads the whole business when

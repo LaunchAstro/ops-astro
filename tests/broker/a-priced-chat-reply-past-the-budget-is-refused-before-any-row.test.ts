@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a paid reply the AI chat budget has no room for is refused with what is left, before any row or request; exact room holds
 //
 // A paid reply the AI chat budget has no room for is refused before anything
 // is written or sent, and the person is told what is left. With exactly the

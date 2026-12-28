@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "only a person the broker lists for this business sends a paid call; another business's pairing is refused; case does not matter"
-}

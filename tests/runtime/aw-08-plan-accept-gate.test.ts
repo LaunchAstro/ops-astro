@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-04's invariant, `plan_accept_is_not_an_effect_gate`, rerun at AW-08's
 // head against the launch gate. The plan accept is `task.accept_plan`, the

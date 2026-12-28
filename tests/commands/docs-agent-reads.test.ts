@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Docs, an agent's reads (#2522): docs.tree and docs.page name the agent's task and are asked on it by a delegation carrying docs; the delegating person's business-scope docs:read is asked; a client's task is refused before any read; no refusal names a folder, page or title.
 //
 // Docs piece 3b (#2522): an agent reads Docs as it writes them (#2519). `docs.tree` and
 // `docs.page` on the agent entry name the task the agent works under in `taskId` and are asked on

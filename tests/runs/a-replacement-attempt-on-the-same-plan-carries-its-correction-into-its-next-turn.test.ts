@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1717 R8a, Sol S2090-1: a replacement attempt on the same accepted plan, picked up after an unmarked drop under a fresh attempt and delegation, is answered the plan's one correction and carries it into its next model turn; the broker binds a correction stored for the lease's own plan version.
 //
 // Sol's proof for S2090-1 on #2090 (copied unchanged but for its names): a
 // replacement attempt on the same accepted plan, after an unmarked drop, is

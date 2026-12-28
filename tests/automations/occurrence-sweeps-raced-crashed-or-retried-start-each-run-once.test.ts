@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: two occurrence sweeps on two connections start each run once, a sweep that aborts between its read and its write or before its commit leaves nothing and the next starts the run once, and a sweep sent again starts nothing more
 //
 // The occurrence sweep's read-then-writes, attacked: the activation list read
 // before each claim, the claim and its dispatch in one transaction, and the

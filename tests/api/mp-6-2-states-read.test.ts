@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // MP-6-2's state revision lists, read: each run of the task with its kept
 // versions, newest first, on the task read's ledger (the internal reader's,

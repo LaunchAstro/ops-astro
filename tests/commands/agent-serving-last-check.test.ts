@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Every serving lease row rechecks its lease after either identity wait; expiry rolls back the handler's writes and never records an applied result.
 /* oxlint-disable no-loop-func -- each case closes over its own immutable call and identity hold */
 
 import { randomUUID } from 'node:crypto';

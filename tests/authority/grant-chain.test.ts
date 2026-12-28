@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // A grant chain across two manager levels, and what revoking its root does to
 // the grant at the bottom (SPEC:314, `revocation_bites_next_call`).

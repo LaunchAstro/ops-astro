@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Who is working on a task: staff get names only, owners and admins of the business get start times, external clients, other clients and other businesses get nothing.
 //
 // Spec #3649, ticket #3656 (owner decisions Q76 and Q77). A staff reader of a
 // task is told who else is working on it now, by name only: another person's

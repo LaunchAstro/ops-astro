@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R1 (ruling R1B-A): a provider drop at settlement ends the attempt unknown and, in the same transaction, records T3e1's drop: the cause, the run's progress and the outage report.
 //
 // #1623 R1, the drop at settlement (ruling R1B-A, 18 October 2026). A model
 // call through the real agent door meets a provider that is down. Settlement

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a lease claim is refused, and leaves no lease, when its reservation, attempt, gate, lineage, task or holder stops qualifying before the claim or while it waits
 //
 // Each fact that makes work claimable, or its holder able to claim it, changed
 // once before the claim and once while the claim waits inside `take_lease`'s

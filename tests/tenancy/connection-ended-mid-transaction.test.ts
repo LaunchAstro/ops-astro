@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1774: a backend ended mid-transaction must leave the process running and refuse the transaction, on each connection kind
 //
 // #1774: a connection the server ends while a transaction on it is still
 // running. postgres.js 3.4.9 nulls the socket when it closes, and a later

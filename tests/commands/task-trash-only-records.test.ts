@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: task.trash with onlyRecords refuses a subtree that holds a record the caller did not name (#2523)
 /* eslint-disable max-lines-per-function -- one suite on one database, its cases in order */
 //
 // `task.trash` with `onlyRecords`: a caller who names what it means to trash is

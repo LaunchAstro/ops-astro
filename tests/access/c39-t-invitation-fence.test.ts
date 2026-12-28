@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C39-T: an invitation's send keeps the promise the shared email ceiling rests
 // on, as the inbox send does. A sender paused after its ask past the fence, on

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Owning ICE score writes and minimal internal-person projection, durable reconnect/readback and refusal/non-disclosure using normal fresh synthetic databases
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';

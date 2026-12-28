@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: MP-14-10a mandate commands up to commit: a grant that runs out during the audit-chain wait, and a sign-out through another business after the last session read
 //
 // MP-14-10a, each mandate command up to commit (PRV-oa-1053-R1.1, R1.2), over
 // HTTP against a real database (`mandates-world.ts`). A command's last wait is

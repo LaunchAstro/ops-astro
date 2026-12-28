@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: group read snapshots skip a reply to a pre-rejoin root, and a receipt for a reply hidden by root trash leaves a later tied post unread
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ChatMessageView } from '../../packages/core-wire/src/index.ts';

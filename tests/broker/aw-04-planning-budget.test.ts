@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `AW-04 planning budget` (U10, ORCH42 (a)): a priced planning reply from the
 // owner's own conversation holds its priced maximum on that conversation's

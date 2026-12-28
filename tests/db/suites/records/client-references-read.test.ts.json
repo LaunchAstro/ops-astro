@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "Lists and signs client references and removes their stored objects with retryable failures."
-}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: the drawer's allowance read is one view of the cap and the spend while a planning hold or settlement commits
 //
 // The drawer's allowance line (`conversation.allowance`) reads the planning
 // cap, what is left of it across the business and the caller's own

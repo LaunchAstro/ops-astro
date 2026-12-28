@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // API-2: an agent credential, issued and revoked by a person on their own
 // account (Settings ▸ Access), through the real API. This file holds the

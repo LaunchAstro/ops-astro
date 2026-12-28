@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C57: an agent filing from a client pin is refused CLIENT_MODEL_USE_OFF and told it waits on a local model, with nothing filed and no model call; a person files the same pin.
 //
 // C57 (#2016): an agent filing a change request from a client's pin would be a model reading
 // a client's words, which reaches no model while no local one exists (C60, owner line 72).

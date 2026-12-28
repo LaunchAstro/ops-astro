@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a carried call whose function is lost is released only if unsent, else held after answer_by plus 60 s
 //
 // A hosted function lost partway through a carried call, and the sweep that
 // ends the call by what the carried custody recorded. Lost before its offer

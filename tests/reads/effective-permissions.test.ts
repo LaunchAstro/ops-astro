@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `access.read` (C32, part C32a; CS-2.15, RC-22). `C32 one people list`: every
 // name on Team, Clients and Agents is a `people` row, so one rename shows on

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: An installation already on real data is refused a change to real as no transition, writing nothing and auditing no applied change; the move from made-up still applies and audits once.
 //
 // `operations.change_installation_mode` on an installation already on real
 // data has nothing to change: it is refused as no transition, writes nothing to

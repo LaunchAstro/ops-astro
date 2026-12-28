@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 /* eslint-disable max-lines -- C55's cases share one harness; each role's grant check sits beside the pin it proves */
 //
 // C55 (TR-SEC-9; ruling ORCH47 (b)6): the operations view lists the security

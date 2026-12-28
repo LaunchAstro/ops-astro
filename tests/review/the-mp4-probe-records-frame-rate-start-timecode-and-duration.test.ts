@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C73 probe: completion records an MP4's codec, rational frame rate, start timecode and duration on the asset and the review read carries them; a disagreeing codec or an unreadable probe refuses the asset.
 //
 // U89 (#2039, C73): an MP4's probe is read from the file's own boxes. Renders
 // at 25, 29.97 (drop-frame) and 23.976 read back their frame rate as an exact

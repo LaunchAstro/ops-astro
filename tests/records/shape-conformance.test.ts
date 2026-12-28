@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: Record shape conformance: the domain model conformance set is green with two businesses' client types and a choice field holding options, and flags a kind that disagrees with its value type, an option on a field that is not a choice, a ninth tracked field and a business field that is not plain.
 //
 // The domain model's conformance set reads a record type's shape. Green with
 // two businesses' client types and a choice field holding options; then each

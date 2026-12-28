@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: the carrier's agent joins only a listed person's internal conversation on a model it carries, and leaves on another model or a purge
 //
 // When the carrier's agent joins a person's conversation, and when it leaves.
 // It joins when a person the carrier lists starts a conversation, or picks a

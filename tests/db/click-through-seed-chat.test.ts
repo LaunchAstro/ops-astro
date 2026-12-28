@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: SR-1: the click-through seed keeps one conversation of Ada's with the agent's reply to her question, read by her alone, naming no client, and refuses one left without its reply before its first write
 //
 // SR-1: the click-through seed's one agent conversation. Ada asks the agent a
 // made-up question and its reply is kept, so the side panel opens on a

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 // The operations this lane added, reached the way a caller reaches them:
 // over HTTP, through the real Hono app, against a real Postgres.
 //

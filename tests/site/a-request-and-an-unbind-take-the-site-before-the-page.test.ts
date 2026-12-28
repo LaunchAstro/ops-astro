@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's lock order: a request and an unbind of one client's page each take the client's site row before the page, so an unbind holding the site keeps a request waiting on two connections and neither ends in a deadlock.
 //
 // A request and an unbind of the same client's page take the client's site
 // row before the page, both of them. An unbind holding the site keeps a

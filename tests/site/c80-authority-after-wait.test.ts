@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's person request, approver setting and decision each read their grant again after their last lock wait, so one revoked or expired while they waited keeps nothing.
 //
 // C80's writes read their authority again after their last lock wait. A
 // person's request parked on its task, an approver setting parked on its

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // S0-3e: the carried archive's round trip through the real store (the clean-host
 // leg, recovery contract D-3). The export reads the newest backup as the restore

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C41-A races on the agent paths: a step result asks again, once the onboarding lock is held, what its delegation draws on (the delegating person's grant lapsing narrows it; a revocation for lost authority is DELEGATION_NARROWED) and whether its API-2 credential still stands, each writing nothing, on separate connections
 //
 // The agent paths of a step result's authority after the onboarding lock
 // (C41-A): what a delegation draws on, and an API-2 credential, asked again

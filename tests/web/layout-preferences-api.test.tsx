@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-2-3, MP-3-2 and MP-3-3: the rail, the dock width and the sheet height are
 // keys of MP-2-11's one preference store, through the application against the

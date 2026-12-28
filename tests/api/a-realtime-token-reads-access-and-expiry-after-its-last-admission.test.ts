@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: access ended or a short grant issued while a task check runs is seen before the live token is signed: the mint is refused, or capped at the grant's expiry
 //
 // #1277 PR 2: a mint asks every check in one transaction, and reads the
 // grants' expiry and the login's standing after the last of them. The task

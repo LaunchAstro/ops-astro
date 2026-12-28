@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 // C71-D read markers: a reader who saw both messages of one millisecond and
 // marks the newest read is left with nothing unread.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

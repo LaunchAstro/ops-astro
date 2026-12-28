@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a handback that waited at the operation door across its delegation expiry keeps its report
 //
 // An agent's handback is admitted while its delegation is live, then waits at
 // the operation door (one request per operation id at a time, `envelope.ts`)

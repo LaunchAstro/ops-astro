@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-08: a provider answer that re-spells a credential the observing agent
 // holds (standard base64, split by a separator) is recorded absent, stored

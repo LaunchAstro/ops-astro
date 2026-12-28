@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Recorded authority loss for the work a person holds as themselves (EX-01),
 // and the limits RUNTIME-LIFECYCLE left on the agent path.

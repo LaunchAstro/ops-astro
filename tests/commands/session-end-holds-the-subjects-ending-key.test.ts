@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: session.end holds the subject's ending key, so a reset's window or a factor change through another business either commits before its ask (refused) or waits for it (#2427, Sol on #2465)
 //
 // `session.end` (#2427) asks whether its session has ended and then ends it,
 // under the ending's keys. A reset's window (C40) ends every session of the

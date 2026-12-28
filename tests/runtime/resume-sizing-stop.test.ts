@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // SL11-29 FIXMONEY's blocking findings, Sol's proofs:
 // - B1: a hold the classifier settled with a call open at its maximum is sized

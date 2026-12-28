@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-12 isolation, the third crossing: another person's task under a live
 // delegation. The ticket's Permissions table gives an agent the page link

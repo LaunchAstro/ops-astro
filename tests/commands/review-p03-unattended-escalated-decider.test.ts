@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Review proof (REVIEW-MAIN-B1 p03-1). `unattended` counts a decision attended
 // when a recipient holds `task:decide` at task scope, but an escalated gate is

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the agent login tool's provider phase judges the operator and the make's admission again under its own locks, so an expired operator or a login installed after reservation makes no provider user
 //
 // The make's provider phase judges again, under its own locks, what the make
 // was admitted on: an operator bearer that expired during a wait writes no act

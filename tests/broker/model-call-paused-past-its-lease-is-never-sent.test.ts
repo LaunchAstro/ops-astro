@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A model call that waits past its real lease is refused by custody and reaches no provider; the lease is a real row.
 //
 // A task's model call is marked started under its lease, then sent through
 // custody. A call that waits between the two (in this process, on the way to

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C73 quarantine: a clean asset's playback sign is refused by name until its scan passes, then the store signs one GET of that object; a verdict lands once.
 //
 // U89 (#2039, C73): a clean asset lands quarantined. Until a scanner's
 // verdict lands, a playback sign is refused by name and the store is asked to

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 // L6 W02 (a) and root ruling 6: what a pickup hands its actual claimant, field
 // by field, against the rows the pickup wrote, for an agent and for a person.
 //

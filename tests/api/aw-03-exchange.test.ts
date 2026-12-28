@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: its reason is in tests/db/suites-history.json
 //
 // AW-03's exchange, through the server's own composition root and a fresh
 // Postgres: a person's question in their own conversation goes to AW-01's

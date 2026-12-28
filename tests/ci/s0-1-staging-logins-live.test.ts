@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 // S0-1 staging logins, run for real (STAGING-PREP B3). The command runs against a throwaway
 // database whose admin login carries the pooler's `<login>.<reference>` form, with the pooler's
 // name sent to loopback (`tests/support/pooler-at-loopback.mjs`), so nothing hosted is reached. The

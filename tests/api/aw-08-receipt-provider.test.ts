@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-08 (b) through the real worker and API, the provider injected as T3e1's
 // cases inject it:

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-2-1 isolation, business to business, against the real boundary and a
 // fresh Postgres. The held-address switch names a business only where the

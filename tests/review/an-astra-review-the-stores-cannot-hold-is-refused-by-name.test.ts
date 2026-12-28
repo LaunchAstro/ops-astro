@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2076: an Astra review holding a NUL or an unpaired surrogate is refused FIELD_VALUE_INVALID naming review at the door, never a 22021 raise, and stores no Astra review.
 //
 // #2076: Astra's saved review lands in a text column, which refuses a NUL with a raise, and
 // an unpaired surrogate would be stored as U+FFFD, not as sent. Either is refused at the door

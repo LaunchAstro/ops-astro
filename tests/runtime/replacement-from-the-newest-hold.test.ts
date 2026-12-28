@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a replacement pickup replaces only the version's newest hold, so an older reservation's remainder is never held again beside a later hold's spend
 //
 // A step's work stopped mid-way comes back on a fresh hold of what its last
 // hold had left (AW-01). Each replacement is a new reservation, and the older

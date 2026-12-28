@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: under a taken launch's credential the agent reads its own delegation, which names its task alone, and picks up the owner's plan on that task; every other operation is refused DELEGATION_EXCLUDES_OPERATION writing nothing, another task's plan and record are out of purpose, the owner's correction is stored under the pickup's own credential and refused under the launch's, and in another business the credential reaches nothing
 //
 // The delegation the owner's Launch mints on his task, once his agent has
 // taken the launch (#2178): the worker under its credential reads which task

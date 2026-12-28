@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the whole lost-call sweep ends a carried call once against an offer, a send, a crash and a second sweeper in every order, never releases a sent call, and no call it ended is sent afterwards
 /* eslint-disable max-lines, max-lines-per-function -- one database and probe, one call per schedule */
 //
 // The whole lost-call sweep (`sweepModelCalls`: the ten-minute statement for a

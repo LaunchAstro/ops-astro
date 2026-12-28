@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // REVIEW-2C1-10, the escalation half, against a real database: once a gate is
 // escalated (T3a) only a holder of decide across the business decides it

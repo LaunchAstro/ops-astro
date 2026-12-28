@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-T isolation and token canary on invitation.list: a holder of access:share lists its own business's invitations with expired derived from the lifetime, another business's are never listed or counted, no token or hash is in the answer, and no key, a client-scoped key or an agent is refused
 //
 // C39-T, piece P3B: `invitation.list`, the read Settings ▸ Access lists the
 // invitations from. A person holding `access:share` on the business lists

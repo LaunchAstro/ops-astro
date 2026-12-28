@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: a chat on no task keeps the tasks it created with each reply, gives them only to their owner while usable, and leaves a lost task's exchanges out of history
 //
 // #1666 against Postgres, through the server's composition root and the
 // stand-in model on loopback (`chat-created-fixture.ts`). In a chat opened on

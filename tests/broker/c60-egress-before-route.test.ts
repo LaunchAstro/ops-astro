@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C60 egress before route (LF-5): the per-client model-egress check runs
 // before a route is chosen, so a model call on a task whose client has model

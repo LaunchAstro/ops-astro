@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: #2346: task.bin lists each delete once at the deleted task (key, title, deleter, when, batch, subtask count) to a task:decide holder, filtered by that grant in the query; task.restore from the row brings it back; a member without decide, another business, a record-scoped decider on another task, an outside party and an agent see no planted canary
 //
 // #2346: an owner sees the deleted tasks and restores one.
 //

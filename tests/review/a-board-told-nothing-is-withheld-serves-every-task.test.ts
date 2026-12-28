@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: A board that tells its reader nothing is withheld serves every task, even when their business grant is revoked between admission and the rows
 // A member holding task read across the business, and a record grant on one
 // task, reads the board with no board. Their business grant is revoked after
 // the board admitted them and before it reads its rows, by a second

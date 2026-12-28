@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Only business-wide record writers create, rename and delete client tag names; client-scoped people and both agent credentials pick existing names; a client A grant cannot tag client B; rename follows every linked client and deletion removes every link; foreign tags, stale revisions and invalid names are refused unchanged.
 /* eslint-disable max-lines-per-function -- behaviour cases share one real application world */
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';

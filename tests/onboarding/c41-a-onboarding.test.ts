@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C41-A: record.create making a client, onboarding.start laying the standard template out as tasks on it in phases, onboarding.step_result writing each step's result onto its own task, the two-failure stop, refusals per key, the crossings between businesses and clients, a step moved to another client, two starts at once and the canary
 /* eslint-disable max-lines -- one ticket's named cases over one seeded world */
 //
 // C41-A: new client onboarding, template to tasks, and the step results the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: An agent keeps a client's contacts only inside its delegation for that client's record: another client, a task, the other client of a two-client contact and a contact of another client are refused; no agent edits refuses delegations and standing credentials; an agent never creates a client; nothing is written on any refusal.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // An agent keeps a client's contacts only inside its delegation (owner

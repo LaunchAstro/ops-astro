@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #2370 upgrade: a chain written before served_at existed keeps every event and hash, gets no snapshot time after the fact, and a task read after the upgrade names its snapshot time with the chain verifying
 //
 // #2370 upgrade: a business whose audit chain was written before `served_at` existed keeps
 // every event and hash as it was, with no snapshot time filled in after the fact; a task read

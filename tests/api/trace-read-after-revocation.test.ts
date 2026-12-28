@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a trace read under way when task read is revoked serves no trace
 import { expect, it } from 'vitest';
 import { executeRead } from '../../packages/core-commands/src/index.ts';
 import { connect, type Database } from '../../packages/core-records/src/index.ts';

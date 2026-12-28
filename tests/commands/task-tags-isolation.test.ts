@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-11 isolation for the tag commands, the vocabulary and `task.read`'s
 // tags: another business, another client in the same business, and another

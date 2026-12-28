@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // The Clients row door (DOCK.md section 2): a client's door opens the Projects
 // board filtered to that client, so each board row carries its client by id

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#475): runs whose reads stay unknown do not stop a later owed run's recovery.
 //
 // Trace retention (#475): three earlier owed runs whose reads stay
 // unknown must not stop every pass before a later owed run whose queued

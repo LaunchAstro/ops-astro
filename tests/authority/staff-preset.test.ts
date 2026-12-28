@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Give staff access (access.grant_preset, #2559): the six staff keys land together as business-wide root grants or none do, each revokes alone, twice is once, a caller who may not give a key alone is refused it, and another business's person, a client-side member and a made-up id are refused alike with nothing written in either business
 //
 // #2559: "Give staff access" on Settings ▸ Access. One command,
 // `access.grant_preset` with `preset: 'staff'`, gives a teammate the six

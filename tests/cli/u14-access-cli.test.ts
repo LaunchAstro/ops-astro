@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // U14 on the command line: C32's `access.read`, `access.grant` and
 // `access.revoke`, and C34's `operations.read`, each sent through the CLI

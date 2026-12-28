@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Owner line 72 at the handoff: a subscription send is judged again with the task held until custody has the request; a client link or a client contact's write landing before the judgement sends nothing, and a link issued after it waits for custody.
 //
 // Owner line 72 at the handoff: a subscription send is judged again in a
 // transaction custody waits on, with the task held, so a client linked to the

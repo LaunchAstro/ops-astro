@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: R7: one business's scheduled sweep and its raised failures never touch or name another business's conversations
 //
 // R7 isolation: two businesses in one database, each with a conversation due
 // and a body planted in it. Alpha's window cannot be read, so its pass fails;

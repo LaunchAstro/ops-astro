@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: an agent CLI read crosses another business, another client in the same business and another person's delegation with real links and sees none of them, and a blocker it may not read is withheld by count, never by id
 /* eslint-disable no-await-in-loop, max-lines-per-function -- calls in order; one isolation case, three crossings in order */
 //
 // `API-3 isolation`: the verb CLI over the composed API makes the three real

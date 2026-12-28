@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: Client login revocation during reference upload and both completion/revoke lock orders through the real API (#2742)
 import { randomUUID } from 'node:crypto';
 import { afterEach, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';

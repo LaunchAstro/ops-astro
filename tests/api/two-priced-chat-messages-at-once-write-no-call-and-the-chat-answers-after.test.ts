@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: two priced chat messages at once are refused before any call row or lock, and the conversation answers an unpriced model after (#1508 option B)
 //
 // #1508, option B, raced: on the install whose conversation operation is
 // priced (the replay stand-in), two of a person's messages in one conversation

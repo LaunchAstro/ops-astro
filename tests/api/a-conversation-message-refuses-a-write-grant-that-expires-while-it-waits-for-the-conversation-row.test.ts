@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a conversation message refuses a write grant that expires while it waits for the conversation row
 //
 // `conversation.message` is admitted on the owner's `conversation:write`
 // grant, then waits for the conversation's row lock before it writes

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: The actual API process must hand its keyring to the conversation sweep before auditing a due purge.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startProcess } from '../automations/process-firing.ts';
 import { writeWrapUp } from '../../packages/core-commands/src/index.ts';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#475): a delete that lands after the asking call timed out is recovered on a later pass.
 //
 // Trace retention (#475): the trace store
 // accepts a delete, the caller times out, recovery re-exports a fresh

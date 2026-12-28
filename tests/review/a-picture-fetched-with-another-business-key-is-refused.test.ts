@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 pictures across crossings: another business's reader, or a client grant that does not reach the review, asking for a landed picture by id is told NOT_FOUND with no bytes, id or digest.
 //
 // C35 (#2011): a landed picture is read only inside its own business, by a grant that
 // reaches its review. Alpha lands a picture of party A's page. eve, holding review read

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // S0-1 staging reset refuses production (re-plan section 3, S0-1's made-up
 // data line; STAGING-PREP B4). Staging's reset (empty, migrate, seed) refuses,

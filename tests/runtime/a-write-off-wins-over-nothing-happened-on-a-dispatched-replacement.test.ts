@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a replacement dispatched before its step was written off, then held unknown, takes a person's nothing_happened without resuming the step: no fresh hold is reserved and every pickup of the step's holds is refused with nothing written; with no write-off the same outcome resumes the step
 //
 // #2288: the pass proves a step's first attempt absent and reserves a
 // replacement; a worker picks the replacement up and dispatches it. A person

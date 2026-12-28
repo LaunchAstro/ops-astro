@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2454: through the composed API, one login mapped into two businesses is served in each; access ended in alpha refuses it there and leaves bravo serving it.
 //
 // #2454 through the API's own composition root: one provider login mapped into two businesses
 // is judged in each by that business's own rows. Noah signs in once; a bearer for his subject

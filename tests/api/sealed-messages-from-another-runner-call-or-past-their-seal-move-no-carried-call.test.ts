@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: sealed messages from another runner or call, or past their seal, move no carried call
 //
 // Every agent message on a call's line is sealed under the carry key, which
 // any agent process holds. What a genuine seal may still not do:

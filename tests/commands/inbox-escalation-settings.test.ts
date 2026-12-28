@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // INB-1e: escalation parked and settings per channel (supporting checklist
 // lines C20 and C36). The unattended read itself is `inbox-unattended.test.ts`.

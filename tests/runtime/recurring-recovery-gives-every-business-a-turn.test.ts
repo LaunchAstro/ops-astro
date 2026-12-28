@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #841: a business whose recovery fails keeps its held money and lease whole, and the next business still recovers on every tick.
 //
 // The recurring reconciliation pass (`passDeployment` in
 // `apps/api/recovery-entry.ts`) recovers every configured business on every

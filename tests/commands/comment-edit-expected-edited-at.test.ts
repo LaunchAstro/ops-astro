@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: two edits of one comment from the same read: the first applies, the second is refused stale and the first edit's words stay
 //
 // Two edits of one comment made from the same read, against a real database.
 // An edit moves no task revision, so the task's `expectedRevision` cannot tell

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: the sign-in cleanup's cookie end waits for the account sign-out sent again, on Cancel as on a refusal, so a lost or refused-for-now sign-out still ends the session (#2719, #1999 D4)
 //
 // The account sign-out finds a half-made session by its cookie, so the cookie's
 // end waits for it (`sign-in-cleanup.ts`), on Cancel as on a refusal: only a

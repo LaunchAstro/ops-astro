@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: decision items and the unattended list ask who decides as task.decide does
 //
 // A decision item goes to a person `task.decide` would let decide, and the
 // unattended list counts a decision attended only through such a person. Two

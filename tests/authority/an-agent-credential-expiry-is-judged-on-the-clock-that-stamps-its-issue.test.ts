@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: credential.issue judges the 90-day expiry ceiling on the database clock that stamps issued_at, and the database refuses a row past it
 //
 // An agent credential lives at most 90 days from its issue. `issued_at` is
 // the database's clock, so the expiry is judged on that clock too: an app

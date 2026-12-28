@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Subtask list reach (#3809): staff on the parent's client see its subtasks, each judged on its own client; another client's staff, a former member, the client's own people and a reader of the parent alone gain none.
 //
 // A task's subtasks and a single task answer to one rule (#3809): staff whose
 // task access comes through one client see that client's subtasks, each judged

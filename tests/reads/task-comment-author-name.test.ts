@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #2593: task.read's comments name their author by the rule the history names an actor by: a note by someone who has only commented is named to a member; a former member's note is named to no one; a client-role reader and an agent are sent the client message but never the author's name; another business's reader is refused and sent nothing of the task's notes
 //
 // #2593: `task.read`'s comments name their author, by the rule the history
 // already names an actor by (`isNamed` in `reads/actor-names.ts`): a person

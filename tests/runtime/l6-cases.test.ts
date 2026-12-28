@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // L6 G04, G05 and W05, each through the production command entry on a real
 // database (`schedules-harness.ts`).

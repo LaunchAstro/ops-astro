@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C71-D's conversations migration on a business installed before it, with a
 // comment already written, and its data statements run a second time.

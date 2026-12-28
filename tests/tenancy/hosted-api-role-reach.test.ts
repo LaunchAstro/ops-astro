@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: with a hosted project's default grants in place before the migrations, the reach check refuses each route into public that names no API role (a grant to PUBLIC, membership in an owner, a superuser, a predefined role, the migrating role's defaults to PUBLIC) over public's relations, their partitions and children and every parent of those, cannot be blinded by an earlier migration's shadowed catalogue or set role, passes on the migrated database leaving search_path as found, and passes where no API role exists
 //
 // #2678 and #2677: reach into `public` that names no API role (`anon`,
 // `authenticated`, `service_role`), on a database shaped as a hosted project

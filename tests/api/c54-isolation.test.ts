@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C54 isolation and `C54 agent refused`: the Agent pane's money acts on an
 // unknown effect (`budget.record_outcome`, `budget.write_off`) and the task's

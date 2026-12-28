@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #438: a call past the run's last budget ask, at the broker or at pickup, ends the run through the one stop: lease over, delegation retired, run cancelled, a person told; nothing spends after it and recovery settles the hold at its calls' spend.
 //
 // #438, S2 of the engine sweep: one budget-exhaustion transition.
 // After the run's three asks, the third the consolidated decision, a call the

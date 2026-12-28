@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 task read under revocation: a task:read grant revoked between the task row and the read of its comments, with a pin written after it, answers SCOPE_NOT_GRANTED and never carries that pin or its anchor (S2114-3).
 /* eslint-disable max-lines-per-function -- Sol's proof, one revocation read top to bottom */
 //
 // C35 (#2114), Sol's proof for S2114-3: `task.read` judges its grant once, before the task

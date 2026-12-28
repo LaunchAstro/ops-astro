@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // AW-03's origin setter and the wrap-up's tasks created, through the real
 // boundary and a fresh Postgres. A task created from the drawer names its

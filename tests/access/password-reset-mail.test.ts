@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Cloud recovery mail preserves single-use tokens, session revocation, release gates and authenticator refusal.
 /* eslint-disable max-lines-per-function -- ordered recovery scenarios keep actions beside their assertions */
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';

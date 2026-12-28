@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-T only the newest enrolment link is live, newest by the order sends took the invitation's lock: a send that began first but minted last is the link the accept takes
 /* eslint-disable max-lines-per-function -- the case keeps its schedule in one place */
 //
 // Only the newest enrolment link of an invitation is live, and newest means

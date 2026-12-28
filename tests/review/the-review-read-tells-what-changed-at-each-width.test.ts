@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 before and after: review.read tells each width's text and stylesheet change between the previous revision's landed observation and this one's; a first revision or an unlanded width has none.
 //
 // C35 (#2105): `review.read` tells, for each width, what changed between the previous
 // revision's landed observation and this one's: the run of text that moved and each

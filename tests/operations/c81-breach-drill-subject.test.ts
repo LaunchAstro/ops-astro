@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C81: the breach drill's template subject line, through the real API. The
 // subject is part of the notice, so a placeholder in it is filled like one in

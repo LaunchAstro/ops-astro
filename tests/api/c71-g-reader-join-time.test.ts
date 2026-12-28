@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a group conversation's view carries the reader's own join time
 //
 // A group's entry in `chat.conversations` carries when the reader joined it,
 // from their own member row and never another member's, so a screen can see a

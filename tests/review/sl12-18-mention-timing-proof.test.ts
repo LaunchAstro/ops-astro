@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Review proof (SL12-18, the mail-hook join onto mail-timing): fork B's
 // mention mail (`tellCommentClients`) sends each client comment item at once

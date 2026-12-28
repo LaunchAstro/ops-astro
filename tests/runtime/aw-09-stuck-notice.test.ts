@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-09's stuck-work notice, over a real database through the command entry.
 // The agent is stuck when it hands its work back failed: the run waits on a

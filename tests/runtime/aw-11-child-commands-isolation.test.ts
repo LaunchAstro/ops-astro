@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // AW-11 command isolation: `run.delegate_child` and `run.child_handback`,
 // through the production agent entry, never cross a boundary. Three real

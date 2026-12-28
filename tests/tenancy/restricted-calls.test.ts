@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // I06 and M02 at the full schema: an actual select, insert, update and delete
 // by every restricted caller against every table, and an actual call of every

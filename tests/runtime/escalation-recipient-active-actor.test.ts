@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: escalation counts only the recipient's active person actor, so a decide grant left on a deactivated actor makes nobody a recipient
 //
 // Escalation names a recipient who can decide the gate. A person's sign-in
 // acts through their one active person actor, so a grant left on a

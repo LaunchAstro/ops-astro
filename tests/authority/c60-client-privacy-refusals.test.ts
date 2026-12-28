@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C60 (CS-7.40): who may change a client's privacy settings, and what never
 // crosses. `client.set_privacy` is `privacy:manage` on the named client, never

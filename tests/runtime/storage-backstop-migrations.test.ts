@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Final review round 1: the three storage backstops Nathan approved on 24 Sep
 // 2026 (OWNER-SCHEMA-PROPOSALS-FR1), migrations 0026 to 0028.

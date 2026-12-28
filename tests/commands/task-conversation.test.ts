@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-5 on the command path, against a real database, for what the
 // conversation already writes: a comment is `task:comment`'s and joins the

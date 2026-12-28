@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a group send, rename or member change queued on the conversation's lock reads the caller's membership and grant again after the wait, so a revocation or an ended access committed meanwhile writes nothing; an outsider's lost standing is NOT_FOUND, as for a group never issued; a start queued on the access lock while its grant is revoked starts nothing
 // C71-G group writes under concurrent change: a send, a rename or a member
 // change queued on the conversation's lock while the caller's grant is revoked
 // or their access ends. Each write is held on the real advisory lock by

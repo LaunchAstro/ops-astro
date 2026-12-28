@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a client linked to a paid conversation's page before the send is refused with no row and no request
 //
 // A conversation whose page task has a client never reaches OpenRouter: a
 // client linked to the page after the paid model was picked is refused at the

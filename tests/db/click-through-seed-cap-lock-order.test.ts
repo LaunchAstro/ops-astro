@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: SR-1: the click-through seed's stop at the cap holds the task before it waits for the run, the product's lock order, so it cannot deadlock with cancellation
 //
 // SR-1: the click-through seed's stop at the cap takes its locks in the
 // product's order (`core-runtime/src/locks.ts`): the task before the run, as

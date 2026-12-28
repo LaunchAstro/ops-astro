@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the installation's own legal documents at a business-free address (#2717): served from the operating business only, with no fallback to another business's words
 //
 // #1999 PR 1 (#2717), proof 16: the installation's own legal documents at a
 // business-free address, `/api/public/legal/<document>`, read signed out from

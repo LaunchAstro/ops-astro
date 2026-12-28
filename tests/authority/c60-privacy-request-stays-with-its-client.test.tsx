@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the privacy card's save sent through the real client.set_privacy: a second client's model-use request records never hold the first client's
 //
 // C60: a client's written request for model use is recorded against that
 // client only. Settings ▸ Access's privacy card is drawn over the real

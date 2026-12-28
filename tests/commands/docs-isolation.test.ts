@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Docs isolation (#2493): another business's folder and page are never written, filed into or named; a docs grant held at one client reaches no folder or page; another person's agent reaches no docs command; a docs:write grant revoked during the page lock wait covers nothing.
 //
 // Docs isolation (#2493 piece 1, standing gate 9): another business, another client in the same
 // business, and another person's agent under a live delegation, each with a canary page that never

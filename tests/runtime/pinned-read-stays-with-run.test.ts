@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Run references stay within their run and business; upgrades preserve valid history and refuse inconsistent rows atomically.
 import { describe, expect, it } from 'vitest';
 import { type ReadAuditNote } from '../../packages/core-runtime/src/index.ts';
 import { ENTRY, FILES, fingerprint, readAs, sourceOf } from './aw-02-world.ts';

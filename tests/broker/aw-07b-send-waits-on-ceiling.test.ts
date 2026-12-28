@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b, a send held on the ceiling's lock. A send reads the count of emails
 // in flight only under the ceiling's lock, so it may wait there on another

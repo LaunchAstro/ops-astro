@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite conformance: the sign-in page's reports through the real outbox and forwarder: a flood over several instances and addresses raises one alert in 15 minutes, five refusals for one address still raise it, the API's own failures keep theirs, two forwarders send one, and the new read right is the forwarder's alone
 // #1452: the page's reports of refused passwords, through the function entries
 // that stand for API instances, the real outbox and the real forwarder. A flood
 // over several instances and many addresses raises one alert in 15 minutes, five

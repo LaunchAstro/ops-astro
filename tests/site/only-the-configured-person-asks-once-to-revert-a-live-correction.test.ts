@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's revert ask: only the configured staff approver, whose gate grant reaches the correction's client and who did not request it, asks to revert a live correction, once; a replay answers as the first, a refusal stores nothing, and the stored ask can be neither changed nor removed by the application.
 //
 // Asking to revert a live correction (`live_correction.revert`): the
 // configured approver's alone, a staff member whose gate grant reaches the

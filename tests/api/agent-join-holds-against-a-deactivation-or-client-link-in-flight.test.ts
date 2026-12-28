@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the agent's join against a deactivation or a client link on its task in flight leaves no open membership for an inactive agent or on a client's task, whichever commits first
 /* eslint-disable max-lines -- one world and the join's schedules against each writer */
 //
 // The carrier's agent joining a person's conversation races the agent's

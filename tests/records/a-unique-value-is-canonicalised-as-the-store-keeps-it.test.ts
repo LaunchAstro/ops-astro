@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a unique value is canonicalised as the store keeps it: tab and newline padding stay, so the duplicate check and the stored value agree
 //
 // `canonicalUniqueValue` promises the form the unique-value store claims a
 // value under, which is the schema's `lower(btrim(value))`. `btrim` with one

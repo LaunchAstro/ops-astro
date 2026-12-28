@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Sol's proof: a group send queued on the conversation's lock while access.revoke takes the sender's chat:comment writes no message
 import { expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { executeCommand, executeRead } from '../../packages/core-commands/src/index.ts';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: with a hosted project's default grants in place before the migrations, the written reach check refuses reach into public through whose rights things run: MAINTAIN on a relation whose owner reaches public, a definer whose owner reaches public only through a membership it can't inherit, and grants on pg_catalog routines the server withholds; it leaves MAINTAIN on a table whose owner reaches nothing, as a hosted project's storage tables have it
 //
 // Reach into `public` around `20261208220000_api_roles_indirect_reach_check.sql`,
 // on a hosted-shaped database (`hosted-shaped-database.ts`), through whose

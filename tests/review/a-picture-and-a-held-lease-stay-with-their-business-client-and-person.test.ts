@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 storage and leases across crossings: the storage seam answers only its business, another person cannot use a held lease, and another client cannot read a landed picture.
 //
 // C35 (#2011, Sol round 1 separation proofs): the storage seam puts, gets and deletes only in its
 // own business and holds the exact byte cap; another person cannot use a held lease, and another

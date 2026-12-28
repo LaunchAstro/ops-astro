@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-06, the observed layer of the execution graph, against a real database.
 // `task.execution` carries a projection beside its runs and events: one node

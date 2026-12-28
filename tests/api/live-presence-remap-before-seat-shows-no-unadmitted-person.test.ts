@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: a login remapped after its door admission seats no person the door did not admit, so no one else's name or id shows on a task
 //
 // Person to person: the door admits A, then the login is remapped to B, who
 // holds no grant on the task, before the stream's seat is looked up. The seat

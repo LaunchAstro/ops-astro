@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Final review round 1 at 6f13be8, lane FR1-RUNTIME: #3, #4, #5 and #53.
 //

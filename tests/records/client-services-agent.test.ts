@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: An agent adds and removes a client's services only inside its delegation for that client's record: another client, a task and another business's service are refused; no agent edits refuses delegations and standing credentials; an agent never makes a service; nothing is written on any refusal.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // An agent keeps a client's services only inside its delegation, as it keeps

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-7-3's security line, on the mounted `/inbox/` screen over the real API
 // and a real database: the screen is INB-1's read and count drawn, so what

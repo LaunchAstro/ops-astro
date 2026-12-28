@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // REVIEW-MAIN-2B1-4, red proof. `standingOf` is documented as recording
 // nothing, yet on the second-factor refusal it calls `recordRefusal` itself,

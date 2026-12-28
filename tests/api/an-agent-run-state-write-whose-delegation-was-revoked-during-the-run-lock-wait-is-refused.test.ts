@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an agent run-state write whose delegation was revoked during the run lock wait is refused, and appends nothing
 //
 // On the agent route, `run.revise_state` is admitted under the delegation the
 // credential resolved before its handler locks the run. A fixture transaction

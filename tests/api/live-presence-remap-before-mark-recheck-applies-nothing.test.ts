@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: a presence route acts only for the person its recheck admitted, so a login remapped mid-request never marks another person's seat
 //
 // Person to person: A's tab holds a seat on a task both A and B may read. A
 // mark from A's tab resolves A, then the login is remapped to B before the

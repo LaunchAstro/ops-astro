@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 // The reset keeps the provider's sign-ins, so it empties a marked database
 // only while the guard vouches for every one of them, and keeps the guard and
 // its notes on sign-ins through the reset: a sign-in that is not a made-up

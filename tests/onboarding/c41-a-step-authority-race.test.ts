@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C41-A races: a step result asks its authority again once the onboarding lock is held (a revocation of the writer's covering grant made during the wait waits for the result; a covering grant or a delegation that lapses during the wait is refused, writing nothing), each on its own connection
 //
 // A step result's authority is asked again once the onboarding's lock is held
 // (C41-A, the checklist's "grants, delegations and expiry are checked again,

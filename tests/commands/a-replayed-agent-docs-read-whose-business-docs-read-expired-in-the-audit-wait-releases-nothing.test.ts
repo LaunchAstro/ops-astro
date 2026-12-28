@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Docs, an agent's reads (#2522): a replayed docs.tree or docs.page is judged by its whole serve after the replay's audit-chain wait, so a person's business docs:read that expires in that wait releases no Docs even while a task-scoped read stands.
 //
 // An agent's Docs read (#2522) replayed under one operation id is served again, and judged by
 // that serve after acquiring the business's audit-chain lock. The person's business-scope

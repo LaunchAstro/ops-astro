@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A client's website onboarding answers: saved, submitted and read back by form on their own record, the brand voice answers unchanged; submit refused with the count while a required question is unmet, a link met by a valid link or its fallback; archived refused; a resend does nothing more.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // A client's website onboarding answers on the client's record. The questionnaire commands

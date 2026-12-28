@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { requireOperatingOperator } from '../../scripts/ops/operator.ts';

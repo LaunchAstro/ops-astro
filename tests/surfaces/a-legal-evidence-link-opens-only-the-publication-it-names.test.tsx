@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the app opened at a runbook or public legal evidence link shows only the publication the link pins, through the real API: older words after a newer publication, nothing for a wrong digest or half a pin
 //
 // An evidence link (`legalVersionPath`) opened in the app through the real API
 // and Postgres: the runbook's link shows its own containment words after a

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C schedules: an invite past the old invitation's lifetime takes the slot, an invite locks its contact before the audit chain, a revoke whose key lapses on the chain is refused at commit, an archive during acceptance seats nothing, and a client login's history names no teammate
 /* eslint-disable max-lines, max-lines-per-function -- each schedule keeps its interleaving in one place */
 //
 // A client's login under forced schedules, each on connections of its own:

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: with a hosted project's default grants in place before the migrations, the check refuses any privilege for PUBLIC, an API role or a role one is a member of on a relation, column or large object outside public, pg_catalog and information_schema, or default privileges in a schema outside them, unless the owner and grantor are each a superuser other than the migrating role or a named platform owner the migrating role is no member of, with Realtime's messages SELECT and INSERT for authenticated, and pg_stat_statements' install grant to PUBLIC, allowed; it passes on the migrated database leaving search_path as found, and where no API role exists
 //
 // Privileges for API roles on relations outside `public`, on a hosted-shaped
 // database (`hosted-shaped-database.ts`), that

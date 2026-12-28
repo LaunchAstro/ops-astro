@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: An agent keeps a client's tags inside its delegation for that client (add new, add existing, remove, as itself), or with a standing record:write credential; out of purpose refused; no agent edits refuses every tag write and makes no tag; another business's tag refused; each refusal writes nothing.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // An agent keeps a client's tags as it keeps its services and contacts: a

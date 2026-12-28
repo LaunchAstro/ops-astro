@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite conformance: the local GPT route through the broker's conversation seam and custody
 // LA-1 (#859) through the real broker, custody and a stand-in runner.
 
 import { randomUUID } from 'node:crypto';

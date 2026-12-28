@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-3-1 isolation and MP-3-1 no audit, through the application against the
 // real boundary and a fresh Postgres.

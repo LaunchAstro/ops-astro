@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-2-11 recent sign-in: changing the four-eyes threshold is a money action
 // (`spend:decide`, owner line 71), so C59's one step-up judges it at the

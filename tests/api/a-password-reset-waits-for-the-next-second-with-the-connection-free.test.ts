@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C40's reset: the wait into the database clock's next whole second before the settle is spent with no transaction open, so the API's one pooled connection serves another request meanwhile, and the settle still lands in a later whole second than the provider's answer.
 //
 // A reset that set the password settles in a later whole second than the
 // provider's answer, on the database's clock (C40). The API's pool holds one

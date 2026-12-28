@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 // S0-1 no production data, the owner's option A for the guard (NATHAN-GUARD-A):
 // staging refuses to start while an object of the three kinds Sol found exists,
 // each refusal named: a view over a private table owned by a role other than

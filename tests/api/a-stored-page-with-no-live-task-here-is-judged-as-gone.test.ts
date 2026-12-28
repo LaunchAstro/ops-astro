@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a stored page naming no live task of this business, or an opening task gone since given an internal page, is judged as gone: nothing offered, no model asked; a non-task page keeps the opening task
 //
 // The edges of `pageTaskOf` (#2407, S1930-2) that Sol's rounds on #2410
 // found without a runtime case. A stored page that names no live task of this

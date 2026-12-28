@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a reply advances activity past a message kept while it waited for the conversation
 //
 // The agent's reply moves its conversation's last activity forward
 // (`conversation-exchange.ts` `keep`, SEC-B1B F5). The instant it moves to

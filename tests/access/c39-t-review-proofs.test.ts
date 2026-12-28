@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Opus interim review of C39-T P1 (SL12-18 REV2): the invitation send's
 // concurrency ceiling, against the rules AW-07b's send path already keeps.

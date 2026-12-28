@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C73 range read: the contract reads only bounded ranges of the asset's own object, never the whole of it; a store answering another length refuses the completion, removes the object and writes no revision.
 //
 // U89 (#2039, C73): the contract reads a completed object back only through
 // the store's range read, a GET signed for that one object: every range is of

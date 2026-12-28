@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The end at the last budget ask keeps the whole hold while an attempt is still open, here an applied effect awaiting observation, so its unresolved cost is never given back to the cap; judged on real runs, attempts, reservations and envelopes.
 //
 // AW-05: the end at a run's last budget ask gives back only a hold whose
 // attempts are all closed. Here the step's synthetic effect is dispatched and

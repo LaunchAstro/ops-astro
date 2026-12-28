@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: P10 priority stages use real canonical setting commands and durable tenant/grant-filtered rank reads in an owned fresh database.
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { grantTo } from '../commands/fixture.ts';

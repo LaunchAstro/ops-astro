@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-2-11's This business group: the conversation and retention windows, each
 // owned by a command under `settings:manage`, written against the revision the

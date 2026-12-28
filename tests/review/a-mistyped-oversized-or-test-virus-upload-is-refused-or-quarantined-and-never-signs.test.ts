@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C73 upload contract: a PDF declared as an MP4 is refused by its sniffed type and its object removed, an oversized or unsupported declaration is refused before the store is asked, a test-virus file lands quarantined and its scan fails; none signs and the review read says why.
 //
 // U89 (#2039, C73 upload contract): every upload goes through one contract.
 // A file declared as an MP4 whose bytes are a PDF is refused by its sniffed

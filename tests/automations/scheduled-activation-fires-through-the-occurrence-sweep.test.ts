@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an approved scheduled activation fires through the occurrence sweep once per due time, never when turned off, and never in another business
 //
 // An approved scheduled activation fires in production through the occurrence
 // sweep (`sweepOccurrences`), the pass the API runs over each business on an

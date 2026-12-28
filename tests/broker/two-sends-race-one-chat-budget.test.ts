@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: two paid sends on two connections race a budget with room for one: one hold, one refusal, committed within the limit; a lowered budget refuses only the later hold
 //
 // Two paid sends race one AI chat budget with room for one. Both wait on the
 // budget's row lock together, then go on: exactly one holds and is sent, the

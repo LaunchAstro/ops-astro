@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Opus interim review of C39-T P2 (SL12-18 REV3): the invite link and the
 // Auth email hook, against what the login provider really answers.

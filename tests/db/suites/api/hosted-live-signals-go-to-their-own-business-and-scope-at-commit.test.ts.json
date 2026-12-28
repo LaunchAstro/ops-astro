@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "with Realtime installed a committed write tells its own business, client, map, task, conversation and person topics once, ids only, content-free"
-}

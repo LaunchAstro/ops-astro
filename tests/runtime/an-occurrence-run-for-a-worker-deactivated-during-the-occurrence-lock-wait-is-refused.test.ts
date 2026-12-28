@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an occurrence run for a worker deactivated during the occurrence lock wait is refused, and writes nothing
 //
 // `startOccurrenceRun` waits for the occurrence's lock, then asks whether its
 // caller is an active worker. A fixture transaction

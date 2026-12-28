@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a board delayed past its peer's shared run asks the join again, so after its login is remapped it says nothing for the previous person
 /* eslint-disable max-lines-per-function, require-await, unicorn/consistent-function-scoping -- a reviewer's proof, its body kept as written */
 import { Context } from 'hono';
 import { setImmediate } from 'node:timers/promises';

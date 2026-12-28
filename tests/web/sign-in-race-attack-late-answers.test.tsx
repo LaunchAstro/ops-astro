@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: race attack on the sign-in page: an older attempt's grant, business, code, trade or read answering after a newer attempt reached its code, is mid-trade or landed opens nothing and ends only its own (#2719, #1999 D4)
 //
 // Race attack 3 on the sign-in page (#2719, #1999 D4), over the real API
 // (`sign-in-page-world.tsx`): an older attempt's answer (its grant, business

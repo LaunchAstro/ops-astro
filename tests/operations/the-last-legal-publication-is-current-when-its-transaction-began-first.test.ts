@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the last legal publication is current when its transaction began before the earlier one
 //
 // The published version of a legal document is the one published last
 // (`readPublishedLegal`, newest `published_at`). The publication instant must

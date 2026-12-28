@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b canary on the hook path: a planted recipient address and item link
 // ride in the provider's event bodies, and the made-up hook secret signs

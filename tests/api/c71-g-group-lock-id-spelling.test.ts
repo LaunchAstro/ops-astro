@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a group send and a member's removal serialise on one conversation lock whatever the case of the conversation id
 //
 // C71-G: a group send and a member removal serialise on the conversation's
 // lock whatever the letter case of the id the send names. The send is paused

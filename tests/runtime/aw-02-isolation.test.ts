@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-02 isolation: the pinned-file stores and the pinned read, across another
 // business, another client in the same business, and another person's agent

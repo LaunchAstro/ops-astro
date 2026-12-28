@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 /* oxlint-disable max-lines-per-function -- the review's proof, its body kept as written */
 import { expect, it } from 'vitest';
 import postgres from 'postgres';

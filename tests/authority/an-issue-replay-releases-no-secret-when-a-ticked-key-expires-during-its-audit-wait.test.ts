@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an issue replay walks the issuer's ticked keys after its audit key wait: a covering grant that expires during that wait releases no secret
 //
 // An issue replay walks the issuer's ticked keys after its last wait, the
 // business audit key: a covering grant that expires while the replay waits

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an incident's foundAt and a credential's expiresAt on a date the calendar does not have, or in year zero, are refused FIELD_VALUE_INVALID and write nothing
 //
 // A date the calendar does not have is refused as the caller's mistake, never
 // rolled into another day or handed to the column to fault on. `Date.parse`

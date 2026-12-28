@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A take judges after its last lock: two takes of one launch start it once and hand back one credential; a revocation or an expiry that lands while the take waits on the delegation ends the launch with no credential
 //
 // `task.take_launch` judges after its last lock, at one instant.
 //

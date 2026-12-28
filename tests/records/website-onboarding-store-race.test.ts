@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Website answers and submits at once, each on its own connection: a second first answer waits on the client row and finds the record (one record, one link); a submit waiting behind an open answer snapshots it whole at its revision; first website and brand voice answers at once make one record each; an archive racing an answer leaves it before or nothing.
 /* eslint-disable max-lines-per-function -- one suite on one database, its cases in order */
 //
 // Website answers and submits at once, each on its own connection. Every website write locks

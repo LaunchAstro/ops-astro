@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A question sent again with its operation id after its task's purge committed between the attempts replays its stored message, and a later question carries nothing from before the purge, whether the answer was kept before it or after. Judged on a real migrated database through the API with the local model.
 //
 // A question sent again with its operation id after its task's purge
 // committed between the attempts. The replay keeps the stored outcome, the

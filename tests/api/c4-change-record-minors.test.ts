@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C4's change record holds tasks only, and only while they exist (review 2b1,
 // minors 2 and 3): a purged task leaves no row behind, and a record that is not

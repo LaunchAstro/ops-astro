@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-11: a child spends against its parent's envelope through the same path
 // the parent does. It calls on the parent's lease, at the parent's fence,

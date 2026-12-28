@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Final review round 1, lane FR1-TRASH: trash, purge and cancel meeting the
 // authority and runtime rows they used to walk past.

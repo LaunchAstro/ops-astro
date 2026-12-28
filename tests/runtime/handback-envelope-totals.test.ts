@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // The envelope totals a handback answers with are the envelope row's, read
 // after the settlement. An ordinary handback releases its hold, so its totals

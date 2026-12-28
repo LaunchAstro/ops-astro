@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2091 gaps 4 and v2-1: a model tool call out of shape (non-string operands, bounds, extra keys, an uncatalogued tool, a bad sibling, a reused id) holds the whole answer before the runner sees it; no tool command runs and no correction is made.
 //
 // A model's tool call out of shape runs no tool (#2091, gaps 4 and v2-1).
 // The shipped agent runner computes an accepted plan; the replay model asks

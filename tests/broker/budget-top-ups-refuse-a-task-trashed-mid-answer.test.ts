@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: both top-ups refuse a task trashed between discovery and their locks, with nothing moved
 //
 // Both top-ups read the task live before they lock it. A trash that commits
 // between that read and the locks leaves the run, lineage and envelope as they

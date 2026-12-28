@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #2270: a run's model.call naming Hermes Agent's operation is refused as its step with the provider asked nothing; in a conversation a person OPS_HERMES_PEOPLE does not name, or a message too large for it, is refused before any row or send, and a listed person is answered
 //
 // #2270: Hermes Agent acts on the M5 with its own tools, for the owner's own
 // chats only. So custody itself holds its operation to a person

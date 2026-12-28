@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35-X a person's carry that waits on a comment's lock past its lease's expiry is refused LEASE_EXPIRED and writes no carry: the lease is judged after the last wait.
 /* eslint-disable max-lines-per-function, no-await-in-loop, no-promise-executor-return -- Sol's proof kept as written: it polls the database one read at a time */
 //
 // Sol's proof for S2165-1 (#2075), kept as written but for its name and the lock it watches: a

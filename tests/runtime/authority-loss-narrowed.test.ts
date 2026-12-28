@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Root ruling R-B: authority loss still revokes the delegation and classifies
 // its holds in one transaction, and the agent that presents its own still

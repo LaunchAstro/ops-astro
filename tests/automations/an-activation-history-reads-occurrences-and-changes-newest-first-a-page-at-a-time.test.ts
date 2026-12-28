@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: automation.history reads an activation's occurrences and applied changes newest first, 50 a page, with outcome codes, run ids and actors, and never an event id
 //
 // `automation.history` through the real route: one activation's occurrences
 // and the changes people made to it, newest first by time and then id, 50 a

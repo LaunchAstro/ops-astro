@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-4-15 through the command line, each call its own process (the owner's
 // check: ask for a task to be completed and then reopened from the command

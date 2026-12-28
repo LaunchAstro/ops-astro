@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Proves reference completion verifies actual custody-stored bytes even when the store returns no verified digest.
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { withMediaStore, withReferenceScanner } from '../../packages/core-commands/src/index.ts';

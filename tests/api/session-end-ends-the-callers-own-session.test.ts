@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: session.end ends the caller's own session at the door and nobody else's, and the browser's pair still signs out at the provider (#2427)
 //
 // `session.end` (C23) writes `session ended (sign-out)` on the audit chain. On
 // main it ended nothing at the door, so an API client or `ops-astro

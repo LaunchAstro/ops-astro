@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#963): the later recovery tests fail when only an old span, not the fresh one, comes back.
 //
 // Trace retention (#963, Sol PRV-oa-963-R1.3): the second-queued-delete,
 // later-owed-run and other-run recovery tests run unchanged, except that once

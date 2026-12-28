@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a plan record binds only in its decision's transaction; one the product's role writes later with the decision's time copied in never becomes the task's plan (#436)
 //
 // Catalogue #436 (Sol OW-050 criterion 7): a plan record is bound only when it
 // is written in its decision's transaction. A record the product's role

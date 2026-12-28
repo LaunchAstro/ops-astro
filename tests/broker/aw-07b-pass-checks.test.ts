@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b's delivery worker, checked at every pass (SEC28 F2): the sending
 // subdomain's setup check is read again at the start of each pass, so a

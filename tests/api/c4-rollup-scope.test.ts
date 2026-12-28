@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C4 (#429) `C4 rollup scope`, on a real database: the agency-wide rollups
 // (CS-1.2, RA-20) are one team-only rollup read whose cache is keyed by

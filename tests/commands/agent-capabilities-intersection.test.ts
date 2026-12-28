@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // An agent's `session.capabilities`, over the real agent route, reports the
 // current intersection and nothing wider (root ruling 5, L6 EX-35).

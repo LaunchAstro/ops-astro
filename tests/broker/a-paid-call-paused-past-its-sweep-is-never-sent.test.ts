@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The paid exchange reaches real custody after its sweep window and sends nothing, releases its hold and keeps no reply; the inside-window control settles and keeps the reply.
 // The paid exchange keeps its admission and reaches custody's real process.
 // A host clock behind custody models a pause after the call's authority began.
 import { afterAll, beforeAll, expect, it } from 'vitest';

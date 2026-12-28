@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1905: AW-12 A1, A2 and A7 on the real stack, the shipped agent runner in the shipped worker through the real door and broker: the agent's working state reaches the provider and no product row, and its next step is a person's decision on the review gate the product's rows hold; the agent's own resume of its handed-back attempt sends nothing and moves no gate, decision, lease, call or outcome until a person decides; a failed turn is sent once, recorded liability_unknown, never sent again by the agent or worker; the separate product recovery case preserves reconciliation and exactly one reserved replacement.
 //
 // AW-12 authorities on the real stack (TEST.md 2): A1 task, A2
 // approval and A7 the retry owner. The framework is the shipped agent runner

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the API's occurrence sweeper fires a due scheduled activation as its business's own worker, skips a business with no worker, and stops
 //
 // The API's occurrence sweeper (`startOccurrenceSweeper`, apps/api), the one
 // shipped caller of the occurrence sweep: its first round, at start, fires

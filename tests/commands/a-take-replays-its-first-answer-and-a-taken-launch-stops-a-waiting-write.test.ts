@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A take asked again under its operation answers as it first did, about the same launch, and keeps its task in the audit chain; a write under the launch's credential that waited on the task lock is refused once a take started the launch
 //
 // A take asked again under the same operation id answers about what it first
 // answered: an empty take stays empty though a launch was made since, and a

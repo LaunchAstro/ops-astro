@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // 20261004102910: the backup and lookup identities hold no other role. The
 // repair is the cluster's, so two databases migrating at once can both find

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Record shape storage: a new business's client type installs each field's kind, place and tracked mark; shape changes are append only; a choice option never points at another business's field, keeps its key, and reads back in order only in its own business.
 //
 // Where a record type's shape is stored: each field's kind, place and tracked
 // mark on its definition, a choice field's options as rows that keep their

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #1623 R2: after supersession the old holder's late handback through the real HTTP agent door is refused DELEGATION_NOT_LIVE and kept as one unaccepted report bound to the old attempt, with the replacement, money and the old outcome unchanged; a different actor, a foreign business, a foreign client and a person presenting the old lease each keep nothing.
 /* eslint-disable max-lines -- one world, its supersession, every impostor and the control */
 //
 // #1623 R6 F7: a superseded worker's late report, sent through the real HTTP

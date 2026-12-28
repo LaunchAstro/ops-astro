@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-7-11 isolation for the tab row's operations (conversation.list,
 // conversation.rename, conversation.set_scope, and #2209 C's

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // S0-3d: the backup store's `S0-3 drill receipt`, then `S0-3 restore staleness`,
 // which reads the passed drill the receipt cases record, so the two share a

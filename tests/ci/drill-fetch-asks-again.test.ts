@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // The store drill (`restore-drill.mjs --drill`) asks the operator gate again
 // as it reads, as the export does (OW-063.2 and OW-066.4, round 2): once the

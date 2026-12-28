@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace export (#963): one export per business at a time; a stalled export's lease is taken over only after it expires, and the stalled export then sends nothing.
 //
 // Trace export (#963): one export per business at a time, by a lease on the
 // export cursor's row. Export A takes the lease and reads batch X (E151)

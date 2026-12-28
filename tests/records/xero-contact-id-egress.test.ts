@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Xero contact id egress (#2643): setting and clearing a client's Xero ContactID opens no socket but the test database's own (AW-01 egress case 9's channel, shown live by a socket made on purpose); nothing calls Xero until its connection exists (#589).
 //
 // #2643: setting and clearing a client's Xero ContactID makes no network call.
 // Nothing calls Xero until its connection exists (#589). Every client socket

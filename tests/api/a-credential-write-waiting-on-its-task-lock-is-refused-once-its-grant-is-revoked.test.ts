@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a credential write waiting on the task lock is refused once its issuer's grant is revoked
 //
 // An agent credential's `task.update` is admitted on its issuer's grants,
 // then waits on the task row. While it waits, an administrator revokes the

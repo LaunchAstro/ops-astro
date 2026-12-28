@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: A client's Scaling Roadmap results: shown only with all 24 answered and equal to the voice app's score, else the count still needed; the teammate preview draws it read only; the client record shows the same score.
 /* oxlint-disable max-lines-per-function -- one suite, its cases in order */
 //
 // A client's Scaling Roadmap results page, against the real API and a fresh database. The score

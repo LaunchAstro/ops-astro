@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A top-up past 2^53 minor units must be answered, and kept in the operation register for replay, at exactly the hold the reservation stores; judged through the real command on a real database.
 import { randomUUID } from 'node:crypto';
 import { expect, it as vitestIt } from 'vitest';
 import { executeCommand } from '../../packages/core-commands/src/index.ts';

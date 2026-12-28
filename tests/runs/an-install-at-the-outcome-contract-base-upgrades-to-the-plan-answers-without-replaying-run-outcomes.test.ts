@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1625 R9 (Sol S2095-1): an install at the outcome contract's base (run_outcomes as main holds it) upgrades to this head by applying the plan answers migration only, never replaying run_outcomes.
 //
 // Sol's proof on #2095 (S2095-1), kept under the name of what it proves: an
 // install already at the outcome contract's base (this tree's migrations

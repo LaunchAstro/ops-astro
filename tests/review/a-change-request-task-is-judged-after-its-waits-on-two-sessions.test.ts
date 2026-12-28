@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: A lease that runs out while a change-request task waits for placement or the audit chain makes no task, and two calls at once reach two database sessions
 /* oxlint-disable max-lines-per-function, no-await-in-loop, no-promise-executor-return, no-shadow -- Sol's proofs, copied; the session count follows the wait chain */
 //
 // C57 part B (#2117), Sol's proofs for S2143-2, S2143-3 and S2143-4: a lease that runs out while

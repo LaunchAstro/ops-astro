@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#475): owed runs whose traces read present do not stop the read-back reaching a later owed run.
 //
 // Trace retention (#475): a page of earlier owed asks whose traces stay
 // present must not hide a later owed run whose fresh trace was deleted.

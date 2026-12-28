@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // AW-11 isolation: a child delegation never carries its holder across a
 // boundary its parent could not cross. Three real crossings, each with its

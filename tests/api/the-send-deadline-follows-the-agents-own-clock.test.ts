@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the send deadline is the agent's own accept plus W
 //
 // The send deadline needs no agreement between clocks: it is the agent's own
 // accept, on its own clock, plus the send window (three seconds), carried

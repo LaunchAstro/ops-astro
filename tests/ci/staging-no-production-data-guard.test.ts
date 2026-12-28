@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 // S0-1 no production data, continued: the row guard switched off, dropped,
 // bypassed or raced, a table made after the mark, and Sol's criterion 9 proofs on
 // restored content. The helpers are staging-no-production-data.fixture.ts; the

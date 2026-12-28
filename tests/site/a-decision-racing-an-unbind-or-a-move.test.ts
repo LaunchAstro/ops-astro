@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's party-site store under concurrency: a decision holding its correction makes an unbind or a provider move of its client's site wait on a second connection, observed in pg_stat_activity, and the change is refused after an approval and goes through after a rejection, so a decided correction never loses the site it was decided on.
 //
 // A decision on a correction racing a change to its client's site. The
 // decision locks the correction for update and then waits on the approver

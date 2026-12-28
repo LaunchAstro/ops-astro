@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C80's live correction commands across a crossing: another business's correction is never approved, changed or listed, a grant on one client party reaches nothing on another, a request naming another party than its task's stores nothing, a delegated agent reaches no correction, and planted content stays out of refusals and the audit.
 //
 // C80 isolation and C80 canary (standing gate 9). Three real crossings, each
 // with the stored state checked afterwards: another business; another client

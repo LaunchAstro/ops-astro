@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A read refuses every identifier its catalogue row does not name, the read-only ones (person, client, runId, attemptId, incidentId, correctionId) included, and answers nothing.
 //
 // A read takes the identifiers its catalogue row names and refuses every other
 // one, the read's own identifiers (person, client, runId, attemptId, incidentId,

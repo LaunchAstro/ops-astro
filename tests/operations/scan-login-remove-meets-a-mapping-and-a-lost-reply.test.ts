@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: An agent mapping made live again in another business while scan-login cleanup holds the subject lock is refused or keeps the account, and a remove whose provider delete reply is lost, run again, deletes once; the race needs the CLI's own connection and the test's.
 //
 // `scan-login remove` checks no other business maps the sign-in, ends the
 // scan person under the subject lock, then deletes the account. Real migrated

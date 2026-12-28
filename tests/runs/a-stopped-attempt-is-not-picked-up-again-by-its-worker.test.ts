@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R1 (B2): after a stop (run.end, a recorded RATE_LIMITED refusal) the worker cannot pick up the same reservation again; the pickup is refused RESERVATION_NOT_CLAIMABLE and writes nothing; an expired lease with no stop is still replaced (R5).
 //
 // #1623 R1 (B2): a stop ends the attempt, with no retry, and only a person's
 // `task.restart` starts the next one. The worker a stop retired cannot take

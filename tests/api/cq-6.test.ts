@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // CQ-6 on both prefixes, through the real application: one envelope parsing
 // each request once. Each `describe` is named for the ticket's line it

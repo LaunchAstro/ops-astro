@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-08: the credentials a receipt link is checked against are the observing
 // agent's own. They never take in another business's agent credentials, nor

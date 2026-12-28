@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a made-up agent credential is answered while another connection holds the business access lock: a secret not live takes no lock
 //
 // A secret that is no live credential holds no lock: it is screened unlocked
 // before the access lock a live credential's call takes (#784). So while an

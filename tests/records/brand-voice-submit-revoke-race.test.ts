@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A brand voice submit racing the end of the submitter's authority, each writer on its own connection through the command envelope: a revoke or an access end sent while the submit waits on the client row queues behind it, the submission is kept and the next submit is refused; a revoke holding the access lock refuses the waiting submit at its door with nothing written; a grant that lapses during the wait is caught at commit and the submission, operation and applied event roll back.
 /* eslint-disable max-lines-per-function -- one suite on one database, its cases in order */
 //
 // A brand voice submit racing the end of the submitter's authority, each writer on its own

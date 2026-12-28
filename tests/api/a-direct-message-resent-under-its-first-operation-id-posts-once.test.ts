@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the web outbox resends an unanswered chat.send_direct under its first operation id; the operations register must replay it so the message posts once, and a new id posts again (#1339)
 //
 // #1339, the server half of a resend after a lost answer: the web's outbox
 // resends an unanswered `chat.send_direct` under its first operation id, and

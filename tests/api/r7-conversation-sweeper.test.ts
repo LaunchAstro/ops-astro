@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: R7: the idle sweep runs on a schedule over every business, one pass per business at a time, each failure raised once per cause with no body, and stop waits for the pass in flight
 //
 // R7: the idle sweep (AW-03, `sweepConversations`) run on a schedule over
 // every business, and each failure a pass reports raised once per business

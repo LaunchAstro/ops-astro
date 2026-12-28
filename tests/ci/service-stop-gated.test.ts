@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 // S0-1e: `S0-1 gated stop` on a real database: the operator's stop, and every
 // other caller refused before the service manager is asked. The fixtures are
 // service-stop.fixture.ts; the refusals before any lookup are in

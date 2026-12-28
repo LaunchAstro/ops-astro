@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a revoked grant that takes a task's agent gives its person, while they may decide, the pending decision back
 //
 // A revoked grant or retired work ends an agent's run, and never takes the
 // task from the agent (Assign to AI): the assignment stays until a person

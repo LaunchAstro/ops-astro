@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Agent provider bindings force tenant isolation, reject invalid identity relationships and deny runtime mutation.
 
 import { describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';

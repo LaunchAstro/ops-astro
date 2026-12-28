@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the M5 trace export process, on a login in ops_astro_trace alone, exports a replay-fake run with no planted content, records and catches up a gap, and reads only a span's cells in its own business
 //
 // #1708: the M5's trace export process on its own login. The process
 // (`apps/trace-export/main.ts`), spawned as launchd runs it, exports a

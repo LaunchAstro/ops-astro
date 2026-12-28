@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: reading a departed group's archive sends no read-marker write and shows no refusal
 //
 // A departed group's archive through the real API: the reader may still read
 // what they had, but the server refuses a departed member's read marker, so

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1624 R7 (S2010-1): a correction the door refuses ends the agent's attempt cancelled TOOL_REFUSED through run.end, recorded, with its lease released, never an end code run.end refuses.
 //
 // Sol's proof for #2010 (S2010-1), copied with its assertions unchanged: the
 // shipped agent runner asks a correction the door refuses (a replacement on

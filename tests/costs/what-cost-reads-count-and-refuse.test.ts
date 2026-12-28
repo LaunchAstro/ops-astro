@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: Agent cost reads: a released call is a known zero, a client-scoped reader sees that client's runs as the client view shows its tasks, and a record scope, an unknown key and a zoneless period are refused
 //
 // What the agent cost reads count and what they refuse, in money minor units
 // per run. A call released on proof that nothing happened is a known zero,

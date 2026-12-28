@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: sign-in when something changes mid-call (#2717): a sole share that lapses while the sign-in waits for the business keys gives no key and asks for no code, and an outage while abandon learns of a login in two businesses loses neither the ending nor its one report
 //
 // Sign-in when something changes mid-call (#2717): a client login's one share
 // lapsing while its admission waits for the business (a long wait, a short one,

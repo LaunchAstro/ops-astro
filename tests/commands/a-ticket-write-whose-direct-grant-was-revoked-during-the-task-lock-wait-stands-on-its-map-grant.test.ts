@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a ticket write whose direct grant was revoked during the task lock wait stands on its map grant
 //
 // A write on a map's ticket is admitted on the caller's grant on the ticket,
 // or, failing that, on its grant on the covering map (W12), and both are asked

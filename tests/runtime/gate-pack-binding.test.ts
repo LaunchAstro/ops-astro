@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // FR2-P2, migration 0030: a gate's evidence pack is its version's, and a
 // decided gate keeps its version.

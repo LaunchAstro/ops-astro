@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // AW-08 in the schema: a reviewed output is the work of the lease it names
 // (`0111_reviewed_output_proposer`). The application role may insert into

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: Exercises the media command through its real transaction and audit envelope.
 import { composeApi } from '../../apps/api/server.ts';
 import { startMediaStore } from '../../apps/api/media-store.ts';
 import { createCli } from '../../apps/cli/client.ts';

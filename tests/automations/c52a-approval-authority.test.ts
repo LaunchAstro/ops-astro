@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: PORT-P11 (C52-A standing approvals): who may approve, and when: a revocation or an expiry of the automation:manage grant while a change waits on the activation refuses it, and an automation that is off is never approved; each request on its own connection.
 //
 // Who may approve, and when (C52-A), through the real API route, each request
 // on a connection of its own (`RegistryWorld.asWide`), the owner holding the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 import { expect, it, vi } from 'vitest';
 
 const observed = vi.hoisted(() => ({ active: 0, maximum: 0 }));

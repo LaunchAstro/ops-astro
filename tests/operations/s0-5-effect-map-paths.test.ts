@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: each ordinary task command on a ticket writes only the record kinds it declares, the map's summary and frontier included
 //
 // S0-5, the effect metadata proved on the path the positive fixtures miss for
 // a map (wayfinder S7, #1297): each fixture writes on an ordinary task, but the

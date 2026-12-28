@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 // Review proof (REVIEW-MAIN-B1 p13-1). On a hosted project the provider keeps
 // its sign-ins in `auth.users`, in the same database the reset empties, and the
 // reset never empties `auth.users`. Before #298 the seed then judged an

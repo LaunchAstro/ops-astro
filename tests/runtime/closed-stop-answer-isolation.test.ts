@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: a stop raised on a closed hold with a call still reserved is answered only by a person holding the grant on its own task in its own business, and every crossing of business, client, person, agent or ask leaves the other side's calls, holds, asks, answers and envelope as they were
 //
 // The answers to a budget stop raised on a closed hold, crossed. Each stop
 // here is the no-room stop of `unsent-call-on-a-closed-hold`: the first hold

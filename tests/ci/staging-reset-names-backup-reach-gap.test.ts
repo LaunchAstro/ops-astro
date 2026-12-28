@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a staging reset stopped by the backup reach check names the schemas and tables the backup identity cannot read, and tells any other error by its class and SQLSTATE alone
 //
 // When the migration that checks the backup identity's reach stops a staging
 // reset, the reset names what the backup identity cannot read, so the

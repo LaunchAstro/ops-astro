@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-2: the facts the task page's band draws from `task.read`, against a
 // real database: the stage and whether a client is set, beside the rank,

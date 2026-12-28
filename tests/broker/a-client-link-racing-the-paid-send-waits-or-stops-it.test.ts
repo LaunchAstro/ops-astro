@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a client link before the handoff stops the paid send; one after admission waits for custody; a held task row admits nothing
 //
 // A client linked to a paid conversation's page task while its send is in
 // flight either stops the send or waits for it:

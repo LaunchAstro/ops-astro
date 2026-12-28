@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A budget answer by a client-wide decider: two client-wide deciders pair above the four-eyes band, and a plan approver holding billing across the client still approves.
 //
 // Above the four-eyes band, two people holding `billing:decide` across a
 // task's client are the two approvals a top-up needs: the first is recorded,

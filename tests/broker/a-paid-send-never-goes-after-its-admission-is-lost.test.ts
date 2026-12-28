@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a paid send whose admission connection is lost before custody starts it: a revocation committed after that loss must leave OpenRouter with no request
 //
 // A paid send rests on its admission: the transaction that judged the grant,
 // the session, the conversation and the page holds them until custody has the

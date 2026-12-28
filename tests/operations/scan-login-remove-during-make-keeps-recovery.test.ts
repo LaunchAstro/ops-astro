@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Separate make and remove CLI processes overlap before provider creation; removal must preserve recovery or wait so a retry ends all authority.
 // Separate real CLI processes race with provider account creation paused.
 // Real migrated Postgres and an HTTP stand-in; every credential is invented.
 import { spawn } from 'node:child_process';

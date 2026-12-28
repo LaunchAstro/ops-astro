@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 // S0-1g: the gated stop of production's worker and its forwarder (ticket S0-1).
 //
 // The promotion migrates only with production's worker unit stopped (S0-1), so

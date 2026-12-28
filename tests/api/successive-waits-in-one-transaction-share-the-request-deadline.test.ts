@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2240 (Sol S2243-2): one transaction of the reconciliation pass that waits on the budget cap's row, then the task envelope's, holds the request no longer than the pass deadline, within the #1411 bound
 //
 // Sol's proof for S2243-2 (#2240). One transaction of the pass waits on the
 // budget cap's row, then on the task envelope's: a limit that each lock wait

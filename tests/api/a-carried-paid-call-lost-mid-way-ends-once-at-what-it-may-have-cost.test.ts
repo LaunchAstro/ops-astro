@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a carried paid call lost after its write is held at the most once, never sent twice, and records what it was reported to cost
 //
 // A carried paid call that loses its way after the request was written ends
 // once, at what it may have cost, and is never sent twice:

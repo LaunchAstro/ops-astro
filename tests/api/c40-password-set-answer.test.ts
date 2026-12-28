@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C40, the login provider's answer to the password update (PR #382 round 3):
 // it is judged as JSON, so a password in it however written is a fault that

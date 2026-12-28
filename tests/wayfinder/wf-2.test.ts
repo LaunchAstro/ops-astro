@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: the WF-2 commands (map.chart, task.set_blocking, task.claim, map.graduate, task.resolve, task.close_out_of_scope) through the envelope: the chart's tickets, links and first version, the blocking set's same-map same-client rule and cycle refusal, first-come claims, fog graduating into tickets, resolve and out-of-scope closing, a refusal per key and the isolation crossings
 /* eslint-disable max-lines, max-lines-per-function -- one suite per ticket: each case is a checklist line on one shared world */
 //
 // WF-2 (roadmap #635): the wayfinder commands and read models. Charting,

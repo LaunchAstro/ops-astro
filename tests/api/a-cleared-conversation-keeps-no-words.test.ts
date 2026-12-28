@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: once a conversation's body has purged, no table holds a word of it, its title, subject or page, and a look for due bodies that fails holds up no wrap-up
 //
 // What stays of a conversation once its body has purged holds no word of it.
 // The wrap-up is never purged, so it copies nothing; the title, the subject and

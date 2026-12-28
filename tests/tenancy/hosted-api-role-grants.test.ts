@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: with a hosted project's default grants in place before the migrations, no API role is named on a public table, sequence or function but the Realtime receive checks for authenticated, none can read or truncate a public table, and objects made later start with nothing
 //
 // #2660: what a hosted project's API roles (`anon`, `authenticated`,
 // `service_role`) hold in `public`, on a database shaped as a hosted project.

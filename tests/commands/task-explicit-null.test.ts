@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // What `task.update` does with an explicit null, as the legacy did: the field
 // is cleared, and a field the payload leaves out is left alone.

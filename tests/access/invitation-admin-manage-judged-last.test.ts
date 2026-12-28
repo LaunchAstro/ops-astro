@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an administrator's invitation or resend judges access:manage again after its last wait, so manage running out during the audit chain wait refuses SCOPE_NOT_GRANTED and writes nothing
 //
 // An administrator's invitation asks `access:manage` as well as the declared
 // `access:share`. The act may wait after that ask (its limiter, the audit

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C4, migration 0065 on the stacked chain. The live change record was written
 // as 0036, straight after T2f's 0035, then renumbered 0042 after main's 0036 to

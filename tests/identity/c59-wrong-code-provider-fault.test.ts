@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C59: a code stops counting toward the wrong-code lockout (five in fifteen
 // minutes) when proved good or known never sent. A provider that answers a

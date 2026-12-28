@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // AW-01 J: an automation occurrence's run, created by the worker as a system
 // write (ORCH36 ruling, option B). The run lands on a new task accepted by the

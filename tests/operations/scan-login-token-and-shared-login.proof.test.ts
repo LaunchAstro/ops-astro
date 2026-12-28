@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 /* eslint-disable max-lines, max-lines-per-function -- one review fixture and explicit concurrent schedules */
 // Review proofs only. Real migrated Postgres, real CLI child processes, and an
 // HTTP stand-in for the external provider. All credentials here are invented.

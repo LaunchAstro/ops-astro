@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // A claimed run whose plan version is replaced has no stamped end of its own:
 // conversation-work.ts `runWork` reads its end from the version's

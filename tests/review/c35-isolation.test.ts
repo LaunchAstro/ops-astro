@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 across crossings: a party-scoped review grant reaches only its client's reviews and another business's reviews are unreachable by id for open, capture and read; stored counts stay in their business.
 //
 // C35 (#2011): reviews never cross a business or a client. Two businesses, two clients in
 // the first, one review grant each: dee's on party B only, eve's in beta. Open, capture,

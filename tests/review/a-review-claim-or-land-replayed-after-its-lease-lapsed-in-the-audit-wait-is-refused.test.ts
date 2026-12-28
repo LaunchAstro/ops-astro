@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2353: a review claim or land replayed after its lease lapsed in the audit-chain wait, by a person under their own lease or an agent under its pickup, is refused LEASE_EXPIRED with the replayed event taken back; a live lease still replays; a lapsed lease of business A answers no replay sent in business B.
 //
 // A review claim or land is asked of its lease (`runtimeShaped: 'leaseId'`), so
 // its stored success goes out again only while that lease is still the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an agent credential's command whose database write raises leaves one failed audit event attributed to its agent actor
 //
 // A command an agent credential sends whose database write raises, past the
 // one retry, rolls its transaction back. Its attempt is still on the audit

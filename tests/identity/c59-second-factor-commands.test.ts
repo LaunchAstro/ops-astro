@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C59 on the command path: the money step-up judged inside the grant check,
 // its setting (on by default, switched by `settings:manage` alone, audited,

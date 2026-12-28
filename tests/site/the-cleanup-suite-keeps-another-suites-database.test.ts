@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2094 (S2094-4): the phrase cleanup suite drops only the database its own child made, so another suite's database of the same name shape made while it runs is kept.
 //
 // Sol's proof on #2094 (S2094-4), body unchanged: while the phrase cleanup
 // suite runs, another suite's database of the same name shape is kept.

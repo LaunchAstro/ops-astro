@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a legal version whose label is below one already published is refused LEGAL_VERSION_SUPERSEDED, and two publications of one document stamp in commit order
 //
 // Publishing follows the version order. Two versions of the client terms are
 // approved; the later one is published; then the older one is published. The

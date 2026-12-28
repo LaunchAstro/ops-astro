@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a browser that leaves mid-answer still has the reply kept and read next time
 //
 // A person who closes the panel while the answer is still being written loses
 // only the provisional text. The server carries on: the answer settles, the

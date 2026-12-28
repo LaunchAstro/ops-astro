@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Sol #1525 round 1: a stalled cookie rewrite for an earlier session does not delay a later session's sign-out, so the later bearer is refused once it signs out
 // A transport hold around the real API and database, without replacing admission or revocation.
 // Sol's #1525 round 1 proof, steps and assertions as written; only the file name, the title and
 // the lint comments are changed.

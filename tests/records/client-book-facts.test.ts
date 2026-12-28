@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Client and person separation for the client book's facts: client.list gives a team member each reached client's industry and its open tasks counted over the tasks that reader may read, never another business's or an unreached client's, and an outside person the names alone.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // The client book's facts beside each name, for the side panel's industry

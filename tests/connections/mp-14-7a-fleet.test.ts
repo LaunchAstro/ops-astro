@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: MP-14-7a connector fleet: custody reads and repair stay inside one business and one client's reach
 /* eslint-disable max-lines -- one ticket's named cases over one seeded world */
 //
 // MP-14-7a: the connector fleet on Connections & signal, over HTTP against a

@@ -1,5 +1,0 @@
-{
-  "kind": "conformance",
-  "isolation": false,
-  "why": "Proves private audit fingerprints, replay across key rotation and legacy chain reads against the real API and database."
-}

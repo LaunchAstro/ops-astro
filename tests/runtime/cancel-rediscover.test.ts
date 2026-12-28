@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // F2 (DB-PROOF-GAPS-B): a `task.cancel` that discovered an unleased hold and
 // then meets a concurrent pickup's committed lease under its locks.

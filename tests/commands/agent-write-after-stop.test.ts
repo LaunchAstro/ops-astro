@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an agent write is judged again after its last wait: a stop, a revoked delegation or an ended session committed while it waited refuses it and keeps nothing, and a stop waits for a write already holding its locks
 //
 // An agent write is judged again after its last wait, with the locks held.
 // The door reads the agent's mapping, its session and its delegation without

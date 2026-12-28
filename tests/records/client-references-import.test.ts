@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Copies scanned References through the real API with business, client and person isolation, all-table preview rollback, replay and durable source identity.
 /* eslint-disable max-lines-per-function, no-await-in-loop -- compare each import transaction with its durable state */
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';

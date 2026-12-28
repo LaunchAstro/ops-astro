@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C73 media store: completions racing on separate connections behind the review's row lock number their revisions once each, complete one upload once, and re-judge the review grant after the wait.
 //
 // U89 (#2038), Sol round 1 on #2126 (coverage): completions that race, each in
 // a transaction on a connection of its own, parked behind the media review's

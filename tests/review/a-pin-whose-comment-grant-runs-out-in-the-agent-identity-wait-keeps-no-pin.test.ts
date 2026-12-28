@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 an agent's pin re-judged after its actor identity wait: a review:comment grant that ran out while the agent actor was held refuses the pin, so it keeps no pin and no anchor.
 //
 // C35 (#2012), Sol's proof for S2276-2: the agent path waits on its actor's `for share` after
 // the pin handler returns (`agent-standing.ts`). The delegating person's sole `review:comment`

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: An absent visible register is not evidence that an in-flight Start failed. Exact retries must wait on the normal operation lock, replay once after commit or execute once after rollback, and fresh Start must obey current task-read authority.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { TaskTimer } from '../../apps/web/src/screens/task/task-timer.ts';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // I13's separate authentication-attempt owner: every attempt at the door is
 // recorded, the successes and the refusals, and the refusals carry no subject.

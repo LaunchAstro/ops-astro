@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Proves the access-ending route settles large bounded GoTrue admin user responses without restoring access.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createGoTrueLogins } from '../../apps/api/auth/logins.ts';

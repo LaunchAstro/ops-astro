@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a conversation start citing a task refuses a grant that expires while it waits for the task row, and keeps no conversation
 //
 // `conversation.start` citing a task is admitted on the starter's
 // `conversation:write` grant and asks `task:read` on the task, then keeps the

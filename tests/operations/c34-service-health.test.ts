@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C34: the service-health section of the operations view, through the real
 // API. `operations.read` carries it beside C55's privacy incidents: one read,

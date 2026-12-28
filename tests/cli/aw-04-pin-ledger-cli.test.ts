@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-04 (#816), moved from AW-02: "the command line lists a run's pin and
 // ledger at parity with the app and API". A run's node on `task.execution`

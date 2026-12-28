@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the paid path judges ids in any case: a page refusal holds in upper case, upper-case message, business and listed-person ids make one call
 //
 // A uuid names one row whatever its case, so the paid path judges an id the
 // same in upper case as in lower:

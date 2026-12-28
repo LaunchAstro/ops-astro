@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-T agent parity: invitation.create, resend, revoke and list through the CLI client and straight to the person API as the same caller give the same records bar the minted values; refused word for word without access:share, on the agent prefix and business to business by prefix and by id, writing nothing in either business
 //
 // C39-T's agent parity (CS-15.18) for a team invitation: `invitation.create`,
 // `invitation.resend` and `invitation.revoke`, and the read `invitation.list`,

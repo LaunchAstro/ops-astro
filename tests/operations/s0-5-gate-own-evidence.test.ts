@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: tested backups is recorded only on a passed restore drill stamped inside the window and the operations page link, and the second factor only by a person with a verified factor, both read after the installation lock
 /* eslint-disable max-lines -- the two self-evidenced gate items share one world and its lock helpers */
 //
 // S0-5: the two gate items the installation can evidence itself, through the

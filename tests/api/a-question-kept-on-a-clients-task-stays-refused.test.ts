@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a question kept on a client's task stays refused, though no exchange ran then, the client's page added beside another cited task included
 /* eslint-disable max-lines -- one database world, and the cases that share it */
 //
 // Owner line 72 for a question kept on a client's task: it is marked refused

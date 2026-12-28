@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-5-8: a board row's rank is the rank its task read answers, for the one
 // kind of task whose openness is not its state: a step its parent's

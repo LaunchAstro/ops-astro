@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // S0-5, the effect metadata proved rather than trusted: every command in the
 // catalogue is run once on its positive fixture (the role-case harness's

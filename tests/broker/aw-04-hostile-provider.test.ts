@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `AW-04 hostile provider` (U10, the money half): a planning reply that comes
 // back oversized, redirected, schema-invalid (the replay's `malformed` body and

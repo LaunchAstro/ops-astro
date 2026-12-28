@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #1206 (Sol proof): a custom-only task.update with no projected keys is left out of an agent's history and its lookup is null
 // Criterion 1: inclusion must use the keys the history projection actually sends.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

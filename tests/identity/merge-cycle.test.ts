@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // A merge cycle degrades to "no merge" (review finding #57). The chain walk's
 // CYCLE clause stops the recursion, and what it resolves to afterwards is the

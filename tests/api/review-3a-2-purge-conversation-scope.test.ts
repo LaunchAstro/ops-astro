@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // REVIEW-BATCH-2 #312, batch 3a, defect 2: task.purge faults on a
 // conversation's scope key.

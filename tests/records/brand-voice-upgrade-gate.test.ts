@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: questionnaire.upgrade is classed client-data, and with the first-client gate shut on a real-data installation the owner's upgrade is refused GATE_SHUT naming the open item, with nothing written.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // First-client gate coverage for moving a client's brand voice answers to a later release:

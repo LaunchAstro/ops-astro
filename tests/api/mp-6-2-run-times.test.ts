@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: its reason is in tests/db/suites-history.json
 //
 // MP-6-2's hero time cell, its read half: `task.read`'s proposal versions
 // carry their run's start (its first `claimed` event) and end (a `handed_back`

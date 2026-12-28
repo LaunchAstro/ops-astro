@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: The copy finder's output (hit fields, export, withheld hashes, summary) and its refusals (command line, tables it cannot vouch for, driver errors without secrets).
 //
 // What the copy finder (scripts/privacy/find-copies.mjs) prints and what it
 // refuses: the text as given, a whole export, a credential hash withheld, a

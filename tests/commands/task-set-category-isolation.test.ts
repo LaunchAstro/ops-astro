@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-8 isolation: task category (CS-4.16), the crossings over the ad hoc
 // world. Another business: its task is NOT_FOUND and keeps its label.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a grant left on an inactive acting identity is no authority in the factor reset rank check: a lower-ranked manager cannot reset a higher-ranked member
 import { describe, expect, it } from 'vitest';
 import { checkAuthority, issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import { serverUrl } from '../acceptance/world.ts';

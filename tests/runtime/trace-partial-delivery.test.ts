@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Real trace-role transactions prove partial receipts survive split delivery, rollback, takeover and restart.
 /* eslint-disable require-await -- deterministic async transport and query ports */
 
 import { expect, it } from 'vitest';

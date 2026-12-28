@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A publish whose deployment the provider shows no record of within the lookup window stays not published yet, found and read live at a later pass; one never found ends unknown at the host's last pass with one person task, also with two last passes at once on separate connections; a deployment for another commit or not serving the page stays unknown; the publish is sent once.
 //
 // #1696: a site deployment the hosting provider shows no record of within the
 // publish's lookup window is not published yet, never unknown. The correction

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `AW-04 planning cap is not the task cap` (SL11-26 interim review): the first
 // planning reply writes the default planning cap row (AUD 50). A business with

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a deployment with the live stream and no Realtime mint closes each read-domain topic alone and keeps every other topic joined, and with the mint mounted a domain still hands the whole join to Realtime with a bare 404
 //
 // PR #3203 review: the tab's one stream (C4) carries no read-domain topic
 // (`clients`, `client:<id>`, `questionnaire:<id>`, ...). A hosted deployment

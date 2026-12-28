@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the carry join judgement refuses topics in capitals and another business's ids, and keeps one provider user's two businesses apart
 //
 // The carriage join judgement (`ops_carry_may_join`) on the ids a topic names
 // and the business it names. A topic is refused in any capitals, whoever

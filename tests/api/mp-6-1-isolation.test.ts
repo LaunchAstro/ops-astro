@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-6-1 isolation and MP-6-1 one awaiting-review read, through the real
 // boundary and a fresh Postgres.

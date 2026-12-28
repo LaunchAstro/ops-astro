@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an incident's foundAt with no offset, which the host zone would read, or before the breach scheme began, is refused FIELD_VALUE_INVALID and writes nothing
 //
 // When an incident was found starts its assessment clock, so the time has to
 // name one instant wherever the server runs. A time with no offset would be

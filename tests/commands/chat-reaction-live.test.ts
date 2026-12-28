@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A changed reaction stamps and signals only its conversation once per commit. No-op, replay, refusal and rollback leave no signal.
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { executeCommand, runCommand } from '../../packages/core-commands/src/commands/envelope.ts';

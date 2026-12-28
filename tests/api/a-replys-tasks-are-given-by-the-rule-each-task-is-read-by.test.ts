@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: The tasks kept with a reply (#3860): given to the chat's owner by the rule task.read asks, a map's ticket included; never through a plain parent, never through a map to a role outside the team, and a client's task to nobody and to no model.
 //
 // #3860 against Postgres (`chat-created-fixture.ts`): the tasks kept with a
 // reply are given to the chat's owner by the rule `task.read` asks, so a

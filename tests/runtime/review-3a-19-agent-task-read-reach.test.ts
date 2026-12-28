@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // REVIEW-3A-19: the AW-01 isolation suite's "another person under a live
 // delegation" case checks reach through `task.execution`, which no agent may

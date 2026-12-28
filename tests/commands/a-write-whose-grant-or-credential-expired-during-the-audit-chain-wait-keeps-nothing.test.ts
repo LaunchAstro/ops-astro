@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a write whose grant, money step-up or agent credential expired while it waited on the audit chain keeps nothing, and a credential read that expired in that wait serves no task
 //
 // The envelope asks the door's questions again after the command's last wait,
 // the audit chain's included. A fixture holds the business's audit-chain lock,

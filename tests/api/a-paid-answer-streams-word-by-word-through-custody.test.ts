@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a paid answer's decoded pieces reach the panel while OpenRouter writes, and the kept reply is the pieces joined, settled at the reported cost
 //
 // A paid answer streams like Ollama's: custody decodes OpenRouter's events
 // and the panel hears the first words while OpenRouter is still writing,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the same message sent again asks the model once while it answers
 //
 // A browser that sends the same message again (the same operation id), as a
 // stream or as JSON, while the first is still being answered, after it was

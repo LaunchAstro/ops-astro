@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-5-11 isolation, the third crossing: another person under a live
 // delegation. The board is not an operation an agent's delegation carries, so

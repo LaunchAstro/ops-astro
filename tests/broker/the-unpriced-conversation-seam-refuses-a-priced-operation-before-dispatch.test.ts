@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the unpriced conversation seam refuses a priced operation before any row or send (#1508 option B)
 //
 // #1508, option B (owner): the chat path is priced at nothing and refuses
 // anything priced above it. The conversation seam reserves nothing, so an

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T2b over a real database: the worker as its own process, `task.propose` on
 // the agent route, and the served-identity route.

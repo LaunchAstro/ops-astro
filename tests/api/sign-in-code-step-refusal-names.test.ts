@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the sign-in code step answers a second-factor refusal that is not about standing as its act made it, names and all (#2815)
 //
 // The sign-in code step answers a refusal that is not about the login's
 // standing as the second-factor act made it: its code, its names and its fixes,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T2a, the run's progress record, against a real database: `run_events` is
 // written by pickup and hand-back inside their own transactions, and

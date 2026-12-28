@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant isolation: two of the dock's isolation worlds built at once on their own databases each link their two reader tasks to two stored clients of their own, and share no client, record or actor
 //
 // Two of the dock's isolation worlds built at once, each on its own fresh
 // database: each world's two stored clients are its own, made by its own

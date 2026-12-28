@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Xero contact id behind the first-client gate (#2643): with the gate shut on a real-data installation a billing:manage holder is refused GATE_SHUT naming the open item, a clear too, an agent is refused, and nothing is written; a set applied with the gate open and resent under its operation identity after the gate shuts is refused 409 GATE_SHUT and writes nothing (#2691, S2679-3).
 //
 // #2643: the first-client gate stands in front of a client's Xero ContactID.
 // `record.set_external_id` writes a client's row, so the catalogue classes it

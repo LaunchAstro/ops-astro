@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // The Vercel function entry (ticket S0-6, the Vercel re-plan, section 5's
 // `server.ts` row and the promotion row): the same `composeApi` the local

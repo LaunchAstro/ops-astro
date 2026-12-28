@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: One real served API composition case joins canonical client metadata and ICE marks, exact stored effects/read security audits, and current client-grant withdrawal without hidden identity leakage.
 // The composed owning task response carries canonical client facts and ICE marks.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

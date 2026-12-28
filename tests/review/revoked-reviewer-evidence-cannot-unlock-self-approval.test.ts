@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Both command and direct database decisions reject revoked reviewer evidence, including a concurrent revocation, while settled or expired evidence remains usable.
 /* oxlint-disable max-lines-per-function -- each authority transition keeps its decision proof and cleanup together */
 
 import { randomUUID } from 'node:crypto';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C23 isolation: the person menu's read and its sign-out cross nothing, over
 // the real HTTP route of the role-case harness. Three crossings, statuses

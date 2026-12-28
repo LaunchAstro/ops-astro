@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: a conversation's chosen model is kept, reaches the provider and the call row, and another person, a client and another business set and read nothing
 //
 // CS-7.30, through the server's own composition root, the replay provider on
 // loopback behind the conversation seam, and a fresh Postgres: the owner

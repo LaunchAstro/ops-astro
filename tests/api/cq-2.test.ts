@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // CQ-2: fault text kept out of logs, and each app kept to its own keys. The keys
 // kept out of the process environment are in `cq-2-start-up-keys.test.ts`.

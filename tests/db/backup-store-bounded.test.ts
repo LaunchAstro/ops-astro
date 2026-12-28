@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `S0-3 store bounded` (ticket S0-3, lines C1 and C11; ORCH25-SL01-STORE). The
 // backup store is the one persistent place staging has (S0-1's disk row names

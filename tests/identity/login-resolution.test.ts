@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // `login_resolution`, the invariant test T1b is split against — the login half.
 // The identifier half is beside it in `identifier-resolution.test.ts`, and the

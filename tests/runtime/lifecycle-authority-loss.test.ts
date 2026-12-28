@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // F4 (runtime review): recorded authority loss classifies the holds it makes
 // nonclaimable, and restart replay can find one whose classification did not

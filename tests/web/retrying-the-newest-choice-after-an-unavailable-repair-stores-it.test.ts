@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: preference saves over the composed API: after the repair of an overtaken newest save goes unanswered, retrying that newest choice stores it rather than replaying the lost first save's success
 //
 // One person's newest preference is the one the server keeps, over the
 // composed API, however the answers of two sign-ins' saves come back: an

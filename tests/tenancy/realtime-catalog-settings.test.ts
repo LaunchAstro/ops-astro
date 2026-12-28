@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The migration owner can write a role-and-database string default; a fresh raw session executes an escaped public send, the application role cannot write the catalog, product connections pin safe quoting, and the static guard refuses the setting migration. The disposable database and its setting row are removed.
 
 import postgres from 'postgres';
 import { describe, expect, it } from 'vitest';

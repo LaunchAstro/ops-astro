@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a waiting launch keys to its task with no cascade, so the purge keeps a launched task, reports it retained, and purges the other aged trash
 //
 // A waiting launch keys to its task with no cascade (`task_launches`), so the
 // purge keeps a launched task like any other the runtime still holds, and

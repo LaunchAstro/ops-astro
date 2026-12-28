@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b, when to send: a decision or an incident emails at once, one email
 // per item; every other waiting item joins at most one email a day per

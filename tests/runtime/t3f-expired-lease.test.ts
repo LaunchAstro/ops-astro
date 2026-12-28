@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T3f, `expired_lease_money_only` (T3-N2, B22), against a real database.
 //

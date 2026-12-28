@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // AW-11 spend isolation: a child spends only on its own parent's lease. Three
 // crossings, statuses checked and a stored canary absent from every refusal:

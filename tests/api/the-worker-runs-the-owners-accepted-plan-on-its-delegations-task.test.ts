@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the worker picks up a plan the owner proposed and accepted only on its own live delegation's task, and that run is carried on the owner's plan; a member's proposal, another business's plan, another delegation's task and a revoked delegation run nothing, and the worker's own proposal still runs and is refused the plan
 //
 // ROUTE1905 (#2112): the worker also works a plan the owner proposed and
 // accepted on the task its own delegation names, so the agent drafts on the

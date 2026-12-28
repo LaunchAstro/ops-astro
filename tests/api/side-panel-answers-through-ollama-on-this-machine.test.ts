@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the side panel answers through Ollama on this machine, internal conversations only
 //
 // The side panel on Ollama, end to end through the API's own composition
 // root: `OPS_AGENT_PROVIDER=ollama` and the broker's four settings start

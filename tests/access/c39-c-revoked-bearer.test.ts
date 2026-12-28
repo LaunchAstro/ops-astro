@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C re-invite: a revoked client login stays refused at every door once its person holds another login, grants, an acting identity or a membership, while the provider's ending fails or is held, and raced against the card correction and the second accept
 /* eslint-disable max-lines-per-function -- each schedule keeps its steps in one place */
 //
 // A revoked client login stays refused once its person is given another

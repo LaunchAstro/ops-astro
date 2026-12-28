@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C revoke against provisioning: an ended client login's owed provision is cancelled, never made, and a late make reopens its ending
 /* eslint-disable max-lines-per-function -- each schedule keeps its steps in one place */
 //
 // A client's login ended before the provider made it is never made after

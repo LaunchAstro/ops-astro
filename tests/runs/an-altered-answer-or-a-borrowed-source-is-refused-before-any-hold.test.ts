@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R3: an altered answer, tool id, name or arguments, another attempt's or business's answer, another task and free text are each refused PROVENANCE_UNBOUND before any hold, in the same bytes; an answer keeps its call's class.
 //
 // #1623 R3, provenance for every turn part (design R7 and F3). Turn 0 reads
 // the run's own task and the model answers with words and a `task.read` call.

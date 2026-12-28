@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the sign-in definers migrated by a login shaped like the hosted admin (no superuser): each grant and revoke lands before the owner takes them, so neither keeps PUBLIC or an API role's execute
 //
 // #2717, the security review's finding: on the hosted project the migrating
 // login is no superuser (20261005063514), so a grant or revoke on a function

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C59, security review 2b2 finding 1: a code completes an enrolment at the
 // provider while the record here refuses it, because the login verified a

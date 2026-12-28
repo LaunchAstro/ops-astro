@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 // AW-05's answers, part 2: the top-up. A person holding `billing:decide`
 // raises the stopped run's approved ceiling within the business cap, and the
 // run goes back for a fresh pickup that holds the raised ceiling less what is

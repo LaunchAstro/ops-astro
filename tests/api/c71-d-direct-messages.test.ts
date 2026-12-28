@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C71-D, team conversations' direct half, over the real HTTP routes: each
 // test is named after its ticket line. A direct message is a comment on the

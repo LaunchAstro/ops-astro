@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Catalogue #413: Sol's OW-042 proof, unchanged
 // (R/sol/proofs/OW-042-4126931d1.patch), and the same rule for a parent

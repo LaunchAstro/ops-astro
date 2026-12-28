@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // I09 and D01: the comment record type, its classifications, and the external
 // projection that is an allowlist rather than a filter somebody maintains.

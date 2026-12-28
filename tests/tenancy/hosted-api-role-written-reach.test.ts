@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: with a hosted project's default grants in place before the migrations, the written reach check refuses reach into public through what an API role writes without a grant on it (a partition, an inheritance child, a view's base table, a rule's target), a foreign-key cascade that writes as an owner who reaches public, and an expression index autovacuum runs as its table's owner; it passes on the migrated database leaving search_path as found, and where no API role exists
 //
 // Reach into `public` around `20261208220000_api_roles_indirect_reach_check.sql`,
 // on a hosted-shaped database (`hosted-shaped-database.ts`), through what an

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // The one pickup-replay binding step both entries take (THERMO-RECHECK-2
 // NNA2, `pickupReceiptBinding` in `pickup-receipt.ts`), against a real stored

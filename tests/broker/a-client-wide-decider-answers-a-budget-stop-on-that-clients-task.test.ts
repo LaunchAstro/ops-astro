@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A client-wide decide grant answers a budget stop on that client's task and is refused on another client's and on a task with no client, with nothing moved there.
 //
 // A budget stop on a client's task is answered by a person holding `decide`
 // across that client (the party grant Settings > Access issues per client),

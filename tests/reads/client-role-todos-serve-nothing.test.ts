@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A member whose role is not internal (a client) is refused task.todos and shown no internal field, even with business-wide task:read and a task assigned to them; the same member in an internal role is served it. Data separation across roles, judged on a real database.
 //
 // `task.todos` serves the internal task summary: start date, category,
 // assignee, tags and waiting counts. A member whose role is not an internal

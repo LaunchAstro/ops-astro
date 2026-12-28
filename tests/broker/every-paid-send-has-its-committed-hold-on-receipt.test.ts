@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: every paid request reaches OpenRouter behind a committed dispatched hold in its envelope, read on another connection at receipt
 //
 // No paid request reaches OpenRouter before its hold is committed: on every
 // receipt the stand-in reads, on another connection, the call `dispatched` at

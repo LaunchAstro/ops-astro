@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The Tasks list nests subtasks (#3292): task.board names each served subtask's parent, serves a parent as context when a filter matches only its subtask, never serves or names a parent the reader cannot read, and leaves the to-do scope unchanged
 //
 // The Tasks list nests a subtask under its parent instead of drawing it as a
 // row of its own, so the board read says which row each subtask sits under.

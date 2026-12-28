@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T4b2 (spike RN-01): the runtime never notifies. The live channel's
 // notifications come from triggers inside the transaction that wrote the row

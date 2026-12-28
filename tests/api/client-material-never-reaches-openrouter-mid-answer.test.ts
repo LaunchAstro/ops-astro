@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a client linked while OpenRouter answers: the request carried no client material, the answer is kept, and nothing more reaches a model
 //
 // A client linked to a paid conversation's page while OpenRouter is answering:
 // the request already sent carried the page's title and nothing of a client;

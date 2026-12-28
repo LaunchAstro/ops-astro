@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Foreign business and task identifiers, forged provenance, ordinary delegations and revoked grants leave no review evidence.
 /* oxlint-disable max-lines-per-function -- each database workflow keeps its setup, assertions and cleanup together */
 
 import { randomUUID } from 'node:crypto';

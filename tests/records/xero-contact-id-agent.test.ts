@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Xero contact id and agents (#2643, register 38): no delegation naming billing:manage is minted for an agent (DELEGATION_WIDENS, #2649); an agent is refused inside a record:write delegation for the client and on a client with no agent edits on; each refusal writes nothing.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // #2643 and round register 38: agents change a client's facts only inside

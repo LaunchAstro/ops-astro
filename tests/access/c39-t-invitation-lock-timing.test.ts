@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 /* eslint-disable no-await-in-loop -- each wait observes the preceding database state */
 /* eslint-disable max-lines-per-function -- each proof holds its lock schedule in one place */
 import { setTimeout as delay } from 'node:timers/promises';

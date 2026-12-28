@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A revert whose deployment the provider shows no record of within the lookup window stays not reverted yet, found and read reverted at a later pass and timed from when it was first taken up; one never found ends unknown at the host's last pass with one person task, also with two last passes at once on separate connections and with a lookup that ends after that ask; a deployment for another commit stays unknown; the revert is sent once.
 //
 // A revert's site deployment the hosting provider shows no record of within
 // the revert's lookup window is not reverted yet, never unknown. The revert

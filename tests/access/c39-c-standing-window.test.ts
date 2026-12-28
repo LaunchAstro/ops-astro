@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C re-invite: a client login's standing stopped between its two reads while the login is revoked and its person given another login is refused as ended, never served on the new login's grants
 //
 // A client login's standing is read in two statements: the login, its ending,
 // mapping and acting identity first, then the shares its person stands on.

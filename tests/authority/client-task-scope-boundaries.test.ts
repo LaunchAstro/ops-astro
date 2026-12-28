@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Staff-only client task scope rejects other businesses, non-task slots, external identities and ended authority, and keeps list and change-feed parity.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
 import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';

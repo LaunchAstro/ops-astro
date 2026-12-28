@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's runner when two runs of one job overlap: one runner takes an unregistered revert for dispatch, and concurrent retries of an unknown publish raise one task.
 //
 // C80's runner when two runs of one job overlap: only one takes an
 // unregistered revert for dispatch, and concurrent retries of an unknown

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Revocation checks the effective delegation ceiling, requires every business-wide Docs permission, and refuses foreign or stale authority without retiring work.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { agentWorld, codeOf, type AgentWorld } from './agent-fixture.ts';

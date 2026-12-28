@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // Assign to AI on the board (agent assignee ruling point 9): each row of
 // `task.board` carries what `task.read` carries for the same task and reader,

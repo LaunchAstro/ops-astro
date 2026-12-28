@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a correction published through the real runner reads back its place before and after, its commit and deployment; a revoked task read and a client with both grants read nothing.
 //
 // #1694: a correction published through the real runner (provider doubles,
 // the C18-1 fence) is read back through `live_correction.receipts`. The

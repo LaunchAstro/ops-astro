@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // catalogue #439: Sol's OW-016 criterion 1 proof, body as given (file and title named by
 // behaviour; the other two OW-016 proofs belong to #601 and #440).

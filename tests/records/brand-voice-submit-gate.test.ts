@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: S0-5 gate coverage: questionnaire.submit is classed client-data, and with the first-client gate shut on a real-data installation a ready client person's submit is refused GATE_SHUT and nothing is written.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // First-client gate coverage for submitting the brand voice questionnaire: `questionnaire.submit`

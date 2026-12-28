@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 import { expect, it } from 'vitest';

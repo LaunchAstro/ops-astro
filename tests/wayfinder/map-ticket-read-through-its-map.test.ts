@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a map read grant reaches its ticket in the inbox email check and trace.read, and a client reader is still withheld a map ticket
 /* eslint-disable max-lines-per-function -- one shared world and its readers */
 //
 // A read grant on a map covers its tickets (W12) in every read that asks

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the sign-in code step racing an ending (#2815): a member's access ended, a member's membership ended alone, a member's acting identity deactivated alone, or a client's one share revoked, committed at each stop of the code step (the first lookup's entry and its return among them) against a good or malformed provider answer, leaves only the one standing refusal unless it committed after the record transaction, whose token the door then refuses
 //
 // The sign-in code step racing an ending committed on another connection, at
 // each of its stops (sign-in-code-step-race-points.ts): a member's access

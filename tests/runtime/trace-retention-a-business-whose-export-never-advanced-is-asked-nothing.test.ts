@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#963): a business whose cursor row exists but never advanced is asked no delete, and its pass does not fail.
 //
 // Trace retention (#963): the export's lease creates a business's cursor row
 // on its first export, before any advance, so the row can hold no place. A

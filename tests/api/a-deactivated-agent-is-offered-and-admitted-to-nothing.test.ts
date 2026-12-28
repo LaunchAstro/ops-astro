@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a deactivated agent's conversation memberships close, storage refuses it an open one, and no carriage topic admits it
 //
 // Deactivating an agent closes every conversation membership it has open, in
 // the same transaction; storage refuses an open membership for an agent that

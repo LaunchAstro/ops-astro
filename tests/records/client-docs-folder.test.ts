@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A Docs folder for each client (#2930): docs.create_folder with a clientId makes the client's folder once and reuses it after, one per client even when two first opens race; its pages show in docs.tree under the client by name; the business's own folders answer as before; a client's folder is neither renamed nor moved; a client of another business or a made-up one is NOT_FOUND and writes nothing.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // A Docs folder for each client, over the real application: `docs.create_folder` with a

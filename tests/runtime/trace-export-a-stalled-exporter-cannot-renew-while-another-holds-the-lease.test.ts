@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace export (#963): a stalled export's renewal asks for its own holder and version, so it sends nothing while another export holds the lease.
 //
 // Trace export (#963): export A takes the lease and reads its batch, then
 // stalls before its first body's renewal. Its lease expires and B, on its own

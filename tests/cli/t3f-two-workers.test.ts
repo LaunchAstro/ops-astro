@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // T3f, T3-N1: two worker processes, one lease. Two OS processes, each the
 // shipped worker (`apps/worker/worker.ts` over the command line's HTTP

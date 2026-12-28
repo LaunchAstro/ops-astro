@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: PORT-P11 (P11b, C33 rates): the hourly rates per activation and per business, read after the lock wait, racing claimers on separate connections; one business at its rate never delays another.
 //
 // C33: the occurrence rates, against a real database (U36, #483 point 4). The
 // rates reuse AW-01's durable limit: each count is read back from the

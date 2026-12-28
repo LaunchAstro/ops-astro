@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: two scheduled sweep entries at once, then a third for the same minute, start the due run once
 //
 // The scheduled sweep entry (`apps/automations/sweep.ts`) run twice at once,
 // as a slow round and the next minute's invocation would be, each with its

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: R5: single-operator Launch. With the mode on and Astra's review of the exact version recorded, the one operator approves their own correction (hand-typed and her agent's), marked; with it off, self-approval is refused by the command and the table; turning it on with two operators is refused; the marked correction's revert ask is admitted.
 //
 // R5 (#1689): single-operator Launch. Business beta has one operator (eve),
 // who is its configured approver. With single-operator mode on, she approves a

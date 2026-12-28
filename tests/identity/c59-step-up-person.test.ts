@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C59: the money step-up setting is a person's alone. An agent under a live
 // delegation from an administrator cannot switch it. Switching it off asks the

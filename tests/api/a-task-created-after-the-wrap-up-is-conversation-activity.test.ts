@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a task created from a conversation after its quiet wrap-up is activity there, so the stale wrap-up no longer covers it and the next one lists the task
 //
 // A task created from a conversation after its quiet wrap-up was written is
 // activity in that conversation, as a message and a plan accept are. The

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // CQ-4: the command layer moved into its own package, and every business,
 // client and permission check on the command and read paths came with it.

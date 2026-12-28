@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1693: the locate's state contract held by the storage (pins whole and once, codes fixed, checks forward only) and the decision's guard order, with the revision unchanged on every refusal.
 //
 // #1693, gap 3: the locate's state contract, held by the storage, and the
 // decision's guard order. A request is `locating` with no pins; the pins move

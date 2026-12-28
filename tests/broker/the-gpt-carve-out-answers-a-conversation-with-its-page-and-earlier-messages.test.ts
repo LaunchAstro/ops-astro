@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the laptop GPT carve-out takes a conversation's page and earlier messages
 //
 // LA-1's laptop carve-out, through the real broker, custody and a stand-in
 // runner: a conversation's page pointer and earlier messages are declared

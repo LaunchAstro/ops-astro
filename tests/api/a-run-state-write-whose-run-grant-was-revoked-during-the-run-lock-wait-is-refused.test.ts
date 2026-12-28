@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a run-state write whose run grant was revoked during the run lock wait is refused, and appends nothing
 //
 // `run.revise_state` asks the caller's `run:write`, waits for the run row
 // (`reviseRunState`), and asks it again once it holds it. A fixture transaction holds

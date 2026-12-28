@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Lists and signs client references and removes their stored objects with retryable failures.
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { withMediaStore, withReferenceScanner } from '../../packages/core-commands/src/index.ts';

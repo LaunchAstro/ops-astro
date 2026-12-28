@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Queued first-password mail rechecks owner renewal, exact token generation, successful setup completion and token spending before dispatch; each invalidated job is cancelled with no provider call and no retained payload.
 /* eslint-disable max-lines-per-function -- each authority transition keeps its evidence and dispatch assertion together */
 import { describe, expect, it } from 'vitest';
 import { stampFirstPassword } from '../../packages/core-commands/src/commands/account-password-dispatch.ts';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Answers saved while a submit runs, each on its own connection: an answer held open is in the snapshot, a submit held open leaves the answer after it, four answers and a submit at once agree with the revision the submission names; an archive held open refuses the waiting submit; two submits of one operation through the envelope, the second waiting on the operation lock and answered as a replay; one submission per person and operation, refused as a conflict the envelope retries; the application role never updates or deletes a submission.
 /* eslint-disable max-lines-per-function -- one suite on one database, its cases in order */
 //
 // Answers saved while a submit runs, each writer on its own connection. A submit locks the
@@ -12,7 +13,6 @@
 // submits of one operation through the envelope: the second waits on the operation lock and
 // replays the first. The table keeps one submission per person and operation, refused as a
 // conflict the envelope retries; the application role never changes or removes one.
-
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';

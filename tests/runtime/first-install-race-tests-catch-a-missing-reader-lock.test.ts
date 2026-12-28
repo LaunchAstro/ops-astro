@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { expect, it } from 'vitest';
 import { noDatabase } from './aw-06-world.ts';

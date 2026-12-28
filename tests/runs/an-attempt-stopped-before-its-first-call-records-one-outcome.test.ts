@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R1: a cancel or a lost worker before the first model call records one outcome for the attempt in the stopping transaction (cancelled / TASK_CANCELLED, lease_lost / LEASE_EXPIRED); a live idle attempt gets none.
 //
 // #1623 R1, `sol-1623-terminal-with-zero-model-calls`: an attempt that stops
 // before its first model call still ends in exactly one named outcome, written

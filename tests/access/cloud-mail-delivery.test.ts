@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Cloud mail commits its encrypted retry with the authorised act, refuses API access and tenant crossover, preserves a retry's bytes, rechecks revocation, and grants only one owner test under concurrent ticks.
 /* eslint-disable max-lines-per-function -- each database scenario keeps its ordered actions and assertions together */
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';

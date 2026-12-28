@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // FR1-JSONB continuation 3: the agent prefix answers a refusal in the bytes
 // its replay will answer.

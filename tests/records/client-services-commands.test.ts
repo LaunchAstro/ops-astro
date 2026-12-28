@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A client's services over the real application: a service is a record of the service type, its name taken once per business whatever its case; adding and removing one on a client is an audited link change read back by record.get; every command repeat-safe on operationId; a service is never reached as a contact nor a contact as a service.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // A client's services kept over the real application (CS-7.7, R-CRM-4): a

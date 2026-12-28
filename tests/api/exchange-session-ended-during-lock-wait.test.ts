@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a session ended while the reply waits on the conversation lock keeps no reply
 //
 // The reply is a write, so the session that asked must still stand when it
 // commits (OWNER-3). The exchange's keep is admitted, then waits on the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Record-scoped work control and target-scoped revocation (authority review
 // finding 3, standards S1, at 4757d72).

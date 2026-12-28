@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-8 CS-4.16 (DP-23; BUILDABLE-NOW (b)4): the task's work label.
 //

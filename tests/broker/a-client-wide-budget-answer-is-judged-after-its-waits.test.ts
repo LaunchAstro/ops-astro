@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A budget answer by a client-wide decider: judged after its grant hold and its run lock wait, on separate connections, refused with nothing moved when the client grant was revoked or expired meanwhile.
 //
 // A client-wide budget answer is judged after it has waited, on two separate
 // connections, in the two places it can wait. A revocation of the client grant

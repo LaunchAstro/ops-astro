@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 /* eslint-disable max-lines -- one fixture, its cells and both forms of their proof read as one */
 //
 // D06 on the three person surfaces, generated. `d06-cases.ts` says what a cell

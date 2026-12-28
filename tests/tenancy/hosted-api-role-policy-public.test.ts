@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: On a hosted-shaped database, outside row-security policies cannot reveal public values through differently owned views or callable definers, including column and member grants; unrelated and inaccessible policies pass.
 
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';

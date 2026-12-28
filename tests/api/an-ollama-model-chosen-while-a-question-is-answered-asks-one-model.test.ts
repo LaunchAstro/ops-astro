@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a model chosen while a question is answered: one model is asked, and the call and reply agree
 //
 // The model a conversation runs on (Qwen or Gemma, CS-7.30) changed by
 // `conversation.set_model` while a question on that conversation is being

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T4b1's invariant, `journey_twice_same_facts` (split section 3.2): the whole
 // propose, decide, apply, settle journey driven through the app's own client

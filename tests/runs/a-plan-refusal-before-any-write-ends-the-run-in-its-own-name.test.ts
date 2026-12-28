@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A ChatGPT plan refusal custody judged at present(), before any write (sign-in needed, refresh failed, store failed), is released unsent and ends the attempt cancelled in its own code, never held as an unknown liability.
 //
 // The owner's ChatGPT plan refused by custody at `present()`, before anything
 // is written: sign-in needed, refresh failed or store failed. The hosted call

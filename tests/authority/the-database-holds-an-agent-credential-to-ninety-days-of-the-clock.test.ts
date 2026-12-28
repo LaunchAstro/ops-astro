@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the agent credential ceiling holds a row to 90 days of 24 hours from its issue: a row that waited behind another connection is judged on its stamped issue, an issue refused by it keeps nothing and replays once, and neither a summer-time session zone nor a supplied later issue stretches it
 //
 // The `agent_credentials_within_ceiling` trigger reads the row's `issued_at`
 // and refuses an `expires_at` past 90 days of it, so no row written any way

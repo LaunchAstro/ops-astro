@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: An owner-started task's call is carried to the model agent with the calling agent's own token, reaches the plan's route and settles as a subscription, and neither half of the plan's token appears in anything the hosted side carried, answered or wrote.
 //
 // A task's call carried to the M5 (#1703, #1620 P5, criterion 1): an
 // owner-started internal task's call, made by the agent holding its lease,

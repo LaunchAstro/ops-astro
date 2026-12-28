@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-10, the three recorded outcomes against a broker effect (O7, O8), and
 // `AW-10 no timer`. Where the provider cannot say whether the call went out,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // C54 against Postgres, through the page's own OperationsClient (apps/web)
 // bound to the real API: the pane's run story reads the real task read, and

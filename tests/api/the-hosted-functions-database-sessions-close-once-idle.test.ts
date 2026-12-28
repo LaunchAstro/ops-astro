@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1530: every session the hosted function opens (runtime, the pass's, outbox, lookup) closes after RUNTIME_IDLE_SECONDS idle, so a migrate window drains without pg_terminate_backend
 //
 // #1530: a migrate window drains. db-migrate.mjs and staging-reset.mjs refuse
 // while any other session is connected, and a warm function with no traffic

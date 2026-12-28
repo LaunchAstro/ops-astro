@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A conversation's wrap-up cost item reads its planning ledger; settled priced replies and their spend must be counted from real model_calls rows.
 //
 // A conversation's wrap-up cost item reads the conversation's planning
 // ledger: a priced reply settled against its envelope is counted with its

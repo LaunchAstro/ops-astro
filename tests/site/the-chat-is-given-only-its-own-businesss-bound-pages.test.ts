@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1988: the side chat's context gives the model only its own business's bound pages that the caller's run:write reaches; another business's own site, a client's site, a one-client grant and no run grant are each given none, and no page path leaves.
 //
 // #1988: the side chat's context gives the model the business's own bound
 // pages the caller's `run:write` reaches, each by repository and address, in

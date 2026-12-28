@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // The pickup path's own checks (`20261004040200_lease_pickup_path`). The application
 // role inserts no lease; `public.take_lease` does, as its definer, and only

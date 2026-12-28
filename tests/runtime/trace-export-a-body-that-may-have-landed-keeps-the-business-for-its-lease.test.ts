@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace export (#963): after a gap whose body may have been stored, the next export waits out the lease; after a refusal it goes at once.
 //
 // Trace export (#963): a body the target timed out on, lost the connection
 // over, or answered with a reply too large or not JSON may still be stored

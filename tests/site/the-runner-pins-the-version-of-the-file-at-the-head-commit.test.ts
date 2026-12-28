@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The site runner (#1693) pins a request from the real blob at the default branch head of a git repository, served through custody: the base revision is the head commit and the stored digests are the ones git show gives.
 //
 // #1693 on a real database and a real repository: a request made through the
 // door is located by one runner pass through custody against a served source

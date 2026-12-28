@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a write-off never stops a replacement whose broker model call is in flight: the replacement keeps its hold and lease, so the call's late answer is charged on that hold inside the envelope, and the envelope carries the write-off and the call once each
 //
 // S2282-2: a person's write-off stops the step's unmarked replacements
 // (#2277), but never one whose broker model call is already in flight. The

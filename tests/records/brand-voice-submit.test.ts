@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Submitting the brand voice questionnaire: below 80 percent refused with the count still needed and nothing written; at 80 percent one submission with its answer snapshot and one audit event; a later answer leaves the snapshot alone and a second submit adds a row; a resend adds nothing; archived, teammate, reader and agent refused; the command line alike.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // Submitting a client's brand voice questionnaire. Below 80 percent of the questions answered

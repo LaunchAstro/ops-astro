@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: a move's repeated descendant walk asks authority afresh on each pass, so a grant that lapsed while it waited covers nothing new, and its walk and rewrite stay inside one business and one client
 //
 // A move walks its subtree again after each lock wait, until a walk finds
 // nothing new, and rewrites only the rows it locked and asked about.

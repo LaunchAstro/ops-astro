@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: live_correction.list answers only the corrections the reader reaches by run:write at the party and task:read on the task: another business, another client party, a member without task read, a client and a delegated agent list none of them.
 //
 // #1694: `live_correction.list` answers the corrections a reader reaches, to
 // draw their cards again after a reload: `run:write` at the correction's own

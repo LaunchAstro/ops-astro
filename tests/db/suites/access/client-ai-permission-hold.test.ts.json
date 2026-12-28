@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "Separate real database connections prove parallel readers and both permission-withdrawal lock orderings."
-}

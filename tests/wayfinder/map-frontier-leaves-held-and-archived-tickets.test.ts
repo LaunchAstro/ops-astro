@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a map frontier drops a ticket an agent holds and a ticket its map completion archived, in the writing transaction
 //
 // The frontier is a map's open, unblocked and unclaimed tickets. A ticket an
 // agent holds is claimed, as `task.claim` already answers, and a ticket its

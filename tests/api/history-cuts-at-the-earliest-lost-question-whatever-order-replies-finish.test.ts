@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: replies finishing out of order still cut the model's history at the earliest question whose created task the asker lost
 //
 // #1666 against Postgres (`chat-created-fixture.ts`), proof from review
 // S1852-1: two queued questions whose replies finish in reverse order, each

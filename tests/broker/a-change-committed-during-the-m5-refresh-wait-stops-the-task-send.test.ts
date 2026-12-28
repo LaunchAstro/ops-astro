@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A client link, a delegation revoked or expired, the calling agent's session ended or its lease moved, committed while the model agent prepares the plan's token, is judged at the send after that wait, and the task's request is never sent.
 //
 // Final authority after the last wait (#1703, #1620 P5, criterion 2): the
 // model agent accepts a plan call only after custody has prepared the plan's

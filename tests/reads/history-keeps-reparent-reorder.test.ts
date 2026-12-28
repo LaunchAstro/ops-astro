@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #1206 (Sol proof): a top-level task.reparent that changes only board_rank reorders the board and keeps its history transition and its lookup
 // A reparent to the top level also assigns a fresh rank after the siblings.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

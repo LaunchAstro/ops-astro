@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: PORT-P11 (C52-A standing approvals): adopt, roll back, revoke, turn off and their refusals.
 //
 // C52-A's commands through the real API route (U36): a person adopts an exact
 // released version on an activation (`activation.adopt`), rolls back to a

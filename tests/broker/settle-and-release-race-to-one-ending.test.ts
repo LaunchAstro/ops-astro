@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a paid call ends once against the sweep and the owner's recorded outcome: the late writer moves no money, keeps no reply, and the loss is recorded
 //
 // A paid call ends once. Every move is a conditional update under the call's
 // row lock, so whichever writer comes second finds the call ended and moves

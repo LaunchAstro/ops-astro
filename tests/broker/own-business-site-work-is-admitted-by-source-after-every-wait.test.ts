@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: R6 part 2: an owner-started task with no client takes the owner's subscription and its agent requests a correction on the business's own site; a client-typed field stays local; a client's task is refused before any send; a client's or agent's write, or a staff-started task, keeps the text local and refuses the agent's own-site request; a replay of a stored own-site request after an agent's write gets the refusal, never the receipt.
 //
 // R6, part 2 (#1699): the broker, the source rule and the correction request
 // agree on part 1's one binding (#1688). An owner-started task with no client

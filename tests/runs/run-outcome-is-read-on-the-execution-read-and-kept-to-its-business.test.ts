@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #1623 R1: task.execution gives each run its stored outcome and end code; across a business, a client and a person the read answers none of it; run_outcomes has forced row security and no role but its owner may change a row.
 //
 // #1623 R1: the stored outcome and end code reach the task through the
 // existing `task.execution` read (#1655, R1), so the task needs no new read.

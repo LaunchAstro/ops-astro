@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: The documented local seed creates one repeatable made-up owner who can read the owner-only model offer, while the administrator, no-grant member and orphan login retain their refusals
 
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

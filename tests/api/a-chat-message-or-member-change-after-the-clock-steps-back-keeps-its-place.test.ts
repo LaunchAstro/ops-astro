@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: a conversation's clock never steps back: a message written after the wall clock steps back stays after the reader's marker, a marker moved then still counts it, and a member added or removed then reads only their own window
 /* oxlint-disable no-await-in-loop, max-lines-per-function -- Sol's proofs, kept as written; the outsiders are checked one after another */
 //
 // #935 m2: a conversation keeps its own forward-only clock. A message written

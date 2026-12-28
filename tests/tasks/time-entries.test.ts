@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-4-6: the time entry store, against a real database (CS-4.1, CS-4.28 to
 // CS-4.31). A person has one running timer: the database holds it with a

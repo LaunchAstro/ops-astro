@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a model chosen on the priced replay install, at start, by set_model raced with a message, or cleared, is never sent (#1508 option B)
 //
 // CS-7.30 on the install whose conversation operation is priced (the replay
 // stand-in, `OPS_AGENT_PROVIDER` unset, through the API's own broker): the

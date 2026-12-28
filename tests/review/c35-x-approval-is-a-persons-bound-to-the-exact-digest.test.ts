@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35-X a person approves the review's latest revision on its exact digest; an earlier digest is refused, a new revision is undecided, and the approval writes only its record and audit row.
 /* eslint-disable max-lines-per-function -- one revision's life read top to bottom */
 //
 // C35-X (#2014, #2076): a person holding `gate:decide` at the review's holder approves the

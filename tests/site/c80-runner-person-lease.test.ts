@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's runner under a person's own lease: once the holder's write grants expire, the correction read and send are refused, the lease being no standing permission.
 //
 // C80's runner under a person's own lease (delegation null): the lease is not
 // standing permission. Once the holder's task and run write grants expire, the

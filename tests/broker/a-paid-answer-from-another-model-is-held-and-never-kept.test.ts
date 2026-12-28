@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a paid answer naming another model is held at the most with its observed cost and keeps no reply; the dated id settles
 //
 // A paid answer that names a model other than the one asked, with a valid
 // cost, is held at the most with the observed cost recorded and the mismatch

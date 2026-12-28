@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A budget-stop top-up raises the hold past 2^53 in minor units; the hold and the envelope must stay exact in the real database, never through a float.
 //
 // A top-up at the budget stop raises the run's hold and its envelope in exact
 // minor units. Each figure is a whole number of minor units the database keeps

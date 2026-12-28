@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: The copy finder searches values, stored names and texts too long for the text-search parser loosely, never failing the search or dropping a match, and says what it matched loosely or could not search.
 //
 // The copy finder's values too long for the database's text-search parser
 // (scripts/privacy/find-copies.mjs, Sol R2.1): a long value, a long stored

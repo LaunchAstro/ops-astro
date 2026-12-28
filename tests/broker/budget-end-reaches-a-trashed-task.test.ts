@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: ending a budget-stopped run on a trashed task releases its hold, and a trashed task takes no top-up
 //
 // A run stopped at its ceiling on a task that is then trashed still holds its
 // budget. Ending it is how a person gives that budget back, so the end reaches

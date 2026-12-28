@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // REVIEW-BATCH-2 batch 3a, defect 4: model-call spend never reaches the
 // reservation. The broker settles only the model_calls row

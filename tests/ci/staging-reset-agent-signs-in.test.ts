@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // A repeated staging reset writes a new agent credential, and it must sign in.
 // Taken from Sol's proof (OW-067) with its positive control moved to after the

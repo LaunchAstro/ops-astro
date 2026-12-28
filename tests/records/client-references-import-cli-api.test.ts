@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Runs the CLI preview, apply and repeat over five source files through the real authenticated API and database, checking unchanged source and private output.
 /* eslint-disable max-lines-per-function -- one CLI journey checks the durable and printed results together */
 import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

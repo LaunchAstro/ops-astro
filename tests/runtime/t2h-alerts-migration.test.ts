@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T2h, migration 0036: the `alerts` table. On a fresh database and on one
 // seeded at 0035 then upgraded: rows unchanged and the same catalogue. As the

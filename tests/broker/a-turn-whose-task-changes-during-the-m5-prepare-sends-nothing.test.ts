@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: An agent write that makes the task outside or moves its revision during the model agent's prepare, or a client linked during the send fence's wait, binds the agent's turn again at the carried send, and nothing reaches the owner's plan.
 //
 // The carried send binds a turn again (#2091, gap 3): the agent's turn on the
 // owner's plan names its task at a revision, and the hosted side's judgement

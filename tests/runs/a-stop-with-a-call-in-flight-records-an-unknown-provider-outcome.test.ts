@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R1: a cancel or run.end that commits while a call is dispatched records unknown_provider_outcome / OPEN_CALL_AT_STOP with its own code as the stop cause, on separate connections in both orders; settled first, it records its own outcome.
 //
 // #1623 R2, a stop racing an open call. The worker has one call dispatched
 // (custody holds it at a gate) and one reserved that it never started. A stop,

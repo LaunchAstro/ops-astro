@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 /* eslint-disable max-lines -- one database world, and the cases that share it */
 //
 // INB-1e: unattended (supporting checklist lines C14 and C30). Escalation

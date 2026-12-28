@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the agent CLI's real entry, run as a process, answers its verbs and refuses unknown ones with a fix
 /* eslint-disable max-lines-per-function -- one served API, the calls that share it */
 //
 // API-3 through the real entry: `node apps/cli/main.ts task ...` as its own

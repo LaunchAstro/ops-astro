@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #2308: the local seed gives business bravo one active administrator holding exactly the admin role's grants, as auth:seed's list names
 //
 // #2308: business bravo has an administrator in the local seed, holding the
 // admin role's grants, so a live trial can cross from alpha to bravo with a

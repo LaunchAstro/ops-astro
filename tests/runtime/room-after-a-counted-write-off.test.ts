@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a hold topped up before a person wrote it off counts in the version room at every call the top-up moved to the envelope, the written-off one too, so a replacement never holds past what the envelope has left
 //
 // A top-up on a held hold moves its calls' spend to date, an open call at its
 // maximum, onto the envelope's actual. When a person later writes that hold

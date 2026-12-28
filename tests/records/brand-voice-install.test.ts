@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2715: the agency preset's brand_voice type: the migration installs it on every business that keeps clients and on no other, with the same type and fields installBrandVoiceType gives a business made after it; installs at once make one.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // The `agency` preset's `brand_voice` record type (#2715, spec #2712): one field per v5

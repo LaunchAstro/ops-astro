@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #2419: an agent credential row carrying keys no agent may hold (operations:read, conversation:read, chat:comment, billing:read) is given none of them at use, even while its person holds the grant
 //
 // `credential.issue` refuses every key no agent may hold (the catalogue's
 // "no" keys and the money set), but that is judged at issue. A credential

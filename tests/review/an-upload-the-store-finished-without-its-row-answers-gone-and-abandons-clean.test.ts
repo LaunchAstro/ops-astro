@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2123 recovery: an upload the store completed or aborted without its row kept is refused UPLOAD_GONE on completion, then abandoned, its object removed and an absent key counted removed.
 //
 // #2123 (D2123-3): a store call is not undone when its transaction rolls back, so an upload's
 // row can stay `started` after the store completed or aborted it. Completing such an upload

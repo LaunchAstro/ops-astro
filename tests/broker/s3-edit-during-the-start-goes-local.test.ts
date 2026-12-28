@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: An agent's edit committed while a cloud call's start waits on the task's share lock must send the call local; the race needs two real connections and read committed.
 //
 // AW-01 personal information stays local, S3: an agent's edit to the run's
 // task, committed while a reserved cloud call's start waits on the task's

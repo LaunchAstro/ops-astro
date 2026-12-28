@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 // MP-6-2's `state revised` (CS-16.4) as `run.revise_state`, through the real
 // boundary and a fresh Postgres: `run:write` on the run's task (ORCH33), an
 // agent's only inside a delegation minted with `run`, as the recorded actor

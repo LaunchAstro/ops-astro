@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C57 client crossing, positive half: a person whose proposal keys reach party B only files and decides a change request on party B's own review, recorded as its filer and decider.
 //
 // C57 (#2016): a person whose proposal keys reach one client only (dee: `proposal:write` and
 // `proposal:decide` on party B) files a change request from a client pin on party B's own

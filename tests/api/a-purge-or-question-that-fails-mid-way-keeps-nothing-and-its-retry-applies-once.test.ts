@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A purge or a question that fails part way, rolled back or with its backend ended, keeps nothing: no epoch bump without the scope dropped and the task gone, no question without its epoch. Its retry with the same operation id applies once and replays after. Judged on a real migrated database through the API.
 //
 // A purge or a question that fails part way, its transaction rolled back or
 // the process serving it dead with its connection, keeps nothing: no epoch

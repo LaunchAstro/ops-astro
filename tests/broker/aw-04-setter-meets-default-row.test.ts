@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `AW-04 setter meets the default row` (SL11-26 interim review): the order the
 // existing meet case only hopes for, forced. The first planning reply writes

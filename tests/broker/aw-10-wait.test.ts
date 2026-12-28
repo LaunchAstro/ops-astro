@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-10, AW-01's fair-share wait and durable ceilings under a real provider
 // fault. While another business's call hangs on a provider that stopped

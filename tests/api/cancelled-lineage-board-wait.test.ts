@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a cancelled proposal leaves no approval wait on the board or in gate.pending
 //
 // The board's approval wait (`awaiting.ts`) offers only a gate a decision
 // could still meet. `task.cancel` ends the lineage and leaves its gate row

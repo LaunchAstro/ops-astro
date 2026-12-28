@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: preference saves over the composed API: an older sign-in's save that answers before the newest one, or after the newest one's answer was lost, cannot leave the older choice stored
 //
 // One person's newest preference is the one the server keeps, over the
 // composed API, however the answers of two sign-ins' saves come back: an

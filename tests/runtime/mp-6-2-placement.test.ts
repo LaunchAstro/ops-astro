@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // MP-6-2's operational log, against a real database: `task.execution` places
 // each event in the plan its run was proposed under (`execution-placement.ts`),

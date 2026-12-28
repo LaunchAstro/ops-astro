@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the map page over the composed API: a SCOPE_NOT_GRANTED on one ticket leaves the person's authorised blocking of another ticket open on the page and directly, and a blocking cycle's TRANSITION_NOT_PERMITTED never names a key the writer already holds
 /* eslint-disable max-lines-per-function -- one suite over one world */
 //
 // A refusal on the map page is about the write that drew it: a missing key on

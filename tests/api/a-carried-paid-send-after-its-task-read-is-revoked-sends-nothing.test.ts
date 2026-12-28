@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a carried paid send judges the person's task read at the send, so a read revoked after the offer sends nothing to the paid provider
 //
 // A carried paid send is judged again at the send, and the person's task read
 // is part of that judgement: every task-read grant revoked after the offer and

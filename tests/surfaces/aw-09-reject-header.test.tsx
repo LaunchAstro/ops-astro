@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-09, proved for agent output (T3a built it): "Reject this proposal" is the
 // proposal's own action on its header, outside the gate card, at parity with

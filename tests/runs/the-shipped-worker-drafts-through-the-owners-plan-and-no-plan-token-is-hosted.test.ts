@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The shipped worker's agent turn reaches the owner's plan through the carried deployment's broker, the hub and the model agent's custody, the run hands back, and no plan token reaches any hosted setting, body, output, carried message or row.
 //
 // The agent's turn reaches the owner's ChatGPT plan end to end (#2091,
 // ROUTE1905), over two turns (#2115): the owner proposes and accepts the plan, so the run

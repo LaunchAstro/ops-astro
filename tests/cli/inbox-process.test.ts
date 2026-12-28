@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // INB-1d on the command line as a process (C35): `apps/api/server.ts` spawned
 // on its own port, and `apps/cli/main.ts` run once per call through the

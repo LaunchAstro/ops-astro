@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#963): two stale bodies restoring a run's first and last spans cannot hide the missing middle from recovery.
 //
 // Trace retention (#963, the class of Sol PRV-oa-963-R1.1): run R's delete
 // is owed and the export reads batch X (E251) with E1..E250 owed, three

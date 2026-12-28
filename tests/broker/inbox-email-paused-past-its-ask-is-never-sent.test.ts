@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: An inbox email that reaches custody after its place under the ceiling has ended is never sent; the place is the real ask row.
 //
 // An inbox email's `asked` holds a place under `email.send`'s one ceiling until
 // custody's timeout and a grace have passed. The send checks its fence before

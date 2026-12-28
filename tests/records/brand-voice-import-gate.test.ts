@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The voice answer copy behind the first-client gate: questionnaire.import is classed client-data, and with the gate shut on a real-data installation a dry run and an apply are each refused GATE_SHUT and nothing is written.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // First-client gate coverage for copying the voice app's answers: `questionnaire.import` brings

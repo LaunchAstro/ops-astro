@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A replay behind the first-client gate (#2691): a client-data write applied with the gate open, resent under its operation id once the gate shuts, is refused GATE_SHUT on the person and agent paths and writes nothing; reopened, the resend answers its stored result.
 //
 // #2691 (Sol S2679-3): the first-client gate stands in front of a replay as it
 // stands in front of a fresh attempt. A client-data write applied while the

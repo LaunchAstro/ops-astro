@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1905, TEST F2 through the real graph and worker: an agent that keeps asking for valid task reads is stopped by the broker's call limit, call_limit / CALL_LIMIT_REACHED with exactly the limit's provider sends, no handback and no comment, never by LangGraph's own recursion limit.
 //
 // The real graph and worker reach the broker's call limit without a draft.
 import { expect, it, vi } from 'vitest';

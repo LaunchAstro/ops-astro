@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Login resolution on an installation stopped before C58's session endings
 // (0061 ended_provider_sessions, 0063 ended_subject_sessions). The upgrade

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 // A writable record target that discards bytes cannot audit a reset.
 
 import { mkdirSync, symlinkSync } from 'node:fs';

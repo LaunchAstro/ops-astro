@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b sender and AW-07b mention. The sending subdomain's setup check is
 // drawn from the fake source (no provider account yet, owner line 68), so

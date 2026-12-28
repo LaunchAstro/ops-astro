@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T4d's invariant, `bundle_names_the_approval` (split section 3.2, T4-R7): the
 // evidence bundle's approved action is the decision row the run wrote, bound

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: U112 a client's project holds only that client's work in the trash too: an empty task on a trashed client project is refused another client, and is unchanged after the project's restore
 //
 // A client's project holds only that client's work (U112), in the trash too.
 // An empty task left on client A's project by an earlier create keeps client A

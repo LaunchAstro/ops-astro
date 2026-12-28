@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: #1999 D3 in the agent login tool attacked with fixed interleavings: the provider phase beside an accept of its address in another business, either holding the address first, and beside an ending of the operator's sessions, end inside a bound with at most one hold and no provider user on a refusal
 /* eslint-disable max-lines, max-lines-per-function -- each schedule keeps its interleaving in one place */
 //
 // One email, one login in the agent login tool, attacked on separate

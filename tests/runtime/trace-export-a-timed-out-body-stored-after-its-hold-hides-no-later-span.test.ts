@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace export (#963): a timed-out body the target stores after the export's hold hides no later span from recovery.
 //
 // Trace export (#963, Sol PRV-oa-963-R1.2): export A reads batch X (E151)
 // while run R's delete is owed; the target accepts A's first body (E1..E100)

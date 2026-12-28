@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #1837 credential.list: a holder of credential:write lists their own unrevoked, unexpired agent credentials and a holder of access:manage every person's, never the secret or its digest; another person, another business, a client and an agent are refused or see none, and a revoked or expired one leaves the list
 //
 // #1837: `credential.list`, the agent credentials Settings ▸ Access lists so
 // one made earlier can be revoked there, through the real API. A holder of

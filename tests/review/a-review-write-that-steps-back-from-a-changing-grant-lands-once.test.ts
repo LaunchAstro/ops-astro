@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #3822: an agent's review write that meets a grant being changed lets its task go, waits, and lands once, with one audit event, one register row and nothing of its first try.
 //
 // #3822: an agent's review write that meets a grant being changed, after it has
 // written and holds its task, goes back to its savepoint, lets the task go,

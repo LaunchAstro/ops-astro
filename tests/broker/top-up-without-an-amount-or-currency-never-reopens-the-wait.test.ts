@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A top-up command with no amount or currency is refused and the run keeps waiting; the commands and the first-approval pairing are judged against real rows.
 //
 // A top-up carries a whole amount and, at a budget stop, the envelope's
 // currency. One with either null or absent is no answer: the run stopped at

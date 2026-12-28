@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `S0-3 store parts` (ticket S0-3, lines C1, C2 and C11; REV158S criterion 5).
 // An archive can be as large as the store's cap, past what one value or the

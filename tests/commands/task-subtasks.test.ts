@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 // MP-4-4: what a subtask's commands write, against a real database. A
 // subtask carries its parent's client (`MP-4-4 parent scope`), adding and
 // ticking one joins the audit chain (`MP-4-4 audit read-back`), and a reader

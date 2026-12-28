@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a spent-hold pickup made again with its operation id, after an answer or a cut commit, raises no second ask
 //
 // A pickup at a spent hold refused beside the agent's live delegation for the purpose, made again:
 // with its operation id after the answer, after its commit was cut before or after it reached the

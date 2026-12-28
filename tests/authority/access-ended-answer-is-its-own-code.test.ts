@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: a login this business ended answers AUTH_ACCESS_ENDED, so a fresh client signs the person out, while a login another business ended, or a member removed without an ending, still answers AUTH_NO_MEMBERSHIP here and the other business still serves them
 //
 // C58: the API's answer to a person whose access here was ended is its own
 // code, `AUTH_ACCESS_ENDED` 403, so a client that has never seen this bearer

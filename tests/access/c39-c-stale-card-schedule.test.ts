@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C stale card read at invite: a card corrected between the invite's unlocked read and its read under the client's and contact's locks refuses the invite, which writes nothing
 /* eslint-disable max-lines-per-function -- the schedule keeps its interleaving in one place */
 //
 // A client's login invited while a teammate corrects the contact's card, each

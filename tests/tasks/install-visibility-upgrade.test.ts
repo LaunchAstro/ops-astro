@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // SURFACE-R-1: a business installed before 035967b acquires the I09 shared title and state.
 //

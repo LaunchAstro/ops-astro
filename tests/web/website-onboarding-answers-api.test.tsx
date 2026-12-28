@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: A made-up client's website link, fallback, opening days with split shifts and style save through the real API and reload from the throwaway database.
 /* oxlint-disable no-await-in-loop -- one screen interaction and save after another */
 /* oxlint-disable no-array-callback-reference -- Mounted.find takes a selector string, not an array callback */
 /* oxlint-disable max-lines-per-function -- each case walks its complete screen scenario */

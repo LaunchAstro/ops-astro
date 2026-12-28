@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: race attack on the sign-in page: a client login's one share revoked or lapsing while its code is checked and rechecked shows the one message, opens nothing and ends the session (#2719, #1999 D4)
 //
 // Race attack 4 on the sign-in page (#2719, #1999 D4), over the real API
 // (`sign-in-page-world.tsx`): a client login whose one share ends while its

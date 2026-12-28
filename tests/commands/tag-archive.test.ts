@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Tag archive (#2209): tag.archive and tag.unarchive under the new tag:manage key hide a tag from tag.list and bring it back, audited; no task takes an archived tag while one carrying it can drop it; a new tag of an archived tag's name is refused; an add racing an archive waits on the tag row and is refused; tag:write alone, task keys only, tag:manage held at one client and another business are refused and change nothing.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // A tag archived and brought back (#2209): `tag.archive` takes a tag of this

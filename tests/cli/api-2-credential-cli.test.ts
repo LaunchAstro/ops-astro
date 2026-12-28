@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // API-2 on the command line: `credential.issue` and `credential.revoke` sent
 // through the CLI client (`apps/cli/client.ts`) and straight to the API, as the

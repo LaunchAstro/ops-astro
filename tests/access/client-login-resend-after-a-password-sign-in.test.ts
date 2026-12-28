@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A client login's resend sends no set-password link once that login has signed in with a password; a login that never signed in still gets a fresh link, a session only a mailed link opened counts for nothing, and a sign-in counts only in its own business
 /* eslint-disable max-lines-per-function -- each case keeps its steps in one place */
 //
 // A client's resend sends no set-password link once that login has signed in

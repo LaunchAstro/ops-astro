@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // `AW-04 attribution pre-review`: attribution across runs is a projection by
 // digest, entry and non-entry reads alike, labelled pre-review: the runs whose

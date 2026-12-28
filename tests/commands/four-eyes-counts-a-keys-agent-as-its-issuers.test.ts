@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Four eyes counts an agent credential's agent as the person's who issued it: they are refused the gate on what it proposed and raised no decision item, also once the credential is revoked and the task handed on, and while its agent holds the task; another person decides.
 //
 // Four eyes counts an agent's work as its owner's, and an agent credential's
 // agent as the person's who issued it. P issues a credential, and its agent

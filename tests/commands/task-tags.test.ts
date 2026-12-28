@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-11's command step (CS-4.19 to CS-4.21): the business's tag vocabulary
 // (`tag.create`, `tag.list`) and a task's tags (`task.add_tag`,

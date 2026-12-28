@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: two logins of one person setting up an authenticator at once each end with a live factor recorded under their own subject, neither replacing the other
 //
 // The provider holds one set of factors per sign-in login, so two logins of
 // one person enrol two factors, and each is its own login's to complete. Both

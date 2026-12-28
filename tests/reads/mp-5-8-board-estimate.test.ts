@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-5-8: the Estimates column and the hover door's page read back from the
 // task's stored estimate and page link (MP-4-8, MP-4-12), against a real

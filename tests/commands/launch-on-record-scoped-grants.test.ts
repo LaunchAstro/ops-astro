@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Launch on grants held on the task alone: a launcher holding read, comment, write and assign on exactly the task, on their person or their actor, opens one run under a delegation scoped to it; one lacking write on the task is refused DELEGATION_WIDENS and no run opens
 //
 // Launch asks the launcher's grants where the run will work: on the task, the
 // delegation's own purpose scope, and for the subjects the assignment

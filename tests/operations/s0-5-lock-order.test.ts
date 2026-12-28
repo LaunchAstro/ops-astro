@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // S0-5: a command that writes before taking the task's row lock fails the
 // build (the ticket's content marker and lock order, its write-before-lock leg).

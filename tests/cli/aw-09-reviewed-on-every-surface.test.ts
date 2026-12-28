@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-09's invariant, `agent_output_is_reviewed_on_every_surface`, on the app's
 // own client, the API over HTTP and the command line as its own process,

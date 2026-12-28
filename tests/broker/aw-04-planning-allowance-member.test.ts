@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `AW-04 planning allowance read` for a member (owner ruling Q4, 1 Oct 2026:
 // "conversation:write members see the cap and what remains, as settings.read

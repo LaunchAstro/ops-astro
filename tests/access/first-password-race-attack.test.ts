@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: First-password link race attack: held schedules over owe, mint, mail and spend, a password set by a reset against a replacement mint, client revokes, the email ceiling
 /* eslint-disable max-lines-per-function, max-lines -- each schedule keeps its steps in one place */
 //
 // Attacks on the first-password link's concurrency, each schedule on

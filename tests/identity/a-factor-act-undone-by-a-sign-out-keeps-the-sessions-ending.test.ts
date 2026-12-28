@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a factor act undone by a sign-out keeps the session's ending and removes nothing at the provider
 //
 // A factor act's record step asks the session again after its last wait
 // (`judged`), and a sign-out meanwhile undoes the act: whatever the act

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: requests and calls at once are limited per credential, person and business from the one quota table, the refusal is recorded, an outsider is charged nothing and the page size comes from the same table
 /* eslint-disable no-await-in-loop, max-lines, max-lines-per-function -- a burst is calls in order; one suite over one world */
 //
 // `API-3 quota` (TR-SEC-4): requests and concurrent calls per credential, per

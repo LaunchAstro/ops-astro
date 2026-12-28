@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: a stream sits only once a recheck admitted the person who sits, so a reader revoked after its door admission never shows on the task
 //
 // Person to person: the door admits A, then A's read grant on the task is
 // revoked before the stream's seat is looked up; A's login is unchanged. A

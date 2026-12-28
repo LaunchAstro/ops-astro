@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: each task event the board stream hears is one run with one check of the bearer, and the next event checks it again
 //
 // The board's stream checks the bearer once per run. Each signal it hears runs
 // the rule once: the reader's tasks and inbox digested and the join asked

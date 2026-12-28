@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // What the proposal read does when the stored decisions do not hold, over the
 // production HTTP read (`createApi` + `executeRead`, as `world.ts` composes it).

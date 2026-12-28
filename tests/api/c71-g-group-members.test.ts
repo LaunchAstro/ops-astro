@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a member added later reads from joining, a removed or departed member reads nothing after, and chat.rename_group and chat.change_members are the creator's or a chat:manage member's
 //
 // C71-G, who is in a group conversation and from when, over the real HTTP
 // routes: each test is named after its ticket line. A member added later reads

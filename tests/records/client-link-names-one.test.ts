@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A link command names one thing to link: record.link and record.unlink with neither a person nor a service, or both, are refused FIELD_VALUE_INVALID naming both fields by the operand check, with or without a client, before any lookup, and nothing is written.
 //
 // A link command names one thing to link: `record.link` and `record.unlink`
 // take a person as `contactRecordId`, a service as `serviceRecordId` or a

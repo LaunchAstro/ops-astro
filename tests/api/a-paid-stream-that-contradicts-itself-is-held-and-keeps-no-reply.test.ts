@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a paid stream that reports an error, another model or a second usage, a cost above the hold or not a whole number, a model id outside the accepted ids, or a cut at any point is held with no reply kept; a 4xx or 5xx echoing the key leaves no trace; a lost admission sends nothing while streaming
 // oxlint-disable max-lines-per-function -- one world, a case per way a paid stream can mislead
 //
 // A paid answer settles only on positive proof of what it cost and which

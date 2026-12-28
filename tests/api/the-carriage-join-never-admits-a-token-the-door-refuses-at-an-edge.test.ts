@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the carriage join never admits a token the door refuses, on the same claims text, at the 12-hour and clock-skew edges, amr times and methods written in every form, aal2 with no usable factor, session id spellings, and a login in two businesses
 /* eslint-disable max-lines, max-lines-per-function -- one database, the edges asked of one door and one join */
 //
 // The door (the sign-in adapter on a signed token, then login resolution's

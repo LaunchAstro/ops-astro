@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an observation closes a hold at the attempt's cost plus its settled model calls, keeps it whole for an open call, and takes the envelope before the lease so a hand-back on the same lease cannot deadlock it
 //
 // An observation closes its reservation as the classifier would (RUNTIME.md,
 // "The model call's ledger"): the hold's settled model calls are part of what

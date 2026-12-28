@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1666: a reply snapshot belongs to an agent reply in a chat opened on no task, its targets are only tasks that chat's own applied task.create made, each refused shape names its constraint, the application cannot change or remove a row, and the purge's delete of the messages takes the snapshot and targets with it
 //
 // #1666's snapshot tables (20261019092038_conversation_reply_targets.sql) against Postgres: a
 // snapshot belongs to an agent reply in a chat opened on no task, a target is a task that chat's

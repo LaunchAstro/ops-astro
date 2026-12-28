@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: U116: task history names the fields each change set from its own audit event, reads legacy events as an unnamed change, leaves out no-op writes and comments, names only current staff, withholds rank marks from an agent, and looks up one entry by its event id
 /* eslint-disable max-lines-per-function -- one world, the history cases on it in order */
 //
 // U116 (P22): a task's history names the fields each change set, from its own

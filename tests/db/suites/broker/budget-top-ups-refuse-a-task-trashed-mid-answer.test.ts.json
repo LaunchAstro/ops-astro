@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "both top-ups refuse a task trashed between discovery and their locks, with nothing moved"
-}

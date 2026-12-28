@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T3c, the write-off's separations and its one path (`T3 isolation`,
 // `T3 no machine path`, `T3 write-off authority`), against a real database.

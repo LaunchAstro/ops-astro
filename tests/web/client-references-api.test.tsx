@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: The mounted References UI uploads signed parts, saves notes and reloads two files before confirmed removal through the real API and a fresh database, with only object storage and scanning substituted.
 import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { referencesApi } from '../../apps/web/src/screens/brand-voice/references/api.ts';

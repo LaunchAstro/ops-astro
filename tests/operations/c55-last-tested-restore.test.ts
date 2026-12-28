@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C55, carried from S0-3 (TR-S-B1-5; ORCH47's ruling (b)7): the operations
 // view shows the date of the last successful tested restore and marks it

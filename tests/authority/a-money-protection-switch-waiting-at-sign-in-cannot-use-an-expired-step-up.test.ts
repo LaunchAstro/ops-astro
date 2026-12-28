@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a money protection switch waiting at sign-in cannot use a step-up that expired during the wait
 //
 // Switching the money step-up off asks the step-up itself (C59), judged on the
 // database clock inside the serving transaction. The instant it is judged at

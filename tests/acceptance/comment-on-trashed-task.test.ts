@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // FR1-JSONB #25 (final review round 1): a person comment on a trashed task,
 // sent with the revision the caller read before the trash.

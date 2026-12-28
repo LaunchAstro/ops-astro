@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the WF-4 tickets, frontier and fog views mounted over the composed API: graduating a fog patch and blocking one ticket by another through map.graduate and task.set_blocking, the frontier view in the read model's order, the view and filters kept across the four tabs, both writes audited, a refusal per key, and CLI parity
 /* eslint-disable max-lines-per-function -- one suite over one world */
 //
 // WF-4 (#637): the tickets, frontier and fog views and moving between the
 // four, mounted over the composed API and the real database. Isolation is in
 // `wf-4-isolation.test.tsx`; the look (W4, W5, MP-1-7) is held in
 // `wf-4-held.test.tsx`.
-
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { cliWorld, type CliWorld } from '../cli/api-3-world.ts';

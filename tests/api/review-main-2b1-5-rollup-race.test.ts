@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // REVIEW-MAIN-2B1-5, red proof. `readRollup` takes the viewer's grant
 // fingerprint and then runs `compute` as two statements of one READ COMMITTED

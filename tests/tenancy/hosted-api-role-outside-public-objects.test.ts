@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: with a hosted project's default grants in place before the migrations, the outside-public check refuses a large object an API role may use or whose owner an API role is a member of, lo_compat_privileges on, and a pg_stat_statements object beyond what the extension grants as it installs or a view of it replaced to read or run anything but its own routines, and passes pg_stat_statements as installed
 //
 // Large objects, `lo_compat_privileges` and `pg_stat_statements` for
 // `20261213200407_api_roles_outside_public_check.sql`, on a hosted-shaped

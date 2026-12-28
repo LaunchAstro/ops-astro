@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // I07 in the schema: a delegation never carries `decide`, and a gate decision
 // always names a person.

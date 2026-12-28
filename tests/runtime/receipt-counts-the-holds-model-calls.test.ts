@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a receipt's settlement reads the reservation's spend, so a hold with a settled model call reports what the observation and the ledger report
 //
 // A receipt names the settlement the ledger holds (`core-runtime/src/receipt.ts`).
 // An observation settles its hold at the attempt's own cost plus the hold's

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the agent login tool judges the operator's bearer and session again after every wait, so one that expires during a wait stops the act before any write or provider call, and it holds every grant the gate accepts until each step commits
 //
 // The agent login tool judges the operator's sign-in again after it waits on
 // the agent's lock: a bearer that expires, or a session that passes its

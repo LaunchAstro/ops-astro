@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-08's invariant, `the_second_accept_is_the_only_gate`, through the
 // production command entry. Accepting the plan lets the agent work; it never

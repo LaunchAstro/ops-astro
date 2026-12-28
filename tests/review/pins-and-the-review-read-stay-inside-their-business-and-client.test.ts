@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 pin isolation: another client's member, another business's member and a delegation for another task are refused pins and the review read with one answer; a planted pin's body, anchor and id never appear.
 /* eslint-disable max-lines-per-function -- three crossings and the planted marker, read top to bottom */
 //
 // C35 (#2012), three crossings for pins and the review read: dee holds the review keys on

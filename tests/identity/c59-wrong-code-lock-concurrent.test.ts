@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C59: the wrong-code lockout (five in fifteen minutes) holds when the codes
 // arrive at once. Each case fires several requests together on a pool wide

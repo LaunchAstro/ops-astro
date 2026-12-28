@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: S0-3: the backup identity reads every schema the dump names, the made-up guard included, or the migration stops and names the gap; a platform-owned auth is left out
 //
 // #999, 20261006140500: the backup identity reads every schema the dump names
 // that is ours to grant on, or the migration stops and names the gap. Staging's

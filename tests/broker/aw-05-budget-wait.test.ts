@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-05, the budget wait: the approved ceiling is the stop. A model call that
 // would take the run past its reservation is refused, and in the same

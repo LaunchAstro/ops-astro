@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: a factor verify on a renewing session keeps the provider's new refresh token on the server and its token pending for the trade, through a renewal meanwhile and past the 12 hours; the token it replaced gets no cookie and ends nothing
 //
 // A factor verify swaps the session's refresh token at the provider. For a
 // session kept for renewal the server keeps the new one, and the verify's new

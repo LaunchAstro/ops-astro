@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 the land's provenance: the claim and the land each leave one applied audit row as the agent, the land naming the capture its lease claimed, linked in an intact chain.
 //
 // C35 (#2011): the worker's claim and land each leave one applied audit row, in the
 // business's one chain. The claim's row names the revision it claimed; the land's names the

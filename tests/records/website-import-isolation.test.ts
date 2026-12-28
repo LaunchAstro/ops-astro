@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Website imports refuse foreign and unknown clients alike, archived clients, client people, unprivileged teammates and agents; planted content never crosses business, client or person boundaries or enters receipts and logs.
 /* eslint-disable max-lines-per-function -- one suite shares the client world */
 
 import { randomUUID } from 'node:crypto';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C80's publish and revert runner: only a correction a person other than its requester approved is dispatched, once, under the worker lease; another business, another task's lease, a stale fence and a narrowed delegation send nothing.
 //
 // C80 publish runner and C80 revert runner: the system job that composes the
 // reviewed executable with the records. It reads the approved correction under

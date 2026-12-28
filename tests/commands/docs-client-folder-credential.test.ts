@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: An agent's standing credential writes Docs as its person (#2930): a folder, a page and a save in the business's own Docs apply as before, while opening a client's folder is COMMAND_BODY_INVALID and filing into one, or moving a page out of one, is NOT_FOUND, with nothing written.
 //
 // An agent's standing credential (API-2) writes Docs as its person, within the keys it carries,
 // as it did before client folders (#2930): a folder, a page and a save in the business's own Docs

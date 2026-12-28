@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: an open board's live stream resyncs when a time entry, a gate's expiry or a name its rows show changes without a task write
 //
 // INB-1f's one rule says `resync` when what the reader's board read shows
 // moved. A board row shows more than its task row: the Actual total summed

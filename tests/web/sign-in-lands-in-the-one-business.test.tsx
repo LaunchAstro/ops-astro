@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: a teammate and a client login land in their one business with nothing to choose, and a held address there is restored (#2719, #1999 proof 25)
 //
 // #1999 proof 25 (#2719): a person lands straight in their business with
 // nothing to choose. A teammate and a client login (made-up) each give an

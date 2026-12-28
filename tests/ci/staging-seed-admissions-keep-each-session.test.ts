@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a second staging seed admission leaves the first seed session's tagged writes vouched for, and an untagged owner write is still noted (#495)
 //
 // Two seed runs admitted to one staging database, one after the other, each on
 // its own connection. Each process makes its own seed tag at start, so each run

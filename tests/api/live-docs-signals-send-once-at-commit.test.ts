@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Docs live signals are sent once for each transaction, only at its commit, and a failed one leaves the save standing
 //
 // #3202: a Docs change is told once for each transaction, at its commit: never
 // before it, never for a write rolled back or refused, once for a client's

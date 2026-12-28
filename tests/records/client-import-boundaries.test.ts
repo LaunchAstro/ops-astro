@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Client import matching across people and businesses, concurrent imports, late refusal atomicity, command replay, restricted person and credential refusal, and the first-client gate over the operations client and real Postgres.
 /* eslint-disable max-lines, max-lines-per-function -- each database boundary proof keeps its schedule and assertions together */
 import { racingImports } from './client-import-races.ts';
 import { randomUUID } from 'node:crypto';

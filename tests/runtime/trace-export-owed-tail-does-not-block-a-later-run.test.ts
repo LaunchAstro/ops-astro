@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace export (#475): an owed run's tail goes in bounded bodies, so one large owed run does not block a later run's export.
 //
 // Trace export (#475): an owed run's delayed delete lands after
 // 150 of its fresh events exported. The export then has to send that tail

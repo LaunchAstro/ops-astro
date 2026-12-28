@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T3a, escalate at the revision bound, and the two register codes that
 // replace `VERSION_SUPERSEDED` and `PROPOSAL_OUT_OF_SCOPE`, over a real

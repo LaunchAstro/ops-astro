@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A client login's website onboarding answer history names no teammate, as its brand voice history does
 //
 // What a client's own login reads of its website onboarding answers' history names no
 // teammate, as for its brand voice answers: its own changes carry its name, the team's carry

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C41-A races: a helper's stopping step result and a revocation that locks another ready step's task, then the delegations the result holds for share, each on its own connection: the result takes every step's task before any delegation, so neither side deadlocks
 //
 // A helper's stopping step result and a grant revocation, each on its own
 // server instance and connection (C41-A, SEC-P12-R5). The helper works the

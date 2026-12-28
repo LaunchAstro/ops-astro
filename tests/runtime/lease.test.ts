@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // The lease negative, the handback invariant, the classifier and restart
 // durability (W02, W03, W04, W06), plus the decision exclusion (I07).

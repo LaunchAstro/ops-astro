@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: with a hosted project's default grants in place before the migrations, no API role holds execute on a public security definer but the Realtime receive checks for authenticated, and the application's own paths still reach theirs
 //
 // #2657: every security definer function in `public`, on a database shaped as a hosted project. A
 // hosted project grants execute on each new function in `public` to its API roles (`anon`,

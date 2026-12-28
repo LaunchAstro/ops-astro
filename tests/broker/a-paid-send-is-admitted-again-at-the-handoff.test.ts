@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a grant revoked, session ended or conversation moved before the handoff admits nothing and frees the hold; a revocation after admission waits for custody; a held grant admits nothing
 //
 // A paid send is judged again at the handoff to custody, after its hold:
 //

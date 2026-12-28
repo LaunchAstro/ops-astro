@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the real worker's pickup credential under a taken launch is refused a task update, stops answering a correction once the owner revokes the launch, and is refused on another (client's) task, by another agent and on the owner's own login
 //
 // Sol r1 proofs on #2180 (S2180-1, S2180-2), unchanged: the real worker's pickup
 // credential under a taken launch refuses a task update, the owner's revoke of

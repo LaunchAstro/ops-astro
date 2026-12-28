@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `AW-10 isolation`: two businesses, two clients, one grant each. A provider
 // fault's records never cross: the pass run for one business asks about and

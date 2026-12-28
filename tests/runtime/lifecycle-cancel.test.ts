@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // F2 (runtime review at 4757d72): cancellation closes the work authority it
 // ends, not only the lease.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // S0-3 (REV158S2 criteria 12 and 13, REV158S3 criterion 13): Sol's proofs,
 // named by what they prove. Every part the store hands out leaves a receipt; a

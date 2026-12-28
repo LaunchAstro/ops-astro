@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // A foreign lineage and a fabricated one answer byte-identically on every
 // route that takes a caller-presented lineage id (root ruling 2 of dd30aa8,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: each paid read-then-write is scoped: another person, another business, a conversation handed on mid-answer and a page moved before the send
 //
 // Each read-then-write on the paid path is scoped to the business and the
 // person it was asked for:

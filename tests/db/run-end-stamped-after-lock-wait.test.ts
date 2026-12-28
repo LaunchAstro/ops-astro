@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // A budget-stop end that waits on the run's row lock must not stamp an end
 // earlier than the instant the run could actually leave work. The purge window

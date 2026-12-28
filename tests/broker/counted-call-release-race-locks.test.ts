@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // catalogue #756, #939 (SEC-756S): the two locks that keep a top-up or end and
 // the model-call sweep from stranding a counted call, each pinned by its own

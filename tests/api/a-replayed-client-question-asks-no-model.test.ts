@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a refused client question replayed under the same operation id, after the client is cleared or the task is purged, asks no model
 //
 // #1084 R4B-M1, through the API: a `conversation.message` refused for a
 // client's page and sent again with the same operation id, once the client

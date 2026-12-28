@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // INB-1 with T2h's alert record: "The alert appears on the task page, in the
 // queue read and in the inbox, and nowhere else." A run's settlement raises

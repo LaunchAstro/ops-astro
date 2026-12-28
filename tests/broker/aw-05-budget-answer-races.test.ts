@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-05's answers, part 2: the grant is rechecked under the lock. An answer
 // checks the grant, then waits for its locks; a grant that lapses while it

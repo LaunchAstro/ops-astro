@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace export (#475): an overlapping export that stores only the first body of an owed resend leaves no in-window span missing.
 //
 // Trace export (#475, Sol C1b-FIX3.1): two exports start on the same batch
 // while a run's delete is owed. Before the lease, the faster stored the owed

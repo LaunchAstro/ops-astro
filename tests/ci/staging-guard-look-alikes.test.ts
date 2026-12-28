@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // STAGING42501, continued: a trigger under the made-up guard's name that
 // protect() did not make never stands, at origin or enabled always, whichever

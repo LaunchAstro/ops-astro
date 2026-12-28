@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 review:comment: a member without the key, a pickup delegation, a delegation without comment and one for another task are refused and keep nothing; an agent inside its delegation writes a team note only; every attempt is audited under review.pin_comment.
 /* eslint-disable max-lines-per-function -- each refusal beside the key it lacks, read top to bottom */
 //
 // C35 (#2012): `review.pin_comment` is `review:comment` at the review's holder. A member

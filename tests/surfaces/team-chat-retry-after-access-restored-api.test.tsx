@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a committed chat send retains its outbox identity through a lost answer and an access-denied replay, then resolves once access returns without posting twice
 
 import { act } from 'react';
 import { expect, it } from 'vitest';

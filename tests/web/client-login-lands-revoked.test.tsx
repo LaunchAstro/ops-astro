@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: a client login revoked while its page is open ends at its next request and draws the ended state (#2724)
 /* eslint-disable max-lines-per-function -- each case keeps its page and its revoke in one place */
 //
 // A teammate ends a client's login while its questionnaire is open. The next

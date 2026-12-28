@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // AW-03 isolation, client, revoked and canary, through the real boundary and
 // a fresh Postgres.

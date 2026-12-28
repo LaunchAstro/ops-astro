@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2211's demo data through the composed API as one person: every step in the operation register, each task in its state with budgets at AUD 5 or less, a stopped run rerun makes nothing twice, and removal trashes only the manifest's demo tasks, refusing a manifest that names a real task before trashing anything.
 /* eslint-disable max-lines, max-lines-per-function -- one suite on one composed API, its cases in order */
 //
 // The demo data (scripts/ops/demo-data.ts, #2211, register 253) against the

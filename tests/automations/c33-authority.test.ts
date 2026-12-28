@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: PORT-P10 (C33 commands): refusal per key, agent refused, audit readback, isolation over bravo's own rows and a real client grant.
 //
 // C33's authority cases through the real API route (U36, #483): the refusal
 // per key, the agent refused, the audit readback, the isolation crossings and

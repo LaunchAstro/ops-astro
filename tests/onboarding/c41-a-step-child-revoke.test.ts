@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C41-A races: a revocation of a helper's parent delegation, made after the helper's step result has read its child delegation live, waits for that result (the child and its parent are held for share), each on its own connection
 //
 // A helper's step result under a child delegation, and its parent revoked
 // between the result's liveness read and its write (C41-A, "grants,

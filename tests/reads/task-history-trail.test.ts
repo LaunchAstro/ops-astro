@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-16 isolation: the history a task page draws is `task.read`'s, filtered
 // by the task's own address, against a real database. Another task's changes,

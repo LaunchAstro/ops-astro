@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2091 gap 5 and v2-3: a turn over its route's body limit is refused before any hold, with no hold, copy or send; one over it only at the send is released unsent as PROMPT_TOO_LARGE.
 //
 // The send sizes a held turn again (#2091, gap v2-3), apart from the hold:
 // here the adapter's send build is padded past the limit the hold passed,

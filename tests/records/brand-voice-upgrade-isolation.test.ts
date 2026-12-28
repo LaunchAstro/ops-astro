@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: brand-voice upgrade isolation: two businesses and two clients with one grant each, plus a same-business wrong client: through questionnaire.upgrade, on the route and the command line, no other client's answers are moved, read or counted, and each caller's own upgrade changes its own client alone.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // Brand voice upgrade isolation, a security proof: two businesses and two clients in the first,

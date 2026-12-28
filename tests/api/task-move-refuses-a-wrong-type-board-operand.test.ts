@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: task.move answers a board or board section of the wrong JSON type with FIELD_VALUE_INVALID through the real route, never a 500, and writes nothing
 //
 // `task.move` takes its board and board section as identifiers or null. A
 // value of another JSON type (a number, a flag, an object, a list) is the

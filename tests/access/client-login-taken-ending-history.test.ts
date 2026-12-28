@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: The revoke ends a client login whose mapping is already off only while no one else stands on it: a login now mapped, active, to another member or an agent is not ended or banned and still resolves for its holder, and two switched-off mappings of one login make one ending
 /* eslint-disable max-lines-per-function -- each case keeps its steps in one place */
 //
 // The revoke ends a client login whose mapping is already off only while no

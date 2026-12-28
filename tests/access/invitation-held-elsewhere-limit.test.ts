@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: a LOGIN_HELD_ELSEWHERE refusal of invitation.create or invitation.resend counts toward the person's hourly invitation limit and no other refusal does, a replay adds no charge, the refusal leaves an expired invitation as it was, the hour edge holds while a probe waits, and probes sent at once wait behind the person limiter so the limit is never over-run
 /* eslint-disable max-lines, max-lines-per-function, no-await-in-loop -- each case fills one person's hour in order */
 //
 // One email, one login, and the invitation limit: a create or resend another

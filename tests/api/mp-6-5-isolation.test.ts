@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-6-5 isolation: the token ledger on the task read, through the real
 // boundary and a fresh Postgres. Two approved tasks, one per client, each

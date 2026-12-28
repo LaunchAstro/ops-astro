@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Replaying an old handback leaves the current lease's saved credential alone
 // (Sol 6 SURFACE-1 at 9ddfa09).

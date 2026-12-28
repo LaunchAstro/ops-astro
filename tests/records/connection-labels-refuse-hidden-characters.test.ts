@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a connection label takes the signal grammar, refusing hidden, format and out-of-grammar characters, and an upgrade over a stored label outside it stops, naming the row, and rewrites nothing
 //
 // A connection's label is drawn on screens every member with the key can
 // open, so it may not hide text or pass for another: it takes the signal

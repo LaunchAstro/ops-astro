@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Catalogue #485, OW-031.5: the purge locks the scoped task's row as it reads
 // it, so a reopen that commits while the purge waits keeps the conversation's

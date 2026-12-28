@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a delete request's inbox item under a race and a revoked grant: Keep racing a new request leaves an open item exactly on each open request; a recipient revoked after the request leaves an item shown as unattended while the request is open and gone once it lapses
 //
 // #2360 (Sol r1 coverage on #2418): a delete request's inbox item under a
 // race and a revoked grant. An answer racing a new request leaves an open

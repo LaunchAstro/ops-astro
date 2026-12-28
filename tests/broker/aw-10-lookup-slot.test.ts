@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-10 and AW-01: a provider lookup in flight holds a slot that the route's
 // ceiling, the business's fair share and the business's own ceiling for the

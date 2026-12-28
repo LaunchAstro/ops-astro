@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a grant or token ending while a carriage judgement waits on its locks offers and sends nothing
 //
 // A carried call is judged twice, at the offer and at the send, each after
 // every lock it rests on and at the instant after them. A change that ends

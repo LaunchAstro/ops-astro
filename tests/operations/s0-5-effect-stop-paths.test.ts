@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: S0-5 effect metadata on #1623 R1's stops: task.pickup (R5 fence), task.cancel, task.propose (supersession) and grant.revoke each release an unsent call and record the outcome, and each declares model_calls and run_outcomes.
 //
 // S0-5, the effect metadata proved on the stops #1623 R1 added to commands
 // that did not stop an attempt before: a pickup that fences an expired lease,

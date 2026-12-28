@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a person's outcome that leaves a waiting run's step nothing to hold raises no second budget ask, and the run's one ask still ends it
 //
 // A run stopped at its ceiling waits on one ask (AW-05). Its stopped step's
 // cost ran above the hold, so the end is refused until a person records the

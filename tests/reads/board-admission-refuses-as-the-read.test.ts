@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Catalogue #415: Sol's OW-041 admission proof (titles named by behaviour,
 // bodies unchanged; R/sol/proofs/OW-041-4126931d1.patch). The live channel's

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-8 "Duplicate without contents" under a live delegation, and its
 // isolation. `task.duplicate` is a person's only: an agent credential is

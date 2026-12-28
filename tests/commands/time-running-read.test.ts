@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #636: time.running answers the caller's own running timer by its entry's fields alone (task id, entry id, start), found and stoppable after task:read is lost, never the task's title; another person's, a client reader's and another business's timers are never in it, and a caller holding no grant is refused
 //
 // #636: `time.running`, the caller's own running timer wherever it runs. A
 // person who lost `task:read` on the task their timer runs against had no

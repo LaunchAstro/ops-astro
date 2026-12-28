@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a second factor verified on one login asks no code of another login mapped to the same person, which sets up, completes and removes its own factor beside the first login's, touching no other person's or business's rows
 //
 // A second factor is the sign-in login's, not the person's: a person reached
 // by two logins, one of which verified an authenticator, is asked for a code

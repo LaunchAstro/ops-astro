@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #2708: the live links migration on a cluster that already holds its role: a membership of ops_astro_link_path an earlier hand granted is taken back, and a migrator that is no superuser runs it to its end and is left unable to act as the role
 /* eslint-disable max-lines-per-function -- two cases over one database, in order */
 //
 // The live links migration (20261210013841) on its own, against the two

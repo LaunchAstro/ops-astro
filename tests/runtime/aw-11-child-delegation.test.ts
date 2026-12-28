@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-11: one sub-delegation, depth one, strictly narrower than its parent.
 // The subset is held by the database role, not by the code that mints it

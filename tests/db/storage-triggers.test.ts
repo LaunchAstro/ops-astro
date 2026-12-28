@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // FR1-DBTEST #64: the two storage triggers the runtime relies on, each branch
 // broken on purpose, as the application role and as the owner.

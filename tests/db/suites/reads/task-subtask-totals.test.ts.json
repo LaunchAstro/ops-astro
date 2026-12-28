@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": true,
-  "why": "Task time totals stop at unreadable subtasks and exclude other businesses and private entries."
-}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Final review round 2, R2-RUNTIME-6 = R2-AUTHORITY-20: the 0025 cap-ceiling
 // backstop must not pass when row security hides the cap at commit.

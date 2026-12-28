@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-4-6's command step: the five `time.*` commands (CS-4.1, CS-4.28 to
 // CS-4.30) and the `time` field of `task.read`, through the envelope and the

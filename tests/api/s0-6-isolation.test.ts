@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // `S0-6 isolation` (ticket S0-6, the Vercel re-plan, section 3): the deployed
 // app is a new path to the records, so the three crossings go through it, the

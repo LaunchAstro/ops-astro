@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A client copied from the voice app with unmapped answers, then moved to a later release: questionnaire.get still answers the unmapped answers, which stay on the earlier record the copy wrote them on; a copy sent again is told the client was copied earlier; the client holds one live brand voice link per release, so no one-link-per-client index can be built.
 //
 // A client copied from the voice app with answers that have no question here, then moved to a
 // later release by `questionnaire.upgrade`: the upgrade makes a record of the later release and

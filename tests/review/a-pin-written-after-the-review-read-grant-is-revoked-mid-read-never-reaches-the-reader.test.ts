@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 read under revocation: a review:read grant revoked between the covered review query and the read of its pins, with a pin written after it, answers NOT_FOUND and never carries that pin (S2276-1).
 /* eslint-disable max-lines-per-function -- Sol's proof, one revocation read top to bottom */
 //
 // C35 (#2114), Sol's proof for S2276-1: the team review read checks its grant in the covered

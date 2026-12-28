@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // INB-1g: the queue-and-delivery conformance proof for the inbox part
 // (supporting checklist: "It goes red under authority, count, clearing and

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Client and business separation for services: no record:write, a client outside the caller's grants, another business's service (SERVICE_NOT_FOUND) or client, and an archived client are each refused with nothing written; a grant at a client makes no service; two businesses, two clients, one grant each keep their own services.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // Who may keep a client's services (production variant: client and business

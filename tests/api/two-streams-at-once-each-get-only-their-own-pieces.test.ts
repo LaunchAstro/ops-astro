@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: two streams at once each get only their own pieces
 //
 // Two people's answers written at the same moment through one server and one
 // custody: each stream carries only its own pieces, numbered from 0 without a

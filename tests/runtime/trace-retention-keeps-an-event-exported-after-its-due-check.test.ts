@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-13 retention against a fresh export: a run past the window is chosen for
 // deletion, then takes a new event that an export sends before the delete.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: The agent record migration over 0082's Assign to AI in two businesses: each task held by a delegation names that delegation's agent, owners are given only where plain and never across a business, and a person's read names the agent and owner
 //
 // The agent record migrations (20261011115838, 20261011115839) over an installation that used
 // 0082's Assign to AI, in two businesses. Each task holding a delegation comes

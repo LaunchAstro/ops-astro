@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #2123 (Sol S2799-1): the durable media upload limits count a start that committed after waiting past the window, and refuse by person and by the business's bytes of a day.
 //
 // #2123 (D2123-5, Sol's S2799-1): the media upload limits count every start that committed inside
 // the window, timed when its row was written, after its lock waits. Two starts of one person wait

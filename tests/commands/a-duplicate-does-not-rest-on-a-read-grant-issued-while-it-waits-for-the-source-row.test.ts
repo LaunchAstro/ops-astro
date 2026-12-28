@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a duplicate does not rest on a read grant issued while it waits for the source row
 //
 // `task.duplicate` asks read on the old task again after it locks the old
 // task's row (`tasks-duplicate.ts` `authorise`), and each answer must rest on a

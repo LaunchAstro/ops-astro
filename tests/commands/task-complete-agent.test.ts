@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // The agent tick (MP-4-15, BOARDS P-30): `task.complete` is the one completion
 // transition, and a task an agent holds goes to review first. Ticked while it

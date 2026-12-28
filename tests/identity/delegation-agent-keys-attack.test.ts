@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: Race attack on #2649 (a fresh agent's, not the builder's): a mint racing its person's revocation, seen in pg_stat_activity; child mints narrowing into a pair no agent may hold, the run ceiling included; a collection spelled with a colon; a pre-rule row used while its parent is revoked; the readers that list a delegation's pairs.
 /* eslint-disable max-lines-per-function, max-lines -- one world, the attacks in order */
 //
 // #2649 race attack: a delegation never carries a key no agent may hold. Each

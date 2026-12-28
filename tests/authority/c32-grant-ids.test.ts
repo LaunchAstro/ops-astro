@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C32 (CS-2.15): `access.read` carries each listed person's live grants by id,
 // so Settings ▸ Access can revoke one grant with `access.revoke` (the tracked

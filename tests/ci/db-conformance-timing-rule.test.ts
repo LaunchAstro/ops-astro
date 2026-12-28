@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the runner re-runs an untouched suite once on a merge group and logs its pass as timing, blocks a second failure, never re-runs a touched suite or a failure no test owns, and leaves a quarantined untouched suite out, against fixture suites in disposable databases
 //
 // Register item 50a (owner, 18 October 2026), the runner's half of the
 // timing-failure rule (#1857): scripts/db-conformance.mjs, against a database

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an approved run proposed under a plan step reads back as decided: the task read's recomputed payload digest includes the step's plan key as the proposal writer digested it
 //
 // A decision is bound to its version's purpose, payload and payload digest:
 // the task read recomputes the digest from the signed evidence body, as the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a messages read under way when chat access is revoked serves no message written after
 import { expect, it } from 'vitest';
 import { executeRead } from '../../packages/core-commands/src/index.ts';
 import { connect, type Database } from '../../packages/core-records/src/index.ts';

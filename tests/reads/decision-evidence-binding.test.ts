@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // A decision's signed evidence digest is the only signed carrier of the
 // ceiling and currency it approved (`evidence.ts`, `bound`), so the proposal

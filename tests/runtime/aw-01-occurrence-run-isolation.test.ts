@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // AW-01 J, who may write an occurrence run and who may reach one (ORCH36
 // conditions 1, 2 and 5): only an active worker of this business, through the

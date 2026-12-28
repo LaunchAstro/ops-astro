@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: Task history lists a change to what blocks a ticket and finds it by lookup, leaves out a move onto the board the task is on, and lists a rank-only reorder
 //
 // A task's history lists a change to what blocks it, which records only
 // `blocked_by`, and lists a placement only when it changed something: a move

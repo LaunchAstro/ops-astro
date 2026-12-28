@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a mention email under way when the recipient loses business access is not dispatched
 import { expect, it } from 'vitest';
 import { catalogue, EMAIL_SEND, emailAdapter } from '../../packages/core-connectors/src/index.ts';
 import { sendInboxEmail, type Broker } from '../../packages/core-custody/src/index.ts';

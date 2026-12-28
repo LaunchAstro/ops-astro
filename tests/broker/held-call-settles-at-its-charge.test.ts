@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: money: a call the provider has not received stays held through its lookup, and its late answer settles it at its charge, counted once
 //
 // A call whose request has not reached the provider is not closed by a lookup:
 // the provider saying it has no record of the call proves nothing while the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2154: review.pin_comment with no revisionId is refused FIELD_VALUE_INVALID for that field, a malformed id NOT_FOUND, and neither keeps a pin.
 //
 // #2154: a pin sent with no revisionId is the caller's own omission, refused for that field.
 // Answered NOT_FOUND, the inventory read the command as an unrouted one. A malformed id still

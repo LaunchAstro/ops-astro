@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: a renewal held at the provider while a sign-out, an access ending or a password reset commits: the ending never waits, the renewal is refused and its minted token refused at the door; two tabs rotate once; a renewable cookie given back after its token expired ends the session
 //
 // A renewal in flight, held at the provider, while an ending commits on its
 // own connection: a sign-out, the person's access ended, a password reset.

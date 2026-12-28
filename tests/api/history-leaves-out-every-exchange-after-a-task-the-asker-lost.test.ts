@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: an exchange that carried a task the asker can no longer use leaves the model's history with every exchange after it
 //
 // #1666 against Postgres (`chat-created-fixture.ts`): an earlier exchange
 // whose card wrote, or whose snapshot held, a task the asker can no longer

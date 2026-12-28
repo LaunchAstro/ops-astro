@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: the carriage migrations apply over an earlier answered call, and members, carriers and a call's message key hold their business and conversation
 //
 // The four carriage migrations (a call's message, agent members, carriers,
 // the join function) on an install stopped just before them, with a

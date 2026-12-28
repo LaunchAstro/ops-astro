@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Historical secret migration rejects unexpected triggers and publications and rolls back errors and lock contention without copying unkeyed fingerprints.
 import { afterEach, expect, it } from 'vitest';
 import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';

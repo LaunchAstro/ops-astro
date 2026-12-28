@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Each test uses its own person, task, delegation and expiring grant in a disposable database.
 /* oxlint-disable no-loop-func -- each case owns its operation and held grant */
 
 import { randomUUID } from 'node:crypto';

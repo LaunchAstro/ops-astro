@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The canonical operation register and scoped SQL update must keep a retained Stop from ending a newer timer, while committed Stop replay remains unchanged.
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { TaskTimer } from '../../apps/web/src/screens/task/task-timer.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';

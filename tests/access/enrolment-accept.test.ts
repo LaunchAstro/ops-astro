@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-T accept on the one-time link: a live token seats the invited person with no grant and owes the login, every dead link is one answer writing nothing, a lapsed inviter or an open first-client gate refuses, another business's invitation is accepted in that business alone, and no token is stored
 /* eslint-disable max-lines-per-function -- each case keeps its schedule in one place */
 //
 // An invitation accepted on its one-time link: the token alone is the

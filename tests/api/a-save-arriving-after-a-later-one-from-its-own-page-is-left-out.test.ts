@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #716: a preference or availability save arriving after a later one of its own browser page is answered applied and left out, on one connection and on two that meet on the row; another page's save and an unnumbered one are kept as they arrive; a malformed order counts as none and refuses nothing; one person's page never leaves out another person's save; a row keeps 64 pages' marks.
 //
 // #716: a save whose answer was lost can reach the server after a later save
 // from the same browser page was acknowledged. Each save carries its page and

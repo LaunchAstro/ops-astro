@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // N10-M2: the pass's provider lookup goes out under the gate a model call
 // takes on its way out (AW-01): the route's ceiling across every business of

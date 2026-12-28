@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-05's answers at parity: `run.top_up` and `run.end_at_budget_stop` through
 // the real API boundary and the shipped command-line client, over a run the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the reconciliation pass settles a present effect at the book's price plus the hold's settled model calls and leaves an unsettled call to a person
 //
 // The reconciliation pass settles a held step by the one rule observation uses (#832, security
 // read SEC1 M1): when the register proves the effect present, the hold closes at the book's

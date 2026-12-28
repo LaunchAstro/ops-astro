@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: inbox.seen admitted before its client read grant was revoked during the attention wait is refused, and stamps nothing
 //
 // `inbox.seen` asks whether the recipient can read the item's task now, then
 // inserts their attention row, which waits on any other transaction writing

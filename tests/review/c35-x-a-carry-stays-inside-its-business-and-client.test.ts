@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35-X isolation: a carry under one client's lease finds no revision of another client's review, is refused in another business and writes no carry in either; each review carries only its own pins; a reader on another client reads none of it; the client projection shows its own pin and never an internal one or a carry.
 /* eslint-disable max-lines-per-function -- two clients' reviews and every crossing in one place */
 //
 // C35-X (#2075): a carry reaches only the review on its lease's own task. A revision of

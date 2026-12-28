@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-7-2's scopes on `task.todos` (CS-7.4), through the read path against a
 // real database: a teammate's open tasks (`person`) and a client's

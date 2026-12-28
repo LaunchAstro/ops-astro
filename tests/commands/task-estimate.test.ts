@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-8's estimate (CS-4.14, DP-21): the time the burn bar and time logged
 // measure against. `estimated_minutes`, a generic field of the task written

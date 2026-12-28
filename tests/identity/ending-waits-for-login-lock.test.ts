@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: an ending waits for its login lock: a lapsed claim never asks a step again, a lock it cannot take in time leaves it owed, and endings --once exits 1 then
 //
 // SOLOW-D D3S1: an access ending waiting for its login's subject lock
 // (`second-factor-subject:<digest>`). The lock is installation-wide, so here

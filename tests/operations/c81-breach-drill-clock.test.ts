@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C81: the breach drill's 30-day assessment clock, through the real API: the
 // clock starts at awareness, on the database clock, and the operations view

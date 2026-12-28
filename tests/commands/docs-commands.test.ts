@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Docs thin slice (#2493): folders, pages as Markdown text and a version row per write through docs.create_folder, docs.create_page and docs.update_page under docs:write on the business; a stale version, a missing folder, parent or page and an out-of-shape field are refused and write nothing; each applied write is audited.
 //
 // Docs, the thin slice (#2493 piece 1): a business's folders, its pages as Markdown text and a
 // version row for every write, through the envelope against a real database. The crossings

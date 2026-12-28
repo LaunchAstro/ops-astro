@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: MODEL_BROKER_CARRIER reaches conversation.start through the server and the function, and a bad setting stops the function
 //
 // The deployment's carrier setting (`MODEL_BROKER_CARRIER`) reaches the
 // conversation commands through both composition roots: the server's

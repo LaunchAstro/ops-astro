@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // S0-3e: a passed drill is the appointed operator's own attestation (ticket
 // S0-3 lines 13, 39 and 66; ORCH-DECISION 22:06Z and 22:09Z). The store takes

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's bound runner ports observe each run afresh: a revert served after its publish on the same ports reads reverted, and an alias read that failed once does not answer for a later observation.
 //
 // One set of bound runner ports observes each run afresh: a revert served after
 // its publish reads reverted, and an alias read that failed once does not keep

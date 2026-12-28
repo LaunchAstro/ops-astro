@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a carried paid question is judged at the offer and the send on the page task its request carries, so a page replaced after the offer cannot let a task linked to a client meanwhile send its title
 //
 // #1467: a paid, carried question in a conversation opened on no task, with a
 // task's page added to context, is judged at the handoff and again at the send

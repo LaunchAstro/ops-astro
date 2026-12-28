@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C expiry: the worker's sweep skips a lapsed client invitation an act holds, waits on the audit chain with no row wait, and the next pass ends it with one audit event
 /* eslint-disable max-lines, no-await-in-loop, max-lines-per-function -- a wait polls the database in turn; the schedule keeps its interleaving in one place */
 //
 // The worker's expiry sweep meets a lapsed client invitation an act holds. It

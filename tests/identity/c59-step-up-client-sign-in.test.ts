@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C59 (Q1, the director's ruling of 2 October 2026): a client, who may have no
 // second factor, meets the money step-up with a password sign-in, so the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: 51 occurrences recorded at one microsecond split across a page boundary: the cursor keeps the microsecond, so the next page gives the rest and none twice
 //
 // A page boundary that falls inside entries recorded at the same microsecond
 // skips none of them: the next page starts exactly after the last entry given.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C71-D isolation (standing gate 9), over the real HTTP routes: two
 // businesses, two clients in each with one grant each (a share of one task),

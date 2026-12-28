@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: two lease claims on one reservation leave one lease at the first fence, a crash or lost answer leaves no second lease, and a claim whose grant, delegation or approved version changes while it waits is refused
 //
 // `take_lease` against writers on other connections. It judges the reservation,
 // the gate and the claimant's authority, inserts a lease at the task's highest

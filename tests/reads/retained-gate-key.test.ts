@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #2265: a decision chain signed across a gate key change fails to read as staging's did, reads once the retired key is in GATE_RETAINED_KEYS with each row verified under its own key, and fails again when the retained key's secret is wrong
 //
 // A chain that spans a gate key change reads once the retired key is retained (#2265).
 //

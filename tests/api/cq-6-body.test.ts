@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // CQ-6, a body field its surface row does not describe (Sol's review 1 on
 // #91, criterion 6), on both prefixes through the real application. Kept

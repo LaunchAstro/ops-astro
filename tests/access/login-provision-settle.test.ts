@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #1734 an accepted invitation's owed login is made at the provider by the endings loop: made is done, another id's address is held, a fault stays owed until its claim lapses, two settles ask once, a late answer never changes a stamped row, and one business never settles another's
 //
 // #1734: an accepted invitation owes its login to the provider
 // (`login_provisions`, written by the accept); the endings loop, which alone

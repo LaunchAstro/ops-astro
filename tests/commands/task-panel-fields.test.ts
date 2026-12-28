@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-8: the dock task panel's field edits, on the server. The panel renames
 // a task and sets its due date through `task.update` (`task:write`) and sets

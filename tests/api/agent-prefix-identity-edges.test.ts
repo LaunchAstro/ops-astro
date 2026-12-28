@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 // Final review round 1 at 6f13be8, the agent prefix (lane FR1-AGENT).
 //
 // #6  A task.read over decisions that do not verify answers DECISION_INTEGRITY

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // T2c1, `task.dispatch` on every surface, against the real served API: the
 // command line as its own process, and the HTTP routes it posts to, on the

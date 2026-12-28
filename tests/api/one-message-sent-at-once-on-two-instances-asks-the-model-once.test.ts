@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: one message sent at once on two API instances, or after a crashed or lost twin, makes one call and asks Ollama once; the other is told it is still answering, never that the answer ended while its reply is being kept
 /* eslint-disable max-lines -- one stand-in, two instances and one schedule per way a twin ends */
 //
 // One message, one model call, when two API instances (each its own exchange

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a save through the envelope and an audited ending of its session through another business, where the session is seen too, meet in one key order: an ending holding its keys first, or the subject key alone before the session key, refuses the save keeping no register row; the save first makes the ending wait for its commit, each wait observed before release
 //
 // A write through the envelope and an audited ending of its session through
 // another business (#1291, Sol's coverage on #2414). The login is signed in on

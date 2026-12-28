@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // Assign to AI: a task's assignee is a person or an agent of the business,
 // and `task.assign` sets either. The assigner must direct the agent: own it,

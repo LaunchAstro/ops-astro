@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-11: the hand-over and the handback as agent operations. The parent's
 // agent asks `run.delegate_child` on its own lease with the credential its

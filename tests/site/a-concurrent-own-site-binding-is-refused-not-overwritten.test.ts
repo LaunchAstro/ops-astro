@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The own-site binding step under concurrency: another connection binding the business's own site to other providers after the step's check and before its write is refused by the step with nothing written, so the step never overwrites a binding it did not see, against a real database.
 import { expect, it, vi } from 'vitest';
 import { bindPartySite } from '../../packages/core-records/src/site/party-sites.ts';
 import { runBindOwnSite } from '../../scripts/ops/bind-own-site.ts';

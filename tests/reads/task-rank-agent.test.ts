@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-4-9 isolation: an agent under a live delegation: cases kept beside task-
 // rank.test.ts, each file under the line limit.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A plan route under the local route's key is refused when the carried deployment starts, so the carried send can never judge the local route while the turn goes to the plan; with distinct keys a task made outside during the prepare sends nothing.
 //
 // One key, one route (#2091, Sol's proof S2116-2, copied): a call names its
 // route by key alone, and the carried send looks the route up by that key

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // From SL12's take interim review: SL11/SL12's column-grant contract
 // (restricted-calls-cases.ts) auto-merged beside batch 1's migrations 0046 and

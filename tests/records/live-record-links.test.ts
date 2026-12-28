@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #2708: the application role reads record links only through live_record_links and contact_link_history: a direct read or write is refused, an ended link never shows in the view, another business's never shows in either, and the conformance set names each break
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // Record links are read through a view the database enforces, against a

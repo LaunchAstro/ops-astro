@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: sign-in racing an ending (#2717): an access ending, a session ending, a revoked share or a membership change committed on another connection at each point of the business step either refuses the sign-in or waits until it commits, after which the door refuses the token
 //
 // #2717 race attacks 1 and 3: sign-in racing an ending committed on another
 // connection at each point of the business step. The step reads the login's

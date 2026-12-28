@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Only the installation's own operator releases hosted mail: agents, delegations, forged or lesser sign-ins and another business's operator change nothing, and a grant ended before the release refuses it.
 /* eslint-disable max-lines-per-function -- every caller's case shares one installation and its people */
 //
 // Who may release hosted mail (#3890): the installation's own operator through the real gate, as

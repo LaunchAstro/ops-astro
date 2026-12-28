@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a grant that ends while the reply waits on the session check keeps no reply
 //
 // The reply's last wait is the session check (the subject's and session's
 // ending keys, taken shared), so the grant is judged after it, at the clock

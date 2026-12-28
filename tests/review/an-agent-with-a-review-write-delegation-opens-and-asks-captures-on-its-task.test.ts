@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 under a delegation: an agent holding a live review:write delegation for one task opens a review on it and asks its revision's captures.
 //
 // C35 (#2103, Sol's S2061-5 proof): an agent holding a live `review:write` delegation minted for
 // one task opens a review on that task and asks its revision's captures, as the delegating

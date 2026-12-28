@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite invariant: A teammate's preview of a client's brand voice questionnaire: every answer box held, 'The client answers this', and no write sent.
 /* oxlint-disable max-lines-per-function -- the case walks the screen in order */
 //
 // A teammate who may read a client's brand voice answers sees the client's own questionnaire as

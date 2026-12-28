@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 // A new database has no guard on `auth.users` until the reset puts one there,
 // after its own check. A sign-in that is not a made-up address, made in that
 // time, stops the reset before anything is marked or seeded, and the next run

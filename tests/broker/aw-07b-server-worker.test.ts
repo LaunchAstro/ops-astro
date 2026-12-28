@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b's delivery worker as the server runs it. `apps/api/server.ts` is
 // started as its own OS process with mock mail delivery on, against the email

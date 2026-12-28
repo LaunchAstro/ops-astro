@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the hosted conversation sweep is off until switched on, wrap-ups alone deletes nothing, the purge runs by its own word a few at a time, and no request waits much past its deadline
 //
 // The conversations' sweep in the hosted function (`hosted-conversations.ts`):
 // off until it is switched on, wrap-ups alone without a single body looked at

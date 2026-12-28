@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: An onboarding start raced with a competing claim, a task moved to its client or a step moving on lays out its tasks with one applied event each, together in the chain; one that dies before its commit leaves nothing; the same start again answers as before.
 //
 // `onboarding.start` reads that the client is here and has no onboarding
 // (its claim on the unique key), then lays out one task per template step and

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // API-2 quota at the door: made-up bearers on a business key are limited per
 // business before they are resolved, so past a full door one costs a single

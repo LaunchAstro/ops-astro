@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#963): owed runs that read present cannot spend every read a store allows before a gone run is reached.
 //
 // Trace retention (#963, Sol PRV-oa-963-R2.1): two owed runs, A sorting
 // first, both asked at C0 with their deletes queued. A has four fresh events

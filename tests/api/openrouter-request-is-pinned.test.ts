@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: OpenRouter receives the pinned request with custody's bearer key, and the key reaches nothing on the API's side
 //
 // What OpenRouter receives for a paid reply is the pinned request, with the
 // key custody presents as a bearer token, and the key reaches nothing on the

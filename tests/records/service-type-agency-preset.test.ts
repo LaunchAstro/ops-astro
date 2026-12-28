@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2646: the agency preset's service record type: the migration writes it for businesses that keep clients, the first service made installs it elsewhere, and the task installer never does
 //
 // #2646: the `agency` preset's `service` record type (CS-7.7, R-CRM-4 finding
 // 3). A client's services are links from its record to records of this type,

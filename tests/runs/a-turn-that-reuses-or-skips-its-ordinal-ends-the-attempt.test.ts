@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R3: a turn ordinal other than the attempt's call count is refused TURN_ORDINAL_STALE before any hold and ends the attempt; the register's same-id replay stays apart.
 //
 // #1623 R3, the turn ordinal (design R4). Each turn carries `turnOrdinal`, and
 // the broker requires it to equal the attempt's count of calls. A model

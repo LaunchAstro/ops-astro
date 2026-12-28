@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a carried paid send judges the carrier and outside lists, the model, the session, the runner and the clock at one locked instant; a change once judged waits; another business's rows are never touched
 /* eslint-disable max-lines -- one carried world, a schedule per way the send can lose its footing */
 //
 // A carried paid call's send judgement judges everything at one locked

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C80's decision read gives the state, the deciding approver by name and the version, and answers another business's correction, another party's, a delegated agent and a client's record share exactly as an id that names nothing.
 //
 // C80 decision read: `live_correction.read` answers a correction's state, the
 // approver who decided it by name (or null), its version and the page check

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #2123 door matrix: a party-B-only writer naming a client A, another business's or a made-up upload is refused SCOPE_NOT_GRANTED alike; a business-wide writer naming another business's or a made-up one, NOT_FOUND; no review key and an agent credential are refused; nothing is written in either business and the store is asked nothing.
 //
 // #2123 (D2123-7's door matrix): every media upload command is `review:write` at the review's
 // holder, judged by the door on the task's client for a start and on the asset's review's client

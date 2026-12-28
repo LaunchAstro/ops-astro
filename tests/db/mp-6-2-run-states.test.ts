@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // MP-6-2's run state (0095): each revision of a run's knowledge and unknowns
 // is a version, kept with its actor and never rewritten. The table holds a

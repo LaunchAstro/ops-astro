@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a chat send that waits on its lock while the sender's access is ended is refused AUTH_ACCESS_ENDED, the door's answer to that person from then on, and stores nothing
 //
 // C58 and C71-D: a direct message waiting on its pair lock while the sender's
 // access is ended reads the sender's standing again under the access lock, and

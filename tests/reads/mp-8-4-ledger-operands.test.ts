@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // The activity ledger's read, `task.ledger` (MP-8-4, CS-8.9): malformed
 // operands. Each is refused naming the operand and audited as refused, and a

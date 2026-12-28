@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // REVIEW-BATCH-2 #313, batch 3b, defect 4: ending the parent never ends its
 // helpers in the merged result. `childResults` and `childStateOf`/`faultOf`

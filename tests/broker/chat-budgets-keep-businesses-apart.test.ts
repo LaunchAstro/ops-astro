@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: one business's paid holds, settlements, refusals and held calls leave another's budget, envelopes and calls as they were; a person listed for one is refused in another
 //
 // One business's paid chat never moves another's budget. Once alpha's owner
 // has a paid reply settled and kept, alpha's holds, settlements, refusals and

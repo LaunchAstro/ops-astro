@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 pins: review.pin_comment stores a Web Annotation anchor on the review task's comment and review.read returns it as written, per width; malformed anchors and unknown revisions keep nothing.
 /* eslint-disable max-lines-per-function -- each proof reads top to bottom, its refusals beside the pin they would have kept */
 //
 // C35 (#2012): `review.pin_comment` keeps a comment on the review's task whose anchor is a

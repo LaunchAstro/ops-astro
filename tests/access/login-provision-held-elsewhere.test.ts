@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: #1999 D3 proof 21: the endings pass with the real adapter refuses a provision the provider holds for another id with one LOGIN_HELD_ELSEWHERE audit event, the accept's subject kept and the mapping off so the lookup frees the address; a late taken writes nothing; an agent alias refused at another business tells it nothing beyond the refusal
 /* eslint-disable max-lines-per-function -- each case keeps its provider and reads in one place */
 //
 // #1999 D3 where a login is made at the provider: the endings loop's pass

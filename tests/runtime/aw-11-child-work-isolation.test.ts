@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // AW-11 child work isolation: a helper's pickup, handback and the parent's
 // merged result never cross a boundary. Three real crossings, each with its

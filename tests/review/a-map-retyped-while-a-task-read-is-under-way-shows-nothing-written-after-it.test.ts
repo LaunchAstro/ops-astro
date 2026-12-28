@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #1471: a map retyped while a task read of its ticket is under way, by a reader holding only the map's grant, gives an answer true at one instant or a refusal, never the content written after the retype; a blocker reached through its own map is judged in the same snapshot.
 //
 // #1471: a reader whose only grant is on a map reads one of its tickets with
 // `task.read`, and another connection retypes the map, which ends that reach,

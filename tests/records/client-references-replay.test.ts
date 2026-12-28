@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Refreshes expired signed URLs on start and resume retries while keeping URLs out of durable operation receipts.
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';

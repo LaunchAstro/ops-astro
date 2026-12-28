@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: task.move refuses a wrong-type board or board section with a typed 4xx through the real route, and the task does not move
 //
 // #197: `task.move` answered 500 to a wrong-type board operand, where every
 // other command refuses one with a typed 4xx. Each case drives the real route:

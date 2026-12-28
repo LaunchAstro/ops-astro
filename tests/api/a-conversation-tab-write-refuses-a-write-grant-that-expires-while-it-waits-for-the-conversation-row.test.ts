@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a conversation tab write (model, title, page) refuses a write grant that expires while it waits for the conversation row
 //
 // The tab row's writes (`conversation.set_model`, `conversation.rename`,
 // `conversation.set_scope`) are admitted on the owner's `conversation:write`

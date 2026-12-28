@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: Reset answers (#1037): a password that spells an honest user object's ordinary field (its role, its address) is set; the same words anywhere else in the provider's answer are still a fault that audits nothing.
 //
 // A reset's password and the login provider's answer (#1037). An honest user
 // object carries ordinary values: `aud` and `role` are `authenticated`, and the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-4-8 Duplicate without contents: the read on the old task is asked with
 // the caller's grants held for share, so a revocation and a duplicate

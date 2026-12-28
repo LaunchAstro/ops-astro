@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a staging reset finds an existing cast sign-in after fifty complete pages of provider accounts, paging to the end instead of stopping at a fixed count
 // Kept as its reviewer wrote it; only the file name and the title follow
 // tests/docs/test-files-by-behaviour.test.ts.
 import { randomUUID } from 'node:crypto';

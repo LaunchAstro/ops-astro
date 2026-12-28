@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Sol 6 AUTHORITY-4, both halves. The agent envelope asks `typeof` itself
 // (`commands/agent-envelope.ts`), so the boundary in front of it passes the

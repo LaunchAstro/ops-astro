@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: race attack on the sign-in page: Cancel, unmount or pagehide at every step, then a newer sign-in; cleanup names only the older attempt and the newer stays signed in (#2719, #1999 D4)
 //
 // Race attack 2 on the sign-in page (#2719, #1999 D4), over the real API
 // (`sign-in-page-world.tsx`): Cancel, unmount and `pagehide` at every step,

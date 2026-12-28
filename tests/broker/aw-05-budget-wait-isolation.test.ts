@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-05 isolation: the budget wait is raised only on the caller's own run.
 // Three real crossings present a lease whose run sits at its ceiling: another

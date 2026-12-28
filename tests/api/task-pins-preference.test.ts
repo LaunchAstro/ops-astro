@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Task pins: canonical bounded preference values, caller-only person_preferences rows, same login across businesses and different people, selector/refusal protections, operation replay, and no task authority or hidden name from pinning. Synthetic HTTP/Postgres cases use the existing isolated harness and normal gates.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';

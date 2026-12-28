@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an agent credential's write and its issuer's ending or issue replay, on separate connections, serialise on the access lock with no deadlock counted
 //
 // An agent credential's write and a change that locks that credential take
 // the business's access lock before the credential row, both of them: the

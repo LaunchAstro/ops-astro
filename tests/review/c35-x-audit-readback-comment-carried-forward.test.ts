@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35-X audit readback: a carry leaves its applied row and one per carried comment in the chain under its operation, a refused carry its refusal; the carry row names the same operation and the lost state; no comment text reaches the chain.
 //
 // C35-X (#2075): `comment carried forward (anchor lost)` is the worker's write under its
 // lease, audited. The carry's operation leaves its own row in the chain and one row for each

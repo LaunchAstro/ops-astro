@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: the live-elsewhere check refuses to answer on an owner that does not see past row security, so an ending never bans a login live in another business (#643); it makes and drops a cluster role
 //
 // Whether a login is live in another business (C58, ORCH46 ruling A) is read
 // on the owner's connection across businesses, from tables under forced row

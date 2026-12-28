@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: #1999 D3 proof 19: through the real command route, an address another business holds as a pending invitation, a teammate login or a client login refuses invitation.create and a resend with one byte-identical LOGIN_HELD_ELSEWHERE, writing nothing; a free, expired or released address is invited
 /* eslint-disable max-lines-per-function -- each case keeps its holders and controls in one place */
 //
 // #1999 D3, one email one login, where an invitation is made: through the

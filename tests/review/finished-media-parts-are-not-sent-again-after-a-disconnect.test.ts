@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C73 media store: after a disconnect the parts ask answers the parts the store holds and signs only the rest; completion before the last part is refused and the upload stays open.
 //
 // U89 (#2038): a caller that sent some parts and lost its connection asks
 // again and is told the parts the store holds, and signed URLs for only the

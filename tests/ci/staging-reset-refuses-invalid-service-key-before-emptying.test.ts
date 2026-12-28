@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 // A rejected service key must not leave an emptied database with no reset record.
 
 import { existsSync } from 'node:fs';

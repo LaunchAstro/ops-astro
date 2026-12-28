@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: one renewal-cookie-replayed signal through the real outbox (the events table's kind check) and forwarder raises one alert of that kind with the catalogue's words at the sink, listed for the operating business and no other
 //
 // The alert for a replayed renewable sign-in cookie, end to end: the API's
 // real outbox records the `renewal-cookie-replayed` signal (the events table's

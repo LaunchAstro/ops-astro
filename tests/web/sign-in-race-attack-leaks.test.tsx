@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: race attack on the sign-in page: a wrong code reads the same for a member and a client login, and an older attempt's late business answer names no business on the page (#2719, #1999 D4)
 //
 // Race attack on what the sign-in page could leak (#2719, #1999 D4), over the
 // real API (`sign-in-page-world.tsx`): the code step's own refusal words for a

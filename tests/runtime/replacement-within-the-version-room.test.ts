@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a replacement hold never takes a version past its approved ceiling, even when a historical replacement's timestamp sorts before its predecessor's
 //
 // A replacement hold is sized by what its old hold had left, and never past
 // what the version has left of its approved ceiling. Rows written before

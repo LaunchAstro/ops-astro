@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 pins while client review is off (ORCH-S2158-7): a team member's client pin on a task shared with an outside client is refused CLIENT_REVIEW_OFF and writes nothing; the client's read of the shared task shows no pin, and no trace of the internal pin's body, anchor or id.
 /* eslint-disable max-lines-per-function -- one proof: two pins, the client read and the team read, top to bottom */
 //
 // C35 (#2012), ORCH-S2158-7: client review is switched off in this cut (DECISIONS 43, the

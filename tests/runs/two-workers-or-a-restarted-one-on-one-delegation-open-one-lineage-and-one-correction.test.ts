@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1717 R8a, closes #778 and #786: two workers on one delegation proposing at once open one lineage and one gate; a worker restarted after approval finds its queued proposal and opens no second gate; a worker that dies after its correction request and before its hand-back leaves one correction and one lineage.
 //
 // #1624 R8a (#1717; closes #778 and #786): the worker's identity is stored
 // before use, from the work, never per process. Two workers on one

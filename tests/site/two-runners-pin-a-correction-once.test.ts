@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1693 races on separate connections: two pins write once, a pin against a cancel never pins a cancelled row, a stamp never vouches for a superseded version, and the 60 s bound is read after the decision's lock wait.
 //
 // #1693, races, each on separate connections: two pins of one correction
 // write once; a pin against a cancel either pins first or finds it gone; a

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // OW-108.1, security review low on e90c93f: the task read itself carries the
 // attempt's recorded outcome, so a completed hand-back reads Done. Dropping the

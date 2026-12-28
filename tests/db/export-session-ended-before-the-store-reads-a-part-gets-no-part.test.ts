@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #742: an export whose session ends after the last gate ask and before the store reads the part is handed nothing that holds a stored part, and the store writes no part-read receipt
 //
 // #742: the operator's session ends after the export's last gate ask for a
 // part and before the store runs that part's read (the route's container

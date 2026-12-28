@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-4-4's preference legs (CS-4.27, `preference saved`, not audited): showing
 // or hiding a task's finished subtasks is the person's own key in the one

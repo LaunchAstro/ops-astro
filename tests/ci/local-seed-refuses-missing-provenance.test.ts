@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: losing installed sign-in provenance metadata cannot clear an owner-written sign-in
 //
 // Provenance metadata is part of the installed guard. Losing it cannot turn
 // an owner-written sign-in into one the seed created.

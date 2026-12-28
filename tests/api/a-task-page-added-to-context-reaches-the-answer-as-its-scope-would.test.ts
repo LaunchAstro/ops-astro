@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a task page added to context reaches the answer as a task scope does: id and title only, cited by key, and a client's, unknown or unreadable page asks no model
 //
 // #1467: "Add page to context" on a task's page, in a conversation opened on
 // no task, sends that task to the model exactly as a conversation opened on

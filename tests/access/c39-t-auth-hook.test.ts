@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C39-T, piece P2: the login provider's Send Email hook, through the real
 // route over a migrated database, custody's real process and the fake email

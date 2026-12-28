@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Client separation through a Wayfinder map: a person, and a standing credential standing on their grants, holding record:write and task:write on one map alone are refused a client's five link writes (contact link, unlink and main contact; service link and unlink) on a client filed on that map, answered as one holding nothing, with nothing written; the map grant still edits its ticket.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // A grant on a Wayfinder map reaches none of a client's contact or service

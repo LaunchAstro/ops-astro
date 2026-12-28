@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the side panel on Ollama streams its answer as pieces, then the JSON body as its outcome
 //
 // The side panel on Ollama, through the server's own composition root, asking
 // for its answer as an event stream. Pieces of the answer arrive while Ollama

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // The forwarder replays `ops.api_events` in `(at, id)` order, page by page.
 // Without an index in that order every page sorts the whole table, so a flood

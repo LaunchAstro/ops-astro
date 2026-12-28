@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // CQ-3: the supply-chain settings, read back from both files and refused when weakened: by pnpm
 // itself against a registry on 127.0.0.1, and by the Semgrep check when its scan fails.

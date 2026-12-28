@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // PERSON-WORK schedules through the production command entry, each racer on a
 // backend of its own and each interleaving forced and observed rather than

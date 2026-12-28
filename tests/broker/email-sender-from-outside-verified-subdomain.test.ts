@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b sender: mail is refused until the installation's sending subdomain
 // verifies. A report that verified one subdomain says nothing about mail sent

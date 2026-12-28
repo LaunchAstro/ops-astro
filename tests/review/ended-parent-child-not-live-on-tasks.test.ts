@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Catalogue #413, the same root cause beyond Access: a child delegation whose
 // parent has ended is refused at each call by `checkDelegatedAuthority`, so the

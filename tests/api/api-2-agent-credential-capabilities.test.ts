@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // API-2: `session.capabilities` under an agent credential (ORCH47). The answer
 // is the credential's own: the keys its person ticked that the person's grants

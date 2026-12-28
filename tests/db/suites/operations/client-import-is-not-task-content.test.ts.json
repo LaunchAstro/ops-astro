@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "A client import creates client and contact records beside existing tasks without changing their history or client lock."
-}

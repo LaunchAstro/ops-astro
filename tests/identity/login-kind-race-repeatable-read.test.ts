@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: races: two Repeatable Read writers whose snapshots predate either mapping cannot map one login live as a person and as an agent
 //
 // One login is a person or an agent, also between two Repeatable Read
 // transactions.

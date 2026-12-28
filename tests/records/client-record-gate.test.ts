@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Client facts behind the first-client gate (#2642): record.update is client data, so with a gate item open on real data a person and an agent inside its delegation are refused GATE_SHUT and nothing is written.
 //
 // #2642, round register 38: the first-client gate stands in front of a
 // client's facts. `record.update` writes client data, so the catalogue

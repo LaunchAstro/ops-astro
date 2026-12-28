@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // FR2-P3, migration 0031: two things an upgrade from 0028 carried forward
 // unchecked (Sol round 3, SOL-R3-1 and SOL-R3-2).

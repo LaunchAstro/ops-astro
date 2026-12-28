@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2240 (Sol S2243-1): the reconciliation pass has one deadline for all its businesses, so two businesses stalled on a lock hold a request no longer than one does, within the #1411 bound
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createFunctionHandler, RECOVERY_WAIT_MS } from '../../apps/api/function.ts';

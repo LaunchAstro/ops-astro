@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: a person whose only standing is a live read share lands in the sharing business with no role key; revoked, expired, write-only and comment-only shares are refused and ended (#2719, #1999 proof 29)
 //
 // #1999 proof 29 (#2719): an external person whose only standing is a live
 // read share opens the sharing business with no role key and nothing typed

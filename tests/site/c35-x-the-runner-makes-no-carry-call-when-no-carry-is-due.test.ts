@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35-X (#2166): a review's first revision and a second revision with no pin before it land at both widths through the site runner, every land answers carryDue false, and the pass makes no review.carry_pins call and writes no carry.
 //
 // C35-X (#2166): the site runner calls `review.carry_pins` only when a land answers
 // `carryDue`. A review's first revision has no pin before it, and a second revision of a review

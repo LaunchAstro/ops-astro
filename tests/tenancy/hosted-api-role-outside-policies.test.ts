@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: with a hosted project's default grants in place before the migrations, the check refuses a permissive row security policy for PUBLIC, an API role or a role one is a member of on a relation outside public that such a role may use, and Realtime's messages without row security, but for this repo's three Realtime policies as pinned, including the renewable-session table read by their callee; it passes on the migrated database leaving search_path as found, and where no API role exists
 //
 // Row security policies outside `public`, on a hosted-shaped database
 // (`hosted-shaped-database.ts`), that

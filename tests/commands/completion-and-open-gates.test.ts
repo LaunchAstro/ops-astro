@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: completing a task waits only on a pending gate on a live lineage's current version: a cancelled lineage's or a superseded version's gate holds nothing
 //
 // A task is not completed while an approval gate on it is open (contract 4.3).
 // A gate is open when it is pending, before its deadline, on a live lineage's

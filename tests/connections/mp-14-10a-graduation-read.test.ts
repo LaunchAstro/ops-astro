@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: MP-14-10a graduation region and mandate check: rows, mandates and core's check stay inside one business and one client's reach
 /* eslint-disable max-lines -- one ticket's named cases over one seeded world */
 //
 // MP-14-10a, the data half: the per-client graduation region on Connections

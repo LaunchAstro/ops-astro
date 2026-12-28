@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C23, the signed-in person menu: the server half. `session.end` is the command
 // that causes `session ended (sign-out)`, under `account:write` on the caller's

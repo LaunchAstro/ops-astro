@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T3e1: drop states, attribution and resume, in the runtime and the command
 // layer. `drop_is_not_cancel`: each drop keeps its own cause and fault, the

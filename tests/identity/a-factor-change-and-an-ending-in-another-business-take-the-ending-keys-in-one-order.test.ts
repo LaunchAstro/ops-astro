@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a factor change and an ending of its session in another business take C52-A's ending keys in one order: the ending waits or is waited for, and neither deadlocks
 //
 // C52-A's session-ending keys on the second-factor path (1010HELD, security
 // re-bind SEC-B1A-R5 N1 and N2). A factor act asks its session again after its

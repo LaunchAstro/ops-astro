@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2123 standing judged before the store: a start whose grant is revoked, or whose sign-in ends, while it waits on the review lock opens no upload; parts, complete and abandon signed out while they wait on the asset lock reach no store call; each wait is read from pg_stat_activity.
 //
 // #2123 (D2123-1): a store call is never undone by a rollback, so each media upload command
 // judges its caller under the records' own locks and before the store is asked anything. A

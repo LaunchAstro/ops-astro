@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A planning-cap setter whose billing grant lapses while it waits on the cap row is refused; the race needs two real connections and the database clock.
 //
 // `budget.set_planning_cap` is let in by `billing:decide`, asked before the
 // handler waits on the cap row's lock. A grant that lapses during that wait

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a token whose session the product has ended joins no carriage topic, as the owner or as the agent
 //
 // A token whose session this product has ended joins no carriage topic: the
 // owner on its call's topic and the agent on its own doorbell are admitted

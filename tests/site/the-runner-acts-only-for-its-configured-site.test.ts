@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The site runner (#1693) acts for its one configured site: a correction whose holder's site was bound elsewhere is settled unlocated SITE_NOT_CONFIGURED, one whose site moved after its approval runs nothing at dispatch and asks a person, and a waiting one bound to another project is put off unstamped; none reaches the provider.
 //
 // #1693 on a real database: the site runner acts for its one configured site
 // (`SITE_RUNNER_SITE`) and no other, whatever the token could reach. A

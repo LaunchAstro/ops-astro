@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // `AW-04 missing audit copy`: a copy of the bytes that cannot be written is
 // raised as an operator item and does not affect the run. The read keeps its

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: P20: task.update records the names of the fields it actually changed on its applied audit event, for a person and a delegated agent; no-op, clear, refusal and stored-value cases, and the column's shape constraint
 //
 // P20 (U115): `task.update` records the fields it actually changed, as names
 // only, on its own applied audit event and in its answer's `changed`, for a

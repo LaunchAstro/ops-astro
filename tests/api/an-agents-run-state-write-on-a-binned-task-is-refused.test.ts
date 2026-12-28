@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #3822: an agent's run.revise_state on a task in the trash is NOT_FOUND and appends no version, its lease and delegation still live; once the task is restored it lands.
 //
 // #3822: on the agent route `run.revise_state` finds no task once the task is
 // in the trash, though the agent's lease and delegation on it are still live,

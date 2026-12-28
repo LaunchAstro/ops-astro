@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // STAGING42501: on hosted Supabase the reset's admin login holds TRIGGER on
 // auth.users but does not own it (supabase_auth_admin does), so it cannot

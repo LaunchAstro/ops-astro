@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: U112 the new-task draft's client-first command order writes every chosen field and task.read reads each back
 //
 // U112 Core 04 6, against a real database: a filled draft from a client's
 // project board, sent as its own recipe (`draftRecipe`, `phaseCommand`)

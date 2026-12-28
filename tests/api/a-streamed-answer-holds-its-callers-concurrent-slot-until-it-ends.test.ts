@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a streamed answer holds its caller's concurrent slot until it ends
 //
 // A person's calls at once are counted until each has answered (API-3), and a
 // live stream holds its slot until the stream ends. An answer written as a

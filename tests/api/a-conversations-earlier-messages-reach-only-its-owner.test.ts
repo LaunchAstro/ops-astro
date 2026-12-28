@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #1483: contextOf refuses a session that does not own the conversation before it reads anything, so a colleague in the same business and a person of another business get none of the owner's earlier messages
 //
 // #1483: a conversation's earlier messages are its owner's alone. `contextOf`
 // refuses any session that does not own the conversation before it reads

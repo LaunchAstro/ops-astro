@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // A stray identifier on the five untargeted writes the envelope never checked
 // (architecture review d8746a2, observation 2).

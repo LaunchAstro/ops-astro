@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C58 refresh revoked, the API's half: a signed-out token is refused from the
 // next call, not at its expiry. The web client signs out on the person prefix

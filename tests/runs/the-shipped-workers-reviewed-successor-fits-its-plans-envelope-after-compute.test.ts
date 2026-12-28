@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1717 R8b, Sol S2092-1: the shipped worker's agent spends from the plan's envelope as it computes, and the reviewed successor it hands back still fits that envelope, so the person's launch is accepted and the effect applied.
 //
 // Sol's proof for S2092-1 on #2092 (copied unchanged but for its names): the
 // shipped worker's agent spends from the plan's envelope as it computes, and the

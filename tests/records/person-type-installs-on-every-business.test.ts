@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2644: the domain model's contact link attributes, retired identifiers and the person record type, held by the schema and its migration
 //
 // #2644: the `person` record type (CS-7.10, register 37). A person is a record
 // of its own type sharing the `people` row's id; the type carries the person

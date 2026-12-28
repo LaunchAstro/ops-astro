@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the newest hold is the one inserted last, even when its transaction began before its predecessor was created
 //
 // Only the newest hold of a version and run is replaced (pickup's `replaced`).
 // "Newest" has to mean the hold inserted last, under the run lock that orders

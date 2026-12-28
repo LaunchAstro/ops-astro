@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an agent key that does not tick chat:comment is shown and counted no conversation mention
 //
 // An agent key (API-2) stands on its person's grants only within the keys it
 // ticks: one that does not tick `chat:comment` is shown no conversation's

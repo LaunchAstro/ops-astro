@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a paid call against the clock: a twin reaching the hold after the reply was kept gets that reply; a sweep before the send sends nothing; a late answer after the sweep settles with its reply
 //
 // A paid call against the clock:
 //

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a client link mid-answer waits for the carried write or commits after it; no client material reaches a model
 //
 // A client linked to a carried conversation's page task while its question is
 // answered. What went to Ollama was an internal task's title, sent before the

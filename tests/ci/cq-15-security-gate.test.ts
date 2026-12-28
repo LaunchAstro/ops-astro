@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: its reason is in tests/db/suites-history.json
 //
 // CQ-15: the security gate. `scripts/security-gate.mjs` judges a `pnpm audit` or Semgrep report
 // against `.github/security-exceptions.json`; ci.yml runs it, and the isolation suites, on every

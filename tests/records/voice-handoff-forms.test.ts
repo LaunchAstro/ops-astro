@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: The real operator read selects each form's own submitted answers and version. A typed empty References stand-in isolates the form-selection behaviour from the unfinished signed reader.
 import { describe, expect, it, vi } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
 import { as, outcome, useClientsWorld } from '../authority/c32-clients-world.ts';

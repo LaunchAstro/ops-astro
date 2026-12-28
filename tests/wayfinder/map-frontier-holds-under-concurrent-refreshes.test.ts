@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: two refreshes of one map, or a refresh racing an assignment, archive or completion on another connection, leave each open, unclaimed and unarchived ticket on the frontier once, and a refresh whose backend dies lets the waiter through
 //
 // `map_summary_refresh` takes the map's advisory lock to the end of its
 // transaction, then deletes and rebuilds the map's frontier from what each of

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C35 picture read under revocation: a review:read grant revoked between the covered picture query and the storage read of its bytes answers NOT_FOUND and never carries the bytes, id or digest (S2147-3).
 //
 // C35 (#2121), Sol's S2147-3: the team picture read checks its grant in the covered picture
 // query, then reads the picture's bytes from storage in a statement of its own. A reader's sole

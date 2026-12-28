@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A conversation or planning call that reaches custody after its row's sweep window is never sent; judged on the real call rows.
 //
 // A conversation call, and a priced planning reply, count as in flight under
 // their route's ceiling from their row's start until the sweep holds them,

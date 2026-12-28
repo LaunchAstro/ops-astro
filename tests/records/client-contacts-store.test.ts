@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #2644: a client's contacts in the records package: no login made, one main under concurrent moves, identifiers retired not overwritten, a contact never reached through another client, archived and no-agent-edits clients refused, another business NOT_FOUND
 //
 // #2644: a client's contacts in the records package, against a real database
 // through the application role: what adding, moving the main mark, changing

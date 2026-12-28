@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // EX-01 over the real person route: a person picks work up as themselves,
 // renews it and hands it back, on a lease that carries no delegation.

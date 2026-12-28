@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: An agent pickup's permittedOperations matches the agent door under that pickup's credential: every listed operation passes the door's delegation checks, and every unlisted operation judged on the work's own task is refused there for reach.
 //
 // An agent pickup tells its worker which operations it may send. The list is
 // checked against the agent door itself, under the pickup's own credential:

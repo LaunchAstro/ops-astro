@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // S0-3b: `S0-3 identity scope`, continued: the grants the backup identity
 // holds on later tables, and Sol's criterion 4 proofs on the drill's scope.

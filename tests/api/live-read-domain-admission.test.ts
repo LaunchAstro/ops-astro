@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: read-domain mint admissions preserve business and client reach and non-task grant expiry
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addClient, enrol, grantTo, shareWithClient, type Member } from '../commands/fixture.ts';

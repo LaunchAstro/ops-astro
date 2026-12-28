@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the sign-in definers (#2717): only the sign-in role runs the read across businesses and only the application the address check; their owner's exact grants, pinned search path and row security, and the duplicate-login check
 //
 // #1999 PR 1 (#2717), proofs 6, 7 and 18: the two narrow definer functions
 // behind sign-in and the link-time check (20261208230000), who may call them,

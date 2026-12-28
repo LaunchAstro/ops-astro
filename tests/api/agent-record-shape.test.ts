@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // The task an agent is authorised on is the task it is served (THERMO-RECHECK-2
 // NNA1). At e84add2 the delegation check took `recordId` only when it was a

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C81: the overseas-services register (SP-25) and the privacy policy that
 // reads it. Each row of the register is set by `privacy.set_overseas_service`

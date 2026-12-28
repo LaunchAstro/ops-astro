@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-9-1's security lines, through the page kit's one tip dismiss: a section
 // tip's dismissal is `preference.dismiss_tip` (CS-9.1), which writes the

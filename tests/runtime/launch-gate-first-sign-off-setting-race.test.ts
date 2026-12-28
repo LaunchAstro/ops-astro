@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 import { expect, it as vitestIt } from 'vitest';
 import type { TenantQuery } from '../../packages/core-records/src/index.ts';
 import { installBusinessSettings } from '../../packages/core-records/src/records/business-settings.ts';

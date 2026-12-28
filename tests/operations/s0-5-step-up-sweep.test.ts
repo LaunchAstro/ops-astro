@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // S0-5's step-up sweep (TR-SEC2-5, TR-A2-14, TR-A5-1): the gate stays shut
 // until every real money command, and the switch that turns the step-up off,

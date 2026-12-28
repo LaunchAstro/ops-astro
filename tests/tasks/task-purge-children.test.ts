@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // The purge and a trashed task's time entries and tags (review 2c1 finding 6,
 // A1-1). `time_entries` (0078) and `task_tags` (0081) each carry a key to

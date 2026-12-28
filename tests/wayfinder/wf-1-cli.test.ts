@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 /* eslint-disable max-lines, max-lines-per-function -- one suite per ticket: one case per command on one composed API */
 //
 // WF-1 from the command line: one case per command the ticket adds, each

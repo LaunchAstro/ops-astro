@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-4-8 "Duplicate without contents" (CS-4.12, owner line 75): once a task has
 // content its client is locked, and `task.duplicate` starts one for another

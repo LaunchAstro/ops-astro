@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R1: a budget stop records budget_wait / BUDGET_UNAVAILABLE in its own transaction, once, also when its reply is lost; a late run.end on the old credential changes nothing.
 //
 // #1623 R1, the budget stop's outcome. A run approved at 300 asks for a call
 // whose priced maximum is 500: the reserve transaction stops the run, asks,

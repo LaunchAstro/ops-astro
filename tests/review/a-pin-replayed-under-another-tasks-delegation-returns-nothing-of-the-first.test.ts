@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 pin replay: the same agent replaying a pin made under task A's delegation while presenting task B's is refused DELEGATION_OUT_OF_PURPOSE and gets none of A's stored task or comment ids.
 //
 // C35 (#2114, Copilot thread on review-pin.ts:246, DIRECTOR ANSWER 2 Nov 17:50Z). An agent's pin
 // names its task through `revisionId`, not `recordId`. A replay of a stored pin is asked again

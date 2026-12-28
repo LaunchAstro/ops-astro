@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: reconnecting LISTEN after an unmentioned chat message tells the board to reread conversations
 import { expect, it } from 'vitest';
 import { followBoard } from '../../apps/api/live-board.ts';
 import type { LiveStream } from '../../apps/api/live-follow.ts';

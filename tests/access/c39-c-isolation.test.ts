@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C39-C isolation: two businesses, two clients and a same-business wrong client: every client-login act and read answers alike for foreign and fabricated ids and leaks nothing
 /* eslint-disable max-lines-per-function -- the crossings, one schedule */
 //
 // A client's login is reached only through that client (C39-C isolation):

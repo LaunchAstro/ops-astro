@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 // The work controls through their owning operations: `task.cancel` reaching
 // `cancelAndClassify`, `task.restart` opening a new lineage with provenance,
 // and `task.heartbeat` renewing the current owner's lease.

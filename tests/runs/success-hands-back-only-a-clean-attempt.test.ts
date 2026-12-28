@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R2: success through the review handback is refused for an attempt with an outcome already recorded, a call reserved, dispatched or of unknown liability, or a step-level unknown; a clean attempt writes exactly one success row.
 //
 // #1623 R2, success hands back only a clean attempt. The review handback is
 // where success is written (R3), and it refuses an attempt that is not

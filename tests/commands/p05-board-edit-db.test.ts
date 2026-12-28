@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: Closed board-edit custody through the existing canonical authenticated transaction and operation register; lost delivery, authority replay, rollback and later lifecycle truth. One explicitly granted serial fixture database; no runtime has been run for this preparation.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { grantTo } from './fixture.ts';

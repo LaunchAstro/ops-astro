@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-4-9 marks command over an upgrade, split from task-scores.test.ts: a
 // business that synced its own `impact` before the marks existed keeps it,

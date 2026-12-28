@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // REVIEW-3A-16: a gate past its deadline must read `settled` with outcome
 // `expired` on the execution graph (docs/local/API.md, `task.execution`'s

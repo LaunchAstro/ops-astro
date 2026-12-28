@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a comment holding its task and a grant revocation on that picked-up task finish in the witnessed lock order without a deadlock; the committed revocation refuses later comments
 //
 // A revocation holds its grant and waits on the cap. The comment can still
 // take its task and reach its final delegation check, where a fixture parks

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #716: the browser's preference saves over the composed API: a save that reaches the server after its answer was lost never replaces the later acknowledged choice, with exactly two requests sent.
 //
 // #716: the browser's saves over the composed API. Dark is sent and its answer
 // is lost before the request has reached the server; Light is chosen after it

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Final review round 1, lane FR1-API-SIGN, the read half: the signing fixes
 // seen through the production HTTP read and the direct read.

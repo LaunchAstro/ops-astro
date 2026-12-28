@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: credential failures are recorded once after retry, within current standing, without sealed values or secondary fault messages
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, expect, it as vitestIt, vi } from 'vitest';

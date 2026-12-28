@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a chat grant expiring before the live membership statement refuses the thread and board
 import { expect, it } from 'vitest';
 import { admitConversations, hearsConversation } from '../../packages/core-commands/src/index.ts';
 import { connect, type Database } from '../../packages/core-records/src/index.ts';

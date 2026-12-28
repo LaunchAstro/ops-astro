@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A gate decision checks its deadline at full microsecond precision and records no decision at or after expiry.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';

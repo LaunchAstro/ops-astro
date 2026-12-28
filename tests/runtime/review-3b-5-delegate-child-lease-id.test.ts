@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // REVIEW-BATCH-2 #313, batch 3b, defect 5: `run.delegate_child` faults on a
 // lease id that is not a uuid. The operands keep any string `leaseId` as sent,

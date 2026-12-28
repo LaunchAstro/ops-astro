@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: another business never sees, confirms, keeps or asks about a business's task delete request; two confirms at once delete once; Confirm and Keep at once answer once and the task matches the answer
 //
 // #2351's business boundary and races: another business never sees, confirms,
 // keeps or asks about alpha's request, and two answers at once, each on a

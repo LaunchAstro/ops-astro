@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // The review's proof (#819, criterion 5), renamed for what it proves and
 // otherwise as written. The exchange's keep

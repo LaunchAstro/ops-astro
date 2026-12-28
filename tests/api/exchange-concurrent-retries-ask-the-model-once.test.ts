@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a retry while the answer is with the model, or whose read came back after it was kept, asks the model once
 //
 // Two requests for the answer to one message, the second while the first is
 // still with the model: the model is asked once, and both requests get the

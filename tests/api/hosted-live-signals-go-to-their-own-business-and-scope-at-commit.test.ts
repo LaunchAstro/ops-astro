@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: with Realtime installed a committed write tells its own business, client, map, task, conversation and person topics once, ids only, content-free
 //
 // #1277 PR 1: where Realtime is installed, the database tells pages a record
 // changed by a content-free broadcast on private topics named by business and

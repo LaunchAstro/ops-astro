@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A carried task call's send judgement, made after the model agent's prepare, re-asks the delegating person's task authority, so a revocation committed during that wait stops the send.
 //
 // A carried task call rests on the delegating person's task grants (#1703,
 // #1620 P5, Sol's proof on #2009, assertions unchanged): revoked during the

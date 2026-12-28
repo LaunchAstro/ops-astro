@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: A conversation's client name reaches a non-owner only on a business-wide conversation read grant, which already lists every client; a reader held to a task, to that client or to another client, and another business's member, see none of it.
 //
 // A conversation opened on a client's page, with no task scope, carries the
 // client's name as its subject and, untitled, as its title. That name reaches

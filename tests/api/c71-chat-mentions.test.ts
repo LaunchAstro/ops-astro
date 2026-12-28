@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: CS-7.42: an @mention in a conversation lands in the inbox as a task mention does, one outside it refused as a task mention of someone who cannot read is, held by current members alone; nothing emailed (c71-live-world.ts is its helper and is not named)
 //
 // CS-7.42, an @mention in a team conversation, over the real HTTP routes: it
 // lands in the inbox (MP-7-3) by the path a task comment's mention takes, a

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: sign-ins at once (#2717): two calls on one session end it once, sign out once and report a two-business login once, and an ending that fails is retried rather than lost
 //
 // #2717 race attack 2: sign-ins at once (attack 4, a login's businesses
 // changing under a sign-in, is sign-in-race-two-businesses). The API runs over pools of its own (four

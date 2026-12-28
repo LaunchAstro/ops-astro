@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the held-elsewhere limit attacked with fixed interleavings on separate connections: probes at once near the limit, mixed creates and resends, the hour edge during a wait, one address raced by two people and two businesses, probes behind a revoke, a resend and the expiry pass, killed probes, a lost answer and a retry; the person limit is never over-run and nothing else is written
 /* eslint-disable max-lines, max-lines-per-function, no-await-in-loop -- each schedule keeps its interleaving in one place */
 //
 // The person's hourly invitation limit, attacked on separate connections with

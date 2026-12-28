@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // FR1-JSONB continuation (final review round 1, the lead's rulings on the
 // first handback's proposals).

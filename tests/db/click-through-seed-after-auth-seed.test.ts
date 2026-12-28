@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: #2298: the click-through seed runs on db:seed's cast after auth:seed named the people, makes the member's tasks as auth:seed's member, and refuses another provider's login with Ada's subject, writing nothing
 //
 // #2298: the click-through seed finds its cast by sign-in address, so it runs
 // after the documented order (auth:seed, then db:seed), whose people carry

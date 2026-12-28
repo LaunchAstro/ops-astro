@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Only an independent agent and delegation unlock the exact reviewed revision; replay and later refusals preserve the boundary.
 /* oxlint-disable max-lines-per-function -- the review workflow and its assertions stay together */
 
 import { mintDelegation, openPageReview } from '../../packages/core-records/src/index.ts';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C59: the second factor belongs to the sign-in login, not to one business.
 // The provider holds one set of factors per subject, so a factor verified

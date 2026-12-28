@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: what the sign-in page does with each answer of the code step, the recheck and the cookie trade, over the real API (#2719, #1999 D4)
 //
 // What the sign-in page does with each answer the code step, the recheck
 // after it and the cookie trade can give (#2719, #1999 D4), over the real API

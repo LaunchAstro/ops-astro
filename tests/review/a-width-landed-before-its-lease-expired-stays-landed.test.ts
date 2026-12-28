@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 a lease running out: a width landed under it stays landed, and the work picked up again claims and lands only the widths left.
 //
 // C35 (#2011): a width landed while its lease was live stays landed when that lease runs
 // out. A short lease claims both widths and lands 1480, then expires. The same work picked

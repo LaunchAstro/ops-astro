@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // T2d, migration 0034: the storage backstop 0026 lifted with the owner's
 // acceptance (27 September 2026) and replaced by the settled-actual rules.

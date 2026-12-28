@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 // S0-1e: the operator gate and the deployment record (ticket S0-1, line A4).
 //
 // The person-only commands, staging preparation (`scripts/ops/operator.mjs

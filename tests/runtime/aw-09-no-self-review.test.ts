@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `AW-09 no self-review`: the agent can never complete its own review round,
 // on any surface and in the runtime itself. The output is real: an approved

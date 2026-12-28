@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Client facts (#2642): every client has a client record sharing its id; record.get reads it in the preset layout and record.update changes fields as one tracked version, keeping each changed field's old and new value; replay, a stale revision, a bad ABN, email, website, amount or owner, and an unknown field each write nothing; a field the business adds reads and saves (RC-21).
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // #2642 (spec #2641; roadmap#980 answers 1 and 4): a client's facts on its

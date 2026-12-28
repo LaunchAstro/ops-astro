@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Independent-connection tag races: losing business-wide authority during the final audit wait rolls back a new name despite retained client scope; concurrent rename/create keeps one case-insensitive name; a late link cannot survive tag deletion.
 /* eslint-disable max-lines-per-function -- races share one real application world */
 import { describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';

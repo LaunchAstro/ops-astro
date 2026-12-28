@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: its reason is in tests/db/suites-history.json
 /* eslint-disable max-lines -- one ticket's named cases over one seeded world */
 //
 // C31: the credentials screen's custody command, over HTTP against a real

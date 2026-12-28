@@ -1,5 +1,0 @@
-{
-  "kind": "conformance",
-  "isolation": false,
-  "why": "databases configured on one server share the template builder's lock, and a clone's catalogue matches its template's"
-}

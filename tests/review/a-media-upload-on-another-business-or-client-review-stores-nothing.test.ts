@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: C73 media store across crossings: another business's member and a party-B-only grant reach no part, completion or abandon of a party A upload; the store is asked nothing and nothing is written in either business.
 //
 // U89 (#2038): an upload on party A's task is reached by no caller whose
 // grant does not cover party A. Another business's member, and a member whose

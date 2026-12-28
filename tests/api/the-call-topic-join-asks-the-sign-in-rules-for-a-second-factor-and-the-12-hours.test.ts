@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the call-topic join refuses a password-only login with a verified factor and a token past its 12 hours
 //
 // The call-topic join judges a session by the API's own rules: a login with a
 // verified second factor joins only with it, and a refreshed token joins only

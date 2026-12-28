@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: The d06 harness signs every person, agent and client it holds a bearer for in again, on all three surfaces, so d06-generated's hours-long run outlives no session (#2478).
 //
 // #2478: `d06-generated.test.ts` runs for hours as one file, and its people's
 // bearers last an hour, so every cell after the first hour answered

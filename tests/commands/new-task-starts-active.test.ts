@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A new task starts Active from New task by an owner or a teammate, in the app, the API or the CLI, with its start date, and is not under the Review move; Needs review named on create or set later is kept; another business is untouched
 //
 // #2582 (owner, register 28): a new task starts Active, and Needs review is
 // only ever set on purpose. A task made from New task, by an owner or by a

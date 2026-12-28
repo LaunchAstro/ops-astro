@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // A read's target, checked by the read that has one (root ruling 3, I14-SEAM U1).
 //

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the members and carriers guards hold under concurrent writers: no open row for an agent or conversation being closed, each carriers time set once, one doorbell
 /* eslint-disable max-lines -- one database and one schedule per guard and writer */
 //
 // The members and carriers guards (0101, 0102) under writers at the same

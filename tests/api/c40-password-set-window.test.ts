@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // C40, a reset's window (PR #382 round 3): a session the window refused stays
 // refused however the reset ends; a sign-in stamped with the second the window

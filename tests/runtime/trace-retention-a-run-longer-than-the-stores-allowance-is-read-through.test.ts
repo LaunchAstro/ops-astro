@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#963): a run with more sent spans than the store answers in a pass is read through across passes.
 //
 // Trace retention (#963, the class of Sol PRV-oa-963-R2.2, inside one run): run R's delete is owed and
 // the export resends E1..E150 with E151. Its first body (E1..E100) is

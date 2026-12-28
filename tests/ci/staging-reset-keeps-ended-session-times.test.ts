@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a staging reset puts each carried subject-session ending back with the time it had, so a reset ends no session signed in after the ending
 //
 // A staging reset carries the sessions ended installation-wide across the
 // emptying and puts them back once migrated. Each ending keeps the time it

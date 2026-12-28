@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a skipped test's name reaches the runner's stderr with its credential and private path withheld
 import { expect, it } from 'vitest';
 import { reachesDatabase, withSuite } from './db-conformance-report-fixture.ts';
 

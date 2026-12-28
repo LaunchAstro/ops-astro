@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: An approved change request becomes one task only when a worker asks under its live lease, through the one create path, with its client and source derived
 /* oxlint-disable max-lines-per-function -- one world per file, its cases in one describe */
 //
 // C57 part B (#2117): `C57 approval makes the task` and `C57 never auto-applied`, end to end

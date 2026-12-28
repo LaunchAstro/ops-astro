@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // The audit chain: one append-only chain per business, its position and its
 // hash written by the server, and a verifier that can tell when it has been

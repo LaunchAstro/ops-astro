@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: a client change on an empty task and a reparent of its project under it take the task and project rows in one order, so neither ends in a deadlock
 //
 // `task.set_party` on an empty task T, which sits on a project P with no
 // client, and `task.reparent` of P under T, at once. The reparent holds P and

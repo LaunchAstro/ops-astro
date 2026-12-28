@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2715 brand-voice isolation: two businesses and two clients with one grant each, plus a same-business wrong client: through questionnaire.get and questionnaire.answer, on the person route and the command line, nothing of the other is read, listed, counted or changed, and a foreign client answers as an id naming nothing.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // Brand voice isolation (#2715, spec #2712, security): two businesses and two clients, a

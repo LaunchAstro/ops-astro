@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Catalogue #429 at the column. An observed attempt's receipt link holding a
 // run as long as a delegation credential (43 base64url characters) is refused

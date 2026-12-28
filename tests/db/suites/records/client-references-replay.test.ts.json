@@ -1,5 +1,0 @@
-{
-  "kind": "invariant",
-  "isolation": false,
-  "why": "Refreshes expired signed URLs on start and resume retries while keeping URLs out of durable operation receipts."
-}

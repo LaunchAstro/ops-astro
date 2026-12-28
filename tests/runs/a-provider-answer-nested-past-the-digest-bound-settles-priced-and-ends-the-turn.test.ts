@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1623 R3 (S1900-6): a provider answer nested too deep to digest settles priced and ends the attempt cancelled / TURN_MALFORMED; nothing throws away the settlement of a call already sent.
 //
 // #1623 R3, a provider answer too deep to digest (finding S1900-6). An answer
 // whose tool arguments nest 6,000 deep, within both byte limits, reaches the

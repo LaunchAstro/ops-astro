@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: the WF-3 map view's isolation crossings: another business, another client (both maps client-scoped, a grant on map A only, map A read as the positive control), a live delegation (its own comment applied, then the exact delegation refusals), and person to person in one business and client (P granted map A reads and revises it, Q granted the client's other map is refused both, and a reader change through the screen registry shows neither Q nor the next holder of map A P's unsaved draft), with canaries absent from every page and answer
 /* eslint-disable max-lines-per-function -- one case over one world */
 //
 // `WF-3 isolation` (#636): the map view's real crossings, another business,

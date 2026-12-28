@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-5-12: the Projects board's Review mode reads which tasks wait at a gate
 // for the viewer's decision, against a real database.

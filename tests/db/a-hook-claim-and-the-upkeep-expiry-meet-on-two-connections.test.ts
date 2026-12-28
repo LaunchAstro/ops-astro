@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a hook message claim racing the upkeep expiry on another connection waits on the expiry, claims afresh or is a replay as it settles, and a claim not yet committed is never removed
 //
 // The upkeep's `ops.expire_auth_hook_messages()` (20261114112200) deletes hook
 // message claims older than a day while a send may be claiming a message. The

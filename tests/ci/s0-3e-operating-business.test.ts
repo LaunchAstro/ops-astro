@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // S0-3e: the export, the drill and the record are the installation's appointed
 // operator's acts only (REV158K criterion 4; ORCH-DECISION 19:31:54Z). A drill

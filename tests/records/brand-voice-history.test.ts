@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The brand voice answers as the client record reads them: questionnaire.get with history answers each held answer's earlier values from the field change history, newest first, with who and when; no history unless asked, and never on the agent path; a teammate without questionnaire:read at that client is refused, history or not.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // A client's brand voice answers as the client record reads them: `questionnaire.get` with

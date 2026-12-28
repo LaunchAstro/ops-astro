@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Website sections share atomic validation with roadmap answers, preserve CLI continuation and mixed-call refusals, and copy answer maps independently of key order.
 /* eslint-disable max-lines-per-function -- one suite shares the client world */
 
 import { afterEach, describe, expect, it } from 'vitest';

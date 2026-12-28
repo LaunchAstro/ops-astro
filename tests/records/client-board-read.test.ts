@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: The client board read serves people, refuses agent credentials, respects business and client grants, and counts only readable open tasks.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { agentPath, bearer, call, serverUrl } from '../acceptance/world.ts';

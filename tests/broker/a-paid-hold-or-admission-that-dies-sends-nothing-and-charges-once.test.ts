@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the paid hold and admission failed or cut at a named statement, two connections on one message, and the same message after each ending: one row, one hold, at most one request
 //
 // The hold and the admission on connections of their own, stopped at a named
 // statement and failed or ended there, and the same message asked again after

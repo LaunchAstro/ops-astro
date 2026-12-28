@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: Moving an existing page within a client's Docs and erasing that client both complete without a deadlock, leaving no folders, pages or saved versions for that client.
 
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';

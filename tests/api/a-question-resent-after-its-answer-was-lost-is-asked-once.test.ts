@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a question resent after a lost answer replays the register's first attempt: one conversation and one durable question, no second model call
 //
 // A question the server committed but whose answer was lost is resent the way
 // the assistant resends it (`apps/web/src/assistant/resend.ts`): the same

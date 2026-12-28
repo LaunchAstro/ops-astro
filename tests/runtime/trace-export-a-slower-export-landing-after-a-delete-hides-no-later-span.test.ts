@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace export (#963): a slower export whose bodies all land after a queued delete leaves no later in-window span missing.
 //
 // Trace export (#475, #966 item 1): exports A and B read batch X (E151) while
 // run R's delete is owed. A waits on the target; B, on its own connection,

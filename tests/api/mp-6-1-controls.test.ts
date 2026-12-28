@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // MP-6-1, the run controls through the real boundary and a fresh Postgres: no
 // work goes out before its gate, each change is recorded, and `task.cancel`

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35-X R5 self-approval: the author or the person whose agent authored the revision approves only in single-operator mode with Astra's latest review of this exact digest approving; the command and the table refuse otherwise.
 /* eslint-disable max-lines-per-function -- each refusal beside the case it refuses */
 //
 // C35-X (#2014, R5 as #1689, director register 132): the revision's author, or the person

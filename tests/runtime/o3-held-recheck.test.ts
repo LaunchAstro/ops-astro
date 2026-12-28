@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Thermo O3: `task.propose` and a rejecting `task.decide` discover the holds
 // their versions still own (`affectedByVersions`) before their locks, lock

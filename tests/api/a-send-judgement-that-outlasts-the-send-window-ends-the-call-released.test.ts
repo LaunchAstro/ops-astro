@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a send judgement past the send window ends the carried call released on the agent's sealed refusal
 //
 // A send judgement that waits on its locks past the send window: the request
 // then reaches the agent after its deadline, and the agent refuses it, sealed,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a spent-hold pickup waiting on the agent's delegation row judges that delegation and the delegating person's grants after the wait, on separate connections
 //
 // A pickup that stops at a spent hold raises its budget ask, then, for an agent, locks the agent's
 // unsettled delegation for the purpose and refuses the stop while that delegation is live. Each

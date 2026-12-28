@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: #1012: invitation.list leaves out an invitation ended past the business's own retention window, name and address with it, and deletes nothing; a pending one and one whose password link can be renewed are always listed; another business's window changes nothing.
 //
 // #1012: `invitation.list` leaves out an invitation that ended longer ago than
 // the business's own `retention_window_days`, name and address with it, and

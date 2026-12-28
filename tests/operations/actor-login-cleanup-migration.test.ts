@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The actor cleanup trigger upgrades existing mappings, permits deactivation, and refuses reactivation while provider cleanup holds the subject lock.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';

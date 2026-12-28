@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 // C81's breach drill (TR-SEC-11), through the real API: the 30-day assessment
 // clock on the operations view (`operations.read`), the link from the incident
 // record to the breach runbook published most recently, and the notices the

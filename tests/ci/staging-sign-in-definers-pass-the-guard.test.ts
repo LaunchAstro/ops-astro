@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: the made-up guard (NATHAN-GUARD-A) passes #2717's two sign-in definers by exact name and owner only while they are STABLE SQL selects whose owner writes nothing; any other definer past row security still refuses
 //
 // S0-1 no production data, the owner's option A for the guard (NATHAN-GUARD-A),
 // beside #2717's two sign-in definers. The guard refuses a security definer

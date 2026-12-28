@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A voice app copy and a client's first answer, each on its own connection, make one brand voice record and one link: a first answer waits on the client row while a copy is open and lands on the copied record; a copy waits while a first answer is open and is refused with the answer kept; three of each at once still make one record and one link.
 /* eslint-disable max-lines-per-function -- one suite on one database, its cases in order */
 //
 // A voice app copy and a client's first answer at once, each writer on its own connection. The

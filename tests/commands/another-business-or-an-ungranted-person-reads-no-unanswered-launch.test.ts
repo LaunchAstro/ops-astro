@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1710: a launch read as unanswered past its bound shows no agent and no run to another business or to a person with no grant on the task.
 //
 // #1710: a launch past its bound, read as `unanswered`, is shown to nobody
 // the task read does not admit: another business and a person with no grant

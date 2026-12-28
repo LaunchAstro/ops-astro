@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // T4a, `fixture_shape` (split 3.2): the generator seeds an empty database
 // through the real commands to SPEC 10.1's shape, here at a small scale so

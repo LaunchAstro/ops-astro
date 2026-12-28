@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Four eyes excludes the launcher: a person who launched another person's agent is refused FOUR_EYES_REQUIRED on the gate the agent proposed under that Launch's delegation and is raised no decision item, as the owner is, after the launch ends and the owner launches again; a third person decides, and a pickup's person still reviews what the agent proposes under it
 //
 // Four eyes holds against the person accountable for an agent's proposal. A
 // launches B's agent; the agent proposes under the delegation A's Launch

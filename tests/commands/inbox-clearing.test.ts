@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // INB-1 clearing (INB-1c, supporting checklist lines C5, C6, C15, C17, C27,
 // C33 and C34). Every decision goes through the mounted API, so an item is

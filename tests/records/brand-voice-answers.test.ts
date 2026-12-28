@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #2715: a client person saves a brand voice answer at their own client and reads it back, the client record names the brand voice record; a resend of one operation writes nothing, a second value replaces the first with both in the field change history; an invalid answer, unknown question or version is VOICE_ANSWER_REFUSED naming the question, and an archived client reads but refuses an answer, each writing nothing.
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // A client's brand voice answers saved on the client's record (#2715, spec #2712): a client

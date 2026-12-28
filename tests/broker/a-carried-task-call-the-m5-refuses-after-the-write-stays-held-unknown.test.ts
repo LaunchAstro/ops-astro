@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A carried task call this side refuses before the request is written to the M5 is released and its run cancelled as not admitted, the caller told the reason; the same code from the M5 after it reported the write holds the call as liability unknown.
 //
 // Which refusal proves a carried task call unsent (#1703, #1623 R1). This
 // side's own judgement, before the request is written to the M5 (the offer,

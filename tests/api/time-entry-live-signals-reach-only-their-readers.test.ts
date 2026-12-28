@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Q77 timing signals and the timing list stay within their task, business and owner or admin readers.
 //
 // Spec #3649, tickets #3656 and #3658 (owner decisions Q76 and Q77): a timer
 // starting or stopping tells its task's readers at commit, once per

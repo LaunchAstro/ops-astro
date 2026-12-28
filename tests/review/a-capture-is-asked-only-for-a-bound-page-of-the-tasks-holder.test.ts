@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 bound pages: a review page outside the task holder's site, or unbound since the review opened, is refused PAGE_OUTSIDE_HOLDER_SITE and stores nothing; a capture asks both widths once.
 //
 // C35 (#2011): the page under review is one its task's holder's site binds, the R6-S2 rule
 // read from the bound-pages catalogue. Another client's page, a page no site binds, or a

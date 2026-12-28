@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the API door and the carriage join answer alike for every kind of session: fresh, ended, reset, factor, 12 hours, clock skew
 //
 // One set of sessions, each judged twice: by the API's door (the verifier on a
 // signed token, then login resolution's `standingOf`) and by the carriage

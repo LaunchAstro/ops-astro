@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // MP-4-5's server step against a real database, part one: replies one level
 // deep on a particular message (R42), authors editing and deleting their own

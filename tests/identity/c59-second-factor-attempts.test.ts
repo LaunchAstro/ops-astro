@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // C59 and the attempt trail (I13): a password-only sign-in by a person who
 // holds a verified second factor is one refused attempt, recorded once by

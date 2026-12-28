@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // REVIEW-BATCH-2 batch 3a, defect 7: a budget answer applies to an ask the
 // person never saw. core-runtime's budget-answer-facts.ts finds the run's

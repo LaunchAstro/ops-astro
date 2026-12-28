@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a worker's committed proposal keeps its operation identity across a replay refused while authority lapsed, and two overlapping proposal passes share one proposal: one lineage, one gate
 //
 // A worker's committed proposal keeps its operation identity until an answer
 // proves where it stands. A replay refused because the delegating person's

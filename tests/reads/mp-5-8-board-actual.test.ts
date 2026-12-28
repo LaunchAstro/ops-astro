@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-5-8: the Actual column read back from time entries (MP-4-6), against a
 // real database. Each board row carries `actualMinutes`, every finished

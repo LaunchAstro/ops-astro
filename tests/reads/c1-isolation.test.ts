@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // C1 isolation: search shows no foreign title, id or count, across the three
 // crossings. Another business and another client in the same business run

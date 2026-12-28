@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a budget-stop top-up pairs with the plan approver's waiting approval ahead of an earlier one
 //
 // Above the four-eyes band a top-up at the budget stop needs two people, and
 // while the plan approver holds billing:decide one of the two is the plan

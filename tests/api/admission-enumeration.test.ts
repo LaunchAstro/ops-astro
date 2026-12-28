@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // Sol 6 SURFACE-1 and AUTHORITY-1: a business key that exists but that the
 // caller cannot reach, and a key nobody holds, must answer in the same raw

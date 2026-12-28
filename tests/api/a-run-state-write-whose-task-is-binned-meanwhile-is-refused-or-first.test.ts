@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #3822: run.revise_state holds its task before its run, so a revision that meets a bin under way is NOT_FOUND and appends nothing, a bin asked while a revision waits for the run lands after it, and a restored task's run takes its revision as before.
 //
 // #3822: `run.revise_state` holds its task from its first look at it, before
 // the run. A bin already under way is waited for, and the revision then finds

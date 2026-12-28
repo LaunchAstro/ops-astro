@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: with a hosted project's default grants in place before the migrations, the indirect reach check refuses reach into public that no grant to run a routine and no recorded dependency shows: a security definer routine run as a trigger on a table an API role may write, as a range type's support function or as an event trigger, or owned by a role in a server-wide predefined role; a table elsewhere a foreign key ties to a public table; a materialized view built on a routine; a routine a public routine's body calls; an operator a policy uses; and CREATE on a schema or the database
 //
 // #2682 and #2685: reach into `public` that neither a grant to run a routine
 // nor a recorded dependency shows, found by the race on

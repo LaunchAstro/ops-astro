@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // Catalogue #463, seen again: the four-eyes band read `for share` locks
 // nothing when the business has no `four_eyes_threshold` row, so a first

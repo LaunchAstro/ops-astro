@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C81 and S0-5 (#3754): a canary person erased by the privacy runbook is searched for in a backup taken before the erasure and restored; the copy holds them only where the live database did, and the erasure re-applied leaves the breach record alone
 //
 // C81 and S0-5: the manual privacy runbook's backup leg, on made-up data. The
 // canary person is planted, a backup is taken as the backup job takes it

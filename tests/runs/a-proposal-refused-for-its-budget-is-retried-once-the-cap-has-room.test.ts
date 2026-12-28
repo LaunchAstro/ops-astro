@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1717 R8a, Sol S2090-3: a proposal the budget cap refused PROPOSAL_SCOPE_EXCEEDED is proposed again under a new operation once the cap has room, and opens one lineage; the register's stored refusal is not replayed for good.
 //
 // Sol's proof for S2090-3 on #2090 (copied unchanged but for its names): a
 // proposal the budget cap refused is proposed again once the cap has room,

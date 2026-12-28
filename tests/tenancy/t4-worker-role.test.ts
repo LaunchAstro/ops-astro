@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // `T4 worker role` (T4b2, spike RN-04): the worker role `ops_astro_worker`
 // (migrations/0008_agent_authority.sql) reaches no business's rows, proved

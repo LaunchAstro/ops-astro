@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Trace retention (#963): an unanswered read of a run's newer span hides no older missing span.
 //
 // Trace retention (#963, Sol PRV-oa-963-R2.2): run R's delete is owed and
 // the export resends E1..E150 with E151. Its first body (E1..E100) is

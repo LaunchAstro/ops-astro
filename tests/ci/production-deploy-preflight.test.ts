@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: Production's deploy preflight passes a database holding real sign-ins and refuses one the made-up seed marked; it must be judged on a real migrated database with the seed's own guard installed.
 //
 // Production's deploy preflight. Production holds real businesses and real
 // sign-ins, which staging's made-up-only preflight refuses by design. So

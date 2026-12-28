@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: #1042: a reset settles in the provider's time from its password update answer, so an old-password session on a provider clock up to the skew minute ahead is ended and the new sign-in straight after is served; a missing, malformed or far-off provider time ends the older sessions
 //
 // #1042. A session's sign-in stamp is the provider's clock, which the verifier
 // serves up to 60 seconds ahead of the database. A reset settles no earlier

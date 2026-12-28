@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // MP-7-1's crossings for `task.todos`, each a real one with its status
 // checked and a stored canary that must never appear in any body, refusals

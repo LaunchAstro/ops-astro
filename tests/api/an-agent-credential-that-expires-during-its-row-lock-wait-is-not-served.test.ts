@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: an agent credential that expires during its row-lock wait cannot create a task
 //
 // An agent credential is judged live once its row is locked `for share`
 // (`resolveAgentCredential`). The instant it is judged at must be read after

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-09's supporting checklist for agent output, over a real database through
 // the command entry (T3a built the loop; these prove it holds when the version

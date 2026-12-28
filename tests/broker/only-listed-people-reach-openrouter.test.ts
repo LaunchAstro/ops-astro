@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: only a person the broker lists for this business sends a paid call; another business's pairing is refused; case does not matter
 //
 // Only a person the install lists for this business sends a paid call: the
 // broker's own list decides, whatever the offer said. An unlisted owner is

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: Enrolled client sessions follow welcome and menu doors and exercise own reference commands (#2742)
 /* oxlint-disable no-await-in-loop -- a client sends each answer and follows each link in order */
 /* oxlint-disable max-lines-per-function -- the complete website save/submit journey stays together */
 import { randomUUID } from 'node:crypto';

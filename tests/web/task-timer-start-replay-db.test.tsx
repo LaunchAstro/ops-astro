@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: The actual App and fresh controller realm must replay the original Start under current time-write authority, keep denied task metadata hidden and bind Stop to that original entry rather than a replacement timer.
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { entryIdOf, timeWorld, withTimerCleanup, type TimeWorld } from '../commands/time-world.ts';

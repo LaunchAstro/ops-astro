@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: A task's comments, family, rank and shared view read the same for an uppercase spelling of its id as for the stored lowercase one, which only a real database comparing stored text shows.
 //
 // A task id is accepted in either letter case (`isUuid`), and Postgres reads
 // both spellings as one uuid, but the stored ids and the ids a comment carries

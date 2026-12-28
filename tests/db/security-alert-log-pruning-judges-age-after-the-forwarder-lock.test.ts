@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: the forwarder's pass judges a security alert log row's ninety days when it deletes, after the forwarder lock, not when its transaction began
 //
 // The forwarder prunes the security alert log to ninety days in its pass,
 // after it takes the forwarder lock. A pass that waited on that lock (another

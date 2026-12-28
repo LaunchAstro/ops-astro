@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: preflight's predicted release equals what the classifier releases for the same hold, and a foreign business's version gives back nothing and moves nothing
 //
 // The ledger's one rule, pinned to the classifier: for the same hold, what proposal preflight
 // predicts superseding gives back (`releasedOnClosing`, #836) is what the classifier gives back

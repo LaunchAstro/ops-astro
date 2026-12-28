@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: a chat conversation view says the reader may manage a group only as its creator or a member holding chat:manage, not after leaving it, never for a direct conversation, and for a credential only within its ticked keys
 //
 // C71-G, CS-7.41: `chat.conversations` tells each reader whether they may
 // rename a group and change its members, by the rule `chat.rename_group` and

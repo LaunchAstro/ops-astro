@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a first enrolment judges its fresh sign-in again after the factor lock wait, on the current clock, so a sign-in that left the window during the wait records no factor
 //
 // A first enrolment needs a password sign-in inside the step-up window. The
 // check before the provider call is not the last word: the record step waits

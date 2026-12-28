@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a comment admitted before its comment grant was revoked during the task lock wait is refused, and writes nothing
 //
 // `task.comment` asks the caller's comment grant, waits for the task row
 // (`prepareCommand`), and asks again once it holds it. The commenter's only grant is

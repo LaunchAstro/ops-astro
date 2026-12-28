@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: PORT-P11 (C52-A, with C40B's reset): a reset settled past its window's bound waits for a write in another business that read the login's session live, its ending keys held; the settle then ends that session.
 //
 // A reset slower than its window's bound (C40, five minutes) settles a window
 // that by then ends no session signed in after `open_until`; the settle ends

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C80's revert ask under concurrency, each schedule with its lock wait observed in pg_stat_activity on a connection of its own: two asks at once store one, an ask behind an approver unset or behind its correction leaving live stores nothing, and an unset behind an ask in flight lands after the ask is stored.
 //
 // A revert ask under concurrency. The ask locks its correction for update,
 // then share-locks the approver setting, then reads its gate grant again at

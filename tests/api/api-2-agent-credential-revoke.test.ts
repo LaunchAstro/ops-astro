@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: its reason is in tests/db/suites-history.json
 //
 // API-2: the agent credential after its issue, through the real API: the
 // issuer's replay gets the same secret while it is live and none once

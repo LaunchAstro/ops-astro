@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+// @database-suite conformance isolation: Cancel, unmount and pagehide while the portal answer is held: nothing lands and the attempt is ended (#2724)
 /* eslint-disable max-lines-per-function -- each case keeps its hold and its departure in one place */
 //
 // A client's sign-in left while its portal read is out: Cancel, unmount or

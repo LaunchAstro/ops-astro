@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: On a migrated hosted-shaped database, catalogue and extension grants cannot give API roles server-file or superuser connection access directly or through definer owners; clean built-ins and unrelated private grants remain usable.
 
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';

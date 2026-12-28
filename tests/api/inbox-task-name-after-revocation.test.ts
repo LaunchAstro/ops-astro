@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an inbox read under way when task read is revoked does not name the task by a title given after
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { executeRead } from '../../packages/core-commands/src/index.ts';

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
+// @database-suite invariant: Launch authority at use: a launch minted on the launcher's task grants, held on the person or on their actor, lets its agent propose; the launcher's four-eyes exclusion holds for the proposal under their Launch only, so another lineage on the task stays theirs to decide and is raised in their inbox
 // Launch authority at use: a launch minted on the launcher's task grants,
 // held on the person or on their actor, lets its agent propose; and the
 // launcher's four-eyes exclusion holds for the proposal made under their

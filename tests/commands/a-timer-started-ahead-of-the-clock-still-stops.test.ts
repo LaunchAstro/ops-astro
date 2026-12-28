@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: a running timer whose start is ahead of the database clock (a clock stepped back) stops through time.stop at its own start, one minute, and the timer is off, never a 500 on time_entries_ends_after_start
 //
 // A timer starts at the transaction's `now()` and stops at `clock_timestamp()`,
 // so its end follows its start while the database clock only moves forward.

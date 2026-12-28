@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-07b, told by email through the broker: the ticket's invariant
 // `email_carries_an_address_and_never_a_decision`, the egress case (a send

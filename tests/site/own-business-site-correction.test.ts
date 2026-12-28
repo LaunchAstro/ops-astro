@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: R6 part 1: the business's own site is bound to the business, not a party. A task with no client requests only on its own business's site and a client's task only on its client's; another business's own site never satisfies a request; a client set during the request's lock wait is seen and refused; no client is the business, and a party-scoped grant naming it reaches nothing.
 //
 // R6, part 1 (#1688): a business's own site is bound to the business itself,
 // not to a party. A task with no client requests a correction only on a page of

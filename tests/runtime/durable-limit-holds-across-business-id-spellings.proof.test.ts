@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: two transactions for one business, its id spelt in lower and upper case on repeatable-read connections, take one limiter lock and admit one past a durable limit
 // The second-model check's proof, kept as it was written: its schedule's
 // latches and counters live in the test, and its poll waits on purpose.
 /* oxlint-disable unicorn/consistent-function-scoping, no-await-in-loop, max-lines-per-function */

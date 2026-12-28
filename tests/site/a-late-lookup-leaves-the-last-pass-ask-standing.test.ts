@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant isolation: A non-final pass whose lookup ends after the host's last pass asked a person leaves that ask standing, so a restarted last pass raises no second task and the publish is sent once; a deployment-less effect is refused to another business, another client's binding and another lease holder before any provider call.
 /* eslint-disable max-lines-per-function -- Sol's proof keeps each case's schedule in one place */
 import { describe, expect, it } from 'vitest';
 import {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: the trace export's login reads and registers only diagnostic-trace copies, never an outbound prompt's, and is refused another business's copies and the client, person and credential tables
 // The second-model check's proof, kept as it was written, inside the database
 // suite's skip: the trace export's login reads and registers only the
 // diagnostic-trace copies, never an outbound prompt's, and stays out of

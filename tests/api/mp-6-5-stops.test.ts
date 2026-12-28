@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance: its reason is in tests/db/suites-history.json
 //
 // MP-6-5's stop states and C54's answers at the budget stop, through the real
 // boundary and a fresh Postgres: a run the broker really stopped at its

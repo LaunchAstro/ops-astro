@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 // oxlint-disable no-await-in-loop -- the proof polls until the real request settles
 /* oxlint-disable max-lines-per-function -- Sol's proof, kept as written */
 import { afterEach, expect, it } from 'vitest';

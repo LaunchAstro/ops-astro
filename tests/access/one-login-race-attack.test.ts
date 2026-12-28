@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite conformance isolation: #1999 D3 attacked with fixed interleavings on separate connections, both win orders: accepts, creates, resends, revokes, expiry and provisioning on one address across two businesses, case and spacing variants, and the limiter across two addresses leave at most one hold, write nothing on a refusal and end inside a bound
 /* eslint-disable max-lines, max-lines-per-function, no-await-in-loop -- each schedule keeps its interleaving in one place */
 //
 // One email, one login, attacked on separate connections with fixed

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35 under a delegation, after the wait: an agent's open or capture parked on its review row is refused once its delegation or its person's review:write was revoked during the wait, keeping no revision or capture.
 //
 // C35 (#2103): an agent's open or capture under a `review:write` delegation asks the delegation
 // and its person's `review:write` at the review's holder again after its last lock wait. Each

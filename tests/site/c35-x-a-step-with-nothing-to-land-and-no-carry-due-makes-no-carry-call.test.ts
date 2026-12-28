@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: C35-X: a pickup that finds no width left to land on a first revision, or on a revision whose pins its own pass already carried, makes no review.carry_pins call, writes no carry and ends NO_CAPTURE_ASKED.
 //
 // C35-X: a picked-up capture step that finds no width left to land calls `review.carry_pins`
 // only when the task's newest revision still has a carry due. A first revision has no pin

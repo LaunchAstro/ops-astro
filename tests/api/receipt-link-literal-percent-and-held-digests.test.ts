@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // AW-08: a credential-free receipt path with an escaped literal percent is
 // kept; a held credential is checked against its row's stored digest; and the

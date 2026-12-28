@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: an operator whose membership ends while a make waits on their locked grant writes no act and makes no provider call
 //
 // An operator whose membership ends while a make waits on their locked
 // operations:manage grant writes no act and makes no provider call: the

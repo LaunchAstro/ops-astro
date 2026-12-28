@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// @database-suite invariant: its reason is in tests/db/suites-history.json
 //
 // A pending gate past its deadline reads as expired (owner decision, 23 Sep 2026).
 //
