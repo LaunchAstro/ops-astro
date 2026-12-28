@@ -56,11 +56,14 @@ const request = (over: Partial<PromotionRequest> = {}): PromotionRequest => {
 };
 
 const run = (args: string[], env: Record<string, string> = {}) => {
+  // No test limit stops a command waited on without a break. One stopped here has no status.
   const result = spawnSync(process.execPath, [COMMAND, ...args], {
     encoding: 'utf8',
     env: { ...process.env, ...env },
+    timeout: 20_000,
+    killSignal: 'SIGKILL',
   });
-  return { status: result.status, out: `${result.stdout}${result.stderr}` };
+  return { status: result.status, out: `${result.stdout}${result.stderr}${result.error ?? ''}` };
 };
 const fixture = (name: string, text: string): string => {
   const path = join(scratch, name);
@@ -142,7 +145,9 @@ function promotionSameArtefactCases2() {
     });
   });
 
-  it('the command dry-runs over a store and prints the record, and nothing else', () => {
+  it('the command dry-runs over a store and prints the record, and nothing else', ({ task }) => {
+    // Twice the slowest time seen on the busy M5 (#2558); the limit is three times it.
+    expect(task.timeout).toBeGreaterThanOrEqual(6_286 * 2);
     const artefacts = STORE();
     const result = run(
       ['--dry-run', '--version', STAGED, '--artefacts', artefacts, '--line', LINE],
@@ -156,17 +161,9 @@ function promotionSameArtefactCases2() {
     expect(record).toMatchObject({ version: STAGED, artefact: named(STAGED), line: LINE });
     expect(result.out).toMatch(/dry run/u);
     expect(result.out).not.toContain(CANARY);
-    const refused = run([
-      '--dry-run',
-      '--version',
-      NEWER,
-      '--artefacts',
-      store({}),
-      '--line',
-      LINE,
-    ]);
-    expect(refused.status, refused.out).toBe(1);
-  });
+    const none = run(['--dry-run', '--version', NEWER, '--artefacts', store({}), '--line', LINE]);
+    expect(none.status, none.out).toBe(1);
+  }, 18_858);
 }
 
 // ---- S0-1 promotion refuses running app -----------------------------------

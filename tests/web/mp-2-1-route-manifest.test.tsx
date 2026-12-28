@@ -124,7 +124,11 @@ describe('MP-2-1 one registry', () => {
 describe('MP-2-1 hard reload', () => {
   // The shared state names the page and its ticket on the record, not in its
   // words, since MP-2-10 made it one plain "not here yet" (R2).
-  it('lands every address on its page or on a placeholder naming the page and its ticket', async () => {
+  it('lands every address on its page or on a placeholder naming the page and its ticket', async ({
+    task,
+  }) => {
+    // Twice the slowest time seen on the busy M5 (#2558); the limit is three times it.
+    expect(task.timeout).toBeGreaterThanOrEqual(5_572 * 2);
     for (const page of PAGES) {
       const { view } = await open(filled(page.path));
       expect(view.find('[data-outcome="not-found"]'), page.path).toBeNull();
@@ -138,7 +142,7 @@ describe('MP-2-1 hard reload', () => {
       }
       await view.unmount();
     }
-  });
+  }, 16_716);
 
   it('sends a signed-out reload to sign-in and keeps the address', async () => {
     const { view } = await open('/clients/acme-dental/library/voice/', { businessKey: null });
@@ -158,14 +162,16 @@ describe('MP-2-1 no legacy alias', () => {
     for (const [, , path] of CROSS_FACE) expect(path).not.toMatch(LEGACY);
   });
 
-  it('draws no legacy link on any page', async () => {
+  it('draws no legacy link on any page', async ({ task }) => {
+    // Twice the slowest time seen on the busy M5 (#2558); the limit is three times it.
+    expect(task.timeout).toBeGreaterThanOrEqual(3_295 * 2);
     for (const page of PAGES) {
       const { view } = await open(filled(page.path));
       for (const href of hrefs(view)) expect(href, page.path).not.toMatch(LEGACY);
       expect(view.text(), page.path).not.toMatch(/\/(?:agency|client-portal)\//u);
       await view.unmount();
     }
-  });
+  }, 9_885);
 
   it('keeps the canonical address, never the legacy one, when a session ends there', async () => {
     const ended = (() =>
@@ -200,7 +206,9 @@ describe('MP-2-1 cross-face links', () => {
     }
   });
 
-  it('draws no link to another face that the manifest does not declare', async () => {
+  it('draws no link to another face that the manifest does not declare', async ({ task }) => {
+    // Twice the slowest time seen on the busy M5 (#2558); the limit is three times it.
+    expect(task.timeout).toBeGreaterThanOrEqual(4_494 * 2);
     for (const page of PAGES) {
       const { view } = await open(filled(page.path));
       for (const href of hrefs(view)) {
@@ -208,7 +216,7 @@ describe('MP-2-1 cross-face links', () => {
       }
       await view.unmount();
     }
-  });
+  }, 13_482);
 
   it('refuses an undeclared crossing', () => {
     expect(crossingDeclared('portal', '/settings/')).toBe(false);
