@@ -34,6 +34,12 @@ const tick = async (): Promise<void> => {
   });
 };
 
+/** An answer that never comes. */
+const never = async (): Promise<Response> =>
+  await new Promise<Response>(() => {
+    // It waits for as long as the case runs.
+  });
+
 const clientOf = (answer: (url: string) => Promise<Response>): OperationsClient =>
   new OperationsClient({
     origin: '',
@@ -55,7 +61,7 @@ async function drawn(client: OperationsClient): Promise<Mounted> {
 }
 
 function inset(page: Mounted, selector: string): { margin: string; padding: string } {
-  const line = page.find(selector);
+  const line = page.host.querySelector(selector);
   if (line === null) throw new Error(`nothing matches ${selector}`);
   const { margin, padding } = getComputedStyle(line);
   return { margin, padding };
@@ -68,11 +74,11 @@ function standsInLine(page: Mounted, keys: string, triggers: string): void {
 }
 
 it('"Reading keys…" has the inner space of "Reading triggers…"', async () => {
-  const page = await drawn(clientOf(async () => await new Promise<Response>(() => undefined)));
+  const page = await drawn(clientOf(never));
   const keys = '[data-settings="keys"] > p';
   const triggers = '[data-settings="triggers"] > p';
-  expect(page.find(keys)?.textContent).toBe('Reading keys…');
-  expect(page.find(triggers)?.textContent).toBe('Reading triggers…');
+  expect(page.host.querySelector(keys)?.textContent).toBe('Reading keys…');
+  expect(page.host.querySelector(triggers)?.textContent).toBe('Reading triggers…');
   standsInLine(page, keys, triggers);
 });
 
@@ -92,7 +98,7 @@ it('the refusal after a change to a key has the inner space of a line in its car
     clientOf(async (url) => {
       if (url.endsWith('/secret/list')) return json({ ok: true, canChange: true, secrets: [] });
       if (url.endsWith('/secret/set')) return new Response('', { status: 500 });
-      return await new Promise<Response>(() => undefined);
+      return await never();
     }),
   );
   await page.type('#key-name', 'made-up.key');
