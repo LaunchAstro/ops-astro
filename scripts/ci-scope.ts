@@ -33,7 +33,6 @@
 //   GITHUB_EVENT_PATH, GITHUB_REPOSITORY  on a pull request, whether it is a batch.
 //   A queue-only check reads no change: on a pull request it says it runs in
 //   the merge queue and passes (`--decide` prints skip).
-//   On a pull request the base is `node scripts/merge-group.mjs base`.
 //   A scoped database shard gets `--manifest <in-scope suites>` appended.
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -44,6 +43,7 @@ import { areaOf } from './ci-areas.ts';
 import { type BatchRules, isBatchRules, isPrefixList, leftOutOfBatch } from './ci-scope-batch.ts';
 import { dependenciesOf } from './import-closure.ts';
 import { assignShards, parseShard, planItems, readPlan, type Part } from './db-shards.ts';
+import { withSuiteFacts } from './kept-suites.ts';
 import { readIsolationSuites, readNamedSuites } from './named-suites.ts';
 
 export interface ScopeMap {
@@ -249,7 +249,8 @@ function main(argv: readonly string[]): number {
     console.error(`ci-scope: ${check}: ${run ? `${event || 'no event'}: runs in full` : why}`);
     return decideOrRun(run, command, []);
   }
-  const changed = event === 'pull_request' ? changedFiles(pullRequestBase(root), root) : [];
+  const base = event === 'pull_request' ? pullRequestBase(root) : '';
+  const changed = base === '' ? [] : withSuiteFacts(changedFiles(base, root), root, base);
   const manifest = readNamedSuites(root);
   const named = [...manifest.invariant, ...manifest.conformance];
   const scope = scopeOf(event, changed, map, dependentsOf(root, named));

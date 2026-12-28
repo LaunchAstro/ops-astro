@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { withSuiteFacts } from '../../scripts/kept-suites.ts';
 import {
   A,
   B,
@@ -28,6 +29,8 @@ import {
   SINGLE,
   TO_PER_SUITE,
   TESTS,
+  LINES,
+  says,
   type Files,
 } from './named-suites-kept-fixture.ts';
 
@@ -93,6 +96,71 @@ describe('a renamed test file keeps its suite at the new path', () => {
     const run = renamed(to, named);
     expect(run.status, run.out).toBe(1);
     expect(run.out).toContain(`${A} -> ${to}`);
+  });
+});
+
+describe('a suite that says so in its own test', () => {
+  const toLines: Files = { ...LINES, [fileOf(A)]: null, [fileOf(B)]: null };
+
+  it('is kept when it moves from its list file into its test, and as it stays there', () => {
+    const { repo, base } = repoWith(PER_SUITE);
+    const lines = head(repo, toLines);
+    expect(kept(repo, base).out).toContain('named 2 -> 2, isolation 1 -> 1');
+    head(repo, { [C]: says('conformance', '// @vitest-environment node\n') });
+    const run = kept(repo, lines);
+    expect(run.status, run.out).toBe(0);
+    expect(run.out).toContain('named 2 -> 3, isolation 1 -> 1');
+  });
+
+  it.each([
+    ['loses its line in the move', PER_SUITE, { ...toLines, [A]: 'test a' }],
+    ['loses its isolation in the move', PER_SUITE, { ...toLines, [A]: says('invariant') }],
+    ['loses its line later', LINES, { [A]: "import 'x';\n" }],
+    [
+      'only quotes the line later',
+      LINES,
+      { [A]: `const t = \`\n${says('invariant isolation')}\`;\n` },
+    ],
+    ['loses its isolation later', LINES, { [A]: says('invariant') }],
+  ])('fails by name when it %s', (_, from: Files, to: Files) => {
+    const { repo, base } = repoWith(from);
+    head(repo, to);
+    const run = kept(repo, base);
+    expect(run.status, run.out).toBe(1);
+    expect(run.out).toContain(A);
+    expect(run.out).not.toContain(B);
+  });
+});
+
+describe('a suite line, when its test is renamed or changed', () => {
+  it('takes its facts along when its test is renamed, and fails if its kind changes on the way', () => {
+    const to = 'tests/api/moved.test.ts';
+    for (const [facts, status] of [
+      ['invariant isolation', 0],
+      ['conformance isolation', 1],
+    ] as const) {
+      const { repo, base } = repoWith({
+        ...LINES,
+        [A]: `${says('invariant isolation')}${'x\n'.repeat(40)}`,
+      });
+      git(repo, 'mv', A, to);
+      head(repo, { [to]: `${says(facts)}${'x\n'.repeat(40)}` });
+      const run = kept(repo, base);
+      expect(run.status, run.out).toBe(status);
+      if (status === 1) expect(run.out).toContain(`${A} -> ${to}`);
+    }
+  });
+
+  it('widens a scoped run when its facts change, and not when the rest of it does', () => {
+    const { repo, base } = repoWith(LINES);
+    head(repo, { [A]: `${says('invariant isolation')}more\n` });
+    expect(withSuiteFacts([A], repo, base)).toEqual([A]);
+    head(repo, { [C]: says('conformance') });
+    expect(withSuiteFacts([A, C], repo, base)).toEqual([
+      `tests/db/suites: ${C} says other suite facts`,
+      A,
+      C,
+    ]);
   });
 });
 

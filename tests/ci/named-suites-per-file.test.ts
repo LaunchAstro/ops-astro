@@ -126,6 +126,69 @@ it('refuses a suite file it cannot trust, and names it', () => {
   refused({ 'api/.test.tsx.json': ok }, 'api/.test.tsx.json', /test file/u);
 });
 
+/** A root whose tests hold these texts. */
+function tests(files: Record<string, string>): string {
+  const root = tempRoot();
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, name)), { recursive: true });
+    writeFileSync(join(root, name), text);
+  }
+  return root;
+}
+
+it('reads what each test says of itself in the comment lines it opens with, and nowhere else', () => {
+  const root = tests({
+    'tests/api/a.test.ts':
+      '// SPDX\n// @database-suite invariant isolation: the crossing\n// More.\n',
+    'tests/web/b.test.tsx':
+      '// @vitest-environment jsdom\n\n// @database-suite conformance: a contract\nx',
+    'tests/ci/quotes.test.ts': 'const text = `\n// @database-suite invariant: words\n`;\n',
+    'tests/ci/late.test.ts': "import 'x';\n// @database-suite invariant: too late\n",
+    'tests/api/helper.ts': '// @database-suite invariant: no test\n',
+  });
+  expect(readNamedSuites(root)).toStrictEqual({
+    comment: [],
+    invariant: ['tests/api/a.test.ts'],
+    conformance: ['tests/web/b.test.tsx'],
+  });
+  expect(readIsolationSuites(root)).toStrictEqual({ invariant: ['tests/api/a.test.ts'] });
+});
+
+it.each([
+  ['no kind', '// @database-suite: why\n', /must say/u],
+  ['another kind', '// @database-suite other: why\n', /must say/u],
+  ['another word for isolation', '// @database-suite invariant isolated: why\n', /must say/u],
+  ['no reason', '// @database-suite invariant isolation:\n', /must say/u],
+  ['a longer tag', '// @database-suites invariant: why\n', /must say/u],
+  ['two lines', '// @database-suite invariant: a\n// @database-suite conformance: b\n', /has 2/u],
+])('refuses a test whose line has %s, and names it', (_, text, reason) => {
+  const read = () => readNamedSuites(tests({ 'tests/api/a.test.ts': text }));
+  expect(read).toThrow(reason);
+  expect(read).toThrow('tests/api/a.test.ts');
+});
+
+it('refuses a test in both forms, and an old list beside the lines', () => {
+  const line = '// @database-suite invariant: w\n';
+  const list = { kind: 'invariant', isolation: false, why: 'w' };
+  const both = suites({ 'api/a.test.ts.json': list });
+  mkdirSync(join(both, 'tests/api'), { recursive: true });
+  writeFileSync(join(both, 'tests/api/b.test.ts'), line);
+  expect(readNamedSuites(both).invariant).toStrictEqual([
+    'tests/api/a.test.ts',
+    'tests/api/b.test.ts',
+  ]);
+  writeFileSync(join(both, 'tests/api/a.test.ts'), line);
+  expect(() => readNamedSuites(both)).toThrow(
+    /tests\/api\/a\.test\.ts says its suite facts itself and in/u,
+  );
+  const old = tests({ 'tests/api/a.test.ts': line, [ISOLATION]: '{"invariant":[]}' });
+  expect(() => readNamedSuites(old)).toThrow(ISOLATION);
+});
+
+it('refuses a tree where no suite is named at all, rather than reading none', () => {
+  expect(() => readNamedSuites(tests({ 'tests/api/a.test.ts': "import 'x';\n" }))).toThrow();
+});
+
 it('refuses a symlink among the suite files by name, and never reads what it points at', () => {
   const root = suites({ 'api/a.test.ts.json': { kind: 'invariant', isolation: true, why: 'w' } });
   const elsewhere = join(root, 'elsewhere.json');

@@ -11,6 +11,7 @@ import {
   ISOLATION,
   SUITES,
   SUITES_HISTORY,
+  TAG,
   droppedSuites,
   message,
 } from './suite-files.ts';
@@ -71,13 +72,53 @@ function fetchBase(root: string, base: string): void {
   if (!hasCommit(root, base)) throw new Error(`the base ${base} is not a commit`);
 }
 
+/** The base's tests with a suite line anywhere in them; the reader decides which of them say it. */
+function testsThatSay(root: string, base: string): string[] {
+  const args = ['grep', '-l', '-z', '--full-name', '-e', `^${TAG}`, base, '--', ':/tests'];
+  const run = spawnSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 1024 * 1024 * 1024,
+  });
+  // 1 is git grep's word for nothing found: a base from before the lines.
+  if (run.status !== 0 && run.status !== 1)
+    throw new Error(`git grep failed (${String(run.status)})`);
+  return run.stdout
+    .split('\0')
+    .filter(Boolean)
+    .map((found) => found.slice(base.length + 1));
+}
+
+/**
+ * `changed`, led by a path under SUITES for each test whose suite line differs from the base's, so a
+ * suite added, dropped or marked anew widens a scoped run as its list file did. A test that only
+ * quotes such a line widens it too: that is the safe side.
+ */
+export function withSuiteFacts(changed: readonly string[], root: string, base: string): string[] {
+  const args = [
+    'diff',
+    '--name-only',
+    '--no-renames',
+    '-z',
+    `-G^${TAG}`,
+    `${base}...HEAD`,
+    '--',
+    ':/tests',
+  ];
+  const moved = gitIn(root, args).toString().split('\0').filter(Boolean);
+  return [...moved.map((path) => `${SUITES}: ${path} says other suite facts`), ...changed];
+}
+
 /** Writes the base's manifest files under `into` from git: the base is never checked out. */
 function materialise(root: string, base: string, into: string): void {
-  const listing = gitIn(root, ['ls-tree', '-r', '-z', '--full-tree', base, '--', ...MANIFEST])
+  const paths = [...MANIFEST, ...testsThatSay(root, base)];
+  const listing = gitIn(root, ['ls-tree', '-r', '-z', '--full-tree', base, '--', ...paths])
     .toString()
     .split('\0')
     .filter(Boolean);
-  if (listing.length === 0) throw new Error(`it holds none of ${MANIFEST.join(', ')}`);
+  if (listing.length === 0) {
+    throw new Error(`it holds none of ${MANIFEST.join(', ')}, and no test with a "${TAG}" line`);
+  }
   const entries = listing.map((line) => {
     const match = /^\d+ blob ([0-9a-f]+)\t(.+)$/su.exec(line);
     if (match === null) throw new Error(`git ls-tree printed an entry that is not a file`);
@@ -180,7 +221,7 @@ export function keptSuites(value: string | undefined, event = 'local', read: Rea
         ...isolation.map((suite) => `  no longer marked isolation: ${shown(suite)}`),
         ...provider.map((suite) => `  no longer covered by provider runner: ${shown(suite)}`),
         ...kind.map((suite) => `  named as another kind: ${shown(suite)}`),
-        `Name each again under ${SUITES}/, retain it in ${PROVIDER_SUITES}, or delete its test file in the same change.`,
+        `Give each its "${TAG}" line again, retain it in ${PROVIDER_SUITES}, or delete its test file in the same change.`,
       ].join('\n'),
     );
   }

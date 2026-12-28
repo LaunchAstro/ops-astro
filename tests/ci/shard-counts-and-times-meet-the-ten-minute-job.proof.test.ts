@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -43,6 +44,7 @@ it('partition proofs exercise the shard counts CI actually runs', () => {
 it('the completion proof rejects balanced database shards above 35 minutes', () => {
   const dir = mkdtempSync(join(tmpdir(), 'shard-times-duration-'));
   try {
+    const named = readNamedSuites(root);
     const files = [
       'package.json',
       '.github/workflows/ci.yml',
@@ -50,7 +52,10 @@ it('the completion proof rejects balanced database shards above 35 minutes', () 
       'scripts/named-suites.ts',
       'scripts/suite-files.ts',
       'scripts/ci-areas.ts',
-      'tests/db/suites',
+      ...named.invariant,
+      ...named.conformance,
+      // The list files, for as long as a suite may still be named by one.
+      ...['tests/db/suites'].filter((folder) => existsSync(join(root, folder))),
       'tests/db/suites-history.json',
       'tests/ci/db-shards.test.ts',
       'tests/ci/open-pull-request.ts',

@@ -3,7 +3,7 @@
 //
 // Files every lane edits are split into one file per area (code-factory
 // METHOD Phase 2 step 6): the lint baseline in lint-baseline/. (The named
-// suites, once split by area, now have one file each under tests/db/suites/.)
+// suites, once split by area, now each say their own facts, scripts/suite-files.ts.)
 // The area comes from the path, so no list has to be kept and no path is
 // ever left without one: `tests/<dir>`,
 // `apps/<x>` and `packages/<y>` take their first two segments

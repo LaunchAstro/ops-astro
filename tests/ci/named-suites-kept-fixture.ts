@@ -87,6 +87,16 @@ export const fileOf = (path: string): string =>
   `tests/db/suites/${path.slice('tests/'.length)}.json`;
 export const TESTS: Files = { [A]: 'test a', [B]: 'test b', [C]: 'test c' };
 
+/** A test that says its own facts, as every suite does now. */
+export const says = (facts: string, first = '// SPDX-License-Identifier: X\n'): string =>
+  `${first}// @database-suite ${facts}: w\n\nimport 'x';\n`;
+/** The same two suites as PER_SUITE, each saying so in its own test. */
+export const LINES: Files = {
+  ...TESTS,
+  [A]: says('invariant isolation'),
+  [B]: says('conformance'),
+};
+
 /** A named invariant and isolation, B named conformance, each in a file of its own. */
 export const PER_SUITE: Files = {
   ...TESTS,

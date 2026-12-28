@@ -1,24 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// One file per named suite (MERGE-PLAN item 5, ORCH91 MAGNETS step 1): two
-// pull requests that each added a suite to the per-area lists under
-// tests/db/named-suites/ or the isolation list conflicted, so each suite now
-// has a file of its own, at its path below tests/ plus .json:
+// A database test says its own suite facts (#4124), in one line among the
+// comment lines it opens with:
 //
-//   tests/db/suites/api/a.test.ts.json   { "kind", "isolation", "why" }
+//   // @database-suite invariant isolation: what it proves
 //
-// names tests/api/a.test.ts. `kind` is invariant or conformance, `isolation`
-// says whether `isolation tests` runs it too, and `why` says what it proves.
-// A file is read whole or refused with its name: a suite read in part is a
-// suite no required check runs. scripts/named-suites.ts is the one reader.
+// The kind is invariant or conformance, `isolation` stands there when
+// `isolation tests` runs the suite too, and the words say what it proves. So two
+// pull requests that each add a suite share no file, and a renamed test takes
+// its facts along. A line that cannot be read whole is refused with its test's
+// name: a suite read in part is a suite no required check runs.
 //
-// keptSuites runs `named-suites.ts kept <base>`: deleting a file here drops a
-// suite with no list diff, so it fails on a suite the base commit named or
-// marked isolation that the head does not, unless its test file was deleted or
+// The form before it is still read, for a change begun with it: a file beside
+// the lists, tests/db/suites/api/a.test.ts.json, holding { "kind", "isolation",
+// "why" } for tests/api/a.test.ts. A test in both forms is refused.
+// scripts/named-suites.ts is the one reader of either.
+//
+// keptSuites runs `named-suites.ts kept <base>`: a line taken out drops a suite
+// with no list diff, so it fails on a suite the base commit named or marked
+// isolation that the head does not, unless its test file was deleted or
 // the pinned provider runner covers it through its shared explicit inventory.
-// A renamed test file takes its suite, kind and isolation to the new path.
 // It reads the base from git in any layout it has had; what it cannot, fails.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 export const SINGLE = 'tests/db/named-suites.json';
@@ -28,6 +31,9 @@ export const SUITES = 'tests/db/suites';
 /** The per-area lists' history, kept as it was when each suite got its own file. */
 export const SUITES_HISTORY = 'tests/db/suites-history.json';
 const KEYS = ['kind', 'isolation', 'why'] as const;
+/** What a test's own line starts with, as `git grep` finds it in a base. */
+export const TAG = '// @database-suite';
+const LINE = /^\/\/ @database-suite (invariant|conformance)( isolation)?: \S/u;
 
 export interface SuiteFile {
   suite: string;
@@ -82,12 +88,51 @@ function readSuiteFile(root: string, rel: string): SuiteFile {
   return { suite: `tests/${rel.slice(0, -'.json'.length)}`, kind, isolation };
 }
 
-/** Every suite file under `root`; the old lists named in `old` may not sit beside them. */
+/** What the test `suite` says of itself in the comment lines it opens with, or null: refused if unclear. */
+export function suiteLine(suite: string, text: string): SuiteFile | null {
+  const lines = text.split('\n');
+  const end = lines.findIndex((line) => line !== '' && !line.startsWith('//'));
+  const said = lines.slice(0, end === -1 ? undefined : end).filter((line) => line.startsWith(TAG));
+  if (said.length === 0) return null;
+  if (said.length > 1) refuse(suite, `has ${String(said.length)} "${TAG}" lines; it may have one`);
+  const match = LINE.exec(said[0] ?? '');
+  if (match === null) {
+    refuse(suite, `must say "${TAG} <invariant|conformance>[ isolation]: <what it proves>"`);
+  }
+  return {
+    suite,
+    kind: match[1] as SuiteFile['kind'],
+    isolation: match[2] !== undefined,
+  };
+}
+
+/** Every test under `root` that says it is a database suite, sorted by its path. */
+export const readSuiteLines = (root: string): SuiteFile[] =>
+  globSync('tests/**/*.test.{ts,tsx}', { cwd: root })
+    .toSorted()
+    .map((path) => suiteLine(path, readFileSync(join(root, path), 'utf8')))
+    .filter((said) => said !== null);
+
+/** Whether each suite under `root` says its own facts, in either form, rather than a shared list. */
+export const eachSaysItsOwn = (root: string): boolean =>
+  existsSync(join(root, SUITES)) || readSuiteLines(root).length > 0;
+
+/** Every suite under `root`, from its line or its file; the lists named in `old` may not sit beside them. */
 export function readSuiteFiles(root: string, old: readonly string[]): SuiteFile[] {
   for (const path of old) {
-    if (existsSync(join(root, path))) refuse(path, `is still here beside ${SUITES}/; remove it`);
+    if (existsSync(join(root, path)))
+      refuse(path, `is still here beside the suites' own facts; remove it`);
   }
-  return filesBelow(root).map((rel) => readSuiteFile(root, rel));
+  const files = existsSync(join(root, SUITES))
+    ? filesBelow(root).map((rel) => readSuiteFile(root, rel))
+    : [];
+  const filed = new Set(files.map((entry) => entry.suite));
+  const lines = readSuiteLines(root);
+  for (const { suite } of lines) {
+    if (filed.has(suite))
+      refuse(suite, `says its suite facts itself and in ${SUITES}/; keep the line`);
+  }
+  return [...files, ...lines];
 }
 
 /** Whether two lists hold the same entries, in any order. */

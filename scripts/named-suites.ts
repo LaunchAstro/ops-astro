@@ -35,13 +35,13 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { areaOf } from './ci-areas.ts';
 import {
+  eachSaysItsOwn,
   FOLDER,
   ISOLATION,
   message,
   readSuiteFiles,
   refuse,
   SINGLE,
-  SUITES,
   SUITES_HISTORY,
   writeSuiteFiles,
 } from './suite-files.ts';
@@ -63,13 +63,13 @@ type Kind = (typeof KINDS)[number];
 
 const repoRoot = resolve(import.meta.dirname, '..');
 
-/** The manifest's path under `root`: the folder when it exists, else the single file. */
+/** The manifest's path under `root`: an old list while there is one, else the tests, which say it themselves. */
 export const manifestPathIn = (root: string): string =>
-  existsSync(join(root, SUITES))
-    ? join(root, SUITES)
-    : existsSync(join(root, FOLDER))
-      ? join(root, FOLDER)
-      : join(root, SINGLE);
+  existsSync(join(root, FOLDER))
+    ? join(root, FOLDER)
+    : existsSync(join(root, SINGLE)) || !eachSaysItsOwn(root)
+      ? join(root, SINGLE)
+      : join(root, 'tests');
 
 type Kept = Record<string, unknown>;
 
@@ -84,7 +84,7 @@ export function suiteList(file: string, kind: string, value: unknown): string[] 
 
 /** The named suites under `root`, from the folder when it exists, else the single file. */
 export function readNamedSuites(root: string): NamedSuites {
-  if (existsSync(join(root, SUITES))) {
+  if (eachSaysItsOwn(root)) {
     const files = readSuiteFiles(root, [FOLDER, SINGLE, ISOLATION]);
     const of = (kind: 'invariant' | 'conformance') =>
       files.filter((entry) => entry.kind === kind).map((entry) => entry.suite);
@@ -207,10 +207,8 @@ const same = (original: NamedSuites, joined: NamedSuites): boolean =>
 export async function splitToFolder(root: string): Promise<NamedSuites> {
   const folder = join(root, FOLDER);
   if (existsSync(folder)) throw new Error(`${FOLDER} already exists; split reads only ${SINGLE}`);
-  if (existsSync(join(root, SUITES))) {
-    throw new Error(
-      `${SUITES} already exists: each suite has its own file, so there is nothing to split`,
-    );
+  if (eachSaysItsOwn(root)) {
+    throw new Error(`already exists: each suite says its own facts, so there is nothing to split`);
   }
   const original = readNamedSuites(root);
   const { history, areas } = splitNamedSuites(original);
@@ -240,9 +238,9 @@ export async function splitToFolder(root: string): Promise<NamedSuites> {
   return original;
 }
 
-/** The isolation suites under `root`: the suite files marked so, or else the isolation list. */
+/** The isolation suites under `root`: those that say so themselves, or else the isolation list. */
 export function readIsolationSuites(root: string): { invariant: string[] } {
-  if (existsSync(join(root, SUITES))) {
+  if (eachSaysItsOwn(root)) {
     const files = readSuiteFiles(root, [FOLDER, SINGLE, ISOLATION]);
     return { invariant: files.filter((entry) => entry.isolation).map((entry) => entry.suite) };
   }

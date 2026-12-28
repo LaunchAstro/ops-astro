@@ -74,7 +74,7 @@ pnpm exec vitest run tests/tenancy/realtime-sends-stay-private.test.ts \
   tests/tenancy/realtime-catalog-settings.test.ts --maxWorkers=2
 ```
 
-The database case is also registered under `tests/db/suites/tenancy/`. A run
+The database case also says it is a database suite, in its own first lines. A run
 without a database skips that case and proves only the static checks. Before
 the fix, the added cases failed because prohibited input was accepted, including
 the database case after the session-boundary reproduction completed. This change

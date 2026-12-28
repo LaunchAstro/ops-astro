@@ -51,20 +51,25 @@ product.
 
 `database conformance` runs `pnpm run db:conformance` against Postgres
 service containers, reading the named suites through
-`scripts/named-suites.ts`. Each named suite has a file of its own (MERGE-PLAN
-item 5, so two pull requests that add suites never edit the same file): the
-suite `tests/<path>` is named by `tests/db/suites/<path>.json`, holding
-`"kind"` (`"invariant"` or `"conformance"`), `"isolation"` (`true` when
-`isolation tests` runs it, in place of the `database conformance` shards) and
-`"why"` (what it proves). To name a suite,
-add its file; to stop naming one, delete its test file with it. The reader
-refuses a file with another key, a missing or empty reason, a name that is
-not a test file's plus `.json`, a symlink, or the old lists
-(`tests/db/named-suites/`, `tests/db/isolation-suites.json`) beside the
-folder, and names the file. The old lists' comment lines are kept, unchanged,
+`scripts/named-suites.ts`. A test names itself, in one line among the comment
+lines it opens with, so two pull requests that add suites never edit the same
+file:
+
+```ts
+// @database-suite invariant isolation: what it proves
+```
+
+The kind is `invariant` or `conformance`; `isolation` stands there when
+`isolation tests` runs it, in place of the `database conformance` shards. To
+name a suite, write its line; to stop naming one, delete its test file. The
+reader refuses a line without a known kind or a reason, two lines in one test,
+or the old lists (`tests/db/named-suites/`, `tests/db/isolation-suites.json`)
+beside them, and names the file. A change begun with the form before it, a file
+`tests/db/suites/<path>.json` for the suite `tests/<path>`, is still read; a test
+named in both forms is refused. The old lists' comment lines are kept, unchanged,
 in `tests/db/suites-history.json`.
 
-Deleting one of those files would drop a suite with no list diff to show it,
+Taking out one of those lines would drop a suite with no list diff to show it,
 so `database conformance gate` runs `node scripts/named-suites.ts kept
 <base>` on every event. On a pull request or a merge group it runs through
 `scripts/merge-group.mjs each`, once per pull request the check judges: on a
@@ -271,7 +276,7 @@ The order:
    and `database conformance gate` as required contexts on ruleset
    `23396133`. That is owner-only, and nothing in this file authorises it.
 3. The first port head carries its real named invariant and conformance suites
-   in `tests/db/suites/`, and must pass `database conformance` on
+   by their own lines, and must pass `database conformance` on
    its own head.
 
 ### What the job's result means now
