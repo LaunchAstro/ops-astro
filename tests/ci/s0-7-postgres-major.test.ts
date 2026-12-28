@@ -3,8 +3,8 @@
 // S0-7: CI tests on the hosted database's major. The hosted database runs
 // Postgres 17 (LF-3), so the required database jobs, the local database, the
 // restart proof and the local auth stack run the one 17 image staging runs,
-// by digest, and a Postgres 18 run is a look-ahead that is not required: each
-// night since CI-SPEED, no longer beside them. Each case is named after a line
+// by digest, and a Postgres 18 run is a look-ahead that is not required,
+// started by hand (#4019 brings its night back). Each case is named after a line
 // of the ticket.
 
 import {
@@ -67,8 +67,8 @@ const required = (
 ).required_status_checks.map((c) => c.context);
 
 const LOOKAHEAD_JOB = 'database look-ahead, Postgres 18 (not required)';
-/** Where the look-ahead runs since CI-SPEED: nightly, on its own. */
-const NIGHTLY = '.github/workflows/lookahead.yml';
+/** Where the look-ahead runs: on its own, by hand. */
+const LOOKAHEAD_FILE = '.github/workflows/lookahead.yml';
 
 interface Step {
   readonly uses?: string;
@@ -87,12 +87,12 @@ interface Job {
   readonly steps: Step[];
 }
 interface Workflow {
-  readonly on: Record<string, unknown> & { schedule?: unknown };
+  readonly on: Record<string, unknown>;
   readonly permissions?: unknown;
   readonly jobs: Record<string, Job>;
 }
-const nightly = () => parse(read(NIGHTLY)) as Workflow;
-/** The look-ahead job's id and block in the nightly workflow. */
+const byHand = () => parse(read(LOOKAHEAD_FILE)) as Workflow;
+/** The look-ahead job's id and block in its workflow. */
 const lookahead = (workflow: Pick<Workflow, 'jobs'>) =>
   Object.entries(workflow.jobs).find(([, each]) => each.name.startsWith(LOOKAHEAD_JOB)) ?? [];
 /** The shards the required `database conformance` check rolls up (#252). */
@@ -158,18 +158,17 @@ function ciOnTheCases1() {
 }
 
 function ciOnTheCases2() {
-  it('S0-7 the Postgres 18 look-ahead runs nightly, never on a pull request or in the queue', () => {
-    // The owner, 4 October 2026 (NATHAN-CF-RECORD item 1): the look-ahead moves to a nightly
-    // run, not on pull requests or the queue. It never passed on one in 776 runs and held a
-    // quarter of CI's minutes (CI-AUDIT, 1 to 4 October).
+  it('S0-7 the Postgres 18 look-ahead runs by hand only, never on a pull request or in the queue', () => {
+    // The owner, 4 October 2026 (NATHAN-CF-RECORD item 1): not on pull requests or the queue.
+    // Off the night since 26 December 2026, until the provider offers 18 (#4019).
     expect(read('.github/workflows/ci.yml')).not.toContain(LOOKAHEAD_JOB);
     expect(read('.github/workflows/ci.yml')).not.toContain(LOOKAHEAD);
     expect(required).not.toContain(LOOKAHEAD_JOB);
-    expect(existsSync(join(ROOT, NIGHTLY))).toBe(true);
-    const workflow = nightly();
-    expect(Object.keys(workflow.on)).toStrictEqual(['schedule', 'workflow_dispatch']);
-    // 03:00 in Sydney under daylight saving (16:00 UTC); schedules run from main only.
-    expect(workflow.on.schedule).toStrictEqual([{ cron: '0 16 * * *' }]);
+    expect(existsSync(join(ROOT, LOOKAHEAD_FILE))).toBe(true);
+    const workflow = byHand();
+    expect(Object.keys(workflow.on)).toStrictEqual(['workflow_dispatch']);
+    // The ticket that brings the night back stands in the workflow itself.
+    expect(read(LOOKAHEAD_FILE)).toContain('#4019');
     expect(workflow.permissions).toStrictEqual({ contents: 'read' });
     const pins = read('docs/supply-chain-pins.md');
     const eighteen = /\| `postgres` +\| `18-alpine` +\| `sha256:([0-9a-f]{64})` \|/u.exec(
@@ -185,7 +184,7 @@ function ciOnTheCases2() {
     const conformance = run?.steps.find((step) => step.run?.includes('pnpm run db:conformance'));
     expect(conformance?.env?.[LOOKAHEAD]).toBe('18');
     // The upgrade drill, a named conformance suite, seeds through an older commit's checkout,
-    // found in the history: on a one-commit clone it refuses every night.
+    // found in the history: on a one-commit clone it refuses every run.
     const checkout = run?.steps.find((step) => step.uses?.startsWith('actions/checkout@'));
     expect(checkout?.with?.['fetch-depth']).toBe(0);
   });
@@ -193,7 +192,7 @@ function ciOnTheCases2() {
 
 function ciOnTheCases3() {
   it('S0-7 a failed look-ahead is reported on one standing issue, by the one job that may write issues', () => {
-    const workflow = existsSync(join(ROOT, NIGHTLY)) ? nightly() : { jobs: {} };
+    const workflow = existsSync(join(ROOT, LOOKAHEAD_FILE)) ? byHand() : { jobs: {} };
     const [runId] = lookahead(workflow);
     const [reportId, report] =
       Object.entries(workflow.jobs).find(([, each]) => each.permissions !== undefined) ?? [];
