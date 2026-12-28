@@ -16,7 +16,15 @@ import {
 } from '../../packages/core-records/src/index.ts';
 import { siteBindingFor } from '../../packages/core-connectors/src/index.ts';
 import { REV, AFTER, BEFORE } from './c80-world.ts';
-import { approved, at, lease, serverUrl, useRegisterWorld, w } from './c80-register-world.ts';
+import {
+  approved,
+  at,
+  lease,
+  runnerDb,
+  serverUrl,
+  useRegisterWorld,
+  w,
+} from './c80-register-world.ts';
 import { standIn, type Knobs, type StandIn, type Step } from './proposal-stand-in.ts';
 
 useRegisterWorld();
@@ -52,7 +60,7 @@ const seamOf = async (id: string): Promise<string> =>
   )[0]?.seam ?? '';
 
 const propose = async (id: string, site: StandIn) =>
-  await proposeCorrection(w.world.db.app, at(id), site.ports);
+  await proposeCorrection(runnerDb(), at(id), site.ports);
 
 /** A correction approved, and a run of its proposal lost to `knobs`, leaving its row claimed. */
 async function lostAt(knobs: Knobs): Promise<{ id: string; site: StandIn }> {
@@ -104,7 +112,7 @@ describe.skipIf(serverUrl === undefined)('a correction proposal, sent once', () 
     const id = await approved();
     const site = standIn(BASE);
     const stale = { ...at(id), fence: lease.fence + 99 };
-    expect(await proposeCorrection(w.world.db.app, stale, site.ports)).toEqual({
+    expect(await proposeCorrection(runnerDb(), stale, site.ports)).toEqual({
       kind: 'refused',
       code: 'LEASE_NOT_OWNED',
     });
@@ -248,7 +256,7 @@ describe.skipIf(serverUrl === undefined)("the publish's binding, from the propos
     });
     for (const id of [none, claimed, unknown]) {
       // oxlint-disable-next-line no-await-in-loop -- one correction at a time
-      expect(await proposalForBinding(w.world.db.app, at(id))).toEqual({
+      expect(await proposalForBinding(runnerDb(), at(id))).toEqual({
         ok: false,
         code: 'PROPOSAL_NOT_MADE',
       });
@@ -258,7 +266,7 @@ describe.skipIf(serverUrl === undefined)("the publish's binding, from the propos
   it('binds a proposed correction on its seam, head and request', async () => {
     const id = await approved();
     expect(await propose(id, standIn(BASE))).toEqual(PROPOSED);
-    const read = await proposalForBinding(w.world.db.app, at(id));
+    const read = await proposalForBinding(runnerDb(), at(id));
     if (!read.ok) throw new Error(`no proposal: ${read.code}`);
     const made = await bindingFrom(id, read.proposal);
     expect(made.ok && made.binding.proposal).toEqual({

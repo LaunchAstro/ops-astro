@@ -18,7 +18,7 @@ import { B_FILE, B_PAGE, c35World, underReview, type C35World } from '../review/
 import { capturesOf, pictureBytes } from '../review/c35-landing.ts';
 import { poolOperators, poolReview } from '../review/c35-pool-world.ts';
 import { CSS, PAGE as PAGE_HTML } from './c80-picture-world.ts';
-import { agentCalls, capturePass, queueCapture, replay } from './c35-runner-world.ts';
+import { agentCalls, capturePass, dropWorld, queueCapture, replay } from './c35-runner-world.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 if (serverUrl === undefined)
@@ -32,7 +32,7 @@ beforeAll(async () => {
   await poolOperators(w);
 }, 120_000);
 afterAll(async () => {
-  if (serverUrl !== undefined) await w.world.drop();
+  if (serverUrl !== undefined) await dropWorld(w);
 });
 
 const B_SHEET = new URL('/_astro/site.css', B_PAGE).href;

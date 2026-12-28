@@ -13,7 +13,7 @@ import { queueClaims, SITE_PURPOSE, type AgentCall } from '../../apps/site-runne
 import { createSiteRunner } from '../../apps/site-runner/runner.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import { detailOf } from '../commands/agent-fixture.ts';
-import { serverUrl, w } from './c80-register-world.ts';
+import { runnerDb, serverUrl, w } from './c80-register-world.ts';
 import {
   building,
   built,
@@ -80,9 +80,9 @@ async function queued(purpose: string): Promise<{ taskId: string; correctionId: 
 }
 
 /** As the host composes it: the runner's actor is the holder the pickup answer names. */
-function runnerFor(given: World, claims = queueClaims(call, w.world.db.app, w.world.business)) {
+function runnerFor(given: World, claims = queueClaims(call, runnerDb(), w.world.business)) {
   return createSiteRunner({
-    db: w.world.db.app,
+    db: runnerDb(),
     business: w.world.business,
     site: configuredSite(),
     get actorId() {
@@ -111,7 +111,7 @@ describe.skipIf(serverUrl === undefined)('the site runner, claiming through the 
   it('picks up queued site work as the holder its pickup names, publishes its correction and hands the lease back', async () => {
     const { taskId, correctionId } = await queued(SITE_PURPOSE);
     const given = world();
-    const claims = queueClaims(call, w.world.db.app, w.world.business);
+    const claims = queueClaims(call, runnerDb(), w.world.business);
     const runner = runnerFor(given, claims);
 
     expect(await runner.pass()).toEqual([{ correctionId, outcome: 'live' }]);
@@ -177,11 +177,7 @@ describe.skipIf(serverUrl === undefined)('the site runner, when the API faults',
     const { taskId, correctionId } = await queued(SITE_PURPOSE);
     const given = world();
     building(given.site);
-    const claims = queueClaims(
-      faulting('task.heartbeat', 'before'),
-      w.world.db.app,
-      w.world.business,
-    );
+    const claims = queueClaims(faulting('task.heartbeat', 'before'), runnerDb(), w.world.business);
     const runner = runnerFor(given, claims);
 
     expect(await runner.pass()).toEqual([{ correctionId, outcome: 'following' }]);
@@ -199,7 +195,7 @@ describe.skipIf(serverUrl === undefined)('the site runner, when the API faults',
     async (when) => {
       const { taskId, correctionId } = await queued(SITE_PURPOSE);
       const given = world();
-      const claims = queueClaims(faulting('task.handback', when), w.world.db.app, w.world.business);
+      const claims = queueClaims(faulting('task.handback', when), runnerDb(), w.world.business);
       const runner = runnerFor(given, claims);
 
       expect(await runner.pass()).toEqual([{ correctionId, outcome: 'live' }]);

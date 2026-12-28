@@ -14,7 +14,7 @@
 // `tests/web/correction-cards-follow.test.tsx`).
 
 import { randomUUID } from 'node:crypto';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
 import { locatePass } from '../../apps/site-runner/locate.ts';
 import type { Passed } from '../../apps/site-runner/runner.ts';
@@ -39,6 +39,7 @@ import {
   type CorrectionRow,
 } from './agent-draft-world.ts';
 import { s, useStopWorld, world } from './run-stop-world.ts';
+import { runnerLogin, type RunnerLogin } from '../site/runner-login.ts';
 
 useStopWorld('r7blocate');
 
@@ -49,6 +50,8 @@ const ABOUT = 'src/pages/about.md';
 let own: ConfiguredSite;
 let client: ConfiguredSite;
 let other: Schedules;
+/** The runner's own login (#1966), serving both businesses of this world. */
+let runner: RunnerLogin;
 
 beforeAll(async () => {
   if (serverUrl === undefined) return;
@@ -69,7 +72,11 @@ beforeAll(async () => {
     if (!bound.ok) throw new Error(`setup: client site bind refused ${bound.code}`);
     return { ...site, holder: partyId };
   });
+  runner = await runnerLogin(s.db, [s.business, other.business]);
 }, 180_000);
+afterAll(async () => {
+  await runner?.drop();
+});
 
 /** One pass of the site runner configured for `site` in `business`, its file read through custody. */
 async function runnerPass(
@@ -78,7 +85,7 @@ async function runnerPass(
 ): Promise<{ readonly passed: readonly Passed[]; readonly requests: readonly string[] }> {
   const double = sourceDouble({ [ABOUT]: BEFORE });
   const ports = custodySites(double.ports, site).locate();
-  const passed = await locatePass({ db: s.db.app, business, site, ports });
+  const passed = await locatePass({ db: runner.db, business, site, ports });
   return { passed, requests: double.requests };
 }
 

@@ -9,6 +9,7 @@ import {
   lease,
   publish,
   receipt,
+  runnerDb,
   serverUrl,
   useRegisterWorld,
   w,
@@ -28,12 +29,12 @@ async function deploymentAfterAsk(served: boolean) {
   const id = await approved();
   const { site, ports, raised } = await bound(id);
   site.state.lookupMisses = 1_000;
-  expect(await runLivePublish(w.world.db.app, at(id), ports())).toMatchObject({
+  expect(await runLivePublish(runnerDb(), at(id), ports())).toMatchObject({
     state: 'accepted',
   });
   const [started, signalStarted] = latch();
   const [resume, signalResume] = latch();
-  const early = runLivePublish(w.world.db.app, at(id), {
+  const early = runLivePublish(runnerDb(), at(id), {
     ...ports(),
     findDeployment: async () => {
       signalStarted();
@@ -45,9 +46,10 @@ async function deploymentAfterAsk(served: boolean) {
   });
   await started;
   try {
-    expect(await runLivePublish(w.world.db.app, at(id), ports(), { lastPass: true })).toMatchObject(
-      { code: 'DEPLOYMENT_NOT_FOUND', waitsOn: 'person' },
-    );
+    expect(await runLivePublish(runnerDb(), at(id), ports(), { lastPass: true })).toMatchObject({
+      code: 'DEPLOYMENT_NOT_FOUND',
+      waitsOn: 'person',
+    });
     expect((await receipt(id, 'publish'))['waits_on']).toEqual({ observed: 'person' });
   } finally {
     signalResume();
@@ -63,9 +65,10 @@ describe.skipIf(serverUrl === undefined)(
       expect(result).toMatchObject({ kind: 'refused', code: 'OUTCOME_UNKNOWN', waitsOn: 'person' });
       expect(await w.stateOf(id)).toBe('unknown');
       expect((await receipt(id, 'publish'))['waits_on']).toEqual({ observed: 'person' });
-      expect(
-        await runLivePublish(w.world.db.app, at(id), ports(), { lastPass: true }),
-      ).toMatchObject({ code: 'DEPLOYMENT_NOT_FOUND', waitsOn: 'person' });
+      expect(await runLivePublish(runnerDb(), at(id), ports(), { lastPass: true })).toMatchObject({
+        code: 'DEPLOYMENT_NOT_FOUND',
+        waitsOn: 'person',
+      });
       expect(raised).toEqual(['DEPLOYMENT_NOT_FOUND']);
       expect(
         site.sent.map((sent) => line(sent)).filter((sent) => sent.startsWith('PUT ')),
@@ -112,9 +115,9 @@ describe.skipIf(serverUrl === undefined)('a publish reconciled after a person wa
     const receipts = await w.receiptsOf(id);
     const correction = { id, taskId: lease.taskId };
     const answer = { revision: 'rev-2', deploymentId: 'dep-2', dispatchToken: String(sent) };
-    expect(
-      await registerCorrectionEffect(w.world.db.app, at(id), correction, 'publish', answer),
-    ).toBe(true);
+    expect(await registerCorrectionEffect(runnerDb(), at(id), correction, 'publish', answer)).toBe(
+      true,
+    );
     // Registered by hand, without the place its live check reads: the person ask still stands.
     const later = doubles();
     expect(await publish(id, later)).toEqual({
@@ -135,20 +138,20 @@ describe.skipIf(serverUrl === undefined)('the cap survives a late observation', 
     const id = await approved();
     const { site, ports } = await bound(id);
     site.state.lookupMisses = 1000;
-    expect(await runLivePublish(w.world.db.app, at(id), ports())).toMatchObject({
+    expect(await runLivePublish(runnerDb(), at(id), ports())).toMatchObject({
       state: 'accepted',
     });
     const before = site.sent.length;
-    expect(await runLivePublish(w.world.db.app, at(id, w.beta), ports())).toMatchObject({
+    expect(await runLivePublish(runnerDb(), at(id, w.beta), ports())).toMatchObject({
       kind: 'refused',
       code: 'LEASE_NOT_OWNED',
     });
     expect(
-      await runLivePublish(w.world.db.app, { ...at(id), actorId: w.ava.actorId }, ports()),
+      await runLivePublish(runnerDb(), { ...at(id), actorId: w.ava.actorId }, ports()),
     ).toMatchObject({ kind: 'refused', code: 'LEASE_NOT_OWNED' });
     expect(site.sent).toHaveLength(before);
     const otherClient = await bound(id, { party: () => w.partyB });
-    expect(await runLivePublish(w.world.db.app, at(id), otherClient.ports())).toMatchObject({
+    expect(await runLivePublish(runnerDb(), at(id), otherClient.ports())).toMatchObject({
       kind: 'refused',
       code: 'BINDING_NOT_THIS_CORRECTION',
     });
@@ -159,13 +162,13 @@ describe.skipIf(serverUrl === undefined)('the cap survives a late observation', 
     const id = await approved();
     const { site, ports, raised } = await bound(id);
     site.state.lookupMisses = 1000;
-    expect(await runLivePublish(w.world.db.app, at(id), ports())).toMatchObject({
+    expect(await runLivePublish(runnerDb(), at(id), ports())).toMatchObject({
       state: 'accepted',
     });
     const [started, signalStarted] = latch();
     const [resume, signalResume] = latch();
     const earlyPorts = ports();
-    const early = runLivePublish(w.world.db.app, at(id), {
+    const early = runLivePublish(runnerDb(), at(id), {
       ...earlyPorts,
       findDeployment: async (revision) => {
         signalStarted();
@@ -175,14 +178,15 @@ describe.skipIf(serverUrl === undefined)('the cap survives a late observation', 
     });
     await started;
     try {
-      expect(
-        await runLivePublish(w.world.db.app, at(id), ports(), { lastPass: true }),
-      ).toMatchObject({ code: 'DEPLOYMENT_NOT_FOUND', waitsOn: 'person' });
+      expect(await runLivePublish(runnerDb(), at(id), ports(), { lastPass: true })).toMatchObject({
+        code: 'DEPLOYMENT_NOT_FOUND',
+        waitsOn: 'person',
+      });
     } finally {
       signalResume();
     }
     await early;
-    await runLivePublish(w.world.db.app, at(id), ports(), { lastPass: true });
+    await runLivePublish(runnerDb(), at(id), ports(), { lastPass: true });
     expect(
       site.sent
         .map(line)

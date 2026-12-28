@@ -19,7 +19,14 @@ import {
   nextRevision,
   pinOn,
 } from '../review/c35-x-carry.ts';
-import { agentCalls, capturePass, leaseOn, queueCapture, replay } from './c35-runner-world.ts';
+import {
+  agentCalls,
+  capturePass,
+  dropWorld,
+  leaseOn,
+  queueCapture,
+  replay,
+} from './c35-runner-world.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 if (serverUrl === undefined) console.warn('C35-X runner carry: DATABASE_URL is unset.');
@@ -30,7 +37,7 @@ beforeAll(async () => {
   if (serverUrl !== undefined) w = await c35World('c35xruncarry');
 }, 120_000);
 afterAll(async () => {
-  if (serverUrl !== undefined) await w.world.drop();
+  if (serverUrl !== undefined) await dropWorld(w);
 });
 
 /** The operation ids of `command`'s applied audit rows in the business. */

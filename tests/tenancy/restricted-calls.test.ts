@@ -982,6 +982,7 @@ async function roleClasses(
                  when r.rolname = 'ops_astro_lease_path' then 'lease path'
                  when r.rolname = 'ops_astro_map_path' then 'map path'
                  when r.rolname = 'ops_astro_trace' then 'trace'
+                 when r.rolname = 'ops_astro_site_runner' then 'site runner'
                  when r.rolname = 'ops_astro_sign_in' then 'sign-in'
                  when r.rolname = 'ops_astro_sign_in_owner' then 'sign-in owner'
                  when r.rolname = 'ops_astro_link_path' then 'link path'
@@ -1045,6 +1046,10 @@ const DEFINERS: readonly string[] = [
   'ops.expire_second_factor_codes()',
   'ops.record_tested_restore()',
   'ops.sign_in_businesses(text,text)',
+  // #1966: whether a carry onto a revision is due, yes or no, for the site runner, which reads no comment;
+  // and whether it serves a business, for its row policies alone.
+  'ops.site_runner_carry_due(uuid)',
+  'ops.site_runner_serves(uuid)',
   'ops_carry_may_join(text)',
   'ops_carry_ring(uuid,uuid,uuid,uuid)',
   'ops_live_emit(text,text)',
@@ -1151,6 +1156,9 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     // 20261018222300: the trace export's role reads the run-event cells and call counts a span is made
     // of and writes its own cursor, gaps and retention record, proved in tests/db/trace-export-login.test.ts.
     expect(classes['trace']).toStrictEqual(['ops_astro_trace']);
+    // 20261228013000 (#1966): the site runner's role reads and writes the columns its own statements name, in the
+    // businesses it serves, proved in tests/site/the-site-runners-login-reaches-its-own-work-alone.test.ts.
+    expect(classes['site runner']).toStrictEqual(['ops_astro_site_runner']);
     // 20261208230000 (#2717): the sign-in role runs the one read across businesses and ends a
     // half-made sign-in; its owner owns the two definers and reads only the columns they name,
     // proved in tests/tenancy/sign-in-definers.test.ts.

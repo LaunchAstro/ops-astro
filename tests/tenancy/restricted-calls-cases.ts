@@ -31,6 +31,8 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   ['i', 'ops.api_events'],
   // 0048: the forwarder's kept alerts; the application holds nothing on them.
   ['', 'ops.api_alerts'],
+  // 20261228013000 (#1966): the businesses the site runner serves; the owner alone writes and reads it.
+  ['', 'ops.site_runner_businesses'],
   // 0069 (C55): the forwarder's alert log; the application selects its kind
   // and time columns alone, and changes nothing. A column grant: this suite's
   // `select 1` needs one column, and c55-security-alerts proves which.

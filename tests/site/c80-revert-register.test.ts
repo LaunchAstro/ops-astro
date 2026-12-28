@@ -32,6 +32,7 @@ import {
   receipt,
   renewLease,
   revert,
+  runnerDb,
   serverUrl,
   useRegisterWorld,
   w,
@@ -107,7 +108,7 @@ describe.skipIf(serverUrl === undefined)('C80 publish, entries that are not the 
     const id = await approved();
     const correction = { id, taskId: lease.taskId };
     const answer = { revision: 'rev-2', deploymentId: 'dep-2', dispatchToken: 'sha256:other' };
-    await registerCorrectionEffect(w.world.db.app, at(id), correction, 'publish', answer);
+    await registerCorrectionEffect(runnerDb(), at(id), correction, 'publish', answer);
     const ports = doubles();
     expect(await publish(id, ports)).toEqual({ kind: 'refused', code: 'OUTCOME_UNKNOWN' });
     expect([ports.seen.dispatched.length, await w.stateOf(id), await w.receiptsOf(id)]).toEqual([
@@ -167,9 +168,9 @@ describe.skipIf(serverUrl === undefined)('C80 runner on the effect register, can
     const token = dispatchToken('site.publish', await versionOf(id));
     const correction = { id, taskId: lease.taskId };
     const answer = { revision: 'rev-2', deploymentId: 'dep-2', dispatchToken: token };
-    expect(
-      await registerCorrectionEffect(w.world.db.app, at(id), correction, 'publish', answer),
-    ).toBe(true);
+    expect(await registerCorrectionEffect(runnerDb(), at(id), correction, 'publish', answer)).toBe(
+      true,
+    );
     await w.world.db.admin.execute(
       `update public.live_corrections set state = 'cancelled' where id = $1`,
       [id],
@@ -283,7 +284,7 @@ describe.skipIf(serverUrl === undefined)('C80 publish, one job run twice', () =>
       readSource: async () => {
         first.seen.sourceReads += 1;
         if (first.seen.sourceReads === 1) {
-          secondRun = other.runLivePublish(w.world.db.app, at(id), second);
+          secondRun = other.runLivePublish(runnerDb(), at(id), second);
           await sending;
         }
         return { kind: 'ok', value: { content: BEFORE, revision: 'rev-1' } };

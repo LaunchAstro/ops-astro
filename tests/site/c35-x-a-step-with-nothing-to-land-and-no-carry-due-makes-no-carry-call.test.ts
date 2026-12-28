@@ -11,7 +11,7 @@ import { chromiumAt } from '../../apps/site-runner/picture-browser.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { c35World, underReview, type C35World } from '../review/c35-world.ts';
 import { carriesOnto, carryCount, nextRevision, pinOn } from '../review/c35-x-carry.ts';
-import { agentCalls, capturePass, queueCapture, replay } from './c35-runner-world.ts';
+import { agentCalls, capturePass, dropWorld, queueCapture, replay } from './c35-runner-world.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 if (serverUrl === undefined) console.warn('C35-X runner no carry due: DATABASE_URL is unset.');
@@ -22,7 +22,7 @@ beforeAll(async () => {
   if (serverUrl !== undefined) w = await c35World('c35xrunnodue');
 }, 120_000);
 afterAll(async () => {
-  if (serverUrl !== undefined) await w.world.drop();
+  if (serverUrl !== undefined) await dropWorld(w);
 });
 afterEach(() => vi.restoreAllMocks());
 

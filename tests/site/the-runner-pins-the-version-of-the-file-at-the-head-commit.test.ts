@@ -31,7 +31,7 @@ import { startCustody } from '../../packages/core-custody/src/index.ts';
 import type { BusinessId } from '../../packages/core-records/src/index.ts';
 import { ASTRO_FILE, ASTRO_PAGE } from './c80-sites.ts';
 import { REPOSITORY } from './c80-site-provider.ts';
-import { serverUrl, w } from './c80-register-world.ts';
+import { runnerDb, serverUrl, w } from './c80-register-world.ts';
 import { noneWaiting, requestOn, rowOf } from './locate-world.ts';
 import { configuredSite, useRunnerWorld } from './site-runner-world.ts';
 
@@ -145,7 +145,7 @@ async function locateOnServed() {
       site,
     ).locate();
     const business = w.world.business as BusinessId;
-    return await locatePass({ db: w.world.db.app, business, site, ports });
+    return await locatePass({ db: runnerDb(), business, site, ports });
   } finally {
     await custody.stop();
   }

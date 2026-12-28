@@ -6,6 +6,7 @@
 // makes them, and a replay of the agency's about page behind the fence's transport.
 
 import { randomUUID } from 'node:crypto';
+import { expect } from 'vitest';
 import type { AgentCall } from '../../apps/site-runner/claims.ts';
 import {
   CAPTURE_PURPOSE,
@@ -14,11 +15,16 @@ import {
   type SizedBrowser,
 } from '../../apps/site-runner/review-captures.ts';
 import type { CapturePool, Transport } from '../../packages/core-connectors/src/index.ts';
-import type { BusinessId, Database } from '../../packages/core-records/src/index.ts';
+import {
+  carryDueOnto,
+  type BusinessId,
+  type Database,
+} from '../../packages/core-records/src/index.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
 import type { C35World, Reviewed } from '../review/c35-world.ts';
 import { AGENCY_POOL, PAGE, SHEET, publicResolver, replay } from './c35-runner-site.ts';
+import { runnerLogin, type RunnerLogin } from './runner-login.ts';
 
 export { AGENCY_POOL, PAGE, SHEET, publicResolver, replay };
 
@@ -83,6 +89,50 @@ export function agentCalls(w: C35World): AgentCall & { readonly sent: Sent[] } {
   return Object.assign(call, { sent });
 }
 
+const logins = new WeakMap<C35World, Promise<RunnerLogin>>();
+
+/** The runner's own login (#1966) in this world, made at its first pass. */
+async function runnerOf(w: C35World): Promise<RunnerLogin> {
+  const made = logins.get(w) ?? runnerLogin(w.world.db, [w.world.business]);
+  logins.set(w, made);
+  return await made;
+}
+
+/** The world dropped, the runner's login first when a pass made one. */
+export async function dropWorld(w: C35World): Promise<void> {
+  await (await logins.get(w))?.drop();
+  await w.world.drop();
+}
+
+/**
+ * The runner asks the database whether a carry is due, as it may read no comment; the API asks
+ * `carryDueOnto`. One rule in two places, so both are asked of every revision and must agree.
+ */
+async function carriesAgree(w: C35World): Promise<void> {
+  const { db } = await runnerOf(w);
+  const { business } = w.world;
+  const revisions = await w.world.db.admin.execute<{ readonly id: string }>(
+    'select id from public.review_revisions where business_id = $1 order by created_at, id',
+    [business],
+  );
+  for (const { id } of revisions) {
+    // oxlint-disable-next-line no-await-in-loop -- one revision at a time
+    const asked = await w.world.db.app.withBusiness(
+      business,
+      async (tx) => await carryDueOnto(tx, id),
+    );
+    // oxlint-disable-next-line no-await-in-loop
+    const [answered] = await db.withBusiness(
+      business,
+      async (tx) =>
+        await tx.query<{ readonly due: boolean }>('select ops.site_runner_carry_due($1) as due', [
+          id,
+        ]),
+    );
+    expect(answered?.due, `a carry onto ${id}`).toBe(asked);
+  }
+}
+
 /** One capture pass of the runner as the host composes it, on `transport` and `browserAt`. */
 export const capturePass = async (
   w: C35World,
@@ -91,17 +141,24 @@ export const capturePass = async (
     readonly transport: Transport;
     readonly browserAt: SizedBrowser;
     readonly pool?: CapturePool;
-    /** The runner's login; the app's own unless told. */
+    /** The runner's own login unless told. */
     readonly db?: Database;
   },
-): Promise<readonly Captured[]> =>
-  await reviewCaptures({
+): Promise<readonly Captured[]> => {
+  await carriesAgree(w);
+  const pass = reviewCaptures({
     call: at.call,
-    db: at.db ?? w.world.db.app,
+    db: at.db ?? (await runnerOf(w)).db,
     business: w.world.business as BusinessId,
     capture: { pool: at.pool ?? AGENCY_POOL, resolve: publicResolver, transport: at.transport },
     browserAt: at.browserAt,
-  })();
+  });
+  try {
+    return await pass();
+  } finally {
+    await carriesAgree(w);
+  }
+};
 
 /** The task's newest lease, as the administrator sees it. */
 export async function leaseOn(

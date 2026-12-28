@@ -19,6 +19,7 @@ import {
   entries,
   latch,
   receipt,
+  runnerDb,
   serverUrl,
   useRegisterWorld,
   w,
@@ -45,7 +46,7 @@ const pass = async (id: string, ports: RunnerPorts, lastPass = false) =>
 async function live(misses: number) {
   const id = await approved();
   const given = await bound(id);
-  expect(await runLivePublish(w.world.db.app, at(id), given.ports())).toMatchObject({
+  expect(await runLivePublish(runnerDb(), at(id), given.ports())).toMatchObject({
     kind: 'recorded',
     state: 'live',
   });

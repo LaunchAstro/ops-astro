@@ -16,6 +16,18 @@ import { checkSealedFile, openSealedFile } from './archive-seal.mjs';
 import { docker, must } from './drill-docker.mjs';
 
 const APP_ROLE = 'ops_astro_app';
+/**
+ * Every role a row policy of the dumped schemas names. A dump keeps the
+ * policies and not their roles, so the drill makes these before pg_restore.
+ * tests/tenancy/every-role-a-policy-names-is-one-the-restore-drill-makes.test.ts
+ * holds the list against the migrated database.
+ */
+export const POLICY_ROLES = [
+  APP_ROLE,
+  'ops_astro_forwarder',
+  'ops_astro_mail',
+  'ops_astro_site_runner',
+];
 const ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u;
 const DB = 'drill';
 const AS = ['-U', 'postgres', '-d', DB];
@@ -148,11 +160,7 @@ export async function restoreDrill({
       record.sourceMajor = Number(/Dumped from database version: (\d+)/u.exec(listed)?.[1]);
       // Database dumps retain policies that name roles, but omit the cluster's
       // role definitions. They must exist before pg_restore creates the policies.
-      await psql(
-        `create role ${APP_ROLE} nologin`,
-        'create role ops_astro_forwarder nologin',
-        'create role ops_astro_mail nologin',
-      );
+      await psql(...POLICY_ROLES.map((role) => `create role ${role} nologin`));
       // The archive makes its own public schema; the empty one would collide.
       await psql('drop schema public');
       const flags = ['--exit-on-error', '--single-transaction', '--no-owner', '--no-privileges'];

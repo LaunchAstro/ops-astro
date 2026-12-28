@@ -24,6 +24,7 @@ import {
 } from './restricted-calls-live-links.ts';
 import { LOGIN_UPDATES } from './restricted-calls-logins.ts';
 import { SIGN_IN_EXECUTES, SIGN_IN_GRANTS } from './restricted-calls-sign-in.ts';
+import { RUNNER_GRANTS } from './restricted-calls-site-runner.ts';
 import { TRACE_GRANTS } from './restricted-calls-trace.ts';
 
 /**
@@ -81,10 +82,11 @@ export const MANDATE_GRANTS: readonly { readonly from: string; readonly line: st
   })),
 ];
 
-/** Every part's role column grants: the mandates', the trace export's (#1708) and sign-in's (#2717). */
+/** Every part's role column grants: the mandates', the trace export's (#1708), sign-in's (#2717) and the site runner's (#1966). */
 export const PART_GRANTS: readonly { readonly from: string; readonly line: string }[] = [
   ...MANDATE_GRANTS,
   ...TRACE_GRANTS,
+  ...RUNNER_GRANTS,
   ...SIGN_IN_GRANTS,
   ...SITE_GRANTS,
 ];

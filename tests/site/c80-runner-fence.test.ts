@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { codeOf, detailOf } from '../commands/agent-fixture.ts';
 import { ABOUT, PAGE, c80World, type C80World } from './c80-world.ts';
+import { runnerLogin, type RunnerLogin } from './runner-login.ts';
 import { PUBLIC_ADDRESS, doubles } from './c80-runner-doubles.ts';
 import {
   runLivePublish,
@@ -29,11 +30,13 @@ const ELSEWHERE = 'https://elsewhere.example/about/';
 const EMPTY_POOL = { agencyPages: [], otherPages: [], closedPoolReviews: [] };
 
 let w: C80World;
+let runner: RunnerLogin;
 let lease: { leaseId: string; fence: number; taskId: string; holder: string };
 
 beforeAll(async () => {
   if (serverUrl === undefined) return;
   w = await c80World('c80fence');
+  runner = await runnerLogin(w.world.db, [w.world.business]);
   await w.setApprover(w.ben.personId);
   const picked = await w.pickUpUnder(w.cal, 'publish the About correction', w.partyA);
   const rows = await w.world.db.admin.execute<{
@@ -51,7 +54,9 @@ beforeAll(async () => {
   await bindOnSiteA(ELSEWHERE);
 }, 120_000);
 afterAll(async () => {
-  if (serverUrl !== undefined) await w.world.drop();
+  if (serverUrl === undefined) return;
+  await runner.drop();
+  await w.world.drop();
 });
 
 /**
@@ -89,7 +94,7 @@ const at = (correctionId: string) => ({
   actorId: lease.holder,
 });
 const publish = async (id: string, ports: RunnerPorts) =>
-  await runLivePublish(w.world.db.app, at(id), ports);
+  await runLivePublish(runner.db, at(id), ports);
 const revert = async (id: string, ports: RunnerPorts) =>
   await runLiveRevert(w.world.db.app, at(id), ports);
 

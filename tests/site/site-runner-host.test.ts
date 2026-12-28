@@ -19,6 +19,7 @@ import {
   entries,
   handBack,
   lease,
+  runnerUrl,
   serverUrl,
   takeOver,
   w,
@@ -71,7 +72,7 @@ async function firstPassInChild(
   served: Served,
 ): Promise<{ stdout: string; stderr: string }> {
   const handed = {
-    appUrl: String(w.world.db.appUrl),
+    appUrl: runnerUrl(),
     business: w.world.business,
     actorId: lease.holder,
     site: configuredSite(),
@@ -157,7 +158,7 @@ describe.skipIf(serverUrl === undefined)('the site runner, restarted in its own 
       expect(merges(site)).toHaveLength(1);
 
       const second = await takeOver();
-      const db = connect(String(w.world.db.appUrl));
+      const db = connect(runnerUrl());
       try {
         built(site);
         expect(await runnerOn(id, given, db, second).runner.pass()).toEqual([

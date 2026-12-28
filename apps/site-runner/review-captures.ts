@@ -34,7 +34,6 @@ import {
 } from '../../packages/core-connectors/src/index.ts';
 import {
   CAPTURE_WIDTHS,
-  carryDueOnto,
   type BusinessId,
   type CaptureWidth,
   type Database,
@@ -123,7 +122,8 @@ async function askedOn(
 
 /**
  * The task's newest revision when a carry onto it is still due: every width landed and a pin
- * before it not carried there. A read only: the carry's call judges it again under lock.
+ * before it not carried there. A read only: the carry's call judges it again under lock. Which
+ * pins there are is not the runner's to read, so the database answers yes or no (#1966).
  */
 async function carryOwedOn(
   db: Database,
@@ -138,9 +138,12 @@ async function carryOwedOn(
         order by v.created_at desc, v.id desc limit 1`,
       [tx.businessId, taskId],
     );
-    return row !== undefined && (await carryDueOnto(tx, row.revision_id))
-      ? row.revision_id
-      : undefined;
+    if (row === undefined) return;
+    const [carry] = await tx.query<{ readonly due: boolean }>(
+      'select ops.site_runner_carry_due($1) as due',
+      [row.revision_id],
+    );
+    return carry?.due === true ? row.revision_id : undefined;
   });
 }
 

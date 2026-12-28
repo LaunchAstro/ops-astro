@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { codeOf, detailOf } from '../commands/agent-fixture.ts';
 import { REV, ABOUT, AFTER, BEFORE, PAGE, c80World, type C80World } from './c80-world.ts';
+import { runnerLogin, type RunnerLogin } from './runner-login.ts';
 import { PROVIDER_URL, doubles } from './c80-runner-doubles.ts';
 import { runLivePublish, type RunnerPorts } from '../../packages/core-commands/src/index.ts';
 import { contentDigest, dispatchToken } from '../../packages/core-connectors/src/index.ts';
@@ -19,11 +20,13 @@ const serverUrl = databaseUrlFromEnvironment();
 if (serverUrl === undefined) console.warn('C80 runner: DATABASE_URL is unset, so nothing ran.');
 
 let w: C80World;
+let runner: RunnerLogin;
 let lease: { leaseId: string; fence: number; taskId: string; holder: string };
 
 beforeAll(async () => {
   if (serverUrl === undefined) return;
   w = await c80World('c80run');
+  runner = await runnerLogin(w.world.db, [w.world.business]);
   await w.setApprover(w.ben.personId);
   const picked = await w.pickUpUnder(w.cal, 'publish the About correction', w.partyA);
   const rows = await w.world.db.admin.execute<{
@@ -40,7 +43,9 @@ beforeAll(async () => {
   lease = { leaseId: row.id, fence: Number(row.fence), taskId: picked.taskId, holder: row.holder };
 }, 120_000);
 afterAll(async () => {
-  if (serverUrl !== undefined) await w.world.drop();
+  if (serverUrl === undefined) return;
+  await runner.drop();
+  await w.world.drop();
 });
 
 async function correction(approved: boolean): Promise<string> {
@@ -61,7 +66,7 @@ const at = (correctionId: string, fence = lease.fence) => ({
   actorId: lease.holder,
 });
 const publish = async (id: string, ports: RunnerPorts, fence?: number) =>
-  await runLivePublish(w.world.db.app, at(id, fence), ports);
+  await runLivePublish(runner.db, at(id, fence), ports);
 
 async function receipt(id: string, step: string): Promise<Record<string, { observed: string }>> {
   const rows = await w.world.db.admin.execute<{ readonly o: Record<string, { observed: string }> }>(
@@ -218,7 +223,7 @@ describe.skipIf(serverUrl === undefined)('C80 publish runner, crossings', () => 
   it('reaches nothing of another business, sending nothing', async () => {
     const id = await correction(true);
     const ports = doubles();
-    const answer = await runLivePublish(w.world.db.app, { ...at(id), business: w.beta }, ports);
+    const answer = await runLivePublish(runner.db, { ...at(id), business: w.beta }, ports);
     // The lease is asked first, in the run's business: there it names nothing.
     expect(answer).toEqual({ kind: 'refused', code: 'LEASE_NOT_OWNED' });
     expect([ports.seen.dispatched.length, await w.stateOf(id)]).toEqual([0, 'approved']);

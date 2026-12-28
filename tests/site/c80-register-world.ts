@@ -3,12 +3,15 @@
 // The world c80-runner-register.test.ts runs in: one business with C80's
 // people, an approver, a task picked up under a live lease, and the reads of
 // the register and Receipt L the cases assert on. `w` and `lease` are live
-// bindings, set by useRegisterWorld's beforeAll.
+// bindings, set by useRegisterWorld's beforeAll. The runner's own calls run on
+// its own login (`runner-login.ts`), which serves this business alone.
 
 import { afterAll, beforeAll, expect } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { codeOf, detailOf } from '../commands/agent-fixture.ts';
 import { c80World, pinFromBefore, requestBody, type C80World } from './c80-world.ts';
+import { runnerLogin, type RunnerLogin } from './runner-login.ts';
+import type { Database } from '../../packages/core-records/src/index.ts';
 import {
   runLivePublish,
   runLiveRevert,
@@ -18,6 +21,10 @@ import {
 export const serverUrl: string | undefined = databaseUrlFromEnvironment();
 
 export let w: C80World;
+let login: RunnerLogin;
+/** The site runner's own login, and its address for a connection of a case's own. */
+export const runnerDb = (): Database => login.db;
+export const runnerUrl = (): string => login.url;
 export let lease: { leaseId: string; fence: number; taskId: string; holder: string };
 
 export function useRegisterWorld(): void {
@@ -26,6 +33,7 @@ export function useRegisterWorld(): void {
   beforeAll(async () => {
     if (serverUrl === undefined) return;
     w = await c80World('c80reg');
+    login = await runnerLogin(w.world.db, [w.world.business]);
     await w.setApprover(w.ben.personId);
     const picked = await w.pickUpUnder(w.cal, 'publish the About correction', w.partyA);
     const rows = await w.world.db.admin.execute<{
@@ -47,7 +55,9 @@ export function useRegisterWorld(): void {
     };
   }, 120_000);
   afterAll(async () => {
-    if (serverUrl !== undefined) await w.world.drop();
+    if (serverUrl === undefined) return;
+    await login.drop();
+    await w.world.drop();
   });
 }
 
@@ -74,7 +84,7 @@ export const at = (correctionId: string, business: At['business'] = w.world.busi
   actorId: lease.holder,
 });
 export const publish = async (id: string, ports: RunnerPorts): Answer =>
-  await runLivePublish(w.world.db.app, at(id), ports);
+  await runLivePublish(runnerDb(), at(id), ports);
 export const revert = async (id: string, ports: RunnerPorts): ReturnType<typeof runLiveRevert> =>
   await runLiveRevert(w.world.db.app, at(id), ports);
 

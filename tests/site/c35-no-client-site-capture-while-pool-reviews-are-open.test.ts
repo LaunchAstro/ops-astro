@@ -12,7 +12,14 @@ import { reviewPool } from '../../apps/site-runner/review-pool.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { B_FILE, B_PAGE, c35World, underReview, type C35World } from '../review/c35-world.ts';
 import { capturesOf, storedObjects } from '../review/c35-landing.ts';
-import { agentCalls, capturePass, PAGE, queueCapture, replay } from './c35-runner-world.ts';
+import {
+  agentCalls,
+  capturePass,
+  dropWorld,
+  PAGE,
+  queueCapture,
+  replay,
+} from './c35-runner-world.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 if (serverUrl === undefined) console.warn('C35 client-site capture: DATABASE_URL is unset.');
@@ -23,7 +30,7 @@ beforeAll(async () => {
   if (serverUrl !== undefined) w = await c35World('c35runclient');
 }, 120_000);
 afterAll(async () => {
-  if (serverUrl !== undefined) await w.world.drop();
+  if (serverUrl !== undefined) await dropWorld(w);
 });
 
 const BUSINESS = '6d1f0c55-5c4e-4d0b-9d4a-0f1e2d3c4b5a';

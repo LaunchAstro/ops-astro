@@ -559,6 +559,18 @@ transaction (`apps/trace-export/main.ts`). The suites sort it into a class of
 its own (`trace`), and `tests/db/trace-export-login.test.ts` proves what it
 reads and refuses.
 
+`ops_astro_site_runner` (migration 20261228013000, #1966) is the site runner's
+role: no login, no bypass, a member of nothing. It holds the columns the
+runner's statements name (never a record's data or a delegation's credential
+digest) and, beside each table's tenancy policy, a restrictive policy bound to
+it alone, which reads `ops.site_runner_serves(business_id)`: whether
+`ops.site_runner_businesses`, which only the owner writes, lists the business.
+`tenancyConformance` lets that one role's policies stand beside the tenancy
+policy and names a table the role reaches without one. The suites sort it into
+a class of its own (`site runner`), and
+`tests/site/the-site-runners-login-reaches-its-own-work-alone.test.ts` proves
+what it is refused.
+
 `ops_astro_sign_in` (migration 20261208230000, #2717) is the sign-in's role:
 no login, no bypass. It may run `ops.sign_in_businesses(provider, subject)`,
 which answers the ids of the businesses where that subject has a login row

@@ -17,11 +17,24 @@ secret by name.
 
    ```sql
    create role site_runner login password '<from Bitwarden>' connection limit 2
-     in role ops_astro_app;
+     in role ops_astro_site_runner;
+   insert into ops.site_runner_businesses (business_id) values ('<OPS_ASTRO_BUSINESS_ID>');
    ```
 
-   It owns nothing and creates nothing. Its reach is `ops_astro_app`'s, under
-   row-level security per business. Its address goes in the settings file
+   It owns nothing and creates nothing. Its reach is `ops_astro_site_runner`'s
+   ([SITE-RUNNER.md](SITE-RUNNER.md), "The database login"), in the businesses
+   the list names. A login made before that role is moved to it in one
+   transaction, with the same password:
+
+   ```sql
+   begin;
+   insert into ops.site_runner_businesses (business_id) values ('<OPS_ASTRO_BUSINESS_ID>');
+   grant ops_astro_site_runner to site_runner;
+   revoke ops_astro_app from site_runner;
+   commit;
+   ```
+
+   Its address goes in the settings file
    only, with `?sslmode=require`. The password goes in Bitwarden as
    "Ops Astro site runner database login".
 

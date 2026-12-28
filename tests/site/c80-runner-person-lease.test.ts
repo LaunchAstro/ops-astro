@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { codeOf, detailOf } from '../commands/agent-fixture.ts';
 import { c80World, type C80World } from './c80-world.ts';
+import { runnerLogin, type RunnerLogin } from './runner-login.ts';
 import { doubles } from './c80-runner-doubles.ts';
 import { runLivePublish } from '../../packages/core-commands/src/index.ts';
 import {
@@ -30,12 +31,16 @@ if (serverUrl === undefined)
   console.warn('C80 person lease: DATABASE_URL is unset, so nothing ran.');
 
 let w: C80World;
+let runner: RunnerLogin;
 afterAll(async () => {
-  if (serverUrl !== undefined) await w.world.drop();
+  if (serverUrl === undefined) return;
+  await runner.drop();
+  await w.world.drop();
 });
 beforeAll(async () => {
   if (serverUrl === undefined) return;
   w = await c80World('c80person');
+  runner = await runnerLogin(w.world.db, [w.world.business]);
   await w.setApprover(w.ben.personId);
 }, 120_000);
 
@@ -136,7 +141,7 @@ type Held = Awaited<ReturnType<typeof approvedUnderPersonLease>>;
 
 /** The holder's live publish receipt, with `onQuery` run before each of its statements. */
 async function recordLive(held: Held, onQuery: (sql: string) => Promise<void>) {
-  return await w.world.db.app.withBusiness(w.world.business, async (tx) => {
+  return await runner.db.withBusiness(w.world.business, async (tx) => {
     const scheduled: TenantQuery = {
       businessId: tx.businessId,
       async query<Row>(sql: string, parameters?: readonly unknown[]): Promise<readonly Row[]> {
@@ -221,7 +226,7 @@ describe.skipIf(serverUrl === undefined)('C80 runner under a person lease', () =
     const id = String(detail['correctionId']);
     expect(codeOf(await w.approve(w.ben, id, String(detail['versionId'])))).toBe('not-a-refusal');
     const run = { business: w.world.business, correctionId: id, ...held };
-    const before = await w.world.db.app.withBusiness(w.world.business, (tx) =>
+    const before = await runner.db.withBusiness(w.world.business, (tx) =>
       readCorrectionForRun(tx, run),
     );
     expect(before.ok).toBe(true);
@@ -235,7 +240,7 @@ describe.skipIf(serverUrl === undefined)('C80 runner under a person lease', () =
     expect(expired.length).toBeGreaterThan(0);
     await sleep(1_500);
     const ports = doubles();
-    expect(await runLivePublish(w.world.db.app, run, ports)).toMatchObject({ kind: 'refused' });
+    expect(await runLivePublish(runner.db, run, ports)).toMatchObject({ kind: 'refused' });
     expect([ports.seen.sourceReads, ports.seen.dispatched.length]).toEqual([0, 0]);
     expect([await w.stateOf(id), await w.receiptsOf(id)]).toEqual(['approved', 0]);
   });

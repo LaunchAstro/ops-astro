@@ -28,6 +28,15 @@ type Read = AdminConnection['execute'];
 /** The session setting the tenancy policy must read, and nothing else. */
 export const TENANCY_PREDICATE = '(business_id = (select app_business_id() as app_business_id))';
 
+/**
+ * The site runner's role (#1966) works outside the hosted API, so beside the
+ * tenancy policy it carries one of its own on every table it reaches, which
+ * holds it to the businesses it serves. A policy for that role alone changes
+ * nothing for any other.
+ */
+const SITE_RUNNER_ROLE = 'ops_astro_site_runner';
+const SITE_RUNNER_PIN = 'ops.site_runner_serves(business_id)';
+
 function normalise(expression: string): string {
   return expression
     .toLowerCase()
@@ -54,6 +63,7 @@ interface PolicyRow {
   readonly policyname: string;
   readonly permissive: string;
   readonly cmd: string;
+  readonly roles: readonly string[];
   readonly qual: string | null;
   readonly with_check: string | null;
 }
@@ -190,7 +200,7 @@ export async function tenancyConformance(read: Read): Promise<readonly Finding[]
       where table_schema = 'public' and column_name = 'business_id'`,
   );
   const policies = await read<PolicyRow>(
-    `select tablename, policyname, permissive, cmd, qual, with_check
+    `select tablename, policyname, permissive, cmd, roles::text[] as roles, qual, with_check
        from pg_policies where schemaname = 'public'`,
   );
   const allIndexes = await indexes(read);
@@ -231,7 +241,9 @@ export async function tenancyConformance(read: Read): Promise<readonly Finding[]
     }
 
     const own = policies.filter((policy) => policy.tablename === table.relname);
-    const restrictive = own.filter((policy) => policy.permissive === 'RESTRICTIVE');
+    const restrictive = own.filter(
+      (policy) => policy.permissive === 'RESTRICTIVE' && !forSiteRunner(policy),
+    );
     if (restrictive.length !== 1) {
       findings.push({
         rule: 'exactly one restrictive tenancy policy per table',
@@ -290,8 +302,60 @@ export async function tenancyConformance(read: Read): Promise<readonly Finding[]
     }
   }
 
-  findings.push(...(await lintCompositeKeys(read)));
+  findings.push(...(await siteRunnerPins(read, policies)), ...(await lintCompositeKeys(read)));
   return findings;
+}
+
+/** Whether `policy` is bound to the site runner's role and to no other. */
+const forSiteRunner = (policy: PolicyRow): boolean =>
+  policy.roles.length === 1 && policy.roles[0] === SITE_RUNNER_ROLE;
+
+/** Whether `expression` holds at most the businesses the site runner serves: the pin, or the pin and more. */
+function pinned(expression: string | null): boolean {
+  if (expression === null) return false;
+  const text = normalise(expression);
+  return (
+    text === SITE_RUNNER_PIN ||
+    text === `(${SITE_RUNNER_PIN})` ||
+    (text.startsWith(`(${SITE_RUNNER_PIN} and `) && !/\bor\b/u.test(text))
+  );
+}
+
+/**
+ * Every table the site runner's role holds a privilege on carries exactly one
+ * restrictive policy for it, for every command, that reads the pin, and the
+ * role has no permissive policy of its own.
+ */
+async function siteRunnerPins(
+  read: Read,
+  policies: readonly PolicyRow[],
+): Promise<readonly Finding[]> {
+  const reached = await read<{ readonly relname: string }>(
+    `select c.relname from pg_roles r cross join pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where r.rolname = '${SITE_RUNNER_ROLE}' and n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm')
+        and (has_any_column_privilege(r.oid, c.oid, 'SELECT, INSERT, UPDATE')
+             or has_table_privilege(r.oid, c.oid, 'DELETE, TRUNCATE'))
+      order by 1`,
+  );
+  const own = policies.filter((policy) => forSiteRunner(policy));
+  const names = new Set([...reached.map((row) => row.relname), ...own.map((p) => p.tablename)]);
+  return [...names]
+    .filter((name) => {
+      const [policy, ...more] = own.filter((each) => each.tablename === name);
+      return !(
+        policy !== undefined &&
+        more.length === 0 &&
+        policy.permissive === 'RESTRICTIVE' &&
+        policy.cmd === 'ALL' &&
+        pinned(policy.qual) &&
+        pinned(policy.with_check)
+      );
+    })
+    .map((name) => ({
+      rule: 'every table the site runner reaches holds it to the businesses it serves',
+      object: name,
+      detail: `one restrictive policy for ${SITE_RUNNER_ROLE} alone, on every command, reading ${SITE_RUNNER_PIN}`,
+    }));
 }
 
 export function describeFindings(findings: readonly Finding[]): string {

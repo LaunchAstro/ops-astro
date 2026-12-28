@@ -18,6 +18,7 @@ import {
   lease,
   publish,
   receipt,
+  runnerDb,
   serverUrl,
   useRegisterWorld,
   w,
@@ -74,9 +75,9 @@ describe.skipIf(serverUrl === undefined)('C80 effect register, the fence', () =>
     const answer = { revision: 'rev-2', deploymentId: 'dep-2', dispatchToken: 'sha256:any' };
     const stale = { ...at(id), fence: lease.fence + 1 };
     const correction = { id, taskId: lease.taskId };
-    expect(
-      await registerCorrectionEffect(w.world.db.app, stale, correction, 'publish', answer),
-    ).toBe(false);
+    expect(await registerCorrectionEffect(runnerDb(), stale, correction, 'publish', answer)).toBe(
+      false,
+    );
     expect(await entries(id)).toEqual([]);
   });
 });

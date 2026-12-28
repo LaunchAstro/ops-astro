@@ -16,6 +16,7 @@ import {
   handBack,
   lease,
   receipt,
+  runnerUrl,
   serverUrl,
   takeOver,
   w,
@@ -94,7 +95,7 @@ describe.skipIf(serverUrl === undefined)('the site runner, restarted', () => {
 
     // The first runner is gone: its lease lapses and a second one takes the task.
     const second = await takeOver();
-    const db = connect(String(w.world.db.appUrl));
+    const db = connect(runnerUrl());
     try {
       built(given.site);
       const restarted = runnerOn(id, given, db, second);

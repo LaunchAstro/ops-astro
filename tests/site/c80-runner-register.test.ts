@@ -30,6 +30,7 @@ import {
   receipt,
   renewLease,
   revert,
+  runnerDb,
   serverUrl,
   takeOver,
   useRegisterWorld,
@@ -121,8 +122,8 @@ describe.skipIf(serverUrl === undefined)('C80 runner on the effect register, rec
     const id = await approved();
     const correction = { id, taskId: lease.taskId };
     const answer = { revision: 'rev-2', deploymentId: 'dep-2', dispatchToken: 'sha256:one' };
-    await registerCorrectionEffect(w.world.db.app, at(id), correction, 'publish', answer);
-    await registerCorrectionEffect(w.world.db.app, at(id), correction, 'publish', {
+    await registerCorrectionEffect(runnerDb(), at(id), correction, 'publish', answer);
+    await registerCorrectionEffect(runnerDb(), at(id), correction, 'publish', {
       ...answer,
       revision: 'rev-other',
     });
@@ -200,7 +201,7 @@ describe.skipIf(serverUrl === undefined)('C80 runner on the effect register, cro
     });
     await publish(id, ports);
     served = true;
-    const answer = await runLivePublish(w.world.db.app, at(id, w.beta), ports);
+    const answer = await runLivePublish(runnerDb(), at(id, w.beta), ports);
     expect(answer).toEqual({ kind: 'refused', code: 'LEASE_NOT_OWNED' });
     expect([asked.length, ports.seen.dispatched.length, await w.stateOf(id)]).toEqual([
       1,
@@ -216,9 +217,9 @@ describe.skipIf(serverUrl === undefined)('C80 runner on the effect register, lea
     const answer = { revision: 'rev-x', deploymentId: 'dep-x' };
     const correction = { id, taskId: lease.taskId };
     const other = { ...at(id), actorId: w.ava.actorId };
-    expect(
-      await registerCorrectionEffect(w.world.db.app, other, correction, 'publish', answer),
-    ).toBe(false);
+    expect(await registerCorrectionEffect(runnerDb(), other, correction, 'publish', answer)).toBe(
+      false,
+    );
     expect(await entries(id)).toEqual([]);
   });
 
@@ -226,7 +227,7 @@ describe.skipIf(serverUrl === undefined)('C80 runner on the effect register, lea
     const id = await approved();
     const other = { id, taskId: w.taskA };
     expect(
-      await registerCorrectionEffect(w.world.db.app, at(id), other, 'publish', {
+      await registerCorrectionEffect(runnerDb(), at(id), other, 'publish', {
         revision: 'rev-x',
         deploymentId: 'dep-x',
       }),
@@ -248,7 +249,7 @@ describe.skipIf(serverUrl === undefined)('C80 runner on the effect register, two
       publish: async (input) => {
         first.seen.dispatched.push(input);
         second = await takeOver();
-        answered = await other.runLivePublish(w.world.db.app, { ...at(id), ...second }, late);
+        answered = await other.runLivePublish(runnerDb(), { ...at(id), ...second }, late);
         return { kind: 'ok', value: { revision: 'rev-2', deploymentId: 'dep-2', liveUrl: 'x' } };
       },
     });

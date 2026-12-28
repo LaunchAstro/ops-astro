@@ -21,6 +21,7 @@ import { PAGE as PAGE_HTML } from './c80-picture-world.ts';
 import {
   agentCalls,
   capturePass,
+  dropWorld,
   leaseOn,
   PAGE,
   queueCapture,
@@ -37,7 +38,7 @@ beforeAll(async () => {
   if (serverUrl !== undefined) w = await c35World('c35runcap');
 }, 120_000);
 afterAll(async () => {
-  if (serverUrl !== undefined) await w.world.drop();
+  if (serverUrl !== undefined) await dropWorld(w);
 });
 
 const sha256 = (text: string): string =>

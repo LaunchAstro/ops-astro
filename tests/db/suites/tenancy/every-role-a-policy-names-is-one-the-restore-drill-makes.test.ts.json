@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Every role a row policy of the dumped schemas names on the migrated database is one the restore drill makes before pg_restore, which stops at the first one missing; a policy for a role it does not know is seen."
+}

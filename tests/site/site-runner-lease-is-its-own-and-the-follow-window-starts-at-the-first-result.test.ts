@@ -6,7 +6,7 @@ import {
   type Claim,
   type SiteRunnerDeps,
 } from '../../apps/site-runner/runner.ts';
-import { approved, lease, serverUrl, w } from './c80-register-world.ts';
+import { approved, lease, runnerDb, serverUrl, w } from './c80-register-world.ts';
 import { detailOf } from '../commands/agent-fixture.ts';
 import { B_PAGE } from './c80-sites.ts';
 import {
@@ -33,7 +33,7 @@ function runnerFor(
     fence: lease.fence,
   };
   return createSiteRunner({
-    db: w.world.db.app,
+    db: runnerDb(),
     business: w.world.business,
     site: configuredSite(),
     actorId: lease.holder,

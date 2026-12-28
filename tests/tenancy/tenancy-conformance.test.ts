@@ -178,6 +178,61 @@ describe.skipIf(serverUrl === undefined)('tenancy_conformance', () => {
       );
     });
 
+    // The site runner's role (#1966) carries a policy of its own on every table it reaches.
+    it.each([
+      ['a table it reaches with none', 'drop policy site_runner_leases on public.leases'],
+      ['a new reach with none', 'grant select (id) on public.people to ops_astro_site_runner'],
+      [
+        'one that holds it to nothing',
+        `drop policy site_runner_leases on public.leases;
+         create policy site_runner_leases on public.leases as restrictive for all
+           to ops_astro_site_runner using (true) with check (true)`,
+      ],
+      [
+        'one that another condition opens',
+        `drop policy site_runner_leases on public.leases;
+         create policy site_runner_leases on public.leases as restrictive for all
+           to ops_astro_site_runner
+           using (ops.site_runner_serves(business_id) or fence > 0)
+           with check (ops.site_runner_serves(business_id))`,
+      ],
+      [
+        'one that leaves a command out',
+        `drop policy site_runner_leases on public.leases;
+         create policy site_runner_leases on public.leases as restrictive for select
+           to ops_astro_site_runner using (ops.site_runner_serves(business_id))`,
+      ],
+    ])('catches the site runner with %s', async (_what, change) => {
+      await whenSchemaIs(db.admin, change, (findings) => {
+        expect(rules(findings)).toStrictEqual([
+          'every table the site runner reaches holds it to the businesses it serves',
+        ]);
+      });
+    });
+
+    // The opening is that one role's: whoever else gets a second policy is still named, even one that reads the same.
+    it.each([
+      ['the application', 'ops_astro_app'],
+      ['another narrow role', 'ops_astro_trace'],
+      ['the site runner and the application together', 'ops_astro_site_runner, ops_astro_app'],
+      ['everybody', 'public'],
+    ])('still catches a second restrictive policy for %s', async (_whom, roles) => {
+      await whenSchemaIs(
+        db.admin,
+        `create policy second_people on public.people as restrictive for all to ${roles}
+           using (ops.site_runner_serves(business_id))
+           with check (ops.site_runner_serves(business_id))`,
+        (findings) => {
+          expect(new Set(rules(findings))).toStrictEqual(
+            new Set([
+              'exactly one restrictive tenancy policy per table',
+              'the tenancy policy reads the session setting and nothing else',
+            ]),
+          );
+        },
+      );
+    });
+
     it('catches a tenancy policy that reads something other than the session setting', async () => {
       await whenSchemaIs(
         db.admin,

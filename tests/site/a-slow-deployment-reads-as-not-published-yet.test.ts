@@ -17,6 +17,7 @@ import {
   at,
   entries,
   receipt,
+  runnerDb,
   serverUrl,
   useRegisterWorld,
   w,
@@ -32,7 +33,7 @@ const LOOKUP = 'GET /v6/deployments?projectId=prj_site&sha=c0ffee02&target=produ
 
 /** One pass of the host: the runner on fresh ports, its last pass when `lastPass`. */
 const pass = async (id: string, ports: RunnerPorts, lastPass = false) =>
-  await runLivePublish(w.world.db.app, at(id), ports, { lastPass });
+  await runLivePublish(runnerDb(), at(id), ports, { lastPass });
 
 describe.skipIf(serverUrl === undefined)(
   'a slow site deployment reads as not published yet',

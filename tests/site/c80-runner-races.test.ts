@@ -17,6 +17,7 @@ import {
   latch,
   publish,
   receipt,
+  runnerDb,
   serverUrl,
   takeOver,
   useRegisterWorld,
@@ -177,8 +178,8 @@ describe.skipIf(serverUrl === undefined)('C80 publish, an ask whose task was nev
     try {
       const tasks: string[] = [];
       const run = { ...at(id), ...next };
-      await runLivePublish(w.world.db.app, run, healthy(tasks));
-      await runLivePublish(w.world.db.app, run, healthy(tasks));
+      await runLivePublish(runnerDb(), run, healthy(tasks));
+      await runLivePublish(runnerDb(), run, healthy(tasks));
       expect(tasks).toEqual(['OUTCOME_UNKNOWN']);
     } finally {
       await handBack(next.leaseId);

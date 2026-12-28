@@ -8,7 +8,14 @@
 
 import { describe, expect, it } from 'vitest';
 import { proposalForBinding, proposeCorrection } from '../../packages/core-commands/src/index.ts';
-import { approved, at, latch, serverUrl, useRegisterWorld, w } from './c80-register-world.ts';
+import {
+  approved,
+  at,
+  latch,
+  runnerDb,
+  serverUrl,
+  useRegisterWorld,
+} from './c80-register-world.ts';
 import { REV, BEFORE } from './c80-world.ts';
 import { standIn } from './proposal-stand-in.ts';
 
@@ -30,18 +37,18 @@ describe.skipIf(serverUrl === undefined)('a retry during a proposal in flight', 
         },
       },
     );
-    const first = proposeCorrection(w.world.db.app, at(id), site.ports);
+    const first = proposeCorrection(runnerDb(), at(id), site.ports);
     await sending;
     let retried;
     try {
-      retried = await proposeCorrection(w.world.db.app, at(id), site.ports);
+      retried = await proposeCorrection(runnerDb(), at(id), site.ports);
     } finally {
       release();
     }
     const finished = await first;
     expect(site.sent).toEqual(['branch', 'commit', 'request']);
     expect(site.requests).toHaveLength(1);
-    const binding = await proposalForBinding(w.world.db.app, at(id));
+    const binding = await proposalForBinding(runnerDb(), at(id));
     expect({ retried, finished, binding }).toMatchObject({
       retried: { kind: 'refused', code: 'PROPOSAL_IN_FLIGHT' },
       finished: { kind: 'proposed', head: 'commit-1', request: '17' },

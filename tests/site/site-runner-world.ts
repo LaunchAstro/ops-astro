@@ -27,7 +27,7 @@ import {
   type Provider,
   type SentRequest,
 } from './c80-site-provider.ts';
-import { lease, serverUrl, useRegisterWorld, w } from './c80-register-world.ts';
+import { lease, runnerDb, serverUrl, useRegisterWorld, w } from './c80-register-world.ts';
 
 /** C80's register world, party A's site named as the providers' double names it. */
 export function useRunnerWorld(): void {
@@ -157,7 +157,7 @@ function claimsOn(
 export function runnerOn(
   correctionId: string,
   given: World,
-  db: Database = w.world.db.app,
+  db: Database = runnerDb(),
   held?: { leaseId: string; fence: number },
 ): RunnerOn {
   const claims = claimsOn(correctionId, held);

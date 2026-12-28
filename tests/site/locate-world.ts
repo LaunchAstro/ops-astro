@@ -11,7 +11,7 @@
 
 import { expect } from 'vitest';
 import { codeOf, detailOf } from '../commands/agent-fixture.ts';
-import { lease, w } from './c80-register-world.ts';
+import { lease, runnerDb, w } from './c80-register-world.ts';
 import { configuredSite } from './site-runner-world.ts';
 import { locatePass } from '../../apps/site-runner/locate.ts';
 import type { Passed } from '../../apps/site-runner/runner.ts';
@@ -96,7 +96,7 @@ export async function locateOnce(
 ): Promise<readonly Passed[]> {
   const ports = custodySites(double.ports, site).locate();
   const business = w.world.business as BusinessId;
-  return await locatePass({ db: w.world.db.app, business, site, ports });
+  return await locatePass({ db: runnerDb(), business, site, ports });
 }
 
 /** A correction requested through the door on `page` of the lease's task: stored `locating`. */

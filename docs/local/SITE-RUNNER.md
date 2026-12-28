@@ -178,17 +178,31 @@ the capture rows under lock at the claim and at every land.
 The runner needs a database handle for the library. It gets its own login and
 shares none.
 
-- It is a login role that is a member of `ops_astro_app` only. It owns
-  nothing, can't create anything, and is bound by row-level security per
-  business, like the API's login.
+- It is a login role that is a member of `ops_astro_site_runner` only
+  (migration 20261228013000, #1966), a role that is a member of nothing. It
+  owns nothing and can't create anything.
+- The role holds the columns the runner's own statements name. It reads where
+  a record belongs and never its data, and a delegation without its
+  credential's digest. It writes a correction's progress, its proposal and
+  receipts, and the register's entry of a publish. It can't write who decided
+  a correction. Whether a review's pins wait to be carried depends on
+  comments, so it asks `ops.site_runner_carry_due(revision)`, which answers
+  yes or no.
+- Row-level security holds it to the business a transaction names, like the
+  API's login, and to the businesses `ops.site_runner_businesses` lists as
+  well. The owner alone writes that list. With no row in it the runner sees
+  nothing.
 - It has its own password, held in M5 custody and filed in Bitwarden by name.
   TLS is required. Its connection limit is 2.
 - It is revocable on its own: dropping it stops the runner and nothing else.
 
-That login is no narrower than `ops_astro_app` in what it can reach. A role
-granted only the tables the runner's records touch needs a migration and its
-conformance proof. That is follow-up work, not Tuesday's. Creating the login
-on production is an owner step in the runbook (PR2).
+A new statement of the runner's needs its columns granted in a migration, and
+a new table a policy for the role; `tenancyConformance` names a table without
+one. The site suites run the runner's calls on such a login
+(`tests/site/runner-login.ts`), and
+`tests/site/the-site-runners-login-reaches-its-own-work-alone.test.ts` proves
+what it is refused. Creating the login on production is an owner step in the
+runbook.
 
 ## How the actor reaches `db.withBusiness`
 
