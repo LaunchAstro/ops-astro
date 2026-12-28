@@ -979,6 +979,8 @@ async function roleClasses(
                  when r.rolname = 'ops_astro_forwarder' then 'forwarder'
                  when r.rolname = 'ops_astro_restore_drill' then 'restore drill'
                  when r.rolname = 'ops_astro_upkeep' then 'upkeep'
+                 when r.rolname = 'ops_astro_owner_recovery' then 'owner recovery'
+                 when r.rolname = 'ops_astro_way_back_worker' then 'way back worker'
                  when r.rolname = 'ops_astro_lease_path' then 'lease path'
                  when r.rolname = 'ops_astro_map_path' then 'map path'
                  when r.rolname = 'ops_astro_trace' then 'trace'
@@ -1039,12 +1041,21 @@ const DEFINERS: readonly string[] = [
   'map_summary_refresh(uuid)',
   'model_call_carriers_ring()',
   'model_route_room(text,integer)',
+  // 20261227113000 (#4075): the two functions of the named owner's way back, no argument either.
+  'ops.ask_owner_recovery()',
   'ops.close_mail_owner_test()',
   'ops.ended_subject_sessions_at_commit()',
   'ops.expire_auth_hook_messages()',
   'ops.expire_second_factor_codes()',
+  'ops.owner_recovery_state()',
   'ops.record_tested_restore()',
   'ops.sign_in_businesses(text,text)',
+  // 20261227113000 (#4075): the endings worker's four, proved in
+  // tests/authority/owner-way-back-worker-role.test.ts.
+  'ops.way_back_failed(text)',
+  'ops.way_back_named()',
+  'ops.way_back_requests()',
+  'ops.way_back_say(uuid,text,text)',
   'ops_carry_may_join(text)',
   'ops_carry_ring(uuid,uuid,uuid,uuid)',
   'ops_live_emit(text,text)',
@@ -1142,6 +1153,11 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     // 20261002105957: the daily upkeep deletes second-factor codes past their horizon through
     // ops.expire_second_factor_codes(), proved in tests/db/second-factor-codes-retention.test.ts.
     expect(classes['upkeep']).toStrictEqual(['ops_astro_upkeep']);
+    // 20261227113000 (#4075): the recovery login's role asks for the one named owner's way back,
+    // proved in tests/authority/owner-way-back.test.ts.
+    expect(classes['owner recovery']).toStrictEqual(['ops_astro_owner_recovery']);
+    // And the endings worker's part in it, proved in owner-way-back-worker-role.test.ts beside it.
+    expect(classes['way back worker']).toStrictEqual(['ops_astro_way_back_worker']);
     // 20261004040200: the pickup path's role owns public.take_lease and inserts leases under row security,
     // proved in tests/db/take-lease-path.test.ts.
     expect(classes['lease path']).toStrictEqual(['ops_astro_lease_path']);

@@ -176,6 +176,14 @@ export {
 } from './commands/access-end.ts';
 export { FACTOR_RESET_CLAIM_SECONDS, settleFactorResets } from './commands/factor-reset-settle.ts';
 export {
+  carryOutOwnerRecovery,
+  OWNER_RECOVERY_EVENT,
+  ownerStands,
+  sealOwnerReset,
+  type RecoveryRequest,
+  type SealedReset,
+} from './commands/owner-recovery.ts';
+export {
   addressReleaseOwed,
   releaseEndedAddresses,
   type AddressReleaser,

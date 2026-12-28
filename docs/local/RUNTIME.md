@@ -1500,6 +1500,10 @@ under a dedicated delegation credential key
   Keep every old id while any live delegation minted under it may still need a
   pickup replay; a heartbeat can extend that. Never replace the bytes under an
   existing id. Ordinary replay never rotates or revokes a credential.
+  Two things more hang on it where an owner is named for the way back (#4075).
+  Make the endings worker's `OWNER_RESET_AUDIT_KEY` again from the new key and
+  lay its mark before the old key is retired, then run the owner's `check`. And
+  keep the old id as long as a reset sealed under it should stay provable.
 - **A missing or malformed key.** A keyring that is malformed or half configured
   stops the API at boot with the reason, never the bytes (the `credentialKeys`
   check in `main`, `apps/api/server.ts`). An agent `task.pickup` without a

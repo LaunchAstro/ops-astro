@@ -12,11 +12,12 @@ import { LIVE, recordAttempt as passwordAttempt } from './password-link-rows.ts'
 import { holdItem } from './email-item-lock.ts';
 import { mailAddressDigest } from './mail-outbox.ts';
 import { holdResetMail, resetMailAllowed } from './reset-mail-authority.ts';
+import { recoveryMailDetails } from './owner-recovery-mail-rows.ts';
 import { activeWorker } from './worker-standing.ts';
 
 export interface MailJob {
   readonly id: string;
-  readonly kind: 'invitation' | 'password' | 'reset' | 'inbox' | 'owner_test';
+  readonly kind: 'invitation' | 'password' | 'reset' | 'recovery' | 'inbox' | 'owner_test';
   readonly source_id: string | null;
   readonly token_id: string | null;
   readonly item_ids: readonly string[];
@@ -97,6 +98,10 @@ export async function mailAuthorityNow(tx: TenantQuery, job: MailJob): Promise<b
   if (job.kind === 'owner_test') return true;
   if (job.kind === 'reset') return await resetMailAllowed(tx, job);
   if (job.kind === 'inbox') return await inboxAuthorityNow(tx, job);
+  if (job.kind === 'recovery') {
+    const owed = await recoveryMailDetails(tx, job.source_id, job.token_id);
+    return owed !== undefined && mailAddressDigest(owed.address) === job.address_digest;
+  }
   const query =
     job.kind === 'invitation'
       ? `select i.address from public.invitations i

@@ -35,7 +35,8 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHmac, randomBytes } from 'node:crypto';
-import { auditKeyed, valueKeyed } from './credential-mac.ts';
+import { auditKeyed, KEY_ID, MINIMUM_KEY_BYTES, valueKeyed } from './credential-mac.ts';
+import { ownerResetKeyUnder, type OwnerResetKey } from './owner-reset-key.ts';
 import { existsSync, linkSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,9 +64,6 @@ export const ACTIVE_KEY_VARIABLE = 'DELEGATION_CREDENTIAL_KEY_ID';
 export const KEYRING_VARIABLE = 'DELEGATION_CREDENTIAL_KEYS';
 export const KEY_FILE_VARIABLE = 'DELEGATION_CREDENTIAL_KEY_FILE';
 
-const MINIMUM_KEY_BYTES = 32;
-const KEY_ID = /^[A-Za-z0-9._@/-]{1,64}$/u;
-
 /** The fixed identity a credential is derived from. None of it changes after minting. */
 export interface CredentialIdentity {
   readonly businessId: string;
@@ -89,6 +87,8 @@ export interface DelegationCredentialKeys {
   valueMac(businessId: string, actorId: string, canonicalValue: string): string;
   /** An audit fingerprint under its own subkey; never the operation register's digest. */
   auditMac(businessId: string, actorId: string, command: string, digest: string): string;
+  /** The owner's reset event's own key (#4075) under a held `keyId`, for whoever checks one. */
+  ownerResetKey(keyId: string): OwnerResetKey | undefined;
   /**
    * Whether `matches` holds for the value's MAC under any key this process
    * holds: how a retry digested under an older, still-held key is recognised.
@@ -147,6 +147,10 @@ export function credentialKeyring(
       const key = held.get(activeKeyId);
       if (key === undefined) throw new Error('credential keyring: the active key is not held');
       return auditKeyed(activeKeyId, key, businessId, actorId, command, digest);
+    },
+    ownerResetKey(keyId) {
+      const key = held.get(keyId);
+      return key === undefined ? undefined : ownerResetKeyUnder(keyId, key);
     },
     valueMacMatches(businessId, actorId, canonicalValue, matches) {
       const encoded = parts(businessId, actorId, canonicalValue);

@@ -84,7 +84,7 @@ export function endingsSettings(
  * after the first `@`, decoded) is the URL's, with no comma anywhere before
  * it. Otherwise part of a password could be taken for a host.
  */
-function readAsWritten(raw: string): boolean {
+export function readAsWritten(raw: string): boolean {
   let url: URL;
   let host: string;
   const authority = raw.slice(raw.indexOf('://') + 3).split(/[?/]/u)[0] ?? '';

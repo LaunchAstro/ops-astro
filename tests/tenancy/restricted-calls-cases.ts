@@ -22,6 +22,8 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   ['', 'ops.schema_migrations ops.agent_login_acts ops.gate_items_retired'],
   // Cloud mail: its dedicated role alone holds the encrypted ledger and delivery controls.
   ['', 'ops.mail_control ops.mail_jobs ops.mail_events'],
+  // 20261227113000 (#4075): the one named owner and their recovery requests; the application holds nothing.
+  ['', 'ops.owner_recovery ops.owner_recovery_requests ops.owner_recovery_worker'],
   // 0045: the installation's operating business; the application reads it only.
   ['s', 'ops.operating_business'],
   // 0070 (C55): the date of the last tested restore; the application reads it

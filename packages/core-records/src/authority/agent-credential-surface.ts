@@ -5,6 +5,17 @@
 // re-exports this file whole, which keeps that file under its line cap.
 
 export {
+  isPlacedKey,
+  OWNER_RESET_EVENT,
+  OWNER_RESET_KEY_ID_VARIABLE,
+  OWNER_RESET_KEY_VARIABLE,
+  ownerResetKey,
+  ownerResetKeyFrom,
+  type OwnerResetKey,
+  type OwnerResetKeyDecision,
+  type OwnerResetKeyFault,
+} from './owner-reset-key.ts';
+export {
   configuredCredentialKeys,
   DERIVED_SCHEME,
   KEY_FILE_VARIABLE,
