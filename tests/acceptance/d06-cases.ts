@@ -55,6 +55,7 @@ import { OperationsClient, type ReadName } from '../../apps/web/src/operations/c
 import type { Harness } from './role-case-harness.ts';
 import { asBrowser } from '../support/sign-in.ts';
 import { asInviter } from './role-case-invitation-bodies.ts';
+import { everyTableCompared } from './d06-tables.ts';
 
 export type Surface = 'api' | 'cli' | 'web';
 export const SURFACES: readonly Surface[] = ['api', 'cli', 'web'];
@@ -348,6 +349,8 @@ export const REFUSAL_LOGS: readonly string[] = [
  * so the pair changes when anything is written and costs a scan rather than a
  * hash of every row. `audit_events` is left out of the comparison and counted
  * on its own, because a refusal is supposed to write exactly one row there.
+ * What the look holds is checked once against the migrations (`d06-tables.ts`),
+ * so a table it can't see is an error and never a silent pass.
  */
 export async function durableProbe(harness: Harness): Promise<() => Promise<Durable>> {
   const rows = await harness.world.db.admin.execute<{ readonly name: string }>(
@@ -355,16 +358,13 @@ export async function durableProbe(harness: Harness): Promise<() => Promise<Dura
        from pg_tables where schemaname in ('public', 'ops') order by 1`,
   );
   const tables = rows.map((row) => row.name).filter((name) => !REFUSAL_LOGS.includes(name));
-  // Both schemas are there, or the look would pass on nothing.
-  expect(tables).toContain('records');
-  expect(tables).toContain('ops.subject_resets');
   const sql = tables
     .map(
       (name) =>
         `select '${name}' as t, count(*)::text || ':' || coalesce(max(xmin::text::bigint), 0)::text as v from ${name.includes('.') ? name : `public.${name}`}`,
     )
     .join(' union all ');
-  return async () => {
+  const look = async (): Promise<Durable> => {
     const found = await harness.world.db.admin.execute<{ readonly t: string; readonly v: string }>(
       sql,
     );
@@ -380,6 +380,8 @@ export async function durableProbe(harness: Harness): Promise<() => Promise<Dura
       doorLog: Number(logs[0]?.['door'] ?? '0'),
     };
   };
+  everyTableCompared(Object.keys((await look()).tables), REFUSAL_LOGS);
+  return look;
 }
 
 /** The newest audit row, which a refusal must have just written. */
