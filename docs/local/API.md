@@ -5437,8 +5437,10 @@ operator's #2045 step; these commands do not provision a bucket or scanner.
 
 ### Reference lists and removal
 
-`reference.list { clientId }` returns `{ ok: true, clientId, references }` under
-`questionnaire:read` at that client. Each reference has its identifier, filename,
+`reference.list { clientId }` returns `{ ok: true, clientId, uploads, references }`
+under `questionnaire:read` at that client. `uploads` is `off` where the installation
+has no store, else `open`; it stands in a person's answer, and an agent's does not
+carry it. Each reference has its identifier, filename,
 type, byte count, digest, status, notes, uploader and timestamps. The uploader sees
 its pending uploads and references awaiting removal; teammates see ready files,
 and one who holds `questionnaire:manage` there also sees every reference awaiting
