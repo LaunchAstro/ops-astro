@@ -386,6 +386,7 @@
         "apps/auth-admin/password.ts",
         "apps/auth-admin/protocol.ts",
         "apps/auth-admin/run.ts",
+        "apps/endings/hosted-logins.ts",
         "apps/endings/hosted-pass.ts",
         "apps/endings/loop.ts",
         "apps/endings/main.ts",

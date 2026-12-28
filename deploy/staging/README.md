@@ -501,7 +501,7 @@ Its env file, `@STAGING_SWEEP_ENV_FILE@`, holds these settings:
 | ------------------------------ | ---------------------------------------------------------------------------------------------- |
 | `AUTOMATION_FIRING`            | exactly `on` to sweep; unset or any other value is off                                         |
 | `AUTOMATION_BUSINESS_KEYS`     | the business keys to sweep, comma separated, or `none`, written as `RECOVERY_BUSINESS_KEYS` is |
-| `DATABASE_URL`                 | the application login, the one the endings loop holds on this machine                          |
+| `DATABASE_URL`                 | the application login                                                                          |
 | `DATABASE_LOOKUP_URL`          | the lookup login, which reads business ids and keys alone                                      |
 | `DELEGATION_CREDENTIAL_KEY_ID` | the deployment's active delegation key id, also used for audit fingerprints                    |
 | `DELEGATION_CREDENTIAL_KEYS`   | the deployment's keyring; missing or malformed means firing is refused before connecting       |

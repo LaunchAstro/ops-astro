@@ -4818,15 +4818,20 @@ by its kind and the step stays owed. Where the server holds the provider key (th
 the act's own endings as soon as it commits. Hosted, the Vercel function holds
 neither the key nor the owner login, and the endings loop (`pnpm endings`,
 `apps/endings`, on the environment's machine beside the forwarder) asks for
-every owed step each `ACCESS_ENDING_RETRY_SECONDS` (60): it reads business ids
-and the shared check on the owner login only, and settles business by
-business on the application login under each one's tenancy
-(`retryAccessEndings`). Each pass prints its backlog, every ending and reset
-still owed, one another retry holds included. `pnpm endings --once` runs one
+every owed step each `ACCESS_ENDING_RETRY_SECONDS` (60). Hosted, it reads the
+businesses' ids on the lookup login and each one's owed jobs on the application
+login, under its tenancy, and hands each job to the Edge Function
+(`retryHostedJobs`); on a loopback issuer it reads business ids and the shared
+check on the owner login only, and settles business by business on the
+application login (`retryAccessEndings`). Each pass prints its backlog, every
+ending and reset still owed, one another retry holds included, and hosted how
+many businesses it asked. `pnpm endings --once` runs one
 pass and exits 1 if it could not finish or a step ended on a fault, so
 a scheduler sees the backlog. It refuses to start without `DATABASE_URL`,
-`DATABASE_ADMIN_URL`, `GOTRUE_URL` (https or loopback) and
-`AUTH_ADMIN_SECRET` for the hosted Edge Function, and refuses a database setting postgres.js would not
+`GOTRUE_URL` (https or loopback) and, hosted, `DATABASE_LOOKUP_URL` and
+`AUTH_ADMIN_SECRET`; on a loopback, `DATABASE_ADMIN_URL`. Hosted, it refuses the
+owner's login, by the setting's name and by what the database says each login
+is ([AUTH-ADMIN.md](AUTH-ADMIN.md)). It refuses a database setting postgres.js would not
 read as written (a host list, or a raw comma or second `@` before the host),
 naming the setting and never its value. Each owed ending is claimed for 30
 seconds just before its own calls, so two retries never call the provider at
