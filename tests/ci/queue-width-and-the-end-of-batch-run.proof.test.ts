@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /* eslint-disable max-lines-per-function, no-promise-executor-return, unicorn/no-array-callback-reference -- a review proof, kept as written */
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { configDefaults } from 'vitest/config';
 import { parse } from 'yaml';
 import {
   ISOLATION_STEPS,
@@ -60,42 +61,63 @@ it('a pull request without ci-next starts no heavy CI jobs', () => {
   }
 });
 
+const AGENT_SUITE = 'tests/acceptance/d06-agent.test.ts';
+
+/** The agent suite's case names for one part, or for the whole suite when `part` is empty. */
+const collect = (dir: string, part: string): string[] => {
+  const config = join(dir, 'collection.config.mjs');
+  // Other tests keep whole copies of the suites under `.local/`, half made or half removed.
+  const exclude = [...configDefaults.exclude, '.local/**'];
+  const test = { globalSetup: [], setupFiles: [], exclude };
+  writeFileSync(config, `export default ${JSON.stringify({ test })};\n`);
+  const output = join(dir, `cases-${part.replace('/', '-') || 'whole'}.json`);
+  const result = spawnSync(
+    process.execPath,
+    [
+      'node_modules/vitest/vitest.mjs',
+      'list',
+      '--config',
+      config,
+      '--no-staticParse',
+      `--json=${output}`,
+      AGENT_SUITE,
+    ],
+    {
+      env: {
+        ...process.env,
+        SUITE_PART: part,
+        TMPDIR: dir,
+        DATABASE_URL: 'postgres://postgres:synthetic@127.0.0.1:9/unused',
+      },
+      encoding: 'utf8',
+      timeout: 60_000,
+    },
+  );
+  expect(result.status, result.stderr).toBe(0);
+  return JSON.parse(readFileSync(output, 'utf8')).map((listed: { name: string }) => listed.name);
+};
+
 it('the two agent suite parts collect every whole-suite case exactly once', () => {
   const dir = mkdtempSync(join(tmpdir(), 'queue-hygiene-agent-collection-'));
-  const config = join(dir, 'collection.config.mjs');
-  writeFileSync(config, 'export default { test: { globalSetup: [], setupFiles: [] } };\n');
-  const collect = (part: string): string[] => {
-    const output = join(dir, `cases-${part.replace('/', '-') || 'whole'}.json`);
-    const result = spawnSync(
-      process.execPath,
-      [
-        'node_modules/vitest/vitest.mjs',
-        'list',
-        '--config',
-        config,
-        '--no-staticParse',
-        `--json=${output}`,
-        'tests/acceptance/d06-agent.test.ts',
-      ],
-      {
-        env: {
-          ...process.env,
-          SUITE_PART: part,
-          TMPDIR: dir,
-          DATABASE_URL: 'postgres://postgres:synthetic@127.0.0.1:9/unused',
-        },
-        encoding: 'utf8',
-        timeout: 60_000,
-      },
-    );
-    expect(result.status, result.stderr).toBe(0);
-    return JSON.parse(readFileSync(output, 'utf8')).map((test: { name: string }) => test.name);
-  };
   try {
-    const whole = collect('');
+    const whole = collect(dir, '');
     expect(whole.length).toBeGreaterThan(0);
-    expect([...collect('1/2'), ...collect('2/2')].toSorted()).toEqual(whole.toSorted());
+    expect([...collect(dir, '1/2'), ...collect(dir, '2/2')].toSorted()).toEqual(whole.toSorted());
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 120_000);
+
+it("the agent suite's listing leaves out another test's half-made copy of it", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'queue-hygiene-agent-copy-'));
+  mkdirSync('.local/mutants', { recursive: true });
+  const copy = mkdtempSync('.local/mutants/half-made-');
+  try {
+    mkdirSync(join(copy, 'tests/acceptance'), { recursive: true });
+    writeFileSync(join(copy, AGENT_SUITE), "import './not-copied-yet.ts';\n");
+    expect(collect(dir, '').length).toBeGreaterThan(0);
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
     rmSync(dir, { recursive: true, force: true });
   }
 }, 120_000);
