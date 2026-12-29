@@ -24,6 +24,8 @@ export type CommentRequest<Targeted> =
       readonly body: string;
       /** The `edited_at` the words were typed against; null for never edited. */
       readonly expectedEditedAt?: unknown;
+      /** The people the edit chose, by person id; absent moves nobody's entry (#4061). */
+      readonly mentions?: unknown;
     } & Targeted)
   | ({ readonly command: 'task.delete_comment'; readonly commentId: string } & Targeted);
 

@@ -38,6 +38,7 @@ export {
 } from './raise.ts';
 export { raiseReplies } from './replies.ts';
 export { raiseMentions, readMentions, seenBy, type Mentioned } from './mentions.ts';
+export { toldByMention, withdrawUnnamed } from './edited-mentions.ts';
 export { clearDecision, withdrawEndedGates } from './clear.ts';
 export { closeListedMentions, closeTaskMentions, readsTaskNow, withdrawMentions } from './news.ts';
 export {

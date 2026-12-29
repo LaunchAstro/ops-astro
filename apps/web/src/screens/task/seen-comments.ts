@@ -52,7 +52,16 @@ function useMark(
   const receipt =
     message === undefined
       ? null
-      : JSON.stringify([grantKey ?? null, recordId, tab, audience, message.id, message.posted_at]);
+      : JSON.stringify([
+          grantKey ?? null,
+          recordId,
+          tab,
+          audience,
+          message.id,
+          message.posted_at,
+          // An edit may mention the reader in a message they have seen (#4061).
+          message.edited_at,
+        ]);
   const done = receipt === null || markedBy(client).has(receipt);
   useSeen(section, message?.id ?? null, done ? null : receipt, async () => {
     if (message === undefined || receipt === null) return false;

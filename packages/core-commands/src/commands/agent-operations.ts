@@ -680,6 +680,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
               request['commentId'],
               request['body'],
               request['expectedEditedAt'],
+              request['mentions'],
             ),
         ),
       ),

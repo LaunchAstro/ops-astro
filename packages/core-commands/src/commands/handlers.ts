@@ -143,6 +143,7 @@ const HANDLERS: { readonly [K in WriteName]: Handler<K> } = {
       request.commentId,
       request.body,
       request.expectedEditedAt,
+      request.mentions,
     ),
   'task.delete_comment': (tx, context, request) =>
     deleteTaskComment(tx, changeFrom(context), request.commentId),
