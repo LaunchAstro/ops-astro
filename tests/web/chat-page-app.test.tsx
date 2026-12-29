@@ -53,7 +53,8 @@ it('the rail asks only for the conversation list and shares it with the page', a
   expect(s.reads).toEqual(['conversations']);
   expect(m.text()).toContain('Channels');
   expect(m.text()).toContain('Direct messages');
-  expect(m.find('.is-unread .cbadge--plain')?.textContent).toBe('1');
+  expect(m.find('.is-unread .newdot')).not.toBeNull();
+  expect(m.find('.chat-rail .cbadge')).toBeNull();
   expect(m.find('a[href*="conversation="]')?.getAttribute('href')).toContain('/chat?conversation=');
   await m.render(
     <ChatListProvider client={s.client} grantKey={ME}>

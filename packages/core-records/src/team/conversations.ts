@@ -14,6 +14,7 @@ import {
   MEMBER_READS,
   MESSAGE_AUTHORS,
   MOVE_READ_MARKER,
+  OPEN_MENTIONS,
   POSITION,
 } from './read-marker-sql.ts';
 import { MESSAGE_REACTIONS, type ReactionCount } from './reactions.ts';
@@ -185,6 +186,8 @@ export interface ConversationSummary {
   readonly lastMessageAt: string | null;
   /** Others' messages after the reader's marker. */
   readonly unread: number;
+  /** The reader's open mentions here (#4057). */
+  readonly mentions: number;
   /** A group the reader may manage (`chat-groups.ts`), by the caller's own subjects' grants. */
   readonly canManage: boolean;
 }
@@ -218,7 +221,7 @@ export async function listConversations(
             (select count(*)::int from public.records c
                join public.actors a on a.business_id = c.business_id and a.id = c.uuid_2
               where ${MEMBER_READS} and a.person_id is distinct from m.person_id
-                and (m.last_read_at is null or ${POSITION} > m.last_read_at)) as unread
+                and (m.last_read_at is null or ${POSITION} > m.last_read_at)) as unread, ${OPEN_MENTIONS} as mentions
        from public.team_conversation_members m
        join public.records r on r.business_id = m.business_id and r.id = m.conversation_id
         and r.record_type_id = $3 and r.deleted_at is null
