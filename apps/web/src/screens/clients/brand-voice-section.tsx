@@ -18,8 +18,8 @@
 // are left), with the way to the results page the client sees.
 //
 // The progress, dates and answers are drawn by `questionnaire-parts.tsx`, as the
-// website section's are; anything kept beside the answers is drawn after
-// `QuestionnaireBody` in `BrandVoiceBody`.
+// website section's are. After them, the answers copied from the old questionnaire
+// that match no question here (`old-answers.tsx`).
 
 import type { ReactElement } from 'react';
 import type { QuestionnaireGetResult } from '../../../../../packages/core-wire/src/index.ts';
@@ -36,6 +36,7 @@ import { RecordState } from '../../views/record-state.tsx';
 import { RoadmapDoor, roadmapOf } from '../brand-voice/RoadmapResults.tsx';
 import { ReferencesSection } from '../brand-voice/references/Screen.tsx';
 import { AiPermission } from '../brand-voice/AiPermission.tsx';
+import { OldAnswers } from './old-answers.tsx';
 import {
   QuestionnaireBody,
   questionnaireOrUnavailable,
@@ -65,12 +66,15 @@ export function definitionOf(form: CardForm, questionnaire: CardQuestionnaire): 
 function BrandVoiceBody(props: { readonly questionnaire: Questionnaire }): ReactElement {
   const { questionnaire } = props;
   const roadmap = roadmapOf(questionnaire);
+  // An answer from before the copy carries none.
+  const old = questionnaire.unmapped ?? [];
   return (
     <QuestionnaireBody
       form="brand-voice"
       questionnaire={questionnaire}
       definition={definitionOf('brand-voice', questionnaire)}
       none="No brand voice answers yet."
+      beside={old.length === 0 ? null : <OldAnswers answers={old} />}
     >
       {roadmap === null ? null : <RoadmapDoor score={roadmap} clientId={questionnaire.clientId} />}
     </QuestionnaireBody>

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "the answers copied from a client's old questionnaire on the client record over the real API (#4203): a teammate granted the questionnaire at one client sees that client's alone, and no section before the grant, at another client or at one of another business, with canaries absent"
+}
