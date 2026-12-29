@@ -279,22 +279,7 @@ function OwnedComments(props: CommentsProps): ReactElement {
           post();
         }}
       >
-        {draft.parent === undefined ? null : (
-          <ReplyingTo
-            body={draft.parent.body}
-            onCancel={() => {
-              draft.put({ replyTo: null });
-            }}
-          />
-        )}
-        {draft.astray === undefined ? null : (
-          <ReplyAstray
-            to={draft.astray}
-            onCancel={() => {
-              draft.put({ replyTo: null });
-            }}
-          />
-        )}
+        <ReplyNotes draft={draft} />
         <CommentComposer
           enabled={audience === 'internal' && !picking}
           people={draft.people}
@@ -622,6 +607,34 @@ function PostNotices(props: {
         >
           Stop waiting for this change
         </button>
+      )}
+    </>
+  );
+}
+
+/** Above the box: the message it replies to, and why a reply cannot go out from this tab. */
+function ReplyNotes({
+  draft,
+}: {
+  readonly draft: Pick<ReturnType<typeof useCommentDraft>, 'parent' | 'astray' | 'put'>;
+}): ReactElement {
+  return (
+    <>
+      {draft.parent === undefined ? null : (
+        <ReplyingTo
+          body={draft.parent.body}
+          onCancel={() => {
+            draft.put({ replyTo: null });
+          }}
+        />
+      )}
+      {draft.astray === undefined ? null : (
+        <ReplyAstray
+          to={draft.astray}
+          onCancel={() => {
+            draft.put({ replyTo: null });
+          }}
+        />
       )}
     </>
   );

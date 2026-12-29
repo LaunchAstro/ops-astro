@@ -108,7 +108,7 @@ import type {
   TaskReadResult,
 } from '../../../../packages/core-wire/src/index.ts';
 import { useLiveRefresh } from '../data/live-refresh.ts';
-import { useRead, type UseReadResult } from '../data/use-read.ts';
+import { useRead, type UseReadLive, type UseReadResult } from '../data/use-read.ts';
 import type { ReadState } from '../data/authorised-read.ts';
 import { hubOf } from '../data/live.ts';
 import { taskDependencyAdmission, useTaskDependencies } from '../data/board-live.ts';
@@ -204,20 +204,12 @@ function TaskPage(props: TaskDetailProps): ReactElement {
       topic: (read) => ('task' in read ? `task:${read.task.id}` : undefined),
     },
   });
-  useLiveRefresh(
-    client,
-    props.grantKey,
-    'account',
-    refresh,
-    taskDependencyAdmission(state, own) === 'admitted',
+  const timerRefresh = useTaskRereads(
+    props,
+    { state, reload, refresh, own },
+    timerRead.changed,
+    assignments.state.changed,
   );
-  // A change made in the dock is this task read again, so an open edit here stays drawn (#3438).
-  useRereadOn(props.changes ?? 0, reload);
-  const timerRefresh = useTimerRefresh(timerRead.changed, state.outcome, reload);
-  useTaskDependencies(client, props.grantKey, refresh, taskDependencyAdmission(state, own));
-  useRereadOn(assignments.state.changed, refresh);
-  useUnansweredReread(state, refresh);
-  useFreshOnPage(state, hub);
   // Drafts outlive ordinary rereads; live and timer rereads also preserve mounted
   // inputs. A different task, grant or denied read still drops the prior authority.
   const identity = `${props.grantKey}\u0000${props.taskKey}`;
@@ -335,6 +327,36 @@ function TaskPage(props: TaskDetailProps): ReactElement {
     </div>
   );
   return <KeepTaskRead value={editing.take}>{page}</KeepTaskRead>;
+}
+
+/**
+ * What has the page read its task again: its live topics, a change made in the
+ * dock, the timer, an assignment, and an answer that never came. The answer is
+ * the timer's, which keeps the page drawn through its own reread.
+ */
+function useTaskRereads(
+  props: TaskDetailProps,
+  read: Pick<UseReadLive<TaskReadResult>, 'state' | 'reload' | 'refresh' | 'own'>,
+  timerChanged: ReturnType<typeof useTimerRead>['changed'],
+  assignmentsChanged: ReturnType<typeof useAssignments>['state']['changed'],
+): ReturnType<typeof useTimerRefresh> {
+  const { client } = props;
+  const { state, reload, refresh, own } = read;
+  useLiveRefresh(
+    client,
+    props.grantKey,
+    'account',
+    refresh,
+    taskDependencyAdmission(state, own) === 'admitted',
+  );
+  // A change made in the dock is this task read again, so an open edit here stays drawn (#3438).
+  useRereadOn(props.changes ?? 0, reload);
+  const timerRefresh = useTimerRefresh(timerChanged, state.outcome, reload);
+  useTaskDependencies(client, props.grantKey, refresh, taskDependencyAdmission(state, own));
+  useRereadOn(assignmentsChanged, refresh);
+  useUnansweredReread(state, refresh);
+  useFreshOnPage(state, hubOf(client));
+  return timerRefresh;
 }
 
 /** A missing task shows its deletion receipt only while this page still owns it. */
