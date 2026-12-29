@@ -74,6 +74,7 @@ const PINNED_IDENTIFIERS = {
   'task.search': [],
   // A teammate or a client (MP-7-2), one at a time.
   'task.todos': ['person', 'client'],
+  'task.unread': [],
   'team.list': [],
   'time.mine': [],
   // #636: the caller's own running timer; it names no task.
@@ -179,8 +180,8 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'person.list': BODIES.map(() => null),
   'tag.list': BODIES.map(() => null),
   'task.todos': BODIES.map(() => null),
+  'task.unread': BODIES.map(() => null),
   'settings.read': BODIES.map(() => null),
-  // C33: the Workflow triggers registry takes nothing.
   'automation.registry': BODIES.map(() => null),
   // An activation's history (#1741), named by the activation, which none of these bodies carries.
   'automation.history': unsent('activationId', 'Send activationId as the activation’s identifier.'),
@@ -229,7 +230,6 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'questionnaire.handoff': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'questionnaire.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'client_login.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
-  // #2703: the business's services take nothing.
   'service.list': BODIES.map(() => null),
   'client_tag.list': BODIES.map(() => null),
   'inbox.read': BODIES.map(() => null),

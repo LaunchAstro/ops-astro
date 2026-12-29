@@ -4,6 +4,7 @@ import type { OperationsClient } from '../../operations/client.ts';
 import { buildStamp } from '../../app-state.ts';
 import { ChatListProvider } from './chat-list.tsx';
 import { ChatRail } from './chat-rail.tsx';
+import { TaskRail } from './task-rail.tsx';
 
 type ChatShellProps = Omit<ShellProps, 'build'> & {
   readonly reader: { readonly client: OperationsClient; readonly grantKey: string } | null;
@@ -17,12 +18,15 @@ export function ChatShell({ reader, ...shell }: ChatShellProps) {
         {...shell}
         build={buildStamp()}
         railExtra={
-          <ChatRail
-            client={reader.client}
-            grantKey={reader.grantKey}
-            here={shell.here}
-            navigate={(href) => shell.onNavigate?.(href)}
-          />
+          <>
+            <ChatRail
+              client={reader.client}
+              grantKey={reader.grantKey}
+              here={shell.here}
+              navigate={(href) => shell.onNavigate?.(href)}
+            />
+            <TaskRail client={reader.client} grantKey={reader.grantKey} here={shell.here} />
+          </>
         }
       />
     </ChatListProvider>

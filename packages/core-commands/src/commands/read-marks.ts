@@ -2,6 +2,8 @@
 //
 // `task.mark_read` and `inbox.mark_read` (#4055): the reader says what they were
 // shown, and their own mentions in it close (`core-records/src/inbox/news.ts`).
+// A task's also moves their own marker on it, which its unread is counted from
+// (#4058, `core-records/src/inbox/task-unread.ts`).
 // Both are self-scoped: no grant is asked, only the caller's own entries move,
 // and neither is audited, as a chat's read marker is not (CS-7.25).
 //
@@ -16,6 +18,7 @@ import {
   closeListedMentions,
   closeTaskMentions,
   isUuid,
+  moveTaskMark,
   readPositionOf,
   readsTaskNow,
   type TenantQuery,
@@ -59,7 +62,9 @@ export async function markTaskRead(
   if (lost !== undefined) return refused(lost);
   const { personId } = context.session;
   if (!(await readsTaskNow(tx, personId, recordId))) return refused(refuseNotFound());
-  await closeTaskMentions(tx, personId, { taskId: recordId, upTo: position, audience: shown });
+  const seen = { taskId: recordId, upTo: position, audience: shown } as const;
+  await moveTaskMark(tx, personId, seen);
+  await closeTaskMentions(tx, personId, seen);
   return applied(null, null, { recordId });
 }
 

@@ -838,6 +838,13 @@ Nine reads are declared in `COMMAND_SURFACE` with `kind: 'read'` and served by
   and the client messages owed a reply (MP-7-1), for a reader of the
   business's tasks; `{ person }` a teammate's, `{ client }`
   every one under that client (MP-7-2), under the same key
+- `task.unread {}` → the tasks the reader made, is assigned to, wrote in or was
+  mentioned in, that they can read now and where something waits (#4058): others'
+  messages after their own marker (`task_read_marks`, 20261229100000, one time for
+  team notes and one for messages to the client, moved forward only, by that
+  person's `task.mark_read`) and their open mentions. Without a marker, messages
+  written since `businesses.task_unread_since` count. Staff only; a client's
+  person and an agent's key are answered `NOT_FOUND`
 - `team.list {}` → the staff with an active membership and each one's
   availability (`person_availability`, 0066, set only by that person), for the
   Team panel; a client of the business is answered `NOT_FOUND`
