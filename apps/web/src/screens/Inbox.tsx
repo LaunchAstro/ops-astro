@@ -16,13 +16,16 @@
 // reader's own work is a name. A task row goes to the task's page; Shift
 // opens it in the dock's Task panel beside the rest, where there is a dock.
 // A chat mention opens the Chat page on its conversation. An entry about one
-// message opens at that message (#4055).
+// message opens at that message (#4055). The filter Unread in tasks draws the
+// sidebar's own list, whole, from `task.unread` (#4059); `?show=tasks` opens on it.
 
 import type { ReactElement } from 'react';
 import {
   InboxPage,
   NotificationsPanel,
   usePanelToolbar,
+  INBOX_FILTERS,
+  type InboxFilter,
   type InboxGroupRef,
   type OpenHow,
 } from '@launchastro/ui';
@@ -34,6 +37,7 @@ import type { CallResult, OperationsClient } from '../operations/client.ts';
 import { useRead } from '../data/use-read.ts';
 import { hubOf } from '../data/live.ts';
 import { BOARD } from '../data/board-live.ts';
+import { useUnreadTasks } from '../data/task-unread.ts';
 import { RecordState } from '../views/record-state.tsx';
 import { clientsAt } from '../client-address.ts';
 import { pathTo } from '../routes.ts';
@@ -121,18 +125,28 @@ function useInboxRead(client: OperationsClient, grantKey: string) {
   });
 }
 
-export function InboxScreen(props: {
+/** The filter an address asks for, `?show=`; any other word asks for none. */
+const showOf = (address: string | undefined): InboxFilter | undefined => {
+  const asked = new URL(address ?? '/', 'https://ops.example').searchParams.get('show');
+  return INBOX_FILTERS.find((filter) => filter === asked);
+};
+
+interface InboxScreenProps {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly navigate: (path: string) => void;
+  readonly address?: string;
   /** The dock's own door, by the gesture law; absent where there is no dock. */
   readonly openPanel?: (id: PanelId, beside: boolean, place: string) => boolean;
   /** The dock's Task panel; absent where there is none. */
   readonly taskPanel?: InboxPanelHost;
-}): ReactElement {
+}
+
+export function InboxScreen(props: InboxScreenProps): ReactElement {
   const { client, navigate, openPanel, taskPanel } = props;
   const List = usePanelToolbar() === null ? InboxPage : NotificationsPanel;
   const { state, reload } = useInboxRead(client, props.grantKey);
+  const unreadTasks = useUnreadTasks(client, props.grantKey);
   // Plain goes to the task's page; Shift opens it in the Task panel beside the
   // dock's open panels (CS-7.29), and without a dock goes to the page too.
   const onOpenTask = (key: string, how: OpenHow, messageId?: string): void => {
@@ -164,6 +178,8 @@ export function InboxScreen(props: {
           conversationHref={conversationAt}
           onOpenConversation={onOpenConversation}
           onMarkAllRead={onMarkAllRead}
+          unreadTasks={unreadTasks}
+          show={showOf(props.address)}
         />
       )}
     </RecordState>

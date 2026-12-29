@@ -1094,6 +1094,7 @@
         "packages/ui/src/state/team.ts",
         "packages/ui/src/surfaces/Notifications.tsx",
         "packages/ui/src/surfaces/NotificationsParts.tsx",
+        "packages/ui/src/surfaces/NotificationsFilters.tsx",
         "packages/ui/src/surfaces/use-messages-seen.ts",
         "packages/ui/src/surfaces/use-seen.ts",
         "packages/ui/src/surfaces/Team.tsx",

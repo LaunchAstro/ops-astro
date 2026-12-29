@@ -76,7 +76,7 @@ afterEach(async () => {
 });
 
 describe('MP-7-3 inbox one list', () => {
-  it('/me/notifications/ is its own route, drawn from inbox.read and inbox.count alone, one list and one owed count', async () => {
+  it('/me/notifications/ is its own route, its list drawn from inbox.read and its owed count from inbox.count alone', async () => {
     expect(matchRoute('/me/notifications/')?.id).toBe('agency:inbox');
     const draw = drawInbox();
     expect(draw, 'the inbox route has a screen').toBeTypeOf('function');
@@ -104,13 +104,14 @@ describe('MP-7-3 inbox one list', () => {
     ]);
     // The owed figure is inbox.count's, never a tally of the rows drawn.
     expect(view.find('.nt__sum b')?.textContent).toBe('5');
-    // Beside the two reads, only the tab's live stream (C4 notifications live)
-    // and, where none is served, its Realtime token (#1277).
+    // Beside the two reads, only the unread tasks its filter lists (#4059), the tab's live
+    // stream (C4 notifications live) and, where none is served, its Realtime token (#1277).
     expect(calls.toSorted()).toEqual([
       '/api/b/alpha/inbox/count',
       '/api/b/alpha/inbox/read',
       '/api/b/alpha/live',
       '/api/b/alpha/live/realtime',
+      '/api/b/alpha/task/unread',
     ]);
 
     // A row opens its own task through the application's navigation.
