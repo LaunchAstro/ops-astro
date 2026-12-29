@@ -35,6 +35,7 @@ export {
   type Custody,
   type CustodyConfig,
   type CustodyOutcome,
+  type ObjectCall,
   type ObjectOutcome,
   type ProcessCustody,
 } from './custody.ts';
