@@ -72,11 +72,11 @@ import {
   withRuntimeKeys,
 } from '../../packages/core-runtime/src/index.ts';
 import { createOutboxAlerts, scopeKey, type OutboxAlerts } from './alerts/outbox.ts';
-import { DEFAULT_AGENT_LIMITS, type AgentLimits, type Tiers } from './auth/agent-quota.ts';
 import { publishableKey } from './auth/publishable-key.ts';
 import { enquiryHookOption } from './enquiry-hook.ts';
 import { errorSinkLink } from './health/error-sink-link.ts';
 import { keySetUrlFor } from './auth/supabase.ts';
+import { perInstance } from './instance-limits.ts';
 import { carriedOption } from './model-carriage.ts';
 import { passUntil } from './pass-deadline.ts';
 import {
@@ -162,42 +162,6 @@ async function answered(
 
 /** How long after it starts the reconciliation pass is over, its running statement cancelled. */
 export const RECOVERY_WAIT_MS = 2_000;
-
-/** The most instances the limits split across with at least one of each. */
-const INSTANCES_MOST = Math.min(
-  ...[
-    DEFAULT_AGENT_LIMITS.requests,
-    DEFAULT_AGENT_LIMITS.concurrent,
-    DEFAULT_AGENT_LIMITS.exports,
-  ].flatMap((all) => Object.values(all)),
-  DEFAULT_AGENT_LIMITS.refused,
-);
-const INSTANCES_UNSET = INSTANCES_MOST;
-
-/** The default limits split across the instance ceiling, rounded down. */
-function perInstance(setting: string | undefined): AgentLimits {
-  const given = setting === undefined || setting === '' ? String(INSTANCES_UNSET) : setting;
-  const instances = /^\d+$/u.test(given) ? Number(given) : 0;
-  if (instances < 1) throw new Error('AGENT_QUOTA_INSTANCES is not a whole number of instances.');
-  if (instances > INSTANCES_MOST) {
-    throw new Error(
-      `AGENT_QUOTA_INSTANCES is above ${INSTANCES_MOST}, the smallest agent limit, so a share would round up.`,
-    );
-  }
-  const share = (limit: number): number => Math.floor(limit / instances);
-  const tiers = (all: Tiers): Tiers => ({
-    credential: share(all.credential),
-    person: share(all.person),
-    business: share(all.business),
-  });
-  const { requests, concurrent, exports, refused } = DEFAULT_AGENT_LIMITS;
-  return {
-    requests: tiers(requests),
-    concurrent: tiers(concurrent),
-    exports: tiers(exports),
-    refused: share(refused),
-  };
-}
 
 /**
  * The reconciliation pass the function owns, over `RECOVERY_BUSINESS_KEYS`:

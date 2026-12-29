@@ -143,11 +143,15 @@ live('when the intake is shut', () => {
     expect(classOf(ENQUIRY_EFFECTS)).toBe('client-data');
     const { admin } = harness.world.db;
     const raw = bodyOf(enquiry());
-    await admin.execute("update public.actors set active = false where kind = 'worker'");
+    await admin.execute(
+      "update public.actors set active = false, deactivated_at = now() where kind = 'worker'",
+    );
     const before = await stored();
     expect(await post(raw)).toEqual(SHUT);
     expect(await stored()).toEqual(before);
-    await admin.execute("update public.actors set active = true where kind = 'worker'");
+    await admin.execute(
+      "update public.actors set active = true, deactivated_at = null where kind = 'worker'",
+    );
 
     const items = GATE_ITEMS.map((item) => gateRecordBody(item));
     await admin.execute('update ops.installation set operator_business_id = $1', [

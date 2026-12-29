@@ -248,6 +248,7 @@
         "apps/api/server.ts",
         "apps/api/records-in.ts",
         "apps/api/function.ts",
+        "apps/api/instance-limits.ts",
         "apps/api/gather.ts",
         "apps/api/every.ts",
         "apps/api/settle-after-commit.ts",

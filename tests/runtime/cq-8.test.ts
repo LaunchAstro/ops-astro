@@ -138,6 +138,9 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // #2412: replay holds the audit key after access and the credential row,
   // before session-ending keys and the current scope and expiry checks.
   'packages/core-commands/src/commands/credential-write.ts',
+  // #3342: one key per business for a form's enquiries, taken before the look for an earlier
+  // delivery, the hour's count and the match, so two at once cannot both find nobody.
+  'packages/core-commands/src/commands/enquiry-land.ts',
   // #932: the operation identity's key, first in every identified call.
   'packages/core-commands/src/commands/envelope.ts',
   // C80 (#1002 F3-F6): a correction write takes the audit chain's key after

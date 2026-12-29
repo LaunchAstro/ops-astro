@@ -102,6 +102,12 @@ const SETTINGS = [
   'DATABASE_URL',
   'DELEGATION_CREDENTIAL_KEYS',
   'DELEGATION_CREDENTIAL_KEY_ID',
+  // #3342: the website form's signed way in: the business its enquiries go to, the form's name and
+  // the key its sender signs with. The key proves one message and signs nobody in; the route files
+  // enquiries and nothing else.
+  'ENQUIRY_HOOK_BUSINESS',
+  'ENQUIRY_HOOK_FORM',
+  'ENQUIRY_HOOK_SECRET',
   // #2265, #2361: this deployment's own retired gate signing keys, read only to verify the
   // decision-chain rows signed under them; a credential like GATE_SIGNING_SECRET, never a worker's.
   'GATE_RETAINED_KEYS',
