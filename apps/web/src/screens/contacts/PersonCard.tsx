@@ -5,7 +5,10 @@
 // keep what was typed (#3815): the server refuses the first Done as stale, and
 // one pressed after that is a choice to save over the contact as shown. Only
 // that refusal moves the revision: a lost answer is sent again as it was
-// (#3356). Archiving the client closes the boxes for good. The edit is held in
+// (#3356). A line sent in a save that got no answer is sent again even when put
+// back, as the server may hold it, and the notice then says the change may be
+// the person's own (#3920). Archiving the client puts the boxes away, and
+// restoring it brings them back as typed, as the facts' do. The edit is held in
 // `held-contacts.ts`, above the record's read, and only drawn here (#4197).
 import type { ReactElement, ReactNode } from 'react';
 import { ContactBoxes, changedLines, type ContactCard, type Draft } from './contact-boxes.tsx';
@@ -101,14 +104,19 @@ function CardControls(props: {
   );
 }
 
-/** The contact as somebody else has saved it, under the boxes still being typed in. */
-const ChangedElsewhere = ({ card }: { readonly card: ContactCard }): ReactElement => (
+/** The contact as saved since, under the boxes still being typed in; `own` when it may be theirs. */
+const ChangedSince = (props: {
+  readonly card: ContactCard;
+  readonly own: boolean;
+}): ReactElement => (
   <div role="status" data-contact-changed>
     <p className="card__sub">
-      This contact was changed elsewhere while you were editing. What you typed is still here. It
-      now reads:
+      {props.own
+        ? 'This contact has changed since you opened it. It may be your own last save, which got no answer.'
+        : 'This contact was changed elsewhere while you were editing.'}{' '}
+      What you typed is still here. It now reads:
     </p>
-    <CardView card={card} />
+    <CardView card={props.card} />
   </div>
 );
 
@@ -149,7 +157,9 @@ function CardEdit(props: {
           Cancel
         </button>
       </div>
-      {card.revision === edit.opened.revision ? null : <ChangedElsewhere card={card} />}
+      {card.revision === edit.opened.revision ? null : (
+        <ChangedSince card={card} own={edit.unsure.size > 0} />
+      )}
     </div>
   );
 }
@@ -170,24 +180,26 @@ function CardEditing(props: {
     change(() => null);
   };
   const done = (): void => {
-    const changed = changedLines(draftOf(edit.opened), edit.draft);
+    const changed = changedLines(draftOf(edit.opened), edit.draft, edit.unsure);
     if (Object.keys(changed).length === 0) {
       close();
       return;
     }
     // After a stale refusal, one press saves over the contact as now shown.
     const revision = edit.stale ? card.revision : edit.against;
-    change((held) => ({ ...held, against: revision, stale: false }));
+    const sent = new Set([...edit.unsure, ...Object.keys(changed)]);
+    change((held) => ({ ...held, against: revision, stale: false, unsure: sent }));
     const body = { clientRecordId: props.clientId, recordId: card.personId, fields: changed };
     const saved = (): void => {
       close();
       props.onChanged();
     };
     hold.write.send('record.update', body, saved, revision, (refusal) => {
-      if (refusal.code !== 'VERSION_STALE') return;
-      change((held) => ({ ...held, stale: true }));
+      // This save was not stored; one before it that got no answer still may be.
+      const stale = refusal.code === 'VERSION_STALE';
+      change((held) => ({ ...held, unsure: edit.unsure, stale }));
       // Nothing newer is drawn yet: read it, so the next Done is over what is shown.
-      if (card.revision === revision) props.onChanged();
+      if (stale && card.revision === revision) props.onChanged();
     });
   };
   return (
@@ -203,6 +215,15 @@ function CardEditing(props: {
     />
   );
 }
+
+/** The edit a card opens on: its lines as shown, nothing sent yet. */
+const editOf = (card: ContactCard): HeldEdit => ({
+  opened: card,
+  draft: draftOf(card),
+  against: card.revision,
+  stale: false,
+  unsure: new Set(),
+});
 
 export function PersonCard(props: {
   readonly clientId: string;
@@ -237,9 +258,7 @@ export function PersonCard(props: {
           card={card}
           write={write}
           onEdit={() => {
-            hold.change(() => ({
-              edit: { opened: card, draft: draftOf(card), against: card.revision, stale: false },
-            }));
+            hold.change(() => ({ edit: editOf(card) }));
           }}
           onMain={() => {
             write.send('record.set_main_contact', target, props.onChanged);

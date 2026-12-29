@@ -84,13 +84,19 @@ export function ContactBoxes(props: {
 
 /**
  * The lines that differ from where the card started, trimmed; a line emptied
- * is sent as null, which clears it (an email or phone is retired).
+ * is sent as null, which clears it (an email or phone is retired). A line in
+ * `unsure` is sent though it does not differ: a save of it that got no answer
+ * may be what the server holds now (#3920).
  */
-export function changedLines(start: Draft, draft: Draft): Readonly<Record<string, string | null>> {
+export function changedLines(
+  start: Draft,
+  draft: Draft,
+  unsure: ReadonlySet<string>,
+): Readonly<Record<string, string | null>> {
   const changed: Record<string, string | null> = {};
   for (const [key, value] of Object.entries(draft)) {
     const now = value.trim();
-    if (now === (start[key] ?? '').trim()) continue;
+    if (now === (start[key] ?? '').trim() && !unsure.has(key)) continue;
     changed[key] = now === '' ? null : now;
   }
   return changed;

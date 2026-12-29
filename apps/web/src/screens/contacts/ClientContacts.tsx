@@ -186,7 +186,7 @@ function ContactsBody(props: ContactsProps): ReactElement {
   const { selected, expanded } = held;
   // Add contact's boxes stay open beside a chosen card, so a typed draft is never dropped.
   const adding = !props.archived && held.added !== null;
-  useWithdrawn(hold, props.contacts, props.archived);
+  useWithdrawn(hold, props.contacts);
   // Another card chosen, or none, closes the edit of the last.
   const select = (id: string | null): void => {
     change(() => ({ selected: id, edit: null }));
