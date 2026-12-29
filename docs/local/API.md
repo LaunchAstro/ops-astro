@@ -4207,7 +4207,7 @@ An archived client's record reads, marked `archived: true`.
 `enquiry.list` takes `{ clientId }` and answers `{ ok: true, clientId,
 enquiries }` (#3342): the messages a form outside the app sent about that
 client, the newest 50, each with when it came, why it stands there (`matchedBy`:
-`new`, `email` or `name`), what was typed, its source and attribution, and the
+`new`, `email`, `phone` or `name`), what was typed, its source and attribution, and the
 form's further answers. The reach is `record.get`'s, for the team alone; it is
 never an agent's, since a stranger wrote the words. The answers on ABN status
 and yearly turnover go to a holder of `billing:manage` over the whole business;

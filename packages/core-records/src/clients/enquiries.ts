@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Enquiries from a form outside the app (#3342, #3343): where one is filed, its row, and the rows
-// a client's card reads. Nothing here changes a client that exists already: an email or a business
-// name typed by a stranger is no proof of who they are, so a match files the message there and
-// adds no contact and changes no field.
+// a client's card reads. Nothing here changes a client that exists already: an email, a phone or a
+// business name typed by a stranger is no proof of who they are, so a match files the message
+// there and adds no contact and changes no field.
 
 import type { TenantQuery } from '../tenancy/database.ts';
+import { normaliseIdentifier } from '../identity/identifier-resolution.ts';
 import { CONTACT_LINK } from '../people/contacts.ts';
 
-export type EnquiryMatch = 'new' | 'email' | 'name';
+export type EnquiryMatch = 'new' | 'email' | 'phone' | 'name';
 
 export interface FormAnswer {
   readonly key: string;
@@ -84,6 +85,47 @@ export async function clientByEmail(
     [tx.businessId, emailNormal, CONTACT_LINK],
   );
   return row?.id;
+}
+
+/** Digits a number needs before it can say whose it is; the last ones are the subscriber's own. */
+const PHONE_DIGITS = 8;
+
+/**
+ * The forms one Australian number is kept in, whichever was typed: `07 1234 5609`,
+ * `+61 7 1234 5609` or `61712345609`. Another country's is its own form alone. A number too short,
+ * or whose own last digits are one or two over and over (`07 0000 0000`) or counted up
+ * (`07 1234 5678`), is what people type to pass a form, and has no form at all. A country's or an
+ * area's digits before them say nothing, so `+61 7 0000 0000` is no better.
+ */
+export function phoneForms(typed: string): readonly string[] {
+  const normal = normaliseIdentifier('phone', typed);
+  const digits = normal.replace('+', '');
+  const own = digits.slice(-PHONE_DIGITS);
+  if (own.length < PHONE_DIGITS || new Set(own).size <= 2) return [];
+  if ('01234567890'.includes(own)) return [];
+  const local = /^(?:\+?61|0)([2-478]\d{8})$/u.exec(normal)?.[1];
+  return local === undefined ? [normal] : [`0${local}`, `+61${local}`, `61${local}`];
+}
+
+/**
+ * The one live client a phone is known at, by a current number of one of its contacts. Two
+ * clients with one number, an office's or an agent's, are no answer, so it is undefined then. A
+ * retired or rejected number matches nothing.
+ */
+export async function clientByPhone(tx: TenantQuery, typed: string): Promise<string | undefined> {
+  const forms = phoneForms(typed);
+  if (forms.length === 0) return undefined;
+  const rows = await tx.query<{ readonly id: string }>(
+    `select distinct c.id from public.person_identifiers i
+       join public.live_record_links l
+         on l.business_id = i.business_id and l.to_record_id = i.person_id and l.link_type = $3
+       join public.clients c on c.business_id = l.business_id and c.id = l.from_record_id
+      where i.business_id = $1 and i.kind = 'phone' and i.value = any($2::text[])
+        and i.retired_at is null and i.review_state <> 'rejected' and c.archived_at is null
+      limit 2`,
+    [tx.businessId, forms, CONTACT_LINK],
+  );
+  return rows.length === 1 ? rows[0]?.id : undefined;
 }
 
 /** The live client holding this name in any letter case; undefined when it is archived or nobody's. */

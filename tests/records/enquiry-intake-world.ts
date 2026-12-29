@@ -104,7 +104,8 @@ export function enquiry(change: Sent = {}): Sent {
     channel: 'form',
     name: `Person ${own}`,
     email: `person-${own}@example.invalid`,
-    phone: '07 0000 0000',
+    // Its own, as a number that is known files an enquiry at its client (#3343).
+    phone: `07 3000 ${String(made).padStart(4, '0')}`,
     business: `Made Up Co ${own}`,
     interest: 'Web design',
     howHeard: 'Google ad',

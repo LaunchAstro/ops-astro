@@ -19,6 +19,7 @@ const WHEN = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 
 const MATCHED: Readonly<Record<EnquiryView['matchedBy'], string>> = {
   new: 'This lead was made from it. Its email address was typed and not checked.',
   email: 'Put here by its email address, which was typed and not checked.',
+  phone: 'Put here by its phone number, which was typed and not checked.',
   name: 'Put here by the business name alone, which was typed and not checked.',
 };
 
