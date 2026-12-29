@@ -8,8 +8,11 @@
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { parse } from 'libpg-query';
+import { uploadLimitRefusal } from '../../packages/core-commands/src/commands/media-refusals.ts';
 import { boundReferenceLockWaits } from '../../packages/core-commands/src/commands/reference-lock-waits.ts';
+import { QUOTAS, type MediaUploadLimits } from '../../packages/core-records/src/identity/quota.ts';
 import { refuseCommand } from '../../packages/core-records/src/register.ts';
+import { mediaUploadOver } from '../../packages/core-records/src/review/media-quota.ts';
 import type { TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
 import {
   renewReferenceParts,
@@ -77,6 +80,25 @@ it.each([
   });
   expect(at('insert into')).toBe(-1);
   expect(store.calls).toEqual([]);
+});
+
+it.each([
+  ['actor', { actor: '60', actor_left: '12.2' }, / for this credential; .* 13 seconds\.$/u],
+  ['person', { person: '60', person_left: '0.4' }, / for this person; .* 1 seconds\.$/u],
+  ['business', { business: '600', business_left: '77' }, /^[^0-9]+$/u],
+  ['businessBytes', { bytes: String(200 * 1024 ** 3), bytes_left: '77' }, /^[^0-9]+$/u],
+])('review media past the %s limit: a wait only of its own', async (holder, used, words) => {
+  const { tx, sent } = transaction({ ...NOTHING_USED, ...used });
+  const limits = QUOTAS.mediaUploads as MediaUploadLimits;
+  const over = await mediaUploadOver(tx, OWNER, 10, limits);
+  if (over === undefined) throw new Error('the limit was not met');
+  expect(uploadLimitRefusal(over)).toMatchObject({
+    code: 'QUOTA_EXCEEDED',
+    names: ['mediaUploads', holder],
+    fixes: [expect.stringMatching(words)],
+  });
+  // A business's wait is never even read, so nothing can pass it on.
+  expect(sent.join()).not.toMatch(/business_left|bytes_left/u);
 });
 
 it('a caller refused by its right is refused by that, and nothing is counted', async () => {
