@@ -91,7 +91,10 @@ beforeAll(async () => {
       });
       const id = (request.url ?? '').split('/').at(-1) ?? '';
       response.writeHead(200, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ id, email: 'x@example.test', aud: 'authenticated' }));
+      const updated_at = new Date().toISOString();
+      response.end(
+        JSON.stringify({ id, email: 'x@example.test', aud: 'authenticated', updated_at }),
+      );
     });
   });
   await new Promise<void>((resolve) => {

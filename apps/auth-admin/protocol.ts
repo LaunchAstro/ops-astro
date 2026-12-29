@@ -13,8 +13,20 @@ export type AuthAdminRequest =
     };
 
 export type AuthAdminAnswer =
-  | { readonly ok: true; readonly value: 'done' | 'made' | 'taken' }
+  | {
+      readonly ok: true;
+      readonly value: 'done' | 'made' | 'taken';
+      /**
+       * A set password's provider time, ISO 8601 (#1042). It travels in
+       * `PROVIDER_TIME_HEADER`, never the body, so an API from before it
+       * still reads the answer.
+       */
+      readonly at?: string;
+    }
   | { readonly ok: false; readonly code: 'REFUSED' | 'PASSWORD_REFUSED' | 'UNAVAILABLE' };
+
+/** The answer header a set password's provider time travels in. */
+export const PROVIDER_TIME_HEADER = 'x-provider-time';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const JOBS = new Set(['provision', 'ban', 'factor', 'password']);

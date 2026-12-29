@@ -70,7 +70,10 @@ async function presentedMidReset(name: string, status: number) {
       .catch(() => 'error')
       .then((answer) => {
         during = answer;
-        json(status, status === 200 ? { id: subject } : {})(request, response);
+        json(status, status === 200 ? { id: subject, updated_at: new Date().toISOString() } : {})(
+          request,
+          response,
+        );
         return answer;
       });
   });
@@ -135,7 +138,9 @@ SOL(
           return answered;
         })
         .catch(() => Number.NaN)
-        .finally(() => json(200, { id: subject })(request, response));
+        .finally(() =>
+          json(200, { id: subject, updated_at: new Date().toISOString() })(request, response),
+        );
     });
     expect((await setPassword(await mintToken(subject), PASSWORD)).status).toBe(200);
     expect(Number.isInteger(answered)).toBe(true);

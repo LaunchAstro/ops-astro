@@ -160,10 +160,14 @@ describe.skipIf(serverUrl === undefined)('WF-1 map reach across two clients', ()
     expect(textA, 'client to client').not.toContain(ticketB);
     expect(textA, 'client to client').not.toContain(recipientB.personId);
 
-    // #714: a client-view operator linked to client A is shown client A's task and no map ticket of it.
+    // #714: a client-view operator linked to client A is shown client A's task shared with them
+    // and no map ticket of it, though a grant names that ticket too: a party grant alone reaches
+    // no task for them (#3032).
     const viewer = await w.member('client-a-viewer', ['read'], { kind: 'party', id: clientA });
     await operations(viewer);
     await w.db.app.withBusiness(w.business, async (tx) => {
+      await grantTo(tx, viewer, 'read', onRecord(plainA));
+      await grantTo(tx, viewer, 'read', onRecord(ticketA));
       await tx.query(
         "update memberships set role_key = 'client' where business_id = $1 and person_id = $2",
         [w.business, viewer.personId],

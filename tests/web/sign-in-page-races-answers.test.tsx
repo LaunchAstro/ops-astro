@@ -82,6 +82,9 @@ async function retiredWith(page: Page, using: Browser, words: string): Promise<v
 describe.skipIf(serverUrl === undefined)('the code step’s answers', () => {
   it('a wrong code says so and asks again, and the right one then lands', async () => {
     const { page } = await atCode();
+    expect(page.view.find('[data-sign-in="code"]')?.textContent).toContain(
+      'Lost your phone? Ask your administrator for help.',
+    );
     answerWith({
       'POST /factors/factor-one/verify': json(422, { code: 'mfa_verification_failed' }),
     });

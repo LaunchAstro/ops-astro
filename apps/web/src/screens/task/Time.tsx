@@ -2,8 +2,8 @@
 //
 // MP-4-6: the time section on the Team side (CS-4.1, CS-4.28 to CS-4.31).
 //
-// Everything drawn here is `task.read`'s `time`: the reader's own entries and running timer, and
-// the task's total (RS-VAULT-9). Start and Stop drive the person's one timer through `time.start`
+// The summary includes readable subtasks. Entries and the running timer stay on this task
+// for this reader (RS-VAULT-9). Start and Stop drive the person's one timer through `time.start`
 // and `time.stop`; the log box sends what was typed as `time.log` and the server parses it; a
 // note edits inline by keyboard through `time.set_note`; an entry deletes through `time.delete`.
 // After each, the page rereads rather than guessing the next state.
@@ -19,7 +19,7 @@ import { Elapsed, TaskTimerButton, useTimerState } from './task-timer-context.ts
 import { useState, type ReactElement } from 'react';
 import type { TaskTimeView, TimeEntryView } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-import { useCommand } from '../../records/use-command.ts';
+import { useCommand, type Settlement } from '../../records/use-command.ts';
 import { useHeldLogs } from './held-logs.ts';
 import { useHoldTaskRead } from './held-operations.ts';
 import { TimeEntries } from './TimeEntries.tsx';
@@ -29,7 +29,7 @@ function LogBox(props: {
   readonly entries: readonly TimeEntryView[];
   readonly busy: boolean;
   readonly mint: () => string;
-  readonly log: (duration: string, operationId: string, then: (kind: string) => void) => void;
+  readonly log: (duration: string, operationId: string, then: (answer: Settlement) => void) => void;
 }): ReactElement {
   const [typed, setTyped] = useState('');
   const [sent, setSent] = useState('');
@@ -41,8 +41,8 @@ function LogBox(props: {
     if (duration === '' || props.busy) return;
     setSent(duration);
     const hold = held.hold(props.taskId, duration, props.entries, props.mint);
-    props.log(duration, hold.id, (kind) => {
-      hold.settle(kind);
+    props.log(duration, hold.id, (answer) => {
+      const kind = hold.settle(answer);
       if (kind !== 'unknown') setSent('');
       if (kind === 'ok') setTyped((now) => (now === typed ? '' : now));
     });
@@ -101,21 +101,18 @@ export function TimeLog(props: TimeLogProps): ReactElement {
   const { client, taskId, time } = props;
   const { busy, because, run, log } = useTimeLogging(props);
   const shown = shownEntries(props);
+  const totals = time.rollup ?? {
+    actualMinutes: time.totalMinutes,
+    estimateMinutes: props.estimateMinutes,
+  };
   return (
     <div className="sb__steplist" data-time-log-section>
-      {props.compact === true ? null : (
-        <Totals total={time.totalMinutes} estimate={props.estimateMinutes} />
-      )}
+      {props.compact === true ? null : <Totals {...totals} />}
       <TimeControls
         task={timerTask(props)}
         summary={
           props.compact === true ? (
-            <CompactTotals
-              total={time.totalMinutes}
-              estimate={props.estimateMinutes}
-              open={props.showAll}
-              onOpen={props.onShowAll}
-            />
+            <CompactTotals {...totals} open={props.showAll} onOpen={props.onShowAll} />
           ) : undefined
         }
         busy={busy}
@@ -176,7 +173,7 @@ function TimeControls(props: {
   readonly taskId: string;
   readonly entries: readonly TimeEntryView[];
   readonly mint: () => string;
-  readonly log: (duration: string, operationId: string, done: (kind: string) => void) => void;
+  readonly log: (duration: string, operationId: string, done: (answer: Settlement) => void) => void;
 }): ReactElement {
   const { busy, taskId, log } = props;
   // While the timer runs on this task, a live clock stands where Log time was:
@@ -215,11 +212,11 @@ function TimeControls(props: {
 function useTimeLogging(props: TimeLogProps) {
   const { client, taskId } = props;
   const { busy, because, run } = useCommand();
-  const after = (done?: (kind: string) => void) => (settlement: { readonly kind: string }) => {
-    done?.(settlement.kind);
+  const after = (done?: (answer: Settlement) => void) => (settlement: Settlement) => {
+    done?.(settlement);
     if (settlement.kind === 'ok') props.onChanged();
   };
-  const log = (duration: string, operationId: string, done: (kind: string) => void): void =>
+  const log = (duration: string, operationId: string, done: (answer: Settlement) => void): void =>
     run(() => client.mutate('time.log', { taskId, duration }, { operationId }), after(done));
   return { busy, because, run, log };
 }

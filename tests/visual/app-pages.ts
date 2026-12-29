@@ -195,7 +195,7 @@ export function captureBuiltPages(options: {
     await options.beforeCapture?.(built);
     // The intended screen is checked before the picture counts.
     const drew = await page.evaluate(screenOf);
-    const wrongScreen = wrongScreenOf(id, drew, await page.evaluate(topBarTitle));
+    const wrongScreen = wrongScreenOf(id, drew, await page.evaluate(pageTitle));
     const [shot] = await shoot(page, name, { page: 'viewport' }, mask);
     const overflow = overflowOf(await page.evaluate(scrollMetrics));
     const picture = shot === undefined ? null : join(options.out, `${name}.page.png`);
@@ -209,7 +209,7 @@ export function captureBuiltPages(options: {
 /**
  * Why a built page's capture drew another screen than its own, or undefined
  * when it drew its own: its intended screen, and for the page itself, its own
- * route's title in the app's top bar.
+ * route's title, in the app's top bar or in the heading of a page with no shell.
  */
 function wrongScreenOf(id: string, drew: string, titled: string | null): string | undefined {
   const intended = intendedScreen(id);
@@ -235,7 +235,7 @@ export async function answer(
 
 /** Which screen the app drew: its sign-in form, a gate, its server error, or the page itself. */
 export function screenOf(): string {
-  if (document.querySelector('.signin__form') !== null) return 'the sign-in form';
+  if (document.querySelector('main[data-screen="sign-in"]') !== null) return 'the sign-in form';
   // main.tsx draws one bare paragraph when it cannot reach the server.
   const bare = document.querySelector('#app > p:only-child')?.textContent ?? '';
   if (bare.includes('cannot reach its server')) return 'the server error';
@@ -243,14 +243,17 @@ export function screenOf(): string {
   if (title.startsWith('You are already signed in')) return 'the already-signed-in gate';
   if (title.startsWith('No screen is registered')) return 'the not-found gate';
   // The page itself is the app's: its shell draws the route's title in the top
-  // bar. Anything else served at the address (a gallery, a stray document) is not.
-  if (document.querySelector('.shell .topbar__default-title') === null) {
-    return 'a document that is not the app';
-  }
-  return 'the page';
+  // bar, and a page that stands alone names it in its own heading. Anything
+  // else served at the address (a gallery, a stray document) is not.
+  const titled = '.shell .topbar__default-title, main.signin[data-alone] > h1';
+  return document.querySelector(titled) === null ? 'a document that is not the app' : 'the page';
 }
 
-/** The route title the app's top bar names, or null when no top bar is drawn. */
-export function topBarTitle(): string | null {
-  return document.querySelector('.shell .topbar__default-title')?.textContent ?? null;
+/**
+ * The route title the page names: in the app's top bar, or in its own heading
+ * when it stands alone with no shell. Null when neither is drawn.
+ */
+export function pageTitle(): string | null {
+  const titled = '.shell .topbar__default-title, main.signin[data-alone] > h1';
+  return document.querySelector(titled)?.textContent ?? null;
 }

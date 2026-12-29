@@ -72,11 +72,12 @@ export const forget = async (): Promise<void> => {
 };
 
 /**
- * A database laid out as hosted Supabase is: the guard installed, its functions
- * owned by LOGIN; auth.users made by PROVIDER, which owns it and grants LOGIN
- * TRIGGER, as it does on public tables it makes; and public.owned_by_login, a
- * tenant table LOGIN owns. Each table is made after the guard, so the watch's
- * protect() guards it as LOGIN.
+ * A database laid out as hosted Supabase is: auth.users made by PROVIDER, which
+ * owns it and grants LOGIN TRIGGER, as it does on public tables it makes, before
+ * any guard; the guard installed, its functions owned by LOGIN; and
+ * public.owned_by_login, a tenant table LOGIN owns, made after the guard, so the
+ * watch guards it. The install here runs as a superuser, so auth.users is
+ * guarded again by protect() once that runs as LOGIN, as a hosted install's does.
  */
 export async function hostedLike(): Promise<EmptyDatabase> {
   db = await createEmptyDatabase({ part: 'sgua' });
@@ -88,6 +89,7 @@ export async function hostedLike(): Promise<EmptyDatabase> {
     await admin.execute(`alter default privileges for role ${PROVIDER} in schema ${schema}
       grant trigger on tables to ${LOGIN}`);
   await admin.execute(`grant usage, create on schema public to ${LOGIN}, ${PROVIDER}`);
+  await asRole(PROVIDER, 'create table auth.users (id uuid, email text)');
   await guardMadeUp(admin);
   await admin.execute(`alter schema ops_astro_made_up owner to ${LOGIN}`);
   // A real install creates its metadata as LOGIN too. Transfer the provenance
@@ -98,7 +100,8 @@ export async function hostedLike(): Promise<EmptyDatabase> {
   for (const fn of ['note(text)', 'pend(text)', 'guard()', 'watch()', 'protect(oid)'])
     // oxlint-disable-next-line no-await-in-loop
     await admin.execute(`alter function ops_astro_made_up.${fn} owner to ${LOGIN}`);
-  await asRole(PROVIDER, 'create table auth.users (id uuid, email text)');
+  await admin.execute(`drop trigger ${GUARD} on auth.users`);
+  await admin.execute(`select ops_astro_made_up.protect('auth.users'::regclass)`);
   await asRole(LOGIN, 'create table public.owned_by_login (business_id uuid, id uuid)');
   return db;
 }

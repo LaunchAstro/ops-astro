@@ -94,7 +94,7 @@ export const readableNow = (person: string, since: string): string => `(r.delete
      select 1 from effective e
       where e.business_id = r.business_id and e.collection = 'task' and e.action = 'read'
         and (e.scope_kind = 'business' or (e.scope_kind = 'record' and e.scope_id = r.id)
-             or (e.scope_kind = 'party' and e.scope_id = r.uuid_7)
+             or (e.scope_kind = 'party' and e.scope_id = r.uuid_7 and ${staff(person)})
              or (e.scope_kind = 'record' and e.scope_id = r.uuid_4 and ${mapTicketCondition('r')}))
         and ${heldBy(person)}) and (${staff(person)} or not ${wayfinderCondition('r')}) end)`;
 
@@ -121,9 +121,10 @@ export async function taskAccess(
   const task = rows[0];
   if (task === undefined) return 'gone';
   if (task.conversation) return task.member ? (task.trashed ? 'gone' : 'readable') : 'withheld';
-  // A business grant, a grant on this task, or a party grant on the task's
-  // own client: a party grant on another client reaches nothing here, which
-  // is the client separation.
+  // A business grant, a grant on this task, or a staff party grant on the
+  // task's own client: a party grant on another client reaches nothing here,
+  // which is the client separation, and an outside person's reaches only the
+  // tasks shared with them (`clientTaskRead`, #3032).
   if (
     !(await holdsOnTask(tx, personId, { id: taskId, clientId: task.clientId }, 'read')) &&
     !(await readsThroughMap(tx, personId, taskId))
@@ -176,7 +177,8 @@ async function recipientSubjects(tx: TenantQuery, personId: string): Promise<rea
 /**
  * Whether a person holds `task:<action>` on a task now (INB-1e), through the
  * same walk access takes: an unattended item asks read of every recipient,
- * and decide of a decision's.
+ * and decide of a decision's. A party grant reaches the client's tasks for
+ * staff only, as `task.read` admits it (`clientTaskRead`).
  */
 export async function holdsOnTask(
   tx: TenantQuery,
@@ -187,7 +189,7 @@ export async function holdsOnTask(
 ): Promise<boolean> {
   const subjects = await recipientSubjects(tx, personId);
   const scopes: Scope[] = [{ kind: 'record', id: task.id }];
-  if (reach !== 'exact' && task.clientId !== null)
+  if (reach !== 'exact' && task.clientId !== null && (await isInternal(tx, personId)))
     scopes.push({ kind: 'party', id: task.clientId });
   for (const scope of scopes) {
     // oxlint-disable-next-line no-await-in-loop
@@ -239,14 +241,15 @@ export async function readScopes(
   return {
     business: scopes.some((scope) => scope.kind === 'business'),
     records: ids('record'),
-    parties: ids('party'),
+    // A party grant reaches the client's tasks for staff only (`clientTaskRead`).
+    parties: (await isInternal(tx, personId)) ? ids('party') : [],
   };
 }
 
 /**
  * Where person $2 reads tasks now, for a query that filters inside itself
  * (INB-1e): `reach`, one row of the whole business, these tasks, or these
- * clients' tasks, and whether they read as staff (`internal`). The same grants
+ * clients' tasks (staff only), and whether they read as staff (`internal`). The same grants
  * `taskAccess` asks, walked in the statement that uses them, so a grant
  * revoked before that statement runs reaches nothing in it. Opens a `with`
  * list for the caller's own queries to follow.
@@ -256,7 +259,7 @@ export const REACH: string = `${EFFECTIVE},
     select ${INTERNAL} as internal,
            coalesce(bool_or(e.scope_kind = 'business'), false) as business,
            coalesce(array_agg(e.scope_id) filter (where e.scope_kind = 'record'), '{}') as records,
-           coalesce(array_agg(e.scope_id) filter (where e.scope_kind = 'party'), '{}') as parties
+           coalesce(array_agg(e.scope_id) filter (where e.scope_kind = 'party' and ${INTERNAL}), '{}') as parties
       from effective e
      where e.collection = 'task' and e.action = 'read'
        and (e.scope_kind = 'business' or e.scope_id is not null)

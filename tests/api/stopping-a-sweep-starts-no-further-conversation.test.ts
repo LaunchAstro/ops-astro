@@ -82,13 +82,14 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       const gate = new Promise<void>((resolve) => {
         resume = resolve;
       });
-      let transactions = 0;
+      let held = false;
       const paused: Database = {
         ...s.db,
         withBusiness: async (business, run) => {
           const result = await s.db.withBusiness(business, run);
-          transactions += 1;
-          if (transactions === 2) {
+          // Held behind the transaction that wrote the first wrap-up, however many looks came before it.
+          if (!held && (await s.wrapUps(first)) === 1) {
+            held = true;
             reached();
             await gate;
           }

@@ -87,7 +87,8 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('reach at migration 
     ['a grant to PUBLIC', 'grant select on public.businesses to public'],
     ['a privilege naming it', 'grant select on public.businesses to authenticated'],
     [
-      'a privilege naming it',
+      // 20261213171315 reads the view too, and runs before 20261222130400, the indirect reach check.
+      'a relation or row security policy',
       `create schema later; create view later.v as select * from public.businesses;
       grant select on later.v to anon`,
     ],

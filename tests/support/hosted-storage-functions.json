@@ -4,6 +4,7 @@
   "storage.can_insert_object(text,text,uuid,jsonb)",
   "storage.enforce_bucket_lifecycle_service_role()",
   "storage.enforce_bucket_name_length()",
+  "storage.enforce_versioning_status_transition()",
   "storage.extension(text)",
   "storage.filename(text)",
   "storage.foldername(text)",

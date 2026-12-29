@@ -61,11 +61,10 @@ test('db-up replacing Postgres makes auth-up remigrate GoTrue', () => {
     const scriptDir = join(scratch, 'scripts/local');
     const bin = join(scratch, 'bin');
     const local = join(scratch, '.local');
-    mkdirSync(scriptDir, { recursive: true });
-    mkdirSync(bin);
-    mkdirSync(local);
-    for (const script of ['db-up.sh', 'auth-up.sh'])
-      copyFileSync(join(root, 'scripts/local', script), join(scriptDir, script));
+    for (const dir of [scriptDir, join(scratch, 'scripts/ops'), bin, local])
+      mkdirSync(dir, { recursive: true });
+    for (const script of ['local/db-up.sh', 'local/auth-up.sh', 'ops/docker-ready.mjs'])
+      copyFileSync(join(root, 'scripts', script), join(scratch, 'scripts', script));
     const key = 'synthetic-test-key';
     writeFileSync(join(local, 'auth-signing-key.json'), key);
     writeFileSync(join(local, 'db.env'), 'APP_PASSWORD=synthetic-test-password\n');

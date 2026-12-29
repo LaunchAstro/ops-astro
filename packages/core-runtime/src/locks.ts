@@ -32,7 +32,9 @@
 // `second-factor-subject:<digest>`, are command-layer locks too, and the only
 // installation-wide ones taken first: each names a sign-in login, not a
 // business, and is taken first in its transaction, before any row or chain
-// lock. #1999 D3's address key, `login-address:<address>` (one email, one
+// lock. A password reset's room (#1037, `password-reset-room`) is installation-wide
+// too, taken by the spend alone: after the access lock, the login's factor lock
+// and the token's row, before the login's ending key. #1999 D3's address key, `login-address:<address>` (one email, one
 // login, `core-commands/src/commands/login-address.ts`), is installation-wide
 // too: an invitation's create, resend and accept take it after the operation
 // key and the access lock shared, before any row of theirs; the agent login

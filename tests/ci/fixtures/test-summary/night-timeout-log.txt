@@ -1,0 +1,4 @@
+db-conformance: failed assertion in tests/acceptance/d06-generated.test.ts [1/18]
+  D06: every operation lists exactly the operations whose positive body carries record fields
+Error: d06: review.record_run_review has no recipe
+    at positive (tests/acceptance/d06-generated.test.ts:96:36)

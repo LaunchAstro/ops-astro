@@ -97,7 +97,7 @@ module.exports = {
         'database code never load in it (AW-01): its entry and every module it runs on ' +
         'import no other package.',
       from: {
-        path: '^packages/core-custody/src/(custody-main|custody-request|custody-plan|egress|egress-answer|egress-lookup|egress-routes|object-xml|object-answers|object-signature|object-send|object-message|object-call|object-operands|credentials|secret-spellings|redaction|research-destination|research-echo|brave-answer|stream-decode|carry-rule|plan-answer|json-depth|plan-words|plan-fragments|plan-shape|plan-token|plan-token-production|token-file|token-lock|token-refresh)\\.ts$',
+        path: '^packages/core-custody/src/(custody-main|custody-request|custody-plan|egress|egress-answer|egress-lookup|egress-routes|object-xml|object-answers|object-signature|object-send|object-message|object-call|object-operands|credentials|secret-spellings|redaction|research-destination|research-echo|brave-answer|stream-decode|carry-rule|plan-answer|json-depth|plan-words|plan-fragments|plan-shape|plan-token|plan-token-production|plan-unsent|token-file|token-lock|token-refresh)\\.ts$',
       },
       to: { path: '^packages/', pathNot: '^packages/core-custody/' },
     },
@@ -122,7 +122,9 @@ module.exports = {
         'also enters the voice definition, its rules and the Scaling Roadmap score directly: all ' +
         'three are pure, and the records ' +
         "package's index reaches the database. Tests and scripts prove modules, not " +
-        'the interface, and may reach in.',
+        'the interface, and may reach in. The commands also have login-jobs.ts, the four ' +
+        "settlements of the hosted auth-admin function: the commands' index loads names " +
+        "Supabase's runtime does not have (#4014).",
       from: { path: '^((?:apps|packages)/[^/]+)/' },
       to: {
         path: '^packages/[^/]+/src/',
@@ -132,6 +134,7 @@ module.exports = {
           '^packages/core-custody/src/agent\\.ts$',
           '^packages/core-records/src/site/locate\\.ts$',
           '^packages/core-records/src/voice/(definition|rules|roadmap-score)\\.ts$',
+          '^packages/core-commands/src/login-jobs\\.ts$',
         ],
       },
     },

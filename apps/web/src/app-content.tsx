@@ -11,7 +11,8 @@ import { ScoresCustodyProvider } from './screens/task/scores-custody-context.tsx
 import { timerFrame } from './screens/task/task-timer-context.tsx';
 import { KeptPages } from './shell/kept-pages.tsx';
 import { gateOf } from './route-gate.ts';
-import type { RouteMatch } from './routes.ts';
+import type { OpenRouteId, RouteMatch } from './routes.ts';
+import { SignedOutFrame } from './screens/signed-out-frame.tsx';
 import type { PageMatch } from './manifest.ts';
 import { ClientRefused, NotFound, PagePlaceholder, SignedInAlready } from './route-views.tsx';
 import {
@@ -20,6 +21,20 @@ import {
   type OpenContext,
   type ScreenContext,
 } from './screen-registry.tsx';
+
+/**
+ * The pages a person reaches from a mailed link or a forgotten password. Signed out, each is
+ * drawn as sign-in is, with none of the team's menu, search or timer around it.
+ */
+const ALONE: ReadonlySet<OpenRouteId> = new Set<OpenRouteId>([
+  'agency:enrol',
+  'agency:password',
+  'agency:forgot-password',
+]);
+
+/** Whether what was drawn is a whole page already: sign-in, or a page in the signed-out frame. */
+export const standsAlone = (content: ReactElement, signIn: ReactElement): boolean =>
+  content === signIn || content.type === SignedOutFrame;
 
 export function drawContent(props: {
   readonly here: string;
@@ -52,8 +67,11 @@ export function drawContent(props: {
       return <NotFound path={props.here} />;
     case 'sign-in':
       return props.signIn;
-    case 'open':
-      return drawOpenScreen(gate.match, props.open);
+    case 'open': {
+      const page = drawOpenScreen(gate.match, props.open);
+      if (props.signedIn || !ALONE.has(gate.match.id)) return page;
+      return <SignedOutFrame title={gate.match.route.title}>{page}</SignedOutFrame>;
+    }
     case 'signed-in-already':
       return <SignedInAlready onGo={props.onGo} />;
     case 'screen':

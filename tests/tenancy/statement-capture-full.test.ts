@@ -23,6 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { COMMAND_SURFACE, type CommandDeclaration } from '../../packages/core-wire/src/surface.ts';
 import { createStatementLog } from '../../packages/core-records/src/tenancy/statements.ts';
 import { clientAiCall } from '../acceptance/client-ai-caller.ts';
+import { teamTimersCall } from '../acceptance/team-timers-caller.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
 import {
@@ -52,6 +53,7 @@ async function positiveCall(
   if (declaration.name.startsWith('run.')) await endLive(harness);
   // A client's AI choice is the client's own: only its accepted login may make it.
   if (declaration.name === 'client.set_ai_permission') return await clientAiCall(harness.world);
+  if (declaration.name === 'time.team') return await teamTimersCall(harness.world);
   const prepared = await harness.positiveBody(declaration);
   if ('body' in prepared) return { name: declaration.name, prefix: 'person', body: prepared.body };
   const recipe = AGENT_RECIPES[declaration.name];

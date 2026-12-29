@@ -68,3 +68,32 @@ export const LOOK_SCREENS: readonly LookScreen[] = [
   CONNECTIONS_COSTING,
   EXECUTIVE,
 ];
+
+// Screens no longer held to the mockup, each with why. The app moved away from
+// it on purpose, so a red there named no fault. Their probes stay in look/.
+const CHANGED = "the app was changed on purpose, #3408; owner's word 25 December";
+export const NOT_COMPARED: Readonly<Record<string, string>> = {
+  shell: CHANGED,
+  rail: CHANGED,
+  board: CHANGED,
+  'client-board': CHANGED,
+  frame: CHANGED,
+};
+
+/**
+ * The screens a check compares: the one asked for, or every screen still held to the mockup.
+ * Measuring renews every screen's pinned values, those no longer compared too.
+ */
+export function screensToCompare(only?: string, measuring = false): readonly LookScreen[] {
+  const screens = LOOK_SCREENS.filter((screen) =>
+    only === undefined ? measuring || !Object.hasOwn(NOT_COMPARED, screen.id) : screen.id === only,
+  );
+  if (screens.length === 0) throw new Error(`look: no screen ${String(only)}`);
+  return screens;
+}
+
+/** What a check says of the screens it leaves out: a line each, or none when one is asked for. */
+export const leftOut = (only?: string): readonly string[] =>
+  only === undefined
+    ? Object.entries(NOT_COMPARED).map(([id, why]) => `not compared ${id}: ${why}`)
+    : [];

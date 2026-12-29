@@ -34,6 +34,7 @@
 import type { LoginProvider, ProviderAnswer } from '../../../packages/core-commands/src/index.ts';
 import { isTimeout, readBounded } from './factors.ts';
 import { BAN_DURATION, bannedAnswer, release, type Ask, type Sent } from './logins-release.ts';
+import { orSlow } from './or-slow.ts';
 
 export interface GoTrueLoginOptions {
   /** GoTrue's own URL, `GOTRUE_URL`. The only destination this adapter calls. */
@@ -164,12 +165,7 @@ async function call(
     });
     // Raced as well as signalled: an answer that ignores the signal still runs
     // out of time here.
-    const late = await Promise.race([
-      sent,
-      new Promise<'slow'>((resolve) => {
-        setTimeout(() => resolve('slow'), to.timeoutMs).unref();
-      }),
-    ]);
+    const late = await orSlow(sent, to.timeoutMs);
     if (late === 'slow') return { fault: 'slow' };
     response = late;
   } catch (cause) {

@@ -1,16 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh-database.ts';
+import { RECEIVER_CHECK as CHECK } from '../support/storage-routines-check.ts';
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
-const CHECK = readFileSync(
-  new URL(
-    '../../migrations/20261221045330_api_roles_outside_public_policies_live_receiver_check.sql',
-    import.meta.url,
-  ),
-  'utf8',
-);
 const REFUSAL = 'API-role catalogue check failed:';
 
 // Plain Postgres has no pg_cron library. This transaction-only catalogue fixture

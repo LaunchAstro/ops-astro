@@ -44,7 +44,7 @@ it.skipIf(serverUrl === undefined)(
       void (async () => {
         answeredAt = await clock();
         const id = (request.url ?? '').split('/').at(-1) ?? '';
-        json(200, { id, email: 'x@example.test', aud: 'authenticated' })(request, response);
+        json(200, { id, updated_at: new Date().toISOString() })(request, response);
         answered();
       })();
     });
