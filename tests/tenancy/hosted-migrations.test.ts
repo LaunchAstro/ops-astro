@@ -14,7 +14,7 @@ import {
   applyMigrations,
   readMigrations,
 } from '../../packages/core-records/src/tenancy/migrate.ts';
-import type { Docker } from '../support/hosted-service-helpers.ts';
+import { holdProbe, probesGone, type Docker } from '../support/hosted-service-helpers.ts';
 // @ts-expect-error -- shared Docker resource tracker is JavaScript
 import { leakRun } from '../support/docker-leak.mjs';
 
@@ -87,10 +87,15 @@ describe('hosted migrations from nothing', () => {
       );
     });
   }, 240_000);
+  it('begins once a readiness probe still connected has left (#4167)', async () => {
+    await hosted('probed', async (admin) => {
+      expect((await applyMigrations(admin, migrations.slice(0, 1))).applied).toHaveLength(1);
+    });
+  }, 240_000);
 });
 
 async function hosted(
-  mode: 'stock' | 'planted' | 'old' | 'fresh',
+  mode: 'stock' | 'planted' | 'old' | 'fresh' | 'probed',
   run: (
     admin: AdminConnection,
     asPlatform: (sql: string, refused?: string) => void,
@@ -111,18 +116,15 @@ async function hosted(
   const asPlatform = (sql: string, refused?: string): void =>
     platformSql(docker, name, sql, refused);
   let admin: AdminConnection | undefined;
+  let held: Awaited<ReturnType<typeof holdProbe>> | undefined;
   try {
-    start(docker, name, leaks.tag('/var/lib/postgresql/data'));
-    await ready(
-      () =>
-        docker(['exec', name, 'pg_isready', '-q', '-h', '127.0.0.1', '-U', 'postgres']).status ===
-        0,
-    );
+    await start(docker, name, leaks.tag('/var/lib/postgresql/data'));
     let services: HostedServices | undefined;
-    if (mode === 'old') asPlatform(PLATFORM);
+    const bare = mode === 'old' || mode === 'probed';
+    if (bare) asPlatform(PLATFORM);
     else services = await bootstrapRealtime(docker, name, password, leaks.label, asPlatform);
     if (mode === 'planted') asPlatform(PLANTED);
-    if (mode !== 'old') asPlatform(STORAGE);
+    if (!bare) asPlatform(STORAGE);
     const port = /^127\.0\.0\.1:(\d+)\s*$/u.exec(docker(['port', name, '5432/tcp']).stdout)?.[1];
     if (port === undefined) throw new Error('hosted migration test has no loopback port');
     const databaseUrl = `postgres://postgres:${password}@127.0.0.1:${port}/postgres`;
@@ -130,8 +132,11 @@ async function hosted(
       source: 'harness',
     });
     await admin.execute('create role ops_astro_app nologin');
+    if (mode === 'probed') held = await holdProbe(databaseUrl);
+    await probesGone(admin);
     await run(admin, asPlatform, services, databaseUrl);
   } finally {
+    await held?.left;
     await admin?.close();
     cleanup(docker, name, leaks);
   }
@@ -175,15 +180,13 @@ function platformSql(
   }
 }
 
-function start(
-  docker: (args: string[]) => { status: number | null },
-  name: string,
-  tags: string[],
-): void {
+async function start(docker: Docker, name: string, tags: string[]): Promise<void> {
   expect(
     docker([
       'run',
       '--detach',
+      // The image's own check would connect every two seconds, and a migration refuses beside it (#4167).
+      '--no-healthcheck',
       '--name',
       name,
       '--env',
@@ -198,6 +201,12 @@ function start(
       IMAGE,
     ]).status,
   ).toBe(0);
+  await ready(
+    () =>
+      docker(['exec', name, 'pg_isready', '-q', '-h', '127.0.0.1', '-U', 'postgres']).status === 0,
+  );
+  const health = docker(['inspect', '--format', '{{json .State.Health}}', name]).stdout.trim();
+  expect(health, 'the image probes the database by itself').toBe('null');
 }
 
 function refusesReachableReceiver(asPlatform: (sql: string, refused?: string) => void): void {
