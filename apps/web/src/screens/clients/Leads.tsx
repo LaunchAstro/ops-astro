@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import type { OperationsClient } from '../../operations/client.ts';
 import { isLead } from './board-model.tsx';
 import { leadAge, LeadRows, type LeadRow } from './lead-rows.tsx';
+import { fromOrigin } from './lead-source.tsx';
 import { EMPTY_LEAD_FACETS, LeadFilters, leadReading, type LeadFacets } from './lead-filters.tsx';
 
 export type { LeadRow } from './lead-rows.tsx';
@@ -23,11 +24,11 @@ export function Leads(props: LeadsProps): ReactElement {
 function leadMatches(row: LeadRow, value: LeadFacets, now: number): boolean {
   const asked = value.query.trim().toLowerCase();
   return (
-    isLead(row) &&
+    fromOrigin(row, value) &&
     (!value.week || leadAge(row.createdAt, now) < 7) &&
     (!value.sitting || leadAge(row.createdAt, now) >= 14) &&
-    [row.name, row.mainContact, row.industry, row.lifecycle].some((text) =>
-      text?.toLowerCase().includes(asked),
+    [row.name, row.mainContact, row.industry, row.lifecycle, row.source, row.campaign].some(
+      (text) => text?.toLowerCase().includes(asked),
     )
   );
 }
@@ -48,10 +49,12 @@ function LeadsOf(props: LeadsProps): ReactElement {
   const now = useLeadClock();
   const reading = leadReading(value);
   const filtered = reading !== '';
-  const rows = props.rows.filter((row) => leadMatches(row, value, now));
+  const leads = props.rows.filter(isLead);
+  const rows = leads.filter((row) => leadMatches(row, value, now));
   return (
     <section className="leads" aria-label="Leads">
       <LeadFilters
+        rows={leads}
         value={value}
         change={change}
         filtered={filtered}

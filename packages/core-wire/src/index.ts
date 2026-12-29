@@ -5,7 +5,7 @@
 // speak, and the read results they answer with (`views.ts`). It imports
 // records for types only and nothing else of the product, so a browser bundle
 // can load it without the database.
-export type { ClientBoardRow, ClientBoardResult } from './views-client-board.ts';
+export { LEAD_SOURCES, sourceLabel } from './enquiry-sources.ts';
 export {
   COMMAND_SURFACE,
   CSRF_HEADER,

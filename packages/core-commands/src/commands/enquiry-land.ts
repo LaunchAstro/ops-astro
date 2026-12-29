@@ -32,7 +32,7 @@ import {
   type EnquiryMessage,
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
-import type { DataEffects } from '../../../core-wire/src/index.ts';
+import { sourceLabel, type DataEffects } from '../../../core-wire/src/index.ts';
 import { writeAuditEvent } from './audit.ts';
 import { effectsGate } from './first-client-gate.ts';
 
@@ -55,15 +55,6 @@ export const ENQUIRY_EFFECTS: DataEffects = {
   intake: ['public-form'],
   outside: [],
   access: false,
-};
-
-const SOURCES: Readonly<Record<string, string>> = {
-  'google-ads': 'Google Ads',
-  'meta-ads': 'Meta Ads',
-  campaign: 'Campaign',
-  'organic-search': 'Google search',
-  referral: 'Referral',
-  direct: 'Direct',
 };
 
 const digestOf = (text: string): string => createHash('sha256').update(text).digest('hex');
@@ -159,7 +150,7 @@ async function fillLead(
   const changed = await updateClientRecord(tx, {
     recordId: clientId,
     expectedRevision: 1,
-    fields: { lifecycle: 'Lead', source: SOURCES[sent.source] ?? sent.source },
+    fields: { lifecycle: 'Lead', source: sourceLabel(sent.source) },
     actorId,
     operationId: sent.deliveryId,
     byAgent: false,
