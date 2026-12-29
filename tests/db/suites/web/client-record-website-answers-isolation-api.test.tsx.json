@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "a client's website answers on the client record over the real API (#3911): a teammate granted the questionnaire at one client sees that client's answers alone; one granted it nowhere or elsewhere, and any client of another business, draw nothing at all, with canaries absent"
+}
