@@ -63,6 +63,9 @@ words. A carried answer that fails its question's check in the later release
    code has no entry, or when two of an unchanged question's options would land
    on one code. A broken mapping fails the module's load, so every test
    that imports it goes red.
+   Before `current: true`, finish the voice app copy or remap its export: the
+   export is keyed by v5's codes, and `questionnaire.import` checks answers
+   against the current release.
 5. **Mapping test.** Write a test that carries a fixture client's answers from
    the earlier release with `carryVoiceAnswers` and names what is carried and
    what is left behind, as `tests/records/brand-voice-upgrade-carry.test.ts`

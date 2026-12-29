@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Docs live signals are sent once for each transaction, only at its commit, and a failed one leaves the save standing"
+}

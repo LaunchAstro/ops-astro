@@ -47,14 +47,26 @@ const SIGN_IN_TABLE = `(select c.oid from pg_class c join pg_namespace n on n.oi
  * printed text, so the session's search path cannot change the answer, and a
  * look-alike under the guard's name never stands. At origin a session in
  * replica mode skips the guard; only the table's owner could prevent that.
+ * `login` is who keeps the guard, and `guard` its function's oid.
  */
-export const STANDS: string = `(t.tgfoid = to_regprocedure('ops_astro_made_up.guard()')
+const stands = (login: string, guard: string): string => `(t.tgfoid = ${guard}
     and t.tgtype = 21 and t.tgqual is null and t.tgattr = '' and t.tgconstraint = 0
     and ((t.tgenabled = 'A' and t.tgnargs = 0)
       or (t.tgenabled = 'O' and t.tgargs = decode('6f726967696e00', 'hex')
         and t.tgrelid = ${SIGN_IN_TABLE}
-        and not pg_has_role(current_user, (select relowner from pg_class where oid = t.tgrelid),
+        and not pg_has_role(${login}, (select relowner from pg_class where oid = t.tgrelid),
           'USAGE'))))`;
+
+/** Whether it stands for this login, which reaches the guard's schema. */
+export const STANDS: string = stands(
+  'current_user',
+  `to_regprocedure('ops_astro_made_up.guard()')`,
+);
+
+/** One field of the guard's own function `name`, from the catalogue, which every role may read. */
+const ownRoutine = (field: string, name: string): string =>
+  `(select p.${field} from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'ops_astro_made_up' and p.proname = '${name}' and p.pronargs = 0)`;
 
 /** Before the guard function: the schema, the ledger, the seed tags' digests, note() and pend(). */
 const LEDGER_AND_NOTE = [
@@ -156,23 +168,47 @@ function installGuard(signIns: readonly string[] | undefined): string {
     end $install$`;
 }
 
-/** After the guard function: the watch, protect() and the event trigger. */
-const WATCH_AND_PROTECT = [
-  `
+/**
+ * The watch, which runs as whoever changes a table and never with its owner's
+ * rights: the API-role checks a migrate run ends with refuse an event trigger's
+ * routine that has them, since Postgres asks no grant for one. It judges from
+ * the catalogue alone. For the guard's keeper, the role that owns the watch, or
+ * one that holds the keeper's rights, it guards a new table and notes a guard
+ * switched off. Any other role cannot reach protect() or note(), so there it
+ * refuses the statement, and nothing is left to guard or note. `keeper`, never
+ * the caller, is who a guard has to stand for.
+ */
+export const WATCH: string = `
   create or replace function ops_astro_made_up.watch() returns event_trigger
-    language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+    language plpgsql security invoker set search_path = pg_catalog, pg_temp as $$
   declare
     command record;
+    keeper oid := ${ownRoutine('proowner', 'watch')};
+    keeps boolean := pg_has_role(current_user, keeper, 'USAGE');
   begin
     for command in select * from pg_event_trigger_ddl_commands() loop
       if command.command_tag = 'CREATE TABLE' then
-        perform ops_astro_made_up.protect(command.objid);
+        if keeps then
+          perform ops_astro_made_up.protect(command.objid);
+        elsif command.objid in (${GUARDED}) then
+          raise exception 'made-up guard: only its keeper may make a table it guards'
+            using errcode = 'insufficient_privilege';
+        end if;
       elsif command.command_tag = 'ALTER TABLE' and exists (select from pg_trigger t
-          where t.tgrelid = command.objid and t.tgname = '${GUARD}' and not ${STANDS}) then
+          where t.tgrelid = command.objid and t.tgname = '${GUARD}'
+            and not ${stands('keeper', ownRoutine('oid', 'guard'))}) then
+        if not keeps then
+          raise exception 'made-up guard: only its keeper may switch it off'
+            using errcode = 'insufficient_privilege';
+        end if;
         perform ops_astro_made_up.note('guard');
       end if;
     end loop;
-  end $$`,
+  end $$`;
+
+/** After the guard function: the watch, protect() and the event trigger. */
+const WATCH_AND_PROTECT = [
+  WATCH,
   // Guards one table if it is a tenant or sign-in table without one. A table
   // is empty when CREATE TABLE ends; CREATE TABLE AS is another tag, never
   // guarded here, so its rows are never vouched for. Only a table's owner may

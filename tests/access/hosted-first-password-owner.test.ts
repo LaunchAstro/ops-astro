@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createGoTrueLogins } from '../../apps/api/auth/logins.ts';
 import { createAuthAdminClient } from '../../apps/api/auth-admin-client.ts';
+import { hostedPassword } from '../../apps/api/hosted-auth.ts';
 import { createAuthAdminHandler } from '../../apps/auth-admin/handler.ts';
 import { providerPassword } from '../../apps/auth-admin/password.ts';
 import { runAuthAdmin } from '../../apps/auth-admin/run.ts';
@@ -68,10 +69,7 @@ describe.skipIf(noDatabase || issuer === undefined)(
           authAdmin: client,
           passwordSet: {
             businesses: () => Promise.resolve([w.alpha, w.bravo]),
-            dispatchPassword: async (request) => {
-              const answer = await client({ job: 'password', ...request });
-              return answer.ok ? 'set' : answer.code === 'PASSWORD_REFUSED' ? 'refused' : 'fault';
-            },
+            dispatchPassword: hostedPassword(client),
           },
         }).app;
         const worker = await workerOf();
@@ -80,7 +78,10 @@ describe.skipIf(noDatabase || issuer === undefined)(
           // eslint-disable-next-line no-await-in-loop -- each person completes the journey before the next invitation
           const accepted = await accept();
           // eslint-disable-next-line no-await-in-loop -- each invitation is followed through to sign-in
-          expect(await retryHostedJobs(w.db.admin, client)).toEqual({ owed: 0, faults: 0 });
+          expect(await retryHostedJobs(w.db.admin, w.db.app, client)).toMatchObject({
+            owed: 0,
+            faults: 0,
+          });
           const start = w.provider.received.length;
           // eslint-disable-next-line no-await-in-loop -- mail follows provisioning
           await pass(worker, accepted.business);

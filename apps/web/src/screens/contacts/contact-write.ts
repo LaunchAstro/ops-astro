@@ -6,7 +6,8 @@
 // is kept, not only the last, so another command sent in between (Make main
 // on another card) never makes the first one's retry a new write. A known
 // answer (applied or refused) ends that attempt, and the next press is a new
-// one.
+// one. A refusal that says nothing of the attempt, such as too many requests,
+// is no answer to it and keeps its id (`records/undecided.ts`).
 
 import { useRef, useState } from 'react';
 import {
@@ -16,6 +17,7 @@ import {
   type WireRefusal,
 } from '../../operations/client.ts';
 import { describeRefusal } from '../../records/submit.ts';
+import { isUndecided, MAY_BE_THERE } from '../../records/undecided.ts';
 
 /** The contact commands this screen sends, and (#2703) a service's link. */
 export type ContactCommand =
@@ -53,23 +55,27 @@ export interface ContactWrite {
 export function useContactWrite(send: ContactSend, newOperationId: () => string): ContactWrite {
   const [busy, setBusy] = useState(false);
   const [because, setBecause] = useState<string | null>(null);
-  // Each unanswered attempt's operation id, by what it sent.
-  const unanswered = useRef(new Map<string, string>());
+  // Each unanswered attempt's operation id, by what it sent, and whether an answer to it was lost.
+  const unanswered = useRef(new Map<string, { readonly id: string; readonly lost: boolean }>());
   const write: ContactWrite['send'] = (name, body, done, expectedRevision, refused) => {
     const sent = JSON.stringify([name, body, expectedRevision ?? null]);
-    const operationId = unanswered.current.get(sent) ?? newOperationId();
-    unanswered.current.set(sent, operationId);
+    const held = unanswered.current.get(sent) ?? { id: newOperationId(), lost: false };
+    const operationId = held.id;
+    unanswered.current.set(sent, held);
     setBusy(true);
     setBecause(null);
     const settle = (answer: CallResult<unknown>): void => {
       setBusy(false);
       if (isUnavailable(answer)) {
+        unanswered.current.set(sent, { ...held, lost: true });
         setBecause(answer.because);
         return;
       }
-      unanswered.current.delete(sent);
+      const undecided = isRefusal(answer) && isUndecided(answer);
+      if (!undecided) unanswered.current.delete(sent);
       if (isRefusal(answer)) {
-        setBecause(describeRefusal(answer));
+        const doubt = undecided && held.lost && name === 'record.create';
+        setBecause(`${describeRefusal(answer)}${doubt ? ` ${MAY_BE_THERE}` : ''}`);
         refused?.(answer);
         return;
       }

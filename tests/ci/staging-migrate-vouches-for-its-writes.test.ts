@@ -73,7 +73,7 @@ function migrateCommand(url: string, script = MIGRATE): { status: number | null;
 /**
  * A copy of the repository's migrate command whose migrations are the real
  * ones plus BACKFILL. The command reads the migrations beside its own folder,
- * so its two files are copied byte for byte and the code they import is the
+ * so its three files are copied byte for byte and the code they import is the
  * repository's own, linked. Run against a database that holds every real
  * migration, it applies BACKFILL alone, so nothing it does reaches roles the
  * whole server shares, which other files change while they run.
@@ -82,8 +82,8 @@ function migrateCommandWithBackfill(): { root: string; script: string } {
   const root = mkdtempSync(join(tmpdir(), 'staging-migrate-'));
   mkdirSync(join(root, 'scripts/ops'), { recursive: true });
   copyFileSync(MIGRATE, join(root, 'scripts/db-migrate.mjs'));
-  const tag = 'scripts/ops/made-up-migrate.ts';
-  copyFileSync(join(REPO, tag), join(root, tag));
+  for (const file of ['scripts/ops/made-up-migrate.ts', 'scripts/ops/made-up-install.ts'])
+    copyFileSync(join(REPO, file), join(root, file));
   symlinkSync(join(REPO, 'packages'), join(root, 'packages'));
   mkdirSync(join(root, 'migrations'));
   for (const name of readdirSync(join(REPO, 'migrations')))

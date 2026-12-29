@@ -159,25 +159,28 @@ export interface LoginAddress {
   readonly address: string;
 }
 
-/** A fresh password for each of the step's logins, and its pooler address. */
+/** A fresh password for each of the step's logins, or of `logins`, and its pooler address. */
 export function loginAddresses(
   adminUrl: string,
   project: string,
   step: Step,
   password: () => string = () => randomBytes(24).toString('base64url'),
+  logins: readonly Login[] = LOGINS,
 ): LoginAddress[] {
   const admin = new URL(adminUrl);
-  return LOGINS.filter((login) => login.step === step).map((login) => {
-    const secret = password();
-    const address = new URL(`postgresql://${admin.hostname}`);
-    address.username = `${login.role}.${project}`;
-    address.password = secret;
-    address.port = String(login.port);
-    address.pathname = admin.pathname;
-    // postgres.js and libpq turn TLS on only when the address asks for it.
-    address.search = '?sslmode=require';
-    return { login, password: secret, address: address.toString() };
-  });
+  return logins
+    .filter((login) => login.step === step)
+    .map((login) => {
+      const secret = password();
+      const address = new URL(`postgresql://${admin.hostname}`);
+      address.username = `${login.role}.${project}`;
+      address.password = secret;
+      address.port = String(login.port);
+      address.pathname = admin.pathname;
+      // postgres.js and libpq turn TLS on only when the address asks for it.
+      address.search = '?sslmode=require';
+      return { login, password: secret, address: address.toString() };
+    });
 }
 
 /** The verifier Postgres stores for a SCRAM-SHA-256 password (RFC 5802, RFC 7677). */
@@ -275,9 +278,12 @@ export const EXISTING_LOGINS = `
  * anything changes: the admin cannot take a power away on hosted Supabase, so
  * it never hands such a login on.
  */
-export function loginsBeyondTheirGroup(existing: readonly ExistingLogin[]): string | undefined {
+export function loginsBeyondTheirGroup(
+  existing: readonly ExistingLogin[],
+  logins: readonly Login[] = LOGINS,
+): string | undefined {
   for (const row of existing) {
-    const own = LOGINS.find((login) => login.role === row.rolname)?.group;
+    const own = logins.find((login) => login.role === row.rolname)?.group;
     if (row.powers || row.admin || row.direct || row.groups.length !== 1 || row.groups[0] !== own) {
       return `${row.rolname} already holds more than its one group: drop it by hand, then run this again`;
     }

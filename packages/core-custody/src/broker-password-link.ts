@@ -16,7 +16,9 @@
 //    shared judges the link live again, and the fence, and stays open until
 //    custody holds the request. An ending committed first sends nothing
 //    (`failed`, `not_live`; past the fence, `expired`); one after it waits,
-//    and the spend then refuses the link (`account-password.ts`).
+//    and the spend then refuses the link (`account-password.ts`). Custody writes
+//    nothing past the ask's place under the ceiling (`slotEnd`), which always ends
+//    long before the token's 72 hours (#3317).
 // 3. Record what came back; an answer holding anything token-shaped is malformed.
 //
 // A link is owed while every token of it ended `failed` with proof nothing
@@ -35,7 +37,7 @@ import {
 } from '../../core-records/src/index.ts';
 import type { ModelOperation } from '../../core-connectors/src/index.ts';
 import { admittedBy } from './broker-admission.ts';
-import { observed, reserveFresh, sendRoute, type Routed } from './broker-email-route.ts';
+import { observed, reserveFresh, sendRoute, slotEnd, type Routed } from './broker-email-route.ts';
 import type { MailSettings } from './broker-email.ts';
 import type { Broker } from './broker-types.ts';
 import { lapsed, readClocks, roomFor, type DeliverRefusal, type Reading } from './email-class.ts';
@@ -197,6 +199,8 @@ async function deliver(
     },
     undefined,
     admit,
+    undefined,
+    slotEnd(operation, asked.reserved),
   );
   const read =
     withheld.why === undefined

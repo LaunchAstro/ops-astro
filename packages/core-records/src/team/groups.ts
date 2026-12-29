@@ -150,15 +150,3 @@ export async function changeGroupMembers(
     );
   }
 }
-
-/** Whether every one of these people is staff here (`isStaff`, one query). */
-export async function allStaff(tx: TenantQuery, people: readonly string[]): Promise<boolean> {
-  if (!people.every((person) => isUuid(person))) return false;
-  const rows = await tx.query<{ readonly n: string }>(
-    `select count(distinct person_id)::text as n from public.memberships
-      where business_id = $1 and person_id = any($2::uuid[]) and active
-        and role_key in ('owner', 'admin', 'member')`,
-    [tx.businessId, people],
-  );
-  return Number(rows[0]?.n) === new Set(people).size;
-}

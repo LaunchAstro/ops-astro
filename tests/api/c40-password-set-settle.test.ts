@@ -96,7 +96,7 @@ function heldWhileAnswering(own: Database, presented: VerifiedSubject) {
       });
       await read.promise;
       const id = (request.url ?? '').split('/').at(-1) ?? '';
-      json(200, { id, email: 'x@example.test', aud: 'authenticated' })(request, response);
+      json(200, { id, updated_at: new Date().toISOString() })(request, response);
     })();
   });
   return { release: release.open, ended: async () => await holder };

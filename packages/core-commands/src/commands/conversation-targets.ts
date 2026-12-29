@@ -9,8 +9,9 @@
 //   rebuilt. The tables hold only this conversation's own created tasks
 //   (`conversation_reply_targets`' trigger).
 // - Delivery: only to the conversation's owner, each target filtered by their
-//   read now (not trashed, no client's, `task:read`), keeping its position, so
-//   nothing is renumbered. `pick` says whether the conversation had created
+//   read now (not trashed, no client's, readable by the rule `task.read` asks,
+//   a map's ticket through its map included), keeping its position, so nothing
+//   is renumbered. `pick` says whether the conversation had created
 //   more than one task, so a filter that leaves one still asks the person to
 //   choose.
 // - Sources: the tasks an earlier exchange may carry, those its card wrote
@@ -21,7 +22,9 @@
 
 import type { ConversationTargetsView } from '../../../core-wire/src/index.ts';
 import {
-  heldScopes,
+  INTERNAL_ROLE_KEYS,
+  readableTaskCondition,
+  readableTaskParams,
   slotOf,
   subjectsOf,
   TASK_SPINE,
@@ -79,19 +82,6 @@ export async function keepSnapshot(
   );
 }
 
-/** The tasks among `ids` the caller may read now, through a business-wide or record grant. */
-export async function readable(
-  tx: TenantQuery,
-  session: Session,
-  ids: readonly string[],
-): Promise<ReadonlySet<string>> {
-  if (ids.length === 0) return new Set();
-  const scopes = await heldScopes(tx, subjectsOf(session), { collection: 'task', action: 'read' });
-  if (scopes.some((scope) => scope.kind === 'business')) return new Set(ids);
-  const records = new Set(scopes.flatMap((scope) => (scope.kind === 'record' ? [scope.id] : [])));
-  return new Set(ids.filter((id) => records.has(id)));
-}
-
 interface TargetRow {
   readonly message_id: string;
   readonly created: number;
@@ -103,7 +93,9 @@ interface TargetRow {
 /**
  * The kept snapshots of the replies `messageIds`, as the caller may have
  * them: none unless they own the conversation, and each target only while
- * they may use it. A reply kept with no snapshot has none.
+ * they may use it, judged in the statement that reads it. A role that is not
+ * the team's is never let through a map to its tickets (WF-1). A reply kept
+ * with no snapshot has none.
  */
 export async function targetsFor(
   tx: TenantQuery,
@@ -111,6 +103,7 @@ export async function targetsFor(
   messageIds: readonly string[],
 ): Promise<ReadonlyMap<string, ConversationTargetsView>> {
   if (messageIds.length === 0) return new Map();
+  const throughMaps = session.roleKey !== null && INTERNAL_ROLE_KEYS.includes(session.roleKey);
   const rows = await tx.query<TargetRow>(
     `select s.message_id, s.created, t.position as n, t.task_id, t.revision::text as revision
        from conversation_reply_snapshots s
@@ -120,15 +113,11 @@ export async function targetsFor(
          on t.business_id = s.business_id and t.message_id = s.message_id
         and exists (select 1 from records r
                      where r.business_id = t.business_id and r.id = t.task_id
-                       and r.deleted_at is null and r.${CLIENT} is null)
+                       and r.deleted_at is null and r.${CLIENT} is null
+                       and ${readableTaskCondition('r', 4, throughMaps)})
       where s.business_id = $1 and s.message_id = any($2::uuid[]) and c.owner_actor_id = $3
       order by s.message_id, t.position`,
-    [tx.businessId, messageIds, session.actorId],
-  );
-  const reads = await readable(
-    tx,
-    session,
-    rows.flatMap((row) => (row.task_id === null ? [] : [row.task_id])),
+    [tx.businessId, messageIds, session.actorId, ...readableTaskParams(subjectsOf(session))],
   );
   const out = new Map<
     string,
@@ -137,7 +126,7 @@ export async function targetsFor(
   for (const row of rows) {
     const view = out.get(row.message_id) ?? { pick: row.created > 1, tasks: [] };
     out.set(row.message_id, view);
-    if (row.task_id === null || row.n === null || !reads.has(row.task_id)) continue;
+    if (row.task_id === null || row.n === null) continue;
     view.tasks.push({ n: row.n, taskId: row.task_id, revision: Number(row.revision) });
   }
   return out;

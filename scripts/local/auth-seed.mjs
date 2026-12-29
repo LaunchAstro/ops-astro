@@ -19,12 +19,13 @@
 // any file is written.
 
 import { randomUUID } from 'node:crypto';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readEnvFile } from '../../packages/core-records/src/env-file.ts';
 import { localServiceToken } from './signing-key.mjs';
 import { PEOPLE } from './synthetic-logins.mjs';
+import { keep } from '../ops/owner-only-file.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const LOCAL = join(ROOT, '.local');
@@ -144,7 +145,7 @@ async function main() {
 
   mkdirSync(LOCAL, { recursive: true });
   const file = join(LOCAL, 'synthetic-users.json');
-  writeFileSync(file, `${JSON.stringify(seeded, undefined, 2)}\n`, { mode: 0o600 });
+  keep(file, `${JSON.stringify(seeded, undefined, 2)}\n`);
   console.log(
     `auth-seed: wrote ${file} (${seeded.length} logins, run ${randomUUID().slice(0, 8)})`,
   );

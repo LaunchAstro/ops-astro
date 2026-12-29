@@ -151,10 +151,12 @@ const ROLE_COLUMN_GRANTS: readonly { readonly from: string; readonly line: strin
     from: '20261005144947',
     line: `ops_astro_app ${act} ops.subject_resets.${column}`,
   })),
+  { from: '20261223080000', line: 'ops_astro_app UPDATE ops.subject_resets.provider_at' },
   // Batch 2b's (C55, C59, 0069, 0072): alert kinds and times (the forwarder prunes by time,
   // 20261114112100) and second-factor code rows are granted column by column.
   { from: '0069', line: 'ops_astro_forwarder INSERT ops.security_alert_log.kind' },
   { from: '20261114112100', line: 'ops_astro_forwarder SELECT ops.security_alert_log.at' },
+  { from: '20261223070000', line: 'ops_astro_forwarder SELECT ops.security_alert_log.kind' },
   ...['at', 'kind'].map((column) => ({
     from: '0069',
     line: `ops_astro_app SELECT ops.security_alert_log.${column}`,

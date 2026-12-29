@@ -16,7 +16,8 @@
 // the made-up reads (made-up-api.ts) under the made-up session, and each probe
 // prints `ok` or `red` with the property that differs. Colours are compared as
 // the pixel they paint, so an oklch token and the mockup's hex that paint the
-// same colour agree; boxes are compared to the whole pixel.
+// same colour agree; boxes are compared to the whole pixel. Without --screen the
+// check leaves out the screens look/index.ts no longer compares and names each.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Page } from 'playwright';
@@ -25,7 +26,13 @@ import { load, MOCKUP_ORIGIN, openSide, type Side } from './capture.ts';
 import { MADE_UP_PARAMS, madeUpSession, serveApp } from './app-pages.ts';
 import { measure, type Measured } from './look-measure.ts';
 import { answerMadeUp } from './made-up-api.ts';
-import { LOOK_SCREENS, RULED_PAINT, type LookProbe, type LookScreen } from './look/index.ts';
+import {
+  leftOut,
+  RULED_PAINT,
+  screensToCompare,
+  type LookProbe,
+  type LookScreen,
+} from './look/index.ts';
 import {
   checkAssets,
   checkMockupTree,
@@ -50,8 +57,8 @@ const option = (flag: string): string | undefined => {
   return at === -1 ? undefined : args[at + 1];
 };
 const only = option('--screen');
-const screens = LOOK_SCREENS.filter((screen) => only === undefined || screen.id === only);
-if (screens.length === 0) throw new Error(`look: no screen ${String(only)}`);
+const measuring = args.includes('--measure');
+const screens = screensToCompare(only, measuring);
 const pinnedFile = (screen: LookScreen): URL =>
   new URL(`look/${screen.id}.mockup.json`, import.meta.url);
 const widthsOf = (probe: LookProbe): readonly number[] => probe.widths ?? [1480];
@@ -267,7 +274,7 @@ async function checkScreen(screen: LookScreen, app: URL, session: string): Promi
 }
 
 try {
-  if (args.includes('--measure')) {
+  if (measuring) {
     const mockupDir = process.env['MOCKUP_DIR'];
     if (mockupDir === undefined) throw new Error('look: --measure needs MOCKUP_DIR');
     const tree = checkMockupTree(mockupDir, packet.mockup);
@@ -279,6 +286,7 @@ try {
     mkdirSync(out, { recursive: true });
     const session = madeUpSession(app, out);
     try {
+      for (const line of leftOut(only)) say(line);
       for (const screen of screens) await checkScreen(screen, app, session);
     } finally {
       await served?.close();

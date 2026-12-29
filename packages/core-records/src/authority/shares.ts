@@ -30,7 +30,7 @@
 
 import { isWayfinderRecord } from '../tasks/wayfinder.ts';
 import { refuseCommand, type CommandRefusal } from '../register.ts';
-import type { TenantQuery } from '../tenancy/database.ts';
+import { advisoryLock, type TenantQuery } from '../tenancy/database.ts';
 import {
   checkAuthority,
   issueGrant,
@@ -91,12 +91,16 @@ export async function shareRecord(
  * live one already there. `shareRecord` authorises under the record's own
  * `share`; Client access (MP-4-10) under `access:share`, which its command's
  * declaration asks before this runs. Nothing here checks authority.
+ *
+ * One share of one record with one person at a time: a second caller waits for
+ * the first to end, then reads what it left (#825).
  */
 export async function issueShare(
   tx: TenantQuery,
   granterActorId: string,
   request: ShareRequest,
 ): Promise<string> {
+  await advisoryLock(tx, shareKey(tx, request));
   const standing = await liveShares(tx, request, true);
   if (standing[0] !== undefined) return standing[0];
 
@@ -110,6 +114,12 @@ export async function issueShare(
   });
   if (!issued.ok) throw new Error(`issueShare: a root grant was refused ${issued.refusal.code}`);
   return issued.value;
+}
+
+/** The share's own key. Its place in the order is `core-runtime/src/locks.ts`. */
+function shareKey(tx: TenantQuery, { collection, recordId, personId }: ShareRequest): string {
+  const ids = `${tx.businessId}:${collection}:${recordId}:${personId}`;
+  return `record-share:${ids.toLowerCase()}`;
 }
 
 /** Withdraw every live share of this record with this person. Returns how many. */

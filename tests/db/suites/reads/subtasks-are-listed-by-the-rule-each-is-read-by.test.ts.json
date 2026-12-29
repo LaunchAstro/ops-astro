@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Subtask list reach (#3809): staff on the parent's client see its subtasks, each judged on its own client; another client's staff, a former member, the client's own people and a reader of the parent alone gain none."
+}

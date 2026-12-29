@@ -258,9 +258,11 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       });
       await w.db.app.withBusiness(w.business, async (tx) => {
         await grantTo(tx, reader, 'read', { kind: 'party', id: clientB });
+        await grantTo(tx, reader, 'read', { kind: 'record', id: otherTask.id });
       });
       await asRole(reader, 'client');
-      // Control: the party grant is live, so it reads its own client's plain task.
+      // Control: the reader's grants are live, so they read their own client's plain task,
+      // shared with them (a party grant alone reaches no task for them, #3032).
       expect(await readable(reader, otherTask.id)).toBe(true);
       expect(await readable(reader, clientTicket.id)).toBe(false);
     });

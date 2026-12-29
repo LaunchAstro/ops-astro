@@ -142,7 +142,10 @@ describe.skipIf(serverUrl === undefined)('AW-03 the conversation outlives its bo
     expect(viaApi.conversation.bodyPurgedAt).not.toBeNull();
     expect(viaApi.messages).toBeNull();
     expect(viaApi.wrapUp?.version).toBe(1);
-    expect(viaApi.wrapUp?.request.quotation).toBe('Please draft the address reply.');
+    // Nothing of the words is left: not in the wrap-up, the title or the subject.
+    expect(viaApi.wrapUp?.request.quotation).toBe('');
+    expect(JSON.stringify(viaApi.wrapUp)).not.toContain('Please draft');
+    expect(viaApi.conversation).toMatchObject({ title: 'Cleared conversation', subject: null });
     expect(viaApi.wrapUp?.leftOpenText).toBe('nothing left open');
     const pointers = viaApi.wrapUp?.items.flatMap((item) => item.pointers) ?? [];
     const toTask = pointers.find((pointer) => pointer.kind === 'task' && pointer.id === taskId);

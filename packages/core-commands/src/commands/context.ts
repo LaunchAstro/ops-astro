@@ -88,6 +88,21 @@ export function withCarrier<T>(carrier: Carrier | undefined, run: () => T): T {
 /** The carrier of the composition this command runs under, if it has one. */
 export const deploymentCarrier = (): Carrier | undefined => deployment.getStore();
 
+const saveOrder = new AsyncLocalStorage<string | undefined>();
+
+/**
+ * Runs `run` with the save-order header its request came with (`save-order.ts`,
+ * #716). Beside the request and never in it: the register compares two attempts
+ * of one operation on what they ask for, and a retry answered by a server from
+ * before the header must still be the same request.
+ */
+export function withSaveOrder<T>(order: string | undefined, run: () => T): T {
+  return saveOrder.run(order, run);
+}
+
+/** The save-order header of the request this command answers, as it was sent. */
+export const sentSaveOrder = (): string | undefined => saveOrder.getStore();
+
 export type MediaStoreSource = ObjectTransfers | ((businessId: string) => ObjectTransfers);
 const mediaStores = new AsyncLocalStorage<{
   store: MediaStoreSource | undefined;

@@ -18,6 +18,11 @@ test('auth-up replaces a running Postgres 18 before using the 17 digest', () => 
     mkdirSync(scriptDir, { recursive: true });
     mkdirSync(bin);
     copyFileSync(join(root, 'scripts/local/auth-up.sh'), join(scriptDir, 'auth-up.sh'));
+    mkdirSync(join(scratch, 'scripts/ops'));
+    copyFileSync(
+      join(root, 'scripts/ops/docker-ready.mjs'),
+      join(scratch, 'scripts/ops/docker-ready.mjs'),
+    );
     const calls = join(scratch, 'docker-calls');
     writeFileSync(
       join(bin, 'docker'),

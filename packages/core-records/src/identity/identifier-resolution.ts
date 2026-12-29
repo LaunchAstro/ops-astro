@@ -31,19 +31,20 @@
 // would otherwise both find nobody and both create a person (the unique index
 // includes the person, so nothing conflicts), and every later observation would
 // then be unresolved between the two. A lookup that finds nobody takes the
-// business's lock on that identifier, held to commit, and looks again; under
+// business's one first-sighting lock, held to commit, and looks again; under
 // read committed the second lookup sees what the lock's last holder committed.
-// A lookup that finds someone takes no lock, and the lock names the identifier
-// rather than the business, so a transaction holding one waits only on another
-// first sighting of the same identifier: batches mixing attaches and distinct
-// first sightings, in any order, never wait on each other. Two transactions
-// that each first-sight the same two identifiers in opposite order cannot both
-// commit without one creating a person the other has not seen, so Postgres
-// aborts one and its retry attaches. Calls sharing one transaction share its
-// locks as well, so the create also refuses once a live link has appeared
-// since its lookup, and the call resolves again.
+// The lock names the business and not the identifier, so batches that
+// first-sight the same identifiers in opposite order queue instead of each
+// holding what the other needs, and wait for each other until commit.
+//
+// It is also the only lock a resolution waits for. An attach leaves a link row
+// another transaction holds, and its bookkeeping, to that transaction. The
+// first link of a survivor reached through a merge is inserted under the same
+// lock, after looking again. Calls sharing one transaction share its locks as
+// well, so the create also refuses once a live link has appeared since its
+// lookup, and the call resolves again.
 
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { advisoryLock, type TenantQuery } from '../tenancy/database.ts';
 
 export type IdentifierKind = 'email' | 'phone';
@@ -128,9 +129,32 @@ export async function survivingPersonIds(
   return [...new Set(rows.map((row) => row.survivor_id))].toSorted();
 }
 
+// Move the person's live link to this observation, unless another transaction
+// holds the row: then the link is answered as it stands and its bookkeeping is
+// that transaction's. No row back means the person has no live link.
+const OBSERVE_AGAIN = `
+  with free as (
+    select id from public.person_identifiers
+     where person_id = $1 and kind = $2 and value = $3 and review_state <> 'rejected'
+       for no key update skip locked),
+  observed as (
+    update public.person_identifiers link
+       set last_observed_at = greatest(link.last_observed_at, now()),
+           observed_value   = $4,
+           source_system    = $5,
+           source_id        = $6,
+           confidence       = greatest(link.confidence, $7)
+      from free
+     where link.id = free.id)
+  select id from public.person_identifiers
+   where person_id = $1 and kind = $2 and value = $3 and review_state <> 'rejected'`;
+
+// The first link of a survivor reached through a merge. The conflict arm is for
+// one typed on the person's card (`people/contacts.ts`, which does not take the
+// first-sighting lock) since OBSERVE_AGAIN looked.
 const ATTACH = `
   insert into public.person_identifiers
-    (business_id, id, person_id, kind, value, observed_value, source_system, source_id, confidence)
+    (person_id, kind, value, observed_value, source_system, source_id, confidence, business_id, id)
   values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
   on conflict (business_id, person_id, kind, value) do update
      set last_observed_at = greatest(person_identifiers.last_observed_at, now()),
@@ -141,15 +165,17 @@ const ATTACH = `
    where person_identifiers.review_state <> 'rejected'
   returning id`;
 
+async function lockFirstSightings(tx: TenantQuery): Promise<void> {
+  await advisoryLock(tx, `person-first-sighting:${tx.businessId.toLowerCase()}`);
+}
+
 async function attach(
   tx: TenantQuery,
   personId: string,
   observation: Observation,
   value: string,
 ): Promise<string> {
-  const rows = await tx.query<{ readonly id: string }>(ATTACH, [
-    tx.businessId,
-    randomUUID(),
+  const observed = [
     personId,
     observation.kind,
     value,
@@ -157,8 +183,19 @@ async function attach(
     observation.sourceSystem,
     observation.sourceId ?? null,
     observation.confidence ?? 1,
+  ];
+  const observeAgain = async (): Promise<string | undefined> =>
+    (await tx.query<{ readonly id: string }>(OBSERVE_AGAIN, observed))[0]?.id;
+  const link = await observeAgain();
+  if (link !== undefined) return link;
+  await lockFirstSightings(tx);
+  const linkSince = await observeAgain();
+  if (linkSince !== undefined) return linkSince;
+  const [attached] = await tx.query<{ readonly id: string }>(ATTACH, [
+    ...observed,
+    tx.businessId,
+    randomUUID(),
   ]);
-  const attached = rows[0];
   if (attached === undefined) throw new Error('resolveIdentifier: the observation did not attach');
   return attached.id;
 }
@@ -228,9 +265,7 @@ async function match(tx: TenantQuery, kind: IdentifierKind, value: string): Prom
 }
 
 async function matchLocked(tx: TenantQuery, kind: IdentifierKind, value: string): Promise<Match> {
-  // A digest, so the address itself is not the lock's key.
-  const digest = createHash('sha256').update(`${kind}:${value}`).digest('hex');
-  await advisoryLock(tx, `person-identifier:${tx.businessId.toLowerCase()}:${digest}`);
+  await lockFirstSightings(tx);
   return await match(tx, kind, value);
 }
 

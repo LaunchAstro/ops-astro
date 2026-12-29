@@ -174,15 +174,8 @@ async function resend(
   const limit = await overLimit(tx, seen.address, context.session.actorId);
   if (limit !== undefined) return limit;
   await checksAfterRoom(tx);
-  if (seen.state === 'accepted') {
-    if (!(await renewAcceptedClient(tx, clientId, seen.id))) return refused(NOTHING_LIVE);
-    return applied(seen.id, null, {
-      invitationId: seen.id,
-      clientId,
-      state: 'accepted',
-      passwordLink: 'owed',
-    });
-  }
+  if (seen.state === 'accepted')
+    return await renewAcceptedClient(tx, clientId, seen.id, NOTHING_LIVE);
   const [live] = await tx.query<{ id: string }>(
     `select id from public.invitations
       where business_id = $1 and id = $2 and state = 'pending' and expires_at > clock_timestamp()

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { refuseCommand, type CommandRefusal } from '../register.ts';
+import { refuseCommand } from '../register.ts';
+import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { writeRecordData } from '../records/data-write.ts';
+import { pastInstantOf } from '../records/timestamp.ts';
 import { checkVoiceAnswer } from './check.ts';
 import { questionnaireRelease } from './releases.ts';
 import type { VoiceAnswer, VoiceAnswers } from './rules.ts';
-import { keepChange, type VoiceChangeBy } from './voice-records.ts';
+import { keepChanges, type VoiceChangeBy } from './voice-records.ts';
 import { WEBSITE_ONBOARDING_FORM, type WebsiteDefinition } from './website-definition.ts';
 import { makeWebsiteRecord, readWebsiteAnswers } from './website-store.ts';
-
-type Refused = { readonly ok: false; readonly refusal: CommandRefusal };
 
 export interface WebsiteImportCounts {
   readonly answers: number;
@@ -74,21 +74,6 @@ function checkAnswers(
   return { ok: true, answers };
 }
 
-/** A real, non-future instant; retain its fractional precision for Postgres. */
-function instant(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const match =
-    /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/u.exec(value);
-  if (match === null) return undefined;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  if (year < 100 || month < 1 || month > 12 || day < 1 || day > lastDay) return undefined;
-  const at = Date.parse(value);
-  return Number.isFinite(at) && at <= Date.now() ? value : undefined;
-}
-
 function snapshot(
   definition: WebsiteDefinition,
   value: unknown,
@@ -96,8 +81,10 @@ function snapshot(
   if (value === null) return { ok: true, submission: null };
   if (!object(value) || Object.keys(value).some((key) => !['submittedAt', 'answers'].includes(key)))
     return invalid('website.submission');
-  const submittedAt = instant(value['submittedAt']);
-  if (submittedAt === undefined) return invalid('website.submission.submittedAt');
+  // Kept as sent, so the database holds its microseconds.
+  const { submittedAt } = value;
+  if (typeof submittedAt !== 'string' || pastInstantOf(submittedAt) === undefined)
+    return invalid('website.submission.submittedAt');
   const checked = checkAnswers(definition, value['answers'], 'website.submission.answers');
   return checked.ok ? { ok: true, submission: { submittedAt, answers: checked.answers } } : checked;
 }
@@ -166,7 +153,7 @@ function checkedWebsite(
   };
 }
 
-/** Validate before any section writes. The caller owns the client-row lock. */
+/** Validate before any section writes. The caller owns the client-row lock and has refused an archived client under it. */
 export async function prepareWebsiteImport(
   tx: TenantQuery,
   clientId: string,
@@ -176,24 +163,7 @@ export async function prepareWebsiteImport(
   const checked = checkedWebsite(clientId, value);
   if (!checked.ok) return checked;
   const held = await readWebsiteAnswers(tx, clientId, { lock: true });
-  if (held === undefined)
-    return {
-      ok: false,
-      refusal: refuseCommand(
-        'NOT_FOUND',
-        ['clientId'],
-        ['No client of this business has that id.'],
-      ),
-    };
-  if (held.archived)
-    return {
-      ok: false,
-      refusal: refuseCommand(
-        'CLIENT_ARCHIVED',
-        ['clientId'],
-        ['This client is archived, so nothing is copied onto it.'],
-      ),
-    };
+  if (held === undefined) return refusing(CLIENT_NOT_FOUND);
   if (held.recordId !== null) {
     const copied = await copiedEarlier(tx, clientId, held.recordId);
     return {
@@ -226,10 +196,7 @@ export async function writeWebsiteImport(
     ]);
     if (written === undefined) throw new Error('website import: the new record was not written');
     revision = written.revision;
-    for (const code of written.changed) {
-      // oxlint-disable-next-line no-await-in-loop -- each field change belongs to this transaction
-      await keepChange(tx, record, code, plan.answers[code], revision, by);
-    }
+    await keepChanges(tx, record, written.changed, plan.answers, revision, by);
   }
   if (plan.submission !== null) {
     // Bind the instant as text: the driver's timestamp serializer truncates it to milliseconds.

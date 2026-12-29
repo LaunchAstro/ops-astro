@@ -13,18 +13,14 @@
 // system's one Mock corner label (`SourceRegion`, MP-1-6) on the form.
 
 import { useMemo, useSyncExternalStore } from 'react';
-import { holding, type Held } from './held-operations.ts';
-import {
-  isUnavailable,
-  type CallResult,
-  type CommandOutcome,
-  type OperationsClient,
-} from '../../operations/client.ts';
+import { heldKind, holding, type Held } from './held-operations.ts';
+import type { CallResult, CommandOutcome, OperationsClient } from '../../operations/client.ts';
 import type {
   ClientListResult,
   InternalTaskDetail as Task,
 } from '../../../../../packages/core-wire/src/index.ts';
 import type { ReadState } from '../../data/authorised-read.ts';
+import { settle } from '../../records/use-command.ts';
 import { useRead, type UseReadResult } from '../../data/use-read.ts';
 
 /** Where a source's answers come from: `mock` is marked, `real` is not. */
@@ -163,7 +159,7 @@ export function realDuplicate(client: OperationsClient): DuplicateSource {
       };
       const attempt = holding(held, 'task.duplicate', body, () => client.newOperationId());
       const result = await client.mutate('task.duplicate', body, { operationId: attempt.id });
-      attempt.settle(isUnavailable(result) ? 'unknown' : 'answered');
+      attempt.settle(heldKind(settle(result)));
       return result;
     },
   };
