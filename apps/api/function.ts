@@ -100,9 +100,7 @@ const ROOT = join(import.meta.dirname, '..', '..');
  * naming the setting and never its value, so the function does not start.
  */
 export function createFunctionHandler(settings: Settings): (request: Request) => Promise<Response> {
-  refuseHeldSettings(settings);
-  const seam = crashSeamProblem(settings);
-  if (seam !== undefined) throw new Error(seam);
+  refuseUnsafeSettings(settings);
   const required = (name: string): string => {
     const value = settings[name];
     if (value === undefined || value === '') throw new Error(`${name} is not set.`);
@@ -253,6 +251,13 @@ export {
   handle as POST,
   handle as PUT,
 };
+
+/** What the function may not start with: a setting held elsewhere, then a crash point out of place. */
+function refuseUnsafeSettings(settings: Settings): void {
+  refuseHeldSettings(settings);
+  const seam = crashSeamProblem(settings);
+  if (seam !== undefined) throw new Error(seam);
+}
 
 function refuseHeldSettings(settings: Settings): void {
   const held = HELD_ELSEWHERE.filter((name) => (settings[name] ?? '') !== '');
