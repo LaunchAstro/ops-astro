@@ -14,7 +14,7 @@ which `main.tsx` reads from `GET /api/sign-in` before the first render (G3).
 ## Start it
 
 ```
-export PATH=<toolchain>/node-v24.21.0-darwin-arm64/bin:$PATH
+export PATH=<toolchain>/node-v24.24.0-darwin-arm64/bin:$PATH
 pnpm install
 scripts/local/web-up.sh
 ```
@@ -113,6 +113,13 @@ drafts without sending them. Once the drain deadline passes, unsent values are
 cancelled. A request already sent may still finish under the server's existing
 authority checks, but its late reply cannot change a later session's drafts.
 
+**The pages before sign-in stand alone (#4117).** Signed out, the invitation page
+(`/enrol/`), the first-password page (`/password/`) and `/forgot-password/` are
+drawn as sign-in is: the brand mark, the page, the legal links and the build
+stamp, with no menu, search or timer (`screens/signed-out-frame.tsx`, chosen in
+`app-content.tsx`). A signed-in person sees them in their own frame. The legal
+pages keep the team's frame.
+
 ### When the session ends
 
 A local access token lives for one hour. The API refuses a bearer it will not
@@ -140,7 +147,10 @@ deactivates their login and ends their memberships, but their bearer still
 verifies until its hour is up, so the API answers their next call 403
 `AUTH_ACCESS_ENDED` (#641). That code is only ever an ended login's: a login
 that was never a member still gets `AUTH_NO_MEMBERSHIP`, a denial to draw (the
-browser's N2 row). So two rules end the session, with the same notice. The
+browser's N2 row). So two rules end the session. The notice
+for `AUTH_ACCESS_ENDED` says in plain words that access has ended and whom to
+ask, prints no code and doesn't say to sign in again (#4118). Every ending's
+notice carries its code in `data-code`. The
 client ends it on exactly 403 with `AUTH_ACCESS_ENDED`, on its first answer too,
 so a reload signs the person out as the open tab does. Standing can also go with no ending written (a last share revoked or
 expired), answered 403 `AUTH_NO_MEMBERSHIP`. So each client also remembers
@@ -344,8 +354,9 @@ the task panel", "Start the timer in the task panel", and the conversation's
 "Reply in the task panel") call the screen's `onOpenPanel`, the reply door with
 the conversation tab showing; with none given they are drawn disabled.
 The time section (`screens/task/Time.tsx`, MP-4-6) draws a burn bar of the
-logged total against the task's estimate, full at the estimate and danger past
-it; with no estimate it draws none. Its entries are the reader's own, and each
+logged total against the estimate, full at the estimate and danger past it;
+with no estimate it draws none. Both figures count the task and the subtasks
+the reader may read under it (`time.rollup`), as the board does. Its entries are the reader's own, and each
 names the signed-in person: the name `usePersonName` read (C23), provided by
 the application as `SignedInName` (`app-state.ts`), never a fixed name; none
 until the server names the person.
@@ -800,7 +811,9 @@ Preference saves through one client leave one at a time, each once the last
 has answered (`data/preference-saves.ts`), so the last change is the one the
 store keeps: the appearance, a task fold, the rail and the dock alike. A read
 started before a save never overwrites what that save changed; the screen keeps
-the newer choice. A refused save's reread counts from that save, so a later
+the newer choice. A save whose answer was lost can still arrive late: each save
+carries its number on the page (`data/save-order.ts`), and the server leaves out
+one the page has already followed. A refused save's reread counts from that save, so a later
 save, queued or landed, keeps its choice, and the refusal and its reread end
 with their reader, so neither reaches another business or person
 (`settings/you.tsx`).

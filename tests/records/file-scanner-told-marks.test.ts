@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // When the operator was last told that the file scanner is silent, or that its signatures are old
-// (#4004, 20261226030000): two marks on the scanner's one row, the application's to write, so one
+// (#4004, 20261229102000): two marks on the scanner's one row, the application's to write, so one
 // silence rings once. All else on the row is the heartbeat's, which leaves the marks alone.
 //
 // Red without the grant on the two columns, and with one on the whole row.

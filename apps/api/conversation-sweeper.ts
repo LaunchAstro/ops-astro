@@ -45,7 +45,7 @@ export type SweepFailureCause = 'wrap_up' | 'purge' | 'window_unreadable' | 'pas
 export interface SweepFailure {
   readonly businessId: string;
   readonly cause: SweepFailureCause;
-  /** The conversations it concerns, by id only; none for a window or a pass. */
+  /** The conversations it concerns, by id only; none for a window, a pass or a look that failed. */
   readonly conversationIds: readonly string[];
 }
 
@@ -81,6 +81,9 @@ function failuresOf(businessId: string, report: SweepReport): SweepFailure[] {
       .filter((failed) => failed.stage === stage)
       .map((failed) => failed.conversationId);
     if (conversationIds.length > 0) failures.push({ businessId, cause: stage, conversationIds });
+  }
+  if (report.purgeLookFailed === true && !failures.some((failure) => failure.cause === 'purge')) {
+    failures.push({ businessId, cause: 'purge', conversationIds: [] });
   }
   if (report.windowUnreadable) {
     failures.push({ businessId, cause: 'window_unreadable', conversationIds: [] });

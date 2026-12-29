@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+/* eslint-disable max-lines, max-lines-per-function -- one address, and a case per state it can show */
 // @vitest-environment jsdom
 //
 // C36, a conversation's own address (CS-7.38): `/agent/:conversation`
@@ -203,6 +204,14 @@ describe('C36 conversation address', () => {
     expect(links).toStrictEqual([`/task/${TASK}`]);
     // A pointer to anywhere but this product is named, never linked.
     expect(page.text()).toContain('javascript:alert(1)');
+  });
+
+  it('a wrap-up that holds no words of the conversation draws no empty quotation', async () => {
+    const wrapUp = PURGED.wrapUp === null ? null : { ...PURGED.wrapUp, request: { quotation: '' } };
+    const { page } = await address(`/agent/${ID}`, { ...PURGED, wrapUp });
+    expect(page.find('[data-conversation="wrap-up"]')).not.toBeNull();
+    expect(page.find('[data-conversation="request"]')).toBeNull();
+    expect(page.text()).toContain('One task created');
   });
 });
 

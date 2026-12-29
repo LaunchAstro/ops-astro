@@ -12,11 +12,12 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
+import { makeScratchSuites, scratchSuitesEnv } from '../support/scratch-suites.ts';
 
 const root = resolve(import.meta.dirname, '../..');
 
 function runFixture(source: string): { errors: unknown; unhandled: string } {
-  const directory = mkdtempSync(join(root, 'tests/ci/tmp-hook-errors-'));
+  const directory = makeScratchSuites(root, 'hook-errors');
   const scratch = mkdtempSync(join(tmpdir(), 'hook-errors-'));
   try {
     const suite = join(directory, 'hook.test.ts');
@@ -36,6 +37,7 @@ function runFixture(source: string): { errors: unknown; unhandled: string } {
         encoding: 'utf8',
         env: {
           ...process.env,
+          ...scratchSuitesEnv(root, directory),
           CI: 'true',
           SUITE_ERRORS_FILE: errorsFile,
           UNHANDLED_ERRORS_FILE: countFile,

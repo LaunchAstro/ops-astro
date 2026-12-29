@@ -1616,7 +1616,7 @@ after insertion.
 A reference is `pending` until its upload is whole, `waiting` while it is checked,
 then `ready` or `refused` with one reason: `virus`, `unreadable`, `mismatch` or
 `missing`. From any state it can be `removing`. `client_reference_guard`
-(20261226030000, #4004) holds the steps, by who takes them:
+(20261229102000, #4004) holds the steps, by who takes them:
 
 | Who                     | May do                                                                                                                    |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |

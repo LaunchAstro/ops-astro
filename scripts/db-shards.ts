@@ -20,7 +20,7 @@
 // run them (scripts/ci-shards.ts), so ci.yml's `database conformance` shards
 // split the rest (`databaseItems`, the runner's --without-isolation) and a
 // merge group runs every item once. The `database conformance` aggregate waits
-// on both matrices. A run with no isolation shards beside it (the nightly
+// on both matrices. A run with no isolation shards beside it (the
 // look-ahead) splits every item.
 //
 // `together` lists groups of suites that must not run beside each other: each

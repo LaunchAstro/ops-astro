@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A scan that could not be made (#4004, 20261226030000): it is tried again, a
+// A scan that could not be made (#4004, 20261229102000): it is tried again, a
 // little later each time and never clean by that, and ends only when the store
 // says five times that it has no such file. Beside it, what each call of the
 // scanner leaves behind: the business that stood before, and one heartbeat.

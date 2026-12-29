@@ -58,7 +58,7 @@
 //                 leave out the isolation suites (scripts/db-shards.ts
 //                 databaseItems): ci.yml's `database conformance` shards,
 //                 beside the `isolation tests` shards that run them. Any other
-//                 caller, the nightly look-ahead's included, runs them.
+//                 caller, the look-ahead's included, runs them.
 //   --list        print the run items it would run, one a line, and stop
 //                 before reaching the database (tests/ci/ci-shards.test.ts).
 //   A suite tests/db/shard-plan.json splits into parts runs once per part,

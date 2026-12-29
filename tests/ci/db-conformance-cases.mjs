@@ -40,10 +40,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test, { after } from 'node:test';
 import { leakRun } from '../support/docker-leak.mjs';
+import { makeScratchSuites, scratchSuitesEnv } from '../support/scratch-suites.ts';
 
 const repoRoot = resolve(import.meta.dirname, '../..');
 const runner = join(repoRoot, 'scripts/db-conformance.mjs');
@@ -114,14 +115,14 @@ function withDatabase(run) {
 
 /** A disposable manifest and suite tree under the repository, so vitest resolves. */
 function withSuites(files, manifest, run) {
-  const dir = mkdtempSync(join(repoRoot, 'tests/db/tmp-'));
+  const dir = makeScratchSuites(repoRoot, 'conformance');
   try {
     for (const [name, contents] of Object.entries(files)) {
       const full = join(dir, name);
       mkdirSync(join(full, '..'), { recursive: true });
       writeFileSync(full, contents);
     }
-    const rel = (p) => join('tests/db', dir.split('tests/db/')[1], p);
+    const rel = (p) => join(relative(repoRoot, dir), p);
     const manifestPath = join(dir, 'named-suites.json');
     writeFileSync(
       manifestPath,
@@ -136,11 +137,14 @@ function withSuites(files, manifest, run) {
   }
 }
 
+/** The environment that has the runner find the suites beside `manifestPath`. */
+const suitesEnv = (manifestPath) => scratchSuitesEnv(repoRoot, dirname(manifestPath));
+
 const cruise = (manifestPath, url, ...args) =>
   spawnSync(process.execPath, [runner, '--manifest', manifestPath, ...args], {
     cwd: repoRoot,
     encoding: 'utf8',
-    env: { ...process.env, DATABASE_URL: url },
+    env: { ...process.env, ...suitesEnv(manifestPath), DATABASE_URL: url },
     maxBuffer: 32 * 1024 * 1024,
   });
 
@@ -390,7 +394,12 @@ test('a suite that passes without touching the database fails with postgres conf
         const run = spawnSync(process.execPath, [runner, '--manifest', m], {
           cwd: repoRoot,
           encoding: 'utf8',
-          env: { ...process.env, DATABASE_URL: url.href, DATABASE_ADMIN_URL: url.href },
+          env: {
+            ...process.env,
+            ...suitesEnv(m),
+            DATABASE_URL: url.href,
+            DATABASE_ADMIN_URL: url.href,
+          },
           maxBuffer: 32 * 1024 * 1024,
         });
         assert.equal(run.status, 1, `expected exit 1, got ${String(run.status)}: ${run.stdout}`);
@@ -605,7 +614,7 @@ test('a counter read that fails is a failure, not a zero baseline', (t) => {
         const run = spawnSync(process.execPath, ['--import', preload, runner, '--manifest', m], {
           cwd: repoRoot,
           encoding: 'utf8',
-          env: { ...process.env, DATABASE_URL: url },
+          env: { ...process.env, ...suitesEnv(m), DATABASE_URL: url },
           maxBuffer: 32 * 1024 * 1024,
         });
         assert.equal(run.status, 1, `expected exit 1, got ${String(run.status)}: ${run.stdout}`);

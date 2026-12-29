@@ -3,7 +3,8 @@
 // C58's endings loop, one pass and its settings (ORCH46 ruling B, ORCH47),
 // C59's factor resets beside the endings (ORCH65-Q3), #1734's logins owed
 // for accepted invitations, and ended client logins' addresses given up.
-// Hosted retries send recorded job IDs to the Edge Function; only loopback tests hold a key. The owner's login reads
+// Hosted retries send recorded job IDs to the Edge Function (`hosted-pass.ts`), with no owner's
+// login; only loopback tests hold a key, and an owner's login beside it. That login reads
 // across businesses (business ids with an owed ending, and whether a login is
 // live elsewhere) and nothing else; each business's endings are read, settled
 // and stamped on the application login, inside that business's tenancy.
@@ -28,13 +29,25 @@ import { providerAdminKey } from '../api/auth/provider-logins.ts';
 /** How often the loop retries the provider steps an access ending owes. */
 export const ACCESS_ENDING_RETRY_SECONDS = 60;
 
-const REQUIRED = ['DATABASE_URL', 'DATABASE_ADMIN_URL', 'GOTRUE_URL'] as const;
+/**
+ * What a hosted worker must not hold: the owner's database login, which it
+ * needs for nothing, and the provider's keys, the Edge Function's alone.
+ */
+const NEVER_HOSTED = [
+  ['DATABASE_ADMIN_URL', 'does not belong on a hosted worker: set DATABASE_LOOKUP_URL instead.'],
+  ['SUPABASE_SERVICE_KEY', 'belongs only in the auth-admin Edge Function.'],
+  ['SUPABASE_SERVICE_ROLE_KEY', 'belongs only in the auth-admin Edge Function.'],
+] as const;
 
 /**
  * The loop's settings, checked before anything connects: each one present,
  * each database setting a connection string postgres.js reads as written, and
- * a key the issuer may be sent (https, or loopback). A problem names the
- * setting, never a value.
+ * a key the issuer may be sent (https, or loopback). On a loopback issuer the
+ * second database login is the owner's, and both databases must be on this
+ * machine too: an issuer set wrongly on a hosted worker never makes it a local
+ * one. Hosted it is the business lookup's, the owner's is refused, and a
+ * database elsewhere is reached over TLS alone. A problem names the setting,
+ * never a value.
  */
 export function endingsSettings(
   environment: Readonly<Record<string, string | undefined>>,
@@ -42,31 +55,30 @@ export function endingsSettings(
   | { readonly ok: true; readonly kind: 'local'; readonly adminKey: () => Promise<string> }
   | { readonly ok: true; readonly kind: 'hosted'; readonly authAdmin: AuthAdminClient }
   | { readonly ok: false; readonly problem: string } {
-  const missing = REQUIRED.filter((name) => (environment[name] ?? '') === '');
+  const issuer = environment['GOTRUE_URL'] ?? '';
+  const parsed = URL.parse(issuer);
+  if (issuer !== '' && parsed === null) {
+    return { ok: false, problem: 'GOTRUE_URL must name the auth issuer.' };
+  }
+  const local = parsed?.hostname === '127.0.0.1' && parsed.protocol === 'http:';
+  const logins = ['DATABASE_URL', local ? 'DATABASE_ADMIN_URL' : 'DATABASE_LOOKUP_URL'];
+  const missing = [...logins, 'GOTRUE_URL'].filter((name) => (environment[name] ?? '') === '');
   if (missing.length > 0) return { ok: false, problem: `set ${missing.join(', ')}` };
-  for (const name of ['DATABASE_URL', 'DATABASE_ADMIN_URL'] as const) {
+  for (const name of logins) {
     if (!readAsWritten(environment[name] as string)) {
       return { ok: false, problem: `${name} is not a postgres connection string with one host` };
     }
+    const wrong = placedWrong(environment[name] as string, local);
+    if (wrong !== undefined) return { ok: false, problem: `${name} ${wrong}` };
   }
-  const issuer = environment['GOTRUE_URL'] as string;
-  let parsed: URL;
-  try {
-    parsed = new URL(issuer);
-  } catch {
-    return { ok: false, problem: 'GOTRUE_URL must name the auth issuer.' };
-  }
-  if (parsed.hostname === '127.0.0.1' && parsed.protocol === 'http:') {
+  if (local) {
     const adminKey = providerAdminKey(environment, '/nonexistent');
     return adminKey === undefined
       ? { ok: false, problem: 'Local tests need SUPABASE_SERVICE_KEY.' }
       : { ok: true, kind: 'local', adminKey };
   }
-  if (environment['SUPABASE_SERVICE_KEY'] || environment['SUPABASE_SERVICE_ROLE_KEY']) {
-    return {
-      ok: false,
-      problem: 'Provider service keys belong only in the auth-admin Edge Function.',
-    };
+  for (const [name, why] of NEVER_HOSTED) {
+    if (environment[name]) return { ok: false, problem: `${name} ${why}` };
   }
   try {
     return {
@@ -77,6 +89,19 @@ export function endingsSettings(
   } catch {
     return { ok: false, problem: 'Set the hosted GOTRUE_URL and AUTH_ADMIN_SECRET.' };
   }
+}
+
+const HERE = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/** Why a database at this address does not go with the issuer: elsewhere beside a loopback one, or elsewhere without TLS. */
+function placedWrong(address: string, local: boolean): string | undefined {
+  const url = new URL(address);
+  if (HERE.has(url.hostname)) return undefined;
+  if (local) return 'is on another machine, while GOTRUE_URL is on this one.';
+  // Named once: of two, the driver goes by the last and the eye by the first.
+  const [mode = '', ...more] = url.searchParams.getAll('sslmode');
+  const encrypted = more.length === 0 && (mode === 'require' || mode === 'verify-full');
+  return encrypted ? undefined : 'needs sslmode=require, once.';
 }
 
 /**

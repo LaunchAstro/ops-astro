@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // How a test gets a reference into a state only the file scanner can give it
-// (20261226030000). The database refuses `ready` and `refused` to everyone but
+// (20261229102000). The database refuses `ready` and `refused` to everyone but
 // the scan's own functions, the owner included, so nothing here writes a state:
 // a waiting reference is claimed and landed through those functions, as the
 // scanner would, and uploads are switched on as the operator would.

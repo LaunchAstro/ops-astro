@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#3822: review.capture, review.record_astra_review, review.decide, review.propose_change and review.decide_change find no review while its task is in the trash, for a person and an agent, a bin under way included, and store nothing; a bin that comes second waits; once the task is restored all of them apply."
+}

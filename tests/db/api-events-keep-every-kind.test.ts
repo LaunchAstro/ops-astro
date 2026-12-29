@@ -4,7 +4,7 @@
 // so it could drop one that another branch added in the meantime and that
 // signal's alert would never be raised. Every kind a migration ever let in, and
 // those the detector knows, are still taken from the application, and a kind
-// nobody named is not (#4004, 20261226030000; #1452, 20261223070000).
+// nobody named is not (#4004, 20261229102000; #1452, 20261223070000).
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

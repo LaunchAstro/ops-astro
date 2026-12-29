@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The mark that a checked file was found changed at the store (#4004,
-// 20261226030000, `file_scan_found_changed`). It is what makes the operator's
+// 20261229102000, `file_scan_found_changed`). It is what makes the operator's
 // alert ring once for one object, so the database holds it: made once, from
 // empty, at its own time whatever is sent; never moved and never emptied, but by
 // a reopening. What the read does with it is `client-references-changed-object`.

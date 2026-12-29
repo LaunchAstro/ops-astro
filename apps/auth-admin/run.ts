@@ -12,7 +12,7 @@ import {
   settleFactorResets,
   settleLoginProvisions,
   type LoginProvider,
-} from '../../packages/core-commands/src/index.ts';
+} from '../../packages/core-commands/src/login-jobs.ts';
 import type {
   LoginPasswordSet,
   PasswordHeard,

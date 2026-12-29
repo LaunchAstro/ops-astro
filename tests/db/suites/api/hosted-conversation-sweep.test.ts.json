@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "the hosted conversation sweep is off until switched on, wrap-ups alone deletes nothing, the purge runs by its own word a few at a time, and no request waits much past its deadline"
+}

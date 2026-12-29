@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The switch for uploads (#4004, 20261226030000): off as it is installed, on
+// The switch for uploads (#4004, 20261229102000): off as it is installed, on
 // by the database's owner alone and only while the file scanner is proven
 // working, off again whatever the scanner does.
 //

@@ -38,6 +38,12 @@ export const READ_DOMAIN_DEFINERS: readonly {
     path: 'search_path=pg_catalog, public',
   },
   {
+    signature: 'live_docs_emit()',
+    reason: 'tells a business its Docs changed, in the writing transaction, with no content',
+    firedBy: ['public.docs_folders insert delete update', 'public.docs_pages insert delete update'],
+    path: 'search_path=pg_catalog, public',
+  },
+  {
     signature: 'live_public_legal_emit()',
     reason: 'publishes only an already-public legal publication event, never drafts or approvals',
     firedBy: ['public.legal_document_versions insert update'],

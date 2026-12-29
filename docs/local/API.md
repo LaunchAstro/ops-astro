@@ -13,7 +13,7 @@ toolchain lives outside the repository; `TOOLCHAIN` below is wherever the run's
 machine.
 
 ```sh
-export PATH="$TOOLCHAIN/node-v24.21.0-darwin-arm64/bin:$PATH"
+export PATH="$TOOLCHAIN/node-v24.24.0-darwin-arm64/bin:$PATH"
 bash scripts/local/db-up.sh   # SLICE-DATA: Postgres on 127.0.0.1:54390
 bash scripts/local/auth-up.sh # GoTrue on 127.0.0.1:54391, writes .local/auth.env
 node scripts/db-migrate.mjs   # SLICE-DATA: migrations
@@ -1638,12 +1638,12 @@ Two system operations, the worker's and no person's command
 first, the lock `conversation.message` takes:
 
 - `writeWrapUp` after 24 hours quiet writes the next wrap-up version from
-  records: the first message as a marked quotation, seven pointer-and-fact
+  records, and no word of the conversation: seven pointer-and-fact
   items (opened, scope, exchange, tasks created, runs started, gates raised,
   cost) and item 8, what was left open, as pointers or "nothing left open". It
   is idempotent on the conversation and its last activity.
-- `purgeConversation` removes the body and keeps the conversation and every
-  wrap-up. It answers `WRAP_UP_ABSENT` without a wrap-up covering the last
+- `purgeConversation` removes the body, the title, the subject and the page the
+  conversation was about, and keeps its id, scope and times and every wrap-up. It answers `WRAP_UP_ABSENT` without a wrap-up covering the last
   activity (the database refuses the delete too), `WORK_OPEN` while cited or
   started work is open, `NOT_DUE` before the window has passed since the later
   of the last activity and the work's end, and `WINDOW_UNREADABLE` when
@@ -1664,8 +1664,26 @@ trash time. Each conversation is its own transaction under a lock timeout, so a
 failure is that conversation's alone, reported with its body kept; an
 unreadable window stops the purge for the business and the report says so.
 The purge's operation identity is derived from the conversation and its last
-activity, so a retried pass asks for the same purge. Nothing schedules the
-pass yet, and raising a failure as an inbox item is INB-1's.
+activity, so a retried pass asks for the same purge. Raising a failure as an
+inbox item is INB-1's.
+
+Two entries run the pass. `apps/api/server.ts` runs it at start and every hour
+(`conversation-sweeper.ts`). The hosted function runs it beside its
+reconciliation pass (`hosted-conversations.ts`), as `CONVERSATION_SWEEP` says:
+
+| `CONVERSATION_SWEEP` | What the function does                                                         |
+| -------------------- | ------------------------------------------------------------------------------ |
+| unset or `off`       | nothing                                                                        |
+| `wrap-ups`           | writes the wrap-up of each quiet conversation; deletes nothing                 |
+| `purge`              | the same, and deletes each body whose window has passed; this cannot be undone |
+
+Any other value stops the start. It covers the businesses of
+`RECOVERY_BUSINESS_KEYS`. A round takes at most five conversations of each kind
+in a business and ends within 1.5 seconds, the statement running then cancelled
+and its one conversation left as it was. The next round comes a minute after one
+that found work and an hour after one that did not, with the first request to
+the environment's own host. A wrap-up names the API's build, which
+`scripts/ops/release.ts` writes into the bundle.
 
 Which conversation created a task is a fact of the task's creation audit
 event: `audit_events.origin_conversation_id` (0093), a same-business
@@ -1967,7 +1985,8 @@ It answers `detail: { runId, version }`. `knowledge` and `unknowns` are lists of
 up to 50 non-empty texts of at most 2,000 characters; anything else is
 `COMMAND_BODY_INVALID` naming the field. A version other than the newest is
 `VERSION_STALE`, and a run not on the named task answers as a made-up one
-(`reviseStateOnRun`, `commands/run-state.ts`).
+(`reviseStateOnRun`, `commands/run-state.ts`). A task in the trash is
+`NOT_FOUND`, and so is one binned while the revision waited for it.
 
 The handlers are `topUpOnRun` and `endOnRun` (`commands/run-answers.ts`), over
 `topUpAtBudgetStop` (`core-runtime/src/budget-answer.ts`) and `endAtBudgetStop`
@@ -2235,8 +2254,16 @@ disagree. The shared view carries no `adHoc`.
 task, newest first, their running timer on it or null, and `totalMinutes`,
 every person's finished minutes on the task as one number. Another person's
 entries are never sent (RS-VAULT-9: a person sees their own time, never a
-leaderboard); the total is what the burn bar reads. An agent is sent
-`time: null`, and the shared view carries none.
+leaderboard). An agent is sent `time: null`, and the shared view carries none.
+
+`time.rollup` is what the time section and its burn bar draw: `actualMinutes`
+and `estimateMinutes` for the task plus every subtask under it, at every
+level, each counted once. It is one query (`timeFor`, `reads/tasks.ts`) that
+walks down by the board's own readable-task condition. A subtask the reader
+may not read, or one in the bin, ends its branch, so nothing under it is
+counted, as on the board. `estimateMinutes` is null when no task counted has
+an estimate. `totalMinutes` and the task's own `estimateMinutes` stay the
+task's alone. `tests/reads/task-subtask-totals.test.ts` holds this.
 
 The owner's decisions Q76 and Q77 (22 December 2026) make one exception.
 `time.othersWorking` names the other people timing the task now, the reader
@@ -3485,6 +3512,19 @@ A preference value containing a NUL or an unpaired surrogate, including in a nes
 key, is refused `FIELD_VALUE_INVALID` naming `value` before it reaches storage.
 Availability reasons refuse the same characters, naming `reason`.
 
+**One browser page's saves keep their order** (#716). `preference.save` and
+`account/availability` read the header `X-Ops-Astro-Save-Order`:
+`<page>.<number>`, a lower-case UUID the page made for itself and the save's
+number on that page, a whole number from 1. A save that arrives after a later
+one of the same page, for the same key, is answered as applied and left out, so
+a save whose answer was lost never replaces the choice that followed it. Saves
+of different pages, and a save with no order, are kept in the order they arrive.
+A header that is not an order counts as none and is never a reason to refuse.
+The row keeps the marks of the 64 pages that saved it last
+(`save_marks`, 20261227111000); a save with no order takes no place among them.
+It is a header because a server from before it refuses a body field it does not
+know, and ignores a header.
+
 **The layout is four keys of the one store** (MP-2-3, MP-3-2, MP-3-3):
 `rail.width`, `dock.width` and `dock.sheetHeight` take a whole number of pixels
 from 1 to 10,000, and `rail.collapsed` takes `true` or `false`.
@@ -3622,7 +3662,8 @@ the removal when `enrol` answers `FACTOR_ALREADY_ENROLLED` (`WEB.md`).
 Five wrong codes in fifteen minutes answer `SECOND_FACTOR_LOCKED` 429 on
 `verify` and `remove` without asking the provider, so a caller holding only the
 password cannot walk the six digits. The count is the login's, through every
-business it reaches, since the provider holds one factor per login. The check
+business it reaches, since the provider holds one factor per login. Codes sent before a reset of
+the login's factor (`access.reset_factor`) no longer count. The check
 before a code goes to the provider takes the login's lock (a transaction-scoped
 advisory lock on its subject's digest), counts the codes the login sent in the
 window that the provider has not proved good (wrong ones, ones still at the
@@ -4125,7 +4166,8 @@ another site in the installation is `SITE_BOUND_ELSEWHERE` 409, a page bound to
 another site of the business `PAGE_BOUND_ELSEWHERE` 409, and new providers while an
 open correction holds the site `SITE_UNDER_CORRECTION` 409; none names the
 other holder. A client of another business answers as a made-up one, as
-`client.set_privacy`'s does. Nothing reaches a client: the site runner acts
+`client.set_privacy`'s does, and so does an archived client (`NOT_FOUND` 404,
+#3822): send `client.unarchive` first. Nothing reaches a client: the site runner acts
 only on the site it is configured for, and captures no client page until the
 capture pool's reviews are recorded.
 
@@ -4141,8 +4183,8 @@ none, sets `clients.archived_at` and `archived_by_actor_id`; with any it is
 client leaves `client.list`; `access.read` still carries it, marked
 `archived: true`, and Settings ▸ Access offers it in neither picker; a task
 already linked to it still names it. No task is linked to an archived client:
-a client-field write, `task.duplicate` and `onboarding.start` answer it as
-`NOT_FOUND`, as they do a made-up client, and `task.create` under a parent
+a client-field write, `task.duplicate`, `onboarding.start` and
+`client.bind_site` answer it as `NOT_FOUND`, as they do a made-up client, and `task.create` under a parent
 linked to it is `NOT_FOUND` on `client` (a subtask carries its parent's client). `client.unarchive` clears both columns. Archiving an archived
 client is `CLIENT_ALREADY_ARCHIVED` 409 and unarchiving a live one
 `CLIENT_NOT_ARCHIVED` 409. A client of another business answers as a made-up
@@ -4794,15 +4836,20 @@ by its kind and the step stays owed. Where the server holds the provider key (th
 the act's own endings as soon as it commits. Hosted, the Vercel function holds
 neither the key nor the owner login, and the endings loop (`pnpm endings`,
 `apps/endings`, on the environment's machine beside the forwarder) asks for
-every owed step each `ACCESS_ENDING_RETRY_SECONDS` (60): it reads business ids
-and the shared check on the owner login only, and settles business by
-business on the application login under each one's tenancy
-(`retryAccessEndings`). Each pass prints its backlog, every ending and reset
-still owed, one another retry holds included. `pnpm endings --once` runs one
+every owed step each `ACCESS_ENDING_RETRY_SECONDS` (60). Hosted, it reads the
+businesses' ids on the lookup login and each one's owed jobs on the application
+login, under its tenancy, and hands each job to the Edge Function
+(`retryHostedJobs`); on a loopback issuer it reads business ids and the shared
+check on the owner login only, and settles business by business on the
+application login (`retryAccessEndings`). Each pass prints its backlog, every
+ending and reset still owed, one another retry holds included, and hosted how
+many businesses it asked. `pnpm endings --once` runs one
 pass and exits 1 if it could not finish or a step ended on a fault, so
 a scheduler sees the backlog. It refuses to start without `DATABASE_URL`,
-`DATABASE_ADMIN_URL`, `GOTRUE_URL` (https or loopback) and
-`AUTH_ADMIN_SECRET` for the hosted Edge Function, and refuses a database setting postgres.js would not
+`GOTRUE_URL` (https or loopback) and, hosted, `DATABASE_LOOKUP_URL` and
+`AUTH_ADMIN_SECRET`; on a loopback, `DATABASE_ADMIN_URL`. Hosted, it refuses the
+owner's login, by the setting's name and by what the database says each login
+is ([AUTH-ADMIN.md](AUTH-ADMIN.md)). It refuses a database setting postgres.js would not
 read as written (a host list, or a raw comma or second `@` before the host),
 naming the setting and never its value. Each owed ending is claimed for 30
 seconds just before its own calls, so two retries never call the provider at
@@ -5452,7 +5499,8 @@ operator's #2045 step; these commands do not provision a bucket or scanner.
 ### Reference lists and removal
 
 `reference.list { clientId }` returns `{ ok: true, clientId, uploads, references }`
-under `questionnaire:read` at that client. `uploads` is `open`, `paused` or `off`. Each
+under `questionnaire:read` at that client. `uploads` is `open`, `paused` or `off`; it stands in
+a person's answer, and an agent's does not carry it. Each
 reference has its identifier, filename, type, byte count, digest, status, notes,
 uploader and timestamps; a waiting one also `waitingSince`, a refused one `refusal`. A
 reader leaves a status it does not know standing beside the others. The uploader sees

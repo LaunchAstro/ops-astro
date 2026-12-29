@@ -33,7 +33,7 @@ import { refuseCommand, type CommandRefusal } from './refusal.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { endedAfterWaits } from './live-correction-standing.ts';
 import { personActing } from './review-commands.ts';
-import { HOLDER_WORDS, REFUSALS, STORE_OFF } from './media-refusals.ts';
+import { REFUSALS, STORE_OFF, uploadLimitRefusal } from './media-refusals.ts';
 
 const TYPE = /^[a-z]+\/[0-9a-z.+-]{1,100}$/u;
 const CODEC = /^[0-9A-Za-z.]{1,64}$/u;
@@ -57,14 +57,7 @@ const judgeAt =
     if (startBytes === undefined) return undefined;
     const limits = mediaUploadLimits();
     const over = await mediaUploadOver(tx, writer, startBytes, limits);
-    if (over === undefined) return undefined;
-    return refuseCommand(
-      'QUOTA_EXCEEDED',
-      ['mediaUploads', over.holder],
-      [
-        `Too many media uploads started for this ${HOLDER_WORDS[over.holder]}; send again in ${String(over.waitSeconds)} seconds.`,
-      ],
-    );
+    return over === undefined ? undefined : uploadLimitRefusal(over);
   };
 
 /** A records answer as the command's: the judge's refusal, a records refusal, or the work. */

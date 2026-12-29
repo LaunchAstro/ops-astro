@@ -4,7 +4,7 @@
 // runners from a group and protects nothing there (cut 6, 13 October 2026). CodeQL, visual drift
 // and the Postgres 18 look-ahead stay out of merge groups: CodeQL scans each pull request and main
 // on every push and each night, visual drift runs on a pull request and a push and each night on
-// main, and the look-ahead stays nightly. That every required check still runs on a group is
+// main, and the look-ahead starts by hand only. That every required check still runs on a group is
 // tests/ci/merge-group-workflows.test.ts.
 
 import { describe, expect, it } from 'vitest';
@@ -73,8 +73,7 @@ describe('non-required jobs stay out of merge groups', () => {
     expect(read('.github/workflows/visual-drift-nightly.yml')).not.toMatch(/: write$/mu);
   });
 
-  it('the Postgres 18 look-ahead runs each night and on demand, and on no merge group', () => {
-    expect(Object.keys(LOOKAHEAD.on).toSorted()).toStrictEqual(['schedule', 'workflow_dispatch']);
-    expect(crons(LOOKAHEAD)[0]).toMatch(DAILY);
+  it('the Postgres 18 look-ahead runs on demand only, and on no merge group', () => {
+    expect(Object.keys(LOOKAHEAD.on).toSorted()).toStrictEqual(['workflow_dispatch']);
   });
 });

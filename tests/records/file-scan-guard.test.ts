@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Who may take which step on an uploaded reference (#4004, 20261226030000).
+// Who may take which step on an uploaded reference (#4004, 20261229102000).
 // Every step is tried from every state by every caller the guard tells apart:
 // the application and the mail worker on logins of their own, the scan path,
 // the reopening path and the database's owner. What the table below does not

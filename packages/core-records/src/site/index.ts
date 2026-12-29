@@ -54,7 +54,13 @@ export {
   type ReadableReceipt,
   type ReceiptText,
 } from './correction-reads.ts';
-export { coveredAt, holdCoveringGrants, type Covering } from './covering.ts';
+export {
+  coveredAt,
+  holdCoveringGrants,
+  withGrantsAfterTask,
+  type Covering,
+  type GrantWait,
+} from './covering.ts';
 export { insertRevertAsk, type RevertAsk, type RevertAskWrite } from './correction-revert-asks.ts';
 export {
   coveredOwnSitePages,
