@@ -10,7 +10,8 @@
 // A reader the server refuses (`questionnaire:read` held nowhere, or not at
 // this client) sees no section at all, not an empty one: the record draws on
 // without it. Nor is it drawn while its first read is in flight, so a refused
-// reader never sees its heading come and go. A read that did not arrive says
+// reader never sees its heading come and go,
+// and once refused it is not asked again (#3998). A read that did not arrive says
 // so and offers to read again. Keyed on the grant like the record above it, so
 // nothing of this client stays after a business or person switch.
 //
@@ -40,6 +41,7 @@ import { OldAnswers } from './old-answers.tsx';
 import {
   QuestionnaireBody,
   questionnaireOrUnavailable,
+  refusedReader,
   type CardForm,
   type CardQuestionnaire,
 } from './questionnaire-parts.tsx';
@@ -100,7 +102,8 @@ function QuestionnaireSection(props: BrandVoiceSectionProps): ReactElement | nul
       ),
     deps: [client, clientId],
   });
-  useLiveRefresh(client, props.grantKey, `questionnaire:${clientId}`, refresh);
+  const asks = !refusedReader(state);
+  useLiveRefresh(client, props.grantKey, `questionnaire:${clientId}`, refresh, asks);
   if (state.outcome === 'denied') return null;
   if (state.outcome === 'loading' && state.previous === null) return null;
   return (
