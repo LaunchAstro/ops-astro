@@ -10,7 +10,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 const LIST = 'tests/ci/container-suites.json';
 const HERE = 'tests/ci/container-suites-run-apart.test.ts';
@@ -30,34 +30,46 @@ const testFiles = (): string[] =>
 /** A relative module a file imports, statically or dynamically, or re-exports. */
 const IMPORTS = /\b(?:from|import)\s*\(?\s*'(\.{1,2}\/[^']+)'/gu;
 
-/** Docker starts and existing relative imports in one module. */
-function moduleAt(file: string): { starts: boolean; imports: string[] } {
+type Module = { readonly text: string; readonly imports: readonly string[] };
+
+/** One module's text and its existing relative imports. */
+function moduleAt(file: string): Module {
   const text = readFileSync(file, 'utf8');
   return {
-    starts: STARTS.test(text),
+    text,
     imports: [...text.matchAll(IMPORTS)]
       .map(([, spec = '']) => relative('.', resolve(dirname(file), spec)))
       .filter((path) => existsSync(path)),
   };
 }
 
-/** Read each reachable module once, then carry starts back through its importers, cycles included. */
-function containerStarters(files: readonly string[]): string[] {
-  const seen = new Set<string>();
-  const importers = new Map<string, Set<string>>();
-  const starting = new Set<string>();
+/** Every module the files reach, each read once. */
+function modulesFrom(files: readonly string[]): Map<string, Module> {
+  const modules = new Map<string, Module>();
   const todo = [...files];
   for (let next = todo.pop(); next !== undefined; next = todo.pop()) {
-    if (seen.has(next)) continue;
-    seen.add(next);
-    const { starts, imports } = moduleAt(next);
-    if (starts) starting.add(next);
+    if (modules.has(next)) continue;
+    const read = moduleAt(next);
+    modules.set(next, read);
+    todo.push(...read.imports);
+  }
+  return modules;
+}
+
+/** Carry each module's Docker starts back through its importers, cycles included. */
+function containerStarters(
+  files: readonly string[],
+  modules: ReadonlyMap<string, Module>,
+): string[] {
+  const importers = new Map<string, Set<string>>();
+  const starting = new Set<string>();
+  for (const [file, { text, imports }] of modules) {
+    if (STARTS.test(text)) starting.add(file);
     for (const dependency of imports) {
       const parents = importers.get(dependency) ?? new Set<string>();
-      parents.add(next);
+      parents.add(file);
       importers.set(dependency, parents);
     }
-    todo.push(...imports);
   }
   const pending = [...starting];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
@@ -77,9 +89,30 @@ function localCheckSteps(): string[] {
   return job.split(/\n {6}- /u).slice(1);
 }
 
+/** The files `vitest list` takes of the listed suites and this one, with or without the switch. */
+async function taken(apart: boolean): Promise<string[]> {
+  const env = { ...process.env };
+  delete env['CONTAINER_SUITES'];
+  if (apart) env['CONTAINER_SUITES'] = 'apart';
+  const { stdout } = await promisify(execFile)(
+    'node_modules/.bin/vitest',
+    ['list', '--filesOnly', ...listed, HERE],
+    { encoding: 'utf8', env },
+  );
+  return stdout.split('\n').filter((line) => line.startsWith('tests/'));
+}
+
 describe('suites that start containers run apart from the browser captures', () => {
+  // Only read here, thousands of files; what starts a container is judged in the case.
+  let files: readonly string[] = [];
+  let modules: ReadonlyMap<string, Module> = new Map();
+  beforeAll(() => {
+    files = testFiles();
+    modules = modulesFrom(files);
+  });
+
   it('lists every suite that starts a container, and only files that exist', () => {
-    const starting = containerStarters(testFiles());
+    const starting = containerStarters(files, modules);
     expect(starting.length).toBeGreaterThan(0);
     expect(listed.toSorted()).toStrictEqual(starting.toSorted());
   });
@@ -94,26 +127,15 @@ describe('suites that start containers run apart from the browser captures', () 
     expect(steps[apart]).not.toMatch(/CONTAINER_SUITES/u);
   });
 
+  // vitest itself resolves which files a run takes, with and without the switch.
   it('is the list vitest leaves out when asked', async () => {
-    // vitest itself resolves which files a run takes, with and without the switch.
-    const runs = async (apart: boolean): Promise<string[]> => {
-      const env = { ...process.env };
-      delete env['CONTAINER_SUITES'];
-      if (apart) env['CONTAINER_SUITES'] = 'apart';
-      const { stdout } = await promisify(execFile)(
-        'node_modules/.bin/vitest',
-        ['list', '--filesOnly', ...listed, HERE],
-        {
-          encoding: 'utf8',
-          env,
-        },
-      );
-      return stdout.split('\n').filter((line) => line.startsWith('tests/'));
-    };
-    const [apart, together] = await Promise.all([runs(true), runs(false)]);
-    expect(apart).toStrictEqual([HERE]);
-    // Control: without the switch the same call takes listed suites, so the
-    // switch, not the filters or another exclusion, is what leaves them out.
+    expect(await taken(true)).toStrictEqual([HERE]);
+  });
+
+  // Control: without the switch the same call takes listed suites, so the
+  // switch, not the filters or another exclusion, is what leaves them out.
+  it('is taken by the same call without the switch', async () => {
+    const together = await taken(false);
     expect(together.filter((file) => listed.includes(file)).length).toBeGreaterThan(0);
   });
 });
