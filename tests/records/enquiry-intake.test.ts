@@ -16,6 +16,7 @@ import {
   intake,
   mountIntake,
   post,
+  postAtOnce,
   RECORDED,
   sign,
   stored,
@@ -112,9 +113,7 @@ live('a repeat enquiry is never lost and never written twice', () => {
     const data = enquiry();
     const raw = bodyOf(data);
     const id = deliveryId();
-    const answers = await Promise.all(
-      Array.from({ length: 5 }, async () => await post(raw, sign(raw, id))),
-    );
+    const answers = await postAtOnce(Array.from({ length: 5 }, () => [raw, sign(raw, id)]));
     expect(answers.map((one) => one.text).toSorted()).toEqual([
       ...Array.from({ length: 4 }, () => ALREADY.text),
       RECORDED.text,
@@ -166,7 +165,7 @@ live('two enquiries at once', () => {
   it('two new ones of one name at once make one lead with both', async () => {
     const business = `Twice At Once ${deliveryId()}`;
     const both = [enquiry({ business }), enquiry({ business })];
-    const answers = await Promise.all(both.map(async (one) => await post(bodyOf(one))));
+    const answers = await postAtOnce(both.map((one) => [bodyOf(one)]));
     expect(answers).toEqual([RECORDED, RECORDED]);
     const rows = await Promise.all(both.map(async (one) => await filed(one['email'])));
     expect(new Set(rows.flat().map((row) => row.client_id)).size).toBe(1);

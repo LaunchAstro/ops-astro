@@ -31,6 +31,7 @@ import {
   filed,
   mountIntake,
   post,
+  postAtOnce,
   RECORDED,
   sign,
   stored,
@@ -125,7 +126,7 @@ live('the limits', () => {
     const id = deliveryId();
     expect(await post(raw, sign(raw, id))).toEqual(RECORDED);
     await fillHour(data['email'], 1);
-    const both = await Promise.all([post(bodyOf(enquiry())), post(bodyOf(enquiry()))]);
+    const both = await postAtOnce([[bodyOf(enquiry())], [bodyOf(enquiry())]]);
     expect(both.map((one) => one.status).toSorted()).toEqual([200, 429]);
     const before = await stored();
     expect(await post(raw, sign(raw, id))).toEqual(ALREADY);

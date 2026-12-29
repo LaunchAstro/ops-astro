@@ -6,10 +6,13 @@
 // route is checked against an independent signature. Every name is made up.
 
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Hono } from 'hono';
 import { mountEnquiryHook } from '../../apps/api/enquiry-hook.ts';
 import type { SecuritySignal } from '../../apps/api/alerts/detect.ts';
+import { connect, type Database } from '../../packages/core-records/src/tenancy/database.ts';
 import { harness } from '../authority/c32-clients-world.ts';
+import { hold } from '../support/lock-waits.ts';
 
 export const ENQUIRY_SECRET: string = `whsec_${randomBytes(24).toString('base64')}`;
 export const FORM = 'agencyastro-contact';
@@ -21,12 +24,11 @@ export const intake: { app: Hono; clock: number; signals: SecuritySignal[] } = {
   signals: [],
 };
 
-/** Mount the route for `alpha`, and give the business its worker unless told not to. */
-export async function mountIntake(): Promise<void> {
+/** An app of its own with the route for `alpha`, on this database handle. */
+function appOn(database: Database): Hono {
   const { world } = harness;
-  intake.app = new Hono();
-  intake.signals = [];
-  mountEnquiryHook(intake.app, world.db.app, {
+  const app = new Hono();
+  mountEnquiryHook(app, database, {
     secret: ENQUIRY_SECRET,
     business: 'alpha',
     form: FORM,
@@ -35,6 +37,14 @@ export async function mountIntake(): Promise<void> {
     now: () => intake.clock * 1000,
     observe: (signal) => intake.signals.push(signal),
   });
+  return app;
+}
+
+/** Mount the route for `alpha`, and give the business its worker unless told not to. */
+export async function mountIntake(): Promise<void> {
+  const { world } = harness;
+  intake.signals = [];
+  intake.app = appOn(world.db.app);
   await world.db.admin.execute(
     `insert into public.actors (business_id, id, kind, active)
      select $1::uuid, gen_random_uuid(), 'worker', true
@@ -138,13 +148,57 @@ export async function post(
   raw: string,
   headers: Headers = sign(raw, deliveryId()),
   business = 'alpha',
+  app: Hono = intake.app,
 ): Promise<Answered> {
-  const answer = await intake.app.request(`/api/hooks/enquiries/${business}`, {
+  const answer = await app.request(`/api/hooks/enquiries/${business}`, {
     method: 'POST',
     headers,
     body: raw,
   });
   return { status: answer.status, text: await answer.text() };
+}
+
+/** Waits until this many of the messages stand at the worker's row, by what the database shows. */
+async function standing(count: number): Promise<void> {
+  for (let attempt = 0; attempt < 250; attempt += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- polls, one look at a time
+    const [row] = await harness.world.db.admin.execute<{ readonly n: number }>(
+      `select count(*)::int as n from pg_stat_activity
+        where datname = current_database() and pid <> pg_backend_pid()
+          and wait_event_type = 'Lock' and strpos(query, $1) > 0`,
+      ["kind = 'worker' and active"],
+    );
+    if ((row?.n ?? 0) >= count) return;
+    // oxlint-disable-next-line no-await-in-loop -- polls, one look at a time
+    await delay(10);
+  }
+  throw new Error(`fewer than ${String(count)} messages came to the worker's row`);
+}
+
+/**
+ * Messages truly at once. The world's one connection would take them in turn, so each has its own
+ * here, and all stand at the worker's row, before the intake's lock, until every one is there.
+ */
+export async function postAtOnce(
+  messages: readonly (readonly [raw: string, headers?: Headers])[],
+): Promise<readonly Answered[]> {
+  const { db, alpha } = harness.world;
+  const pool = connect(db.appUrl, { source: 'racer', max: messages.length });
+  const app = appOn(pool);
+  const worker = await hold(db.appUrl, alpha, async (tx) => {
+    await tx.query("select 1 from public.actors where kind = 'worker' for update");
+  });
+  try {
+    const answers = Promise.all(
+      messages.map(async ([raw, headers]) => await post(raw, headers, 'alpha', app)),
+    );
+    await standing(messages.length);
+    await worker.letGo();
+    return await answers;
+  } finally {
+    await worker.letGo().catch(() => null);
+    await pool.close();
+  }
 }
 
 export const RECORDED: Answered = { status: 200, text: '{"code":"RECORDED"}' };
