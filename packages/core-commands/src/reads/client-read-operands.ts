@@ -31,6 +31,8 @@ export interface ClientReadOperands {
 export type ReferenceListResult = {
   readonly ok: true;
   readonly clientId: string;
+  /** Whether a file can be sent (#4003): `off` where the installation has no store. */
+  readonly uploads: 'open' | 'off';
   readonly references: readonly ReferenceSummary[];
 };
 

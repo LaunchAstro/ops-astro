@@ -91,6 +91,8 @@ const SETTINGS = [
   'BACKUP_STORE_URL',
   // #3284: the beta site's host, a second host the function answers on; it names no identity.
   'BETA_SERVED_HOST',
+  // #4121: off, wrap-ups or purge, the switch of the conversations' sweep; it names no identity.
+  'CONVERSATION_SWEEP',
   // C31: the custody broker's public key and its id; the function seals, never opens.
   'CUSTODY_KEY_ID',
   'CUSTODY_PUBLIC_KEY',

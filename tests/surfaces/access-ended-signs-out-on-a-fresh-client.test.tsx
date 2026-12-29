@@ -94,11 +94,17 @@ afterEach(async () => {
 });
 
 describe('access ended, heard by a client that has had no earlier answer', () => {
-  it('after a reload, the access-ended answer signs the person out to the sign-in screen', async () => {
+  it('after a reload, the access-ended answer signs the person out and the sign-in screen says so in plain words', async () => {
     const { view, sessions } = await reloaded(refusal('AUTH_ACCESS_ENDED'), 403);
     expect(view.find('#signin-email')).not.toBeNull();
-    expect(view.find('[data-reason="session-ended"]')).not.toBeNull();
-    expect(view.text()).toContain('AUTH_ACCESS_ENDED');
+    const notice = view.find('[data-reason="session-ended"][data-code="AUTH_ACCESS_ENDED"]');
+    expect(notice?.getAttribute('role')).toBe('status');
+    // Plain words and whom to ask: no code to read, and no other try they can't make.
+    expect(notice?.textContent).toContain('Your access has ended');
+    expect(notice?.textContent).toContain('Ask the person who invited you');
+    expect(notice?.textContent).toContain('was not saved');
+    expect(view.text()).not.toContain('AUTH_ACCESS_ENDED');
+    expect(view.text()).not.toMatch(/sign in again/iu);
     expect(sessions.session).toBeNull();
   });
 

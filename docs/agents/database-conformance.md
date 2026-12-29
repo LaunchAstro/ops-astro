@@ -138,7 +138,7 @@ an aggregate that passes only when every shard succeeded, and
 exactly one shard.
 The isolation suites run in the `isolation tests` shards alone: the
 `database conformance` shards split the other run items
-(`--without-isolation`, `scripts/db-shards.ts` `databaseItems`; the nightly
+(`--without-isolation`, `scripts/db-shards.ts` `databaseItems`; the
 look-ahead, with no isolation shards beside it, runs every item), and the `database conformance`
 aggregate waits on both matrices, so on a merge group or a push it passes only
 when the isolation shards succeeded too. `tests/ci/db-census.test.ts` reads
@@ -163,7 +163,7 @@ one lock, leave template1 free, and that the comparison sees disabled triggers
 and membership options. A suite that must migrate
 itself passes `fromEmpty` or its own `migrationsDirectory`, and
 `OPS_ASTRO_DB_TEMPLATE=off` sends every suite the old way. The Postgres 18
-look-ahead runs the same suites each night (`.github/workflows/lookahead.yml`),
+look-ahead runs the same suites by hand only (`.github/workflows/lookahead.yml`),
 not on pull requests or the queue, and reports a failure on one standing issue. Each shard still checks the
 whole manifest for rules 2 and 3 below, and applies every other rule to its
 own items, one at a time.

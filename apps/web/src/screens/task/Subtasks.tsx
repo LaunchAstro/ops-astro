@@ -22,7 +22,7 @@ import { stepMarks } from './perspective-counts.ts';
 import { TeamWork, type PanelOpener } from './Perspectives.tsx';
 import { TimeLog } from './Time.tsx';
 import { useSubtaskActions, useSubtaskOwner } from './subtask-actions.tsx';
-import { holding, useHeldOperations } from './held-operations.ts';
+import { heldKind, holding, useHeldOperations } from './held-operations.ts';
 
 /** The add box's words where the page holds them above its read; the panel's box keeps its own. */
 export const StepTitleHeld = createContext<readonly [string, (next: string) => void] | null>(null);
@@ -62,7 +62,7 @@ function AddStep(props: {
     run(
       () => props.client.mutate('task.create', body, { operationId: hold.id }),
       (settlement) => {
-        hold.settle(settlement.kind);
+        hold.settle(heldKind(settlement));
         if (!current()) return;
         // A name typed since is the next one, not this one's to clear.
         if (settlement.kind === 'ok' && typed.current === title) setTitle('');

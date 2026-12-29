@@ -24,7 +24,12 @@ export {
   type QuotaSlot,
 } from './commands/credential-envelope.ts';
 export { withMediaReadBack } from './commands/media-readback-context.ts';
-export { withCarrier, withMediaStore, type MediaStoreSource } from './commands/context.ts';
+export {
+  withCarrier,
+  withMediaStore,
+  withSaveOrder,
+  type MediaStoreSource,
+} from './commands/context.ts';
 export { describeFault } from './commands/describe-fault.ts';
 export { ENQUIRY_LIMITS, landEnquiry, type EnquiryOutcome } from './commands/enquiry-land.ts';
 export { FORM_KEY, readEnquiry } from './commands/enquiry-shape.ts';

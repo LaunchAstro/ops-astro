@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The nightly Postgres 18 look-ahead (lookahead.yml) runs the named suites
+// The Postgres 18 look-ahead (lookahead.yml) runs the named suites
 // through the same runner as the required database shards, but it has no
 // isolation matrix beside it. The required shards leave the isolation suites
-// to the `isolation tests` shards; the nightly run must still hold them, or
-// the look-ahead stops covering the pooled-crossover and restricted-call
-// suites on the next major. This runs each nightly shard's own command with
+// to the `isolation tests` shards; the look-ahead must still hold them, or
+// it stops covering the pooled-crossover and restricted-call
+// suites on the next major. This runs each look-ahead shard's own command with
 // `--list` and holds the shards together to the whole manifest, once each.
 
 import { spawnSync } from 'node:child_process';
@@ -21,7 +21,7 @@ import { ROOT } from './merge-group-repo.ts';
 type Step = { run?: string };
 type Job = { strategy?: { matrix?: { shard?: number[] } }; steps?: Step[] };
 
-const nightly = parse(readFileSync(join(ROOT, '.github/workflows/lookahead.yml'), 'utf8')) as {
+const lookahead = parse(readFileSync(join(ROOT, '.github/workflows/lookahead.yml'), 'utf8')) as {
   jobs: Record<string, Job>;
 };
 const scripts = (
@@ -30,7 +30,7 @@ const scripts = (
   }
 ).scripts;
 
-/** One nightly shard's run items, from the workflow's own command with `--list`. */
+/** One look-ahead shard's run items, from the workflow's own command with `--list`. */
 function listed(command: string, shard: string): string[] {
   // `pnpm run <name>` resolved to the package script, so only the runner prints.
   const script = command.replace(
@@ -47,8 +47,8 @@ function listed(command: string, shard: string): string[] {
   return run.stdout.split('\n').filter(Boolean);
 }
 
-it('the nightly Postgres 18 commands run every named item once, the isolation suites included', () => {
-  const job = nightly.jobs['lookahead'];
+it('the Postgres 18 look-ahead commands run every named item once, the isolation suites included', () => {
+  const job = lookahead.jobs['lookahead'];
   const count = job?.strategy?.matrix?.shard?.length ?? 0;
   const command = job?.steps?.find((step) => step.run?.includes('db:conformance'))?.run ?? '';
   expect(count).toBeGreaterThan(0);

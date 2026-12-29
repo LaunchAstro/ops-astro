@@ -24,7 +24,7 @@
 // and the statement running at it is cancelled and rolled back first, so no
 // request waits much past it (#1411). The pass runs on a connection of its own,
 // and the longest owed goes first.
-// `server.ts` runs the same pass only where there is no function.
+// `server.ts` runs the same pass only where there is no function. The conversations' sweep follows it (`hosted-conversations.ts`).
 //
 // **Every session closes once idle (#1530).** The runtime pool, the pass's,
 // the outbox and the lookup login keep no session state, and each closes a
@@ -88,6 +88,7 @@ import {
 } from './recovery-entry.ts';
 import { HELD_ELSEWHERE } from './held-elsewhere.ts';
 import { hostedAuth } from './hosted-auth.ts';
+import { conversationSweep } from './hosted-conversations.ts';
 import { servedHosts } from './served-hosts.ts';
 import { adminConnections, composeApi, withLive } from './server.ts';
 
@@ -137,13 +138,14 @@ export function createFunctionHandler(settings: Settings): (request: Request) =>
     ...enquiryHookOption(settings),
   });
   const pass = recoveryPass(settings, databaseUrl, lookup, keys);
+  const conversations = conversationSweep(settings, databaseUrl, lookup, keys);
 
   return async (request) => {
     const as = served(request);
     if (as === 'refused') {
       return new Response(null, { status: 421, headers: { 'cache-control': 'private, no-store' } });
     }
-    if (as === 'own') await pass();
+    if (as === 'own') await pass().then(conversations);
     return await answered(app, request, alerts);
   };
 }

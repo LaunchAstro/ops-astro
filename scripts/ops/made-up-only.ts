@@ -21,7 +21,8 @@
 //   session, restore or file can make or replay a tag that passes. Another
 //   run's admission leaves it good; it ends with that session.
 // - The watch: an event trigger that guards a table from its creation and
-//   notes a guard switched off (`pg_restore --disable-triggers` does that).
+//   notes a guard switched off (`pg_restore --disable-triggers` does that). A
+//   role that does not hold the guard's owner's rights is refused both.
 //   Guards and watch fire in every replication mode, but one: on hosted
 //   Supabase only auth.users's owner may enable a trigger always, so its guard
 //   stands at origin and a session in replica mode skips it (made-up-install.ts).

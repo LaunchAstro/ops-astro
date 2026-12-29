@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Banner, Button, Card, Meter } from '@launchastro/ui';
 import { tabOwnerGeneration } from '../../../session/token.ts';
-import type { ReferencesApi, ReferenceSummary } from './api.ts';
+import type { ReferencesApi, ReferenceSummary, UploadsState } from './api.ts';
 import {
   REFERENCE_TYPES,
   nextUploadAttempt,
@@ -23,6 +23,7 @@ export function UploadPanel(
     readonly api: ReferencesApi;
     readonly references?: readonly ReferenceSummary[] | null;
     readonly resume: ReferenceSummary | null;
+    readonly uploads?: UploadsState;
     readonly onUploading?: (otherFiles: ReadonlySet<string> | null) => void;
     readonly keepAttempt?: (attempt: UploadAttempt) => void;
     readonly onAbandon?: (referenceId: string | undefined) => void;
@@ -185,6 +186,14 @@ export function UploadPanel(
     if (outcome === 'closed' || (id !== undefined && props.resume === null)) props.onChanged();
   };
   if (props.references === null && file === null) return null;
+  const uploads = props.uploads ?? 'open';
+  // A file already chosen keeps its panel, and the upload itself answers.
+  if (uploads !== 'open' && file === null && props.resume === null)
+    return (
+      <Card title="Add reference files">
+        <p data-uploads={uploads}>{uploadMessages.unavailable}</p>
+      </Card>
+    );
   return (
     <Card
       title={props.resume === null ? 'Add reference files' : `Resume ${props.resume.originalName}`}

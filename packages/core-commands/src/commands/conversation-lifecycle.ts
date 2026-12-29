@@ -9,9 +9,10 @@
 // is changing. Neither is a person's command: they are the worker's, and the
 // purge's one audit event names the business's worker actor.
 //
-// The wrap-up is written from records and never from the transcript: its
-// request is the first message as a marked quotation, and its seven items and
-// item 8 are pointers and facts the tables hold. Wrap-up prose is read by no
+// The wrap-up is written from records and holds no word of the conversation:
+// its seven items and item 8 are fixed facts, counts and pointers the tables
+// hold, and the request, once a quotation, is left empty. It is never purged,
+// so a word copied into it would outlive the body. Wrap-up prose is read by no
 // permission, budget or gate check; the purge reads item 8's work again from
 // the records, not from the wrap-up.
 
@@ -20,7 +21,7 @@ import { payloadDigest } from '../../../core-digest/src/index.ts';
 import { advisoryLock, readBusinessSetting } from '../../../core-records/src/index.ts';
 import type { TenantQuery } from '../../../core-records/src/index.ts';
 import { writeAuditEvent } from './audit.ts';
-import { itemsOf, requestQuotation, type Locked } from './conversation-contents.ts';
+import { itemsOf, type Locked } from './conversation-contents.ts';
 import { workOf } from './conversation-work.ts';
 
 /** Quiet: twenty-four hours without a message. */
@@ -31,6 +32,10 @@ const WINDOW_KEY = 'conversation_window_days';
 const WORK_WINDOW_KEY = 'retention_window_days';
 export const WRAP_UP_OPERATION = 'conversation.wrap_up';
 export const PURGE_OPERATION = 'conversation.purge';
+/** What a wrap-up holds in place of the request (`request_quotation`): nothing of the conversation. */
+const NO_WORDS = '';
+/** The title of a conversation whose body has purged. */
+export const CLEARED_TITLE = 'Cleared conversation';
 
 export interface WrapUpRequest {
   readonly conversationId: string;
@@ -107,7 +112,7 @@ export async function writeWrapUp(tx: TenantQuery, request: WrapUpRequest): Prom
       version,
       WRAP_UP_OPERATION,
       request.codeRevision,
-      await requestQuotation(tx, request.conversationId),
+      NO_WORDS,
       JSON.stringify(items),
       JSON.stringify(leftOpen),
     ],
@@ -134,7 +139,7 @@ export async function windowDays(tx: TenantQuery): Promise<number | undefined> {
  * calendar. A longer one is never due, and is answered so rather than handed
  * to date arithmetic that overflows.
  */
-const LONGEST_COMPUTED_WINDOW_DAYS = 2_000_000;
+export const LONGEST_COMPUTED_WINDOW_DAYS = 2_000_000;
 
 /** A wrapped conversation as the purge weighs it. */
 export interface Wrapped {
@@ -187,7 +192,9 @@ export async function workerActor(tx: TenantQuery): Promise<string> {
 }
 
 /**
- * The purge: the body goes, the conversation and its wrap-ups stay.
+ * The purge: the body goes, and with it the title, the subject and the page it
+ * was about, which a person or a page put into words. The conversation's id,
+ * scope and times stay, and its wrap-ups, which hold no words of it.
  *
  * Refused, writing nothing, without a wrap-up covering the conversation's
  * last activity (`WRAP_UP_ABSENT`; the database refuses a message delete
@@ -222,9 +229,10 @@ export async function purgeConversation(
     [tx.businessId, request.conversationId],
   );
   await tx.query(
-    `update conversations set body_purged_at = now(), purge_operation_id = $3
+    `update conversations set body_purged_at = now(), purge_operation_id = $3,
+            title = $4, subject = null, page_address = null, page_shows = null
       where business_id = $1 and id = $2`,
-    [tx.businessId, request.conversationId, request.operationId],
+    [tx.businessId, request.conversationId, request.operationId, CLEARED_TITLE],
   );
   await writeAuditEvent(tx, {
     actorId: await workerActor(tx),

@@ -47,8 +47,8 @@ it('an API command redirected past its grant fails parity', () => {
     const apiPath = join(copy, 'apps/api/app.ts');
     const original = readFileSync(apiPath, 'utf8');
     const redirected = original.replace(
-      'command: name,',
-      "command: name === 'task.assign' ? 'task.update' : name,",
+      '{ ...body, command: name }',
+      "{ ...body, command: name === 'task.assign' ? 'task.update' : name }",
     );
     expect(redirected).not.toBe(original);
     writeFileSync(apiPath, redirected);
