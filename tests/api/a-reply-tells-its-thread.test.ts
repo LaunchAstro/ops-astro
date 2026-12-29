@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  closeListedMentions,
+  closeListedNews,
   closeTaskMentions,
   writeComment,
 } from '../../packages/core-records/src/index.ts';
@@ -187,7 +187,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('A reply in a thread
     // The door refuses both marks to a person outside, so each close is asked directly, of one.
     const closes = async (): Promise<readonly number[]> =>
       await db.app.withBusiness(alpha, async (tx) => [
-        await closeListedMentions(tx, String(lee.personId), [itemId]),
+        await closeListedNews(tx, String(lee.personId), [itemId]),
         await closeTaskMentions(tx, String(lee.personId), { taskId: id, upTo, audience: null }),
       ]);
     const ended = 'update public.memberships set active = false, ended_at = now()';

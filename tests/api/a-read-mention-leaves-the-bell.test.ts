@@ -122,7 +122,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('A read mention', ()
     expect(await stored(g.zed, said)).toBe('open');
   });
 
-  it('inbox.mark_read closes the caller’s own listed mentions and nothing else', async () => {
+  it('inbox.mark_read closes the caller’s own listed mentions and assignment, and nothing else', async () => {
     const { g, ada, mia, entryOf, stored, say, room, revisionOf, comment } = w;
     const id = await room([ada, mia, g.zed]);
     const { id: taskId } = await g.chat.harness.freshTask('assigned and mentioned');
@@ -144,7 +144,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('A read mention', ()
     expect(mine).toHaveLength(3);
     expect((await g.asAgent('inbox.mark_read', { itemIds })).body['refused']).toBe(true);
     const marked = fine(await g.as(ada, 'inbox.mark_read', { itemIds }));
-    expect(detailOf(marked)).toEqual({ closed: 2 });
+    expect(detailOf(marked)).toEqual({ closed: 3 });
     expect([await stored(ada, chat), await stored(ada, onTask)]).toEqual(['cleared', 'cleared']);
     expect([await stored(g.zed, chat), await stored(ada, unseen)]).toEqual(['open', 'open']);
     // Somebody else's entry and a made-up one, to the byte.
@@ -152,8 +152,8 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('A read mention', ()
     const nobodys = await g.as(ada, 'inbox.mark_read', { itemIds: [randomUUID()] });
     expect([theirs.status, detailOf(theirs)]).toEqual([nobodys.status, detailOf(nobodys)]);
     expect(await stored(g.zed, chat)).toBe('open');
-    // The assignment is owed: its fact is the task itself.
-    expect(await stored(ada, taskId)).toBe('open');
+    // The assignment is news as well (#4070): its fact is the task itself.
+    expect(await stored(ada, taskId)).toBe('cleared');
     for (const wrong of ['all', [1], ['no-id'], Array.from({ length: 501 }, () => randomUUID())]) {
       // oxlint-disable-next-line no-await-in-loop -- one refusal at a time
       expect((await g.as(ada, 'inbox.mark_read', { itemIds: wrong })).code).toBe(
