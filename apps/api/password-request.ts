@@ -4,9 +4,10 @@ import { bodyLimit } from 'hono/body-limit';
 import type { BusinessId, Database } from '../../packages/core-records/src/index.ts';
 import { requestPasswordReset } from '../../packages/core-custody/src/password-reset-request.ts';
 
-async function emailOf(request: Request): Promise<string | undefined> {
+/** The one email a signed-out body holds, trimmed; nothing for any other body. */
+export async function emailOf(sent: Pick<Body, 'json'>): Promise<string | undefined> {
   try {
-    const body: unknown = await request.json();
+    const body: unknown = await sent.json();
     if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
     const fields = body as Record<string, unknown>;
     const email = fields['email'];

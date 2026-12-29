@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Q77 timing list signals reach only a token minted for its business listing the topic."
+}

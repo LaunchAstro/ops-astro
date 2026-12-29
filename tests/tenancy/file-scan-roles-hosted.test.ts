@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Who holds what on the file scan (#4004, 20261226030000), on a database shaped
+// Who holds what on the file scan (#4004, 20261229102000), on a database shaped
 // as a hosted project: `anon`, `authenticated` and `service_role` exist, with a
 // hosted project's defaults, before any migration runs. The three roles hold
 // exactly what is listed here, their functions answer their one caller, and the

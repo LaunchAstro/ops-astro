@@ -10,7 +10,8 @@
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Button, FormLayout, TextField } from '@launchastro/ui';
-import { isUnavailable, type OperationsClient } from '../../operations/client.ts';
+import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
+import { isUndecided } from '../../records/undecided.ts';
 import { useCommand } from '../../records/use-command.ts';
 import { xywh, type Spot } from './review-geometry.ts';
 
@@ -71,7 +72,9 @@ function usePin(props: PinFormProps) {
     run(
       async () => {
         const answer = await props.client.mutate('review.pin_comment', command, { operationId });
-        if (!isUnavailable(answer)) held.current.delete(intent);
+        // A refusal that says nothing of the pin leaves a lost one possibly stored.
+        const open = isUnavailable(answer) || (isRefusal(answer) && isUndecided(answer));
+        if (!open) held.current.delete(intent);
         return answer;
       },
       (settlement) => {

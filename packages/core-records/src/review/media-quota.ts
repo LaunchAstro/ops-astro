@@ -63,27 +63,35 @@ const HOLDER_FILTERS = {
   person: `${IN_WINDOW} and person_id = $3`,
   business: IN_WINDOW,
 } as const;
-const HOLDER_COLUMNS = Object.entries(HOLDER_FILTERS)
-  .map(
-    ([holder, filter]) =>
-      `count(*) filter (where ${filter})::text as ${holder}, ${LEFT(filter, '$4')} as ${holder}_left`,
-  )
-  .join(', ');
-const IN_DAY = `created_at > clock_timestamp() - $5 * interval '1 millisecond'`;
-const BYTES_COLUMNS = `coalesce(sum(declared_bytes) filter (where ${IN_DAY}), 0)::text as bytes, ${LEFT(IN_DAY, '$5')} as bytes_left`;
+/** The holders that are the caller alone. */
+const OWN_HOLDERS = ['actor', 'person'] as const;
+const COLUMNS = [
+  ...Object.entries(HOLDER_FILTERS).map(
+    ([holder, filter]) => `count(*) filter (where ${filter})::text as ${holder}`,
+  ),
+  ...OWN_HOLDERS.map((holder) => `${LEFT(HOLDER_FILTERS[holder], '$4')} as ${holder}_left`),
+  `coalesce(sum(declared_bytes)
+     filter (where created_at > clock_timestamp() - $5 * interval '1 millisecond'), 0)::text as bytes`,
+].join(', ');
 
-export type MediaUploadHolder = 'actor' | 'person' | 'business' | 'businessBytes';
+/**
+ * The limit a start would pass. The caller's own two carry the seconds left. A business's does not,
+ * for every command, as a reference's refusal has it (docs/local/API.md).
+ */
+export type MediaUploadOver =
+  | { readonly holder: (typeof OWN_HOLDERS)[number]; readonly waitSeconds: number }
+  | { readonly holder: 'business' | 'businessBytes' };
 
-/** The first limit a new start of `byteCount` would pass, and the seconds until it would not. */
+/** The first limit a new start of `byteCount` would pass. */
 export async function mediaUploadOver(
   tx: TenantQuery,
   who: { readonly actorId: string; readonly personId: string },
   byteCount: number,
   limits: MediaUploadLimits,
-): Promise<{ readonly holder: MediaUploadHolder; readonly waitSeconds: number } | undefined> {
-  // Each holder's count in the window, and when its oldest leaves it; the business's bytes in a day.
+): Promise<MediaUploadOver | undefined> {
+  // Each holder's count in the window, when the caller's own oldest leaves it, and the bytes in a day.
   const [row] = await tx.query<Record<string, string | null>>(
-    `select ${HOLDER_COLUMNS}, ${BYTES_COLUMNS}
+    `select ${COLUMNS}
        from (${STARTS}) as starts
       where created_at > clock_timestamp() - $6 * interval '1 millisecond'`,
     [
@@ -96,11 +104,11 @@ export async function mediaUploadOver(
     ],
   );
   const read = (name: string): number => Number(row?.[name] ?? 0);
-  const wait = (name: string): number => Math.max(1, Math.ceil(read(name)));
-  for (const holder of ['actor', 'person', 'business'] as const) {
-    if (read(holder) >= limits[holder]) return { holder, waitSeconds: wait(`${holder}_left`) };
+  for (const holder of OWN_HOLDERS) {
+    if (read(holder) >= limits[holder])
+      return { holder, waitSeconds: Math.max(1, Math.ceil(read(`${holder}_left`))) };
   }
-  if (read('bytes') + byteCount > limits.businessBytesPerDay)
-    return { holder: 'businessBytes', waitSeconds: wait('bytes_left') };
+  if (read('business') >= limits.business) return { holder: 'business' };
+  if (read('bytes') + byteCount > limits.businessBytesPerDay) return { holder: 'businessBytes' };
   return undefined;
 }

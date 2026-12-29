@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { Funnel } from '../../packages/ui/src/kit/chart-inline.tsx';
 import { launchChromium } from '../support/chromium.ts';
+import { makeScratchSuites } from '../support/scratch-suites.ts';
 
 // Sol OW-125 criterion 7, retitled by what it proves; its body is Sol's.
 it('the phone-width funnel check rejects a collapsed drawing', async () => {
@@ -28,7 +29,7 @@ it('the phone-width funnel check rejects a collapsed drawing', async () => {
     }),
   );
   const browser = await launchChromium();
-  const scratch = mkdtempSync(join(root, 'tests/surfaces/sol-ow125-mutant-'));
+  const scratch = makeScratchSuites(root, 'funnel-mutant');
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
     const widths = async (sheet: string) => {

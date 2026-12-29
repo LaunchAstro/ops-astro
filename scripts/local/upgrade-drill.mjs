@@ -41,6 +41,7 @@ import {
 import { connect, connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
 import { readEnvFile } from '../../packages/core-records/src/env-file.ts';
 import { Failure, baseCommit, seed } from './upgrade-drill-seed.mjs';
+import { describeForeignError } from './upgrade-drill-errors.ts';
 import * as changes from './upgrade-drill-changes.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -131,21 +132,13 @@ async function throwawayDatabase(clusterUrl) {
 class Refused extends Error {}
 
 /**
- * What an error may say on the way out. The runner's message quotes the failed
- * statement and the server's error may quote a row, so a migration failure is
- * named by its version and SQLSTATE alone, and any other foreign error by its
- * name and SQLSTATE.
+ * What an error may say on the way out: the drill's own refusals and failures
+ * in full; anything else by its class, SQLSTATE and the repository line that
+ * raised it, never its message (upgrade-drill-errors.ts).
  */
 function printable(error) {
   if (error instanceof Refused || error instanceof Failure) return error.message;
-  const code = [error?.cause?.code, error?.code].find((c) => /^[0-9A-Z]{5}$/u.test(c ?? ''));
-  const state = code === undefined ? '' : ` (SQLSTATE ${code})`;
-  const failed = /^migrate: (\S+) (?:failed|ended the run's transaction) on:/u.exec(
-    error?.message ?? '',
-  );
-  if (failed)
-    return `migration ${failed[1]} failed${state}; its statement and the server's message are withheld`;
-  return `${error?.name ?? 'Error'}${state}; its message is withheld, as it may quote a row`;
+  return describeForeignError(error, root);
 }
 
 /** `.local/db.env` is what `scripts/local/db-up.sh` writes. The environment wins. */

@@ -266,7 +266,8 @@ product stores:
    erasure, for the canary. Any hit outside a lawfully kept copy fails the dry
    run.
 
-The backup leg needs the restore from S0-3 and is recorded when that lands.
+The suite `tests/operations/c81-privacy-backup-leg.test.ts` runs the backup leg:
+a backup taken before the erasure, restored, searched, and the erasure re-applied.
 
 The dry run's evidence link closes the first-client gate's `privacy-procedure`
 line (item 3, migration 0071). Until it is recorded the gate stays shut,

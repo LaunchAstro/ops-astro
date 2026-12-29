@@ -80,6 +80,8 @@ const INBOX_SELF: ReadonlySet<string> = new Set([
   'notifications.set_channel',
 ]);
 
+/** Refused to the whole cast: a client login's own act, and an owner or admin's read (#3660). */
+const NOT_THE_CASTS: ReadonlySet<string> = new Set(['client.set_ai_permission', 'time.team']);
 /** The caller's own time reads: the running timer (#636) and the week's entries (#2535). */
 const OWN_TIME_READS: ReadonlySet<string> = new Set(['time.running', 'time.mine']);
 
@@ -152,7 +154,7 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
         'a-permitted',
         declaration.name,
         answer,
-        declaration.name === 'client.set_ai_permission' ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
+        NOT_THE_CASTS.has(declaration.name) ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
       );
     }
     expect(failures('a-permitted')).toStrictEqual([]);
@@ -713,7 +715,7 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           'e-member-positive',
           declaration.name,
           answer,
-          declaration.name === 'client.set_ai_permission' ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
+          NOT_THE_CASTS.has(declaration.name) ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
         );
       }
     }

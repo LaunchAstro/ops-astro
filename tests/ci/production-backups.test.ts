@@ -36,7 +36,7 @@ const readDeploy = (file: string): string =>
 const bin = mkdtempSync(join(tmpdir(), 'production-backups-'));
 const calls = join(bin, 'calls');
 const path = process.env['PATH'];
-beforeAll(() => {
+beforeAll(async () => {
   writeFileSync(
     join(bin, 'docker'),
     [
@@ -48,6 +48,18 @@ beforeAll(() => {
   );
   chmodSync(join(bin, 'docker'), 0o755);
   process.env['PATH'] = `${bin}:${path ?? ''}`;
+  // The first import of a script reads all it stands on. Here it takes none of
+  // the five seconds of the case that happens to come first.
+  await Promise.all(
+    [
+      'backup-store-reach.mjs',
+      'backup-dump.mjs',
+      'backup.mjs',
+      'restore-drill.mjs',
+      'drill-restore.mjs',
+      'archive-seal.mjs',
+    ].map((file) => load(file)),
+  );
 });
 beforeEach(() => writeFileSync(calls, ''));
 afterAll(() => {

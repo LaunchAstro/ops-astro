@@ -5,20 +5,14 @@
 
 import { mediaUploadLimits } from '../identity/quota.ts';
 import { refuseCommand, type CommandRefusal } from '../register.ts';
-import { mediaUploadOver, type MediaUploadHolder } from '../review/media-quota.ts';
+import { mediaUploadOver } from '../review/media-quota.ts';
 import { advisoryLock, type TenantQuery } from '../tenancy/database.ts';
 import type { ReferenceOwner } from './references.ts';
-
-/** The holders that are the caller alone, who may be told their wait: it is their own use. */
-const OWN: Partial<Record<MediaUploadHolder, string>> = { actor: 'credential', person: 'person' };
 
 /**
  * The refusal of a start that would pass a limit, or undefined. The business's lock is held from
  * here to commit, already the caller's when its judge took it, so no other start is counted
  * between this count and this start's own row.
- *
- * A business limit is refused without its wait: the seconds left would tell the caller when
- * somebody else's upload began.
  */
 export async function referenceOverLimit(
   tx: TenantQuery,
@@ -28,14 +22,13 @@ export async function referenceOverLimit(
   await advisoryLock(tx, tx.businessId.toLowerCase());
   const over = await mediaUploadOver(tx, owner, byteCount, mediaUploadLimits());
   if (over === undefined) return undefined;
-  const own = OWN[over.holder];
   return refuseCommand(
     'QUOTA_EXCEEDED',
     ['mediaUploads', over.holder],
     [
-      own === undefined
-        ? 'This business has reached its upload limit for now; start a new upload later.'
-        : `Too many uploads started for this ${own}; start a new upload in ${String(over.waitSeconds)} seconds.`,
+      'waitSeconds' in over
+        ? `Too many uploads started for this ${over.holder === 'actor' ? 'credential' : 'person'}; start a new upload in ${String(over.waitSeconds)} seconds.`
+        : 'This business has reached its upload limit for now; start a new upload later.',
     ],
   );
 }

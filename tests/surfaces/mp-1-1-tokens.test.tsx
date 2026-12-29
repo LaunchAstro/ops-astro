@@ -18,10 +18,11 @@ import { Shell } from '../../packages/ui/src/surfaces/Shell.tsx';
 import { dockOf } from './dock-props.ts';
 import { lightOnly as lightOnlyIn } from './light-only-colours.ts';
 import { captureBuiltPages, withSignedInApp } from '../visual/app-pages.ts';
+import { drawn, drawsEveryPage } from '../visual/capture-sample.ts';
 import { comparePng } from '../visual/compare.ts';
 import { readPacket, themesOf } from '../visual/packet.ts';
 import { checkPageActions, waitForPageContent } from '../visual/page-actions.ts';
-import { builtPages, report } from '../visual/report.ts';
+import { report } from '../visual/report.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const script = `${root}scripts/token-diff.mjs`;
@@ -260,10 +261,11 @@ describe('MP-1-1 tokens', () => {
 });
 
 describe('MP-1-1 on the width-and-theme harness (MP-1-7)', () => {
+  it('MP-1-1 the capture here draws every page, never the sample', drawsEveryPage);
   it('MP-1-1 harness captures: every built page in light and dark at 1480, 900 and 390', async () => {
     // Dark is captured from here, where the dark theme lands; no longer pending.
     expect(readPacket().themes.dark).toBe('captured');
-    const widths = [1480, 900, 390];
+    const { pages, widths } = drawn();
     const out = join(scratch, 'captures');
     await withSignedInApp(async (at) => {
       const themes = themesOf(at.packet);
@@ -272,16 +274,17 @@ describe('MP-1-1 on the width-and-theme harness (MP-1-7)', () => {
         widths,
         themes,
         out,
+        pages,
         beforeCapture: waitForPageContent,
         afterCapture: checkPageActions,
       });
       // The report reads each picture file the browser wrote: a PNG as wide as its width.
-      const all = report({ ...at.packet, widths }, builtPages(), shots);
+      const all = report({ ...at.packet, widths }, pages, shots);
       expect(all.failed, all.lines.join('\n')).toBe(0);
       // Each dark picture is drawn in dark: it differs from its light one.
       const file = (page: string, width: number, theme: string): Buffer =>
         readFileSync(join(out, `${page}@${width}-${theme}.page.png`));
-      for (const page of builtPages())
+      for (const page of pages)
         for (const width of widths) {
           expect(all.lines).toContain(
             `ok ${page}@${width}-dark: ${page}@${width}-dark.page.png; no sideways scroll`,

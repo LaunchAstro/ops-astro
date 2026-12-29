@@ -53,6 +53,11 @@ const WORDS = {
     'Someone may be guessing a password or using a sign-in that no longer works',
     'Nothing is locked automatically; the owner checks the sign-in record and resets the password if needed',
   ],
+  'refused-passwords': [
+    'Repeated refused passwords on our sign-in page on {place}',
+    "Someone may be guessing a password; this is the page's own report, and repeats are limited",
+    'Nothing is locked automatically; the owner checks the sign-in record and resets the password if needed',
+  ],
   'authority-changed': [
     'A permission, grant or custody changed on {place}',
     'Who can see or change some records may be different now',
@@ -135,6 +140,13 @@ const WORDS = {
   ],
 } as const;
 
+/** For a kind only a newer version knows, kept by it before this one was put back. */
+const NO_WORDS = [
+  'An alert this version has no words for was raised on {place}',
+  'A newer version of the app saw something it watches for, and this one cannot say what',
+  "The owner looks up the alert's name, sent with it, in the newer version's list of alerts",
+] as const;
+
 export type AlertKind = keyof typeof WORDS;
 export const ALERT_KINDS: readonly AlertKind[] = Object.keys(WORDS) as AlertKind[];
 
@@ -144,14 +156,23 @@ export interface PlainAlert {
   readonly text: string;
 }
 
-export function plainAlert(kind: AlertKind, where: Where): PlainAlert {
+function worded(words: readonly string[], where: Where): PlainAlert {
   const place = (line: string): string =>
     line
       .replace('{Place}', where === 'staging' ? 'Staging' : 'Production')
       .replace('{place}', where);
-  const [broke, affects, next] = (WORDS[kind] as readonly string[]).map((line) => place(line));
+  const [broke, affects, next] = words.map((line) => place(line));
   return {
     title: broke ?? '',
     text: `What broke: ${broke}.\nWhat it affects: ${affects}.\nWhat happens next: ${next}.`,
   };
 }
+
+export const plainAlert = (kind: AlertKind, where: Where): PlainAlert => worded(WORDS[kind], where);
+
+/**
+ * An alert read back from the outbox, whose kind may be a newer version's. It never throws: one
+ * that could not be worded would hold back every alert kept behind it.
+ */
+export const storedAlert = (kind: string, where: Where): PlainAlert =>
+  worded(Object.hasOwn(WORDS, kind) ? WORDS[kind as AlertKind] : NO_WORDS, where);

@@ -1027,10 +1027,12 @@ const DEFINERS: readonly string[] = [
   'live_client_read_emit()',
   'live_client_read_record(uuid,uuid)',
   'live_conversation_joined()',
+  'live_docs_emit()',
   'live_inbox_emit()',
   'live_public_legal_emit()',
   'live_scope_left()',
   'live_settings_emit()',
+  'live_timing_changed()',
   // #2717: the address check the commands that make logins call (#2718), and the sign-in's one
   // read across businesses, each proved in tests/tenancy/sign-in-definers.test.ts.
   'login_address_held_elsewhere(text)',
@@ -1169,7 +1171,7 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     expect(classes['link path']).toStrictEqual(['ops_astro_link_path']);
     // Receive-only privileges and forbidden API/Storage role switches are proved in live-receiver-role.test.ts.
     expect(classes['live receiver']).toStrictEqual(['ops_astro_live_receiver']);
-    // 20261226030000 (#4004): what the scan's three roles hold is exact in
+    // 20261229102000 (#4004): what the scan's three roles hold is exact in
     // tests/tenancy/file-scan-roles-hosted.test.ts; the scanner's own calls four functions.
     expect(classes['file scan']?.toSorted()).toStrictEqual(FILE_SCAN_ROLES);
     expect(classes['application login']).toContain(world.db.loginRole);

@@ -55,6 +55,7 @@ import { OperationsClient, type ReadName } from '../../apps/web/src/operations/c
 import type { Harness } from './role-case-harness.ts';
 import { asBrowser } from '../support/sign-in.ts';
 import { asInviter } from './role-case-invitation-bodies.ts';
+import { everyTableCompared } from './d06-tables.ts';
 
 export type Surface = 'api' | 'cli' | 'web';
 export const SURFACES: readonly Surface[] = ['api', 'cli', 'web'];
@@ -157,6 +158,32 @@ export const TOP_LEVEL_CELLS: readonly TopCell[] = COMMAND_SURFACE.filter(
 export const PAYLOAD_CELLS: readonly TopCell[] = FIELDS_PAYLOAD_OPERATIONS.flatMap((operation) =>
   SYSTEM_PAYLOAD_FIELDS.flatMap((key) => SURFACES.map((surface) => ({ operation, key, surface }))),
 );
+
+/**
+ * The commands whose cells took half of the file's time, 5 to 22 s each, on 26 December 2026.
+ * Several read every open task or open item of the business, and each cell leaves more of them.
+ */
+export const DEAR_COMMANDS: readonly CommandName[] = [
+  'inbox.unattended',
+  'task.board',
+  'review.carry_pins',
+  'run.top_up',
+  'run.end_at_budget_stop',
+  'review.make_change_task',
+  'review.capture_land',
+  'review.picture',
+  'review.capture_claim',
+  'budget.write_off',
+  'budget.record_outcome',
+  'task.receipt',
+  'task.observe',
+];
+
+/** The same cells, the dear commands' before the rest, while the fixture is still small. */
+export const dearFirst = (cells: readonly TopCell[]): readonly TopCell[] => [
+  ...DEAR_COMMANDS.flatMap((name) => cells.filter((cell) => cell.operation === name)),
+  ...cells.filter((cell) => !DEAR_COMMANDS.includes(cell.operation)),
+];
 
 export const declarationFor = (name: CommandName): CommandDeclaration => {
   const found = COMMAND_SURFACE.find((one) => one.name === name);
@@ -315,25 +342,29 @@ export const REFUSAL_LOGS: readonly string[] = [
 ];
 
 /**
- * Every public table's row count and newest row version, in one statement.
+ * The row count and newest row version of every table in `public` and `ops`, in one statement.
+ * `ops` holds what no business owns: sign-in codes, resets, mail, the installation.
  *
  * `max(xmin)` moves on any insert or update, and the count moves on a delete,
  * so the pair changes when anything is written and costs a scan rather than a
  * hash of every row. `audit_events` is left out of the comparison and counted
  * on its own, because a refusal is supposed to write exactly one row there.
+ * What the look holds is checked once against the migrations (`d06-tables.ts`),
+ * so a table it can't see is an error and never a silent pass.
  */
 export async function durableProbe(harness: Harness): Promise<() => Promise<Durable>> {
-  const rows = await harness.world.db.admin.execute<{ readonly tablename: string }>(
-    `select tablename from pg_tables where schemaname = 'public' order by 1`,
+  const rows = await harness.world.db.admin.execute<{ readonly name: string }>(
+    `select case schemaname when 'public' then tablename else schemaname || '.' || tablename end as name
+       from pg_tables where schemaname in ('public', 'ops') order by 1`,
   );
-  const tables = rows.map((row) => row.tablename).filter((name) => !REFUSAL_LOGS.includes(name));
+  const tables = rows.map((row) => row.name).filter((name) => !REFUSAL_LOGS.includes(name));
   const sql = tables
     .map(
       (name) =>
-        `select '${name}' as t, count(*)::text || ':' || coalesce(max(xmin::text::bigint), 0)::text as v from public.${name}`,
+        `select '${name}' as t, count(*)::text || ':' || coalesce(max(xmin::text::bigint), 0)::text as v from ${name.includes('.') ? name : `public.${name}`}`,
     )
     .join(' union all ');
-  return async () => {
+  const look = async (): Promise<Durable> => {
     const found = await harness.world.db.admin.execute<{ readonly t: string; readonly v: string }>(
       sql,
     );
@@ -349,6 +380,8 @@ export async function durableProbe(harness: Harness): Promise<() => Promise<Dura
       doorLog: Number(logs[0]?.['door'] ?? '0'),
     };
   };
+  everyTableCompared(Object.keys((await look()).tables), REFUSAL_LOGS);
+  return look;
 }
 
 /** The newest audit row, which a refusal must have just written. */

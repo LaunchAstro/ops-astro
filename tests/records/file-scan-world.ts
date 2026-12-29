@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// One database for the file scan proofs (20261226030000): two businesses with a
+// One database for the file scan proofs (20261229102000): two businesses with a
 // client and an uploader each. The application, the mail worker and the scanner
 // connect by logins of their own, so `current_user` is that login's name and not
 // its group's. References reach each state by the way the product takes.

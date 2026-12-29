@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#3822: a person's review:write revoked while their agent's capture, verdict or open waits for the review, by the store or by access.revoke, refuses the write and nothing it wrote is kept."
+}

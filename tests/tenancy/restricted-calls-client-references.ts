@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 
 /** The migration that has each reference checked before it can be opened (#4004). */
-const FILE_SCANS = '20261226030000';
+const FILE_SCANS = '20261229102000';
 /** Its three roles without a login: the scan's path, the reopening's, and what the scanner joins. */
 export const FILE_SCAN_ROLES: readonly string[] = [
   'ops_astro_reopen_path',
@@ -11,11 +11,11 @@ export const FILE_SCAN_ROLES: readonly string[] = [
 ];
 
 export const CLIENT_REFERENCE_GROUPS: readonly (readonly [string, string])[] = [
-  ['sid', 'client_references'],
-  ['si', 'client_reference_copies'],
   // #4004: a scan is made by a trigger and judged by the scanner's own functions; the
   // application reads it, and the scanner's health, the switch and each reopening's receipt.
   ['s', 'file_scans ops.file_scanner ops.file_uploads ops.file_scan_reopenings'],
+  ['sid', 'client_references'],
+  ['si', 'client_reference_copies'],
 ];
 
 export const CLIENT_REFERENCE_UPDATES: readonly {

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Usage: node scripts/sol-verdict-check.mjs --records <directory>
-// PR_NUMBER, HEAD_SHA and PR_LABELS come from merge-group.mjs. The directory
+// No workflow calls it since 26 December 2026 (#4020): it is kept, with its
+// cases, for the merge script to take its rules from when Codex reviews again.
+// PR_NUMBER, HEAD_SHA and PR_LABELS come from the caller. The directory
 // holds paginated comments.json and reviews.json. SOL_REVIEWER_ACCOUNT is a
 // repository variable, never taken from the pull request's text.
 import { readFileSync } from 'node:fs';
@@ -41,7 +43,7 @@ try {
     )
       continue;
     // Both sources carry their current update time. REST reviews omit it, so
-    // the workflow obtains formal review timestamps and bodies via GraphQL.
+    // the caller must read formal review timestamps and bodies via GraphQL.
     const stamp = record.updated_at;
     const time = typeof stamp === 'string' ? Date.parse(stamp) : NaN;
     if (!Number.isFinite(time)) fail('a candidate record has an unreadable timestamp.');

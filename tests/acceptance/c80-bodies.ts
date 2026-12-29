@@ -174,6 +174,13 @@ export const taskBodyContext = (
       ),
     asClientPin: async (commentId) => await asClientPin(world.db.admin, world.alpha, commentId),
     reviseAsAnother: reviseAsAnother(world),
+    inReviewStore: async (work) => {
+      const admin = {
+        actorId: world.ada.actorId as string,
+        personId: world.ada.personId as string,
+      };
+      return await world.db.app.withBusiness(world.alpha, async (tx) => await work(tx, admin));
+    },
   };
 };
 

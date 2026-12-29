@@ -9,56 +9,28 @@ import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
-import {
-  QUOTAS,
-  createQuotaGate,
-  withQuotaScope,
-  type MediaUploadLimits,
-} from '../../packages/core-records/src/identity/quota.ts';
+import type { MediaUploadLimits } from '../../packages/core-records/src/identity/quota.ts';
 import { advisoryLock } from '../../packages/core-records/src/tenancy/database.ts';
-import { declarationOf } from '../../packages/core-wire/src/index.ts';
-import { MEDIA_STORE, withStores } from '../acceptance/media-envelope.ts';
+import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
 import { grantReferenceMaker } from '../acceptance/reference-bodies.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { createClient, harness, member, useClientsWorld } from '../authority/c32-clients-world.ts';
-import { enrol, grantTo, WHOLE_BUSINESS, type Member } from '../commands/fixture.ts';
+import { grantTo, WHOLE_BUSINESS, type Member } from '../commands/fixture.ts';
 import { hold } from '../support/lock-waits.ts';
-import { sendOwn } from './brand-voice-submit-racers.ts';
 import { file } from './client-references-import-world.ts';
-import { PDF, startBody } from './client-references-world.ts';
+import {
+  answerOf,
+  mediaStart,
+  over,
+  sendUnder,
+  startOf,
+  uploader,
+  type Body,
+} from './client-references-limits-world.ts';
+import { PDF } from './client-references-world.ts';
 
 useClientsWorld();
 const test = it.skipIf(serverUrl === undefined);
-
-const LOOSE: MediaUploadLimits = {
-  windowMs: 3_600_000,
-  actor: 1000,
-  person: 1000,
-  business: 1000,
-  businessBytesPerDay: 1024 ** 3,
-};
-
-type Body = Readonly<Record<string, unknown>>;
-
-/** `who`'s command under `limits`, on a connection of its own, with the store stand-in. */
-async function sendUnder(
-  limits: Partial<MediaUploadLimits>,
-  who: Member,
-  body: Body,
-  business: string = harness.world.alpha,
-): Promise<CommandResult> {
-  const gate = createQuotaGate({ limits: { ...QUOTAS, mediaUploads: { ...LOOSE, ...limits } } });
-  return await withQuotaScope(
-    gate,
-    async () =>
-      await withStores(async () => await sendOwn(harness.world.db.appUrl, business, who, body)),
-  );
-}
-
-const startOf = (id: string): Body => ({ command: 'reference.upload_start', ...startBody(id) });
-
-const answerOf = (result: CommandResult): unknown =>
-  isCommandRefusal(result) ? [result.code, ...result.names] : 'applied';
 
 /** An applied answer's detail; a refusal fails the case here, by its code. */
 function detailOf(result: CommandResult): Readonly<Record<string, unknown>> {
@@ -72,20 +44,6 @@ const removalOf = (started: CommandResult) => ({
   operationId: randomUUID(),
   referenceId: detailOf(started)['referenceId'],
 });
-
-const over = (holder: string): readonly string[] => ['QUOTA_EXCEEDED', 'mediaUploads', holder];
-
-/** A fresh person of `business` who may write the questionnaire at each of `clients`. */
-async function uploader(clients: readonly string[], business?: string): Promise<Member> {
-  const at = business ?? harness.world.alpha;
-  const who = await enrol(harness.world.db.app, at, `Uploader ${randomUUID().slice(0, 6)}`);
-  await harness.world.db.app.withBusiness(at, async (tx) => {
-    for (const id of clients)
-      // oxlint-disable-next-line no-await-in-loop -- one grant, then the next, in one transaction
-      await grantTo(tx, who, 'write', { kind: 'party', id }, false, 'questionnaire');
-  });
-  return who;
-}
 
 /** How many reference rows `who` holds. */
 async function rowsOf(who: Member): Promise<number> {
@@ -274,13 +232,6 @@ test('an imported file is counted and refused as an upload is, and staging it ag
   const later = detailOf(await sendUnder({ person: 2 }, who, prepare([files[1]])));
   expect(later['uploads']).toHaveLength(1);
 });
-
-/** A media start the administrator may make, on a fresh task of a client's. */
-async function mediaStart(): Promise<Body> {
-  const prepared = await harness.positiveBody(declarationOf('media.upload_start'));
-  if (!('body' in prepared)) throw new Error('no body for a media start');
-  return { operationId: randomUUID(), ...prepared.body, command: 'media.upload_start' };
-}
 
 test('review media and references share one pool, each way', async () => {
   const { world } = harness;

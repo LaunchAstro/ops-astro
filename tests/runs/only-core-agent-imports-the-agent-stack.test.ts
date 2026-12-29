@@ -17,6 +17,10 @@
 // every string literal and identifier in it is read: a static, dynamic,
 // re-exported or required specifier is seen however it is quoted or spaced.
 // Hostile: planted sources in each of those forms are refused.
+//
+// A file is parsed only if it could hold such a name. Without an escape a
+// literal's value is its own text, so a file with no escape and none of the
+// words has nothing to find: four in five, and the time grows with the rest.
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,6 +31,9 @@ const STACK = /^(langchain|langsmith)(\/|$)|^@langchain\//u;
 const CONTEXT = /^@langchain\/core\/context$/u;
 const PROVIDER = /^(openai|@anthropic-ai\/.+|@langchain\/(openai|anthropic))(\/|$)/u;
 const WRITERS = new Set(['registerConfigureHook', 'setContextVariable']);
+/** A word every name above holds, or an escape (`\x6c`, `&#108;`) that could spell one. */
+const COULD_NAME =
+  /langchain|langsmith|openai|@anthropic-ai|registerConfigureHook|setContextVariable|\\|&#/u;
 
 /** Every string literal and identifier in a source file, read from its syntax tree. */
 function namesIn(source: string, file: string): { strings: string[]; identifiers: string[] } {
@@ -69,6 +76,7 @@ function namesIn(source: string, file: string): { strings: string[]; identifiers
 
 /** What a file may not name, by where it is. */
 function faultsIn(file: string, source: string): string[] {
+  if (!COULD_NAME.test(source)) return [];
   const { strings, identifiers } = namesIn(source, file);
   const agent = file.startsWith('packages/core-agent/');
   const faults: string[] = [];
@@ -92,13 +100,15 @@ function sources(root: string): string[] {
 }
 
 describe('only core-agent imports the agent stack', () => {
-  it('no shipped file outside core-agent names the stack, its context writers or a provider SDK', () => {
-    const files = ['apps', 'packages', 'scripts'].flatMap((root) => sources(root));
-    const agent = files.filter((file) => file.startsWith('packages/core-agent/'));
-    expect(agent.length, 'core-agent itself is read').toBeGreaterThan(3);
-    expect(faultsIn(agent[0] ?? '', "import { createAgent } from 'langchain';")).toEqual([]);
-    expect(files.flatMap((file) => faultsIn(file, readFileSync(file, 'utf8')))).toEqual([]);
-  });
+  // A case for each root, so that each has the five seconds to itself.
+  it.each(['apps', 'packages', 'scripts'])(
+    'no shipped file outside core-agent names the stack, its context writers or a provider SDK, in %s',
+    (root) => {
+      const files = sources(root);
+      expect(files.length, `${root} is read`).toBeGreaterThan(3);
+      expect(files.flatMap((file) => faultsIn(file, readFileSync(file, 'utf8')))).toEqual([]);
+    },
+  );
 
   it('a stack import outside core-agent is seen however it is written', () => {
     const planted = [
@@ -134,5 +144,28 @@ describe('only core-agent imports the agent stack', () => {
         'packages/core-agent/src/planted.ts: registerConfigureHook',
       ].toSorted(),
     );
+  });
+});
+
+describe('how the agent stack is looked for', () => {
+  it('core-agent itself is read, and may name the stack', () => {
+    const agent = sources('packages').filter((file) => file.startsWith('packages/core-agent/'));
+    expect(agent.length, 'core-agent itself is read').toBeGreaterThan(3);
+    expect(faultsIn(agent[0] ?? '', "import { createAgent } from 'langchain';")).toEqual([]);
+  });
+
+  it('an escape in the name hides nothing', () => {
+    const planted = [
+      String.raw`import '\x6cangchain';`,
+      String.raw`const model = await import('open\u0061i');`,
+      String.raw`require('lang\smith');`,
+      '<Agent from="&#108;angchain" />;',
+    ];
+    expect(planted.map((source) => faultsIn('apps/worker/planted.tsx', source))).toEqual([
+      ['apps/worker/planted.tsx: langchain'],
+      ['apps/worker/planted.tsx: openai'],
+      ['apps/worker/planted.tsx: langsmith'],
+      ['apps/worker/planted.tsx: langchain'],
+    ]);
   });
 });

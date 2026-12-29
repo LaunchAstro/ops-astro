@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // A file that was put back from a copy is checked again (#4004,
-// 20261226030000): the database's owner alone opens its scan, by hand, and a
+// 20261229102000): the database's owner alone opens its scan, by hand, and a
 // receipt keeps the verdict that stood before. A file that was judged never
 // gets a second way in.
 //

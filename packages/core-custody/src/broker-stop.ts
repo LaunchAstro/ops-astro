@@ -169,6 +169,13 @@ export const tooLarge = (
     ? { kind: 'refused', started: false, code: 'PROMPT_TOO_LARGE' }
     : undefined;
 
+/** The plan's refusals custody judged at `present()`, before any write (#2134): released unsent. */
+const PLAN_UNSENT: readonly EndCode[] = [
+  'SUBSCRIPTION_SIGN_IN_NEEDED',
+  'SUBSCRIPTION_REFRESH_FAILED',
+  'SUBSCRIPTION_STORE_FAILED',
+];
+
 /** Declared nothing-happened codes that end the run in their own code: the plan's (#1625 R9). */
 const OWN_END: readonly EndCode[] = [
   'LOCAL_PLAN_LIMIT',
@@ -185,6 +192,9 @@ export function releaseEndOf(
   operation: ModelOperation,
 ): EndCode | undefined {
   const { reason } = released;
+  // The plan's refusals before any write end the run in their own code (#2134), never unknown.
+  const plan = PLAN_UNSENT.find((code) => code === reason);
+  if (plan !== undefined) return plan;
   if (released.judged === true || CUSTODY_UNSENT.has(reason)) {
     return reason === 'CARRIAGE_UNAVAILABLE' || reason === 'PROMPT_TOO_LARGE'
       ? reason

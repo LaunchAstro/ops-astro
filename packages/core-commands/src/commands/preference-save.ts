@@ -6,7 +6,7 @@
 // person, so the only row either can write is the caller's. Neither is
 // audited (CS-2.8); the surface rows say so.
 
-import { isTipRef, tipKey, TIPS_HELD_MAX } from '../../../core-wire/src/index.ts';
+import { isTipRef, saveOrderOf, tipKey, TIPS_HELD_MAX } from '../../../core-wire/src/index.ts';
 import {
   admitsPreference,
   dismissTip,
@@ -14,7 +14,7 @@ import {
   savePreference,
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
-import type { CommandContext } from './context.ts';
+import { sentSaveOrder, type CommandContext } from './context.ts';
 import { refuseCommand } from './refusal.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 
@@ -51,7 +51,9 @@ export async function saveOwnPreference(
   if (!admitsPreference(preference, value)) {
     return refused(refuseCommand('FIELD_VALUE_INVALID', ['value'], VALUE_FIXES));
   }
-  await savePreference(tx, context.session.personId, preference, value);
+  // A save its own page has already followed is answered applied and left out (#716).
+  const mark = saveOrderOf(sentSaveOrder());
+  await savePreference(tx, context.session.personId, preference, value, mark);
   return applied(null, null, { preference });
 }
 

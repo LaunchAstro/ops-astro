@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// What the file scanner may do to a waiting reference (#4004, 20261226030000):
+// What the file scanner may do to a waiting reference (#4004, 20261229102000):
 // take the oldest scan that is due and land one verdict on it, or put it off
 // (file-scan-deferral). Every call goes over the scanner's own login. A file is
 // clean only for the very bytes that were declared, under the live claim, once.

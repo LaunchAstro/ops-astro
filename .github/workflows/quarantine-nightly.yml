@@ -8,7 +8,7 @@ name: quarantine nightly
 # ticket. Actions are pinned by commit and the image by digest, as in ci.yml.
 
 on:
-  # 03:30 in Sydney under daylight saving, after the look-ahead. Schedules run from main only.
+  # 03:30 in Sydney under daylight saving. Schedules run from main only.
   schedule:
     - cron: '30 16 * * *'
   workflow_dispatch:

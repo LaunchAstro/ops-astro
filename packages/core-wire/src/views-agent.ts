@@ -87,7 +87,7 @@ export interface WrapUpView {
   readonly writtenAt: string;
   readonly writtenBy: { readonly operation: string; readonly codeRevision: string };
   readonly definitionVersion: string | null;
-  /** The request, as a marked quotation: the first message, never a transcript. */
+  /** Empty: a wrap-up copies no words. One written before that rule quotes the first message. */
   readonly request: { readonly quotation: string };
   readonly items: readonly WrapUpItemView[];
   /** Item 8, what was left open. Empty is "nothing left open". */

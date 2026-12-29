@@ -28,6 +28,7 @@ export {
   withCarrier,
   withMediaStore,
   withReferenceStore,
+  withSaveOrder,
   type MediaStoreSource,
 } from './commands/context.ts';
 export { describeFault } from './commands/describe-fault.ts';

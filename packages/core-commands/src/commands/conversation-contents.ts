@@ -2,8 +2,8 @@
 //
 // What a conversation's wrap-up holds (AW-03), read from records and never
 // from the transcript: the work it cited or started, with each item's state
-// and when it ended; the seven pointer-and-fact items; and the request, the
-// first message as a marked quotation. `conversation-lifecycle.ts` writes
+// and when it ended, and the seven pointer-and-fact items. No word of the
+// conversation is copied into it. `conversation-lifecycle.ts` writes
 // them at quiet and reads the work again before a purge.
 
 import type { TenantQuery } from '../../../core-records/src/index.ts';
@@ -15,9 +15,6 @@ import {
 } from '../../../core-wire/src/index.ts';
 import { conversationAddress } from './conversations.ts';
 import { createdTasks, type Work } from './conversation-work.ts';
-import { cutWithEllipsis } from './ellipsis.ts';
-
-const QUOTATION_LIMIT = 1_000;
 
 /** A conversation as its row lock read it. */
 export interface Locked {
@@ -224,14 +221,4 @@ export async function itemsOf(
     { key: 'gates_raised', fact: COUNTED_FACTS.gates_raised(gates.length), pointers: gates },
     { key: 'cost', fact: await costOf(tx, conversationId), pointers: [] },
   ];
-}
-
-export async function requestQuotation(tx: TenantQuery, conversationId: string): Promise<string> {
-  const rows = await tx.query<{ body: string }>(
-    `select body from conversation_messages
-      where business_id = $1 and conversation_id = $2 and role = 'person'
-      order by created_at, id limit 1`,
-    [tx.businessId, conversationId],
-  );
-  return cutWithEllipsis(rows[0]?.body ?? '', QUOTATION_LIMIT);
 }

@@ -1,20 +1,18 @@
 name: look-ahead
 
 # S0-7: the database conformance run on Postgres 18, the next major, so a
-# change that breaks on it shows before the provider moves. Nightly since
-# CI-SPEED (the owner, 4 October 2026, NATHAN-CF-RECORD item 1): never on a
-# pull request, a push or the merge queue. On pull requests it never passed in
-# 776 runs and used a quarter of CI's minutes (CI-AUDIT, 1 to 4 October). No
-# required check names it, and nothing waits on it. A failure is reported on
-# one standing issue. When the provider offers 18, one ticket moves
+# change that breaks on it shows before the provider moves. By hand only since
+# 26 December 2026: it was last green on 18 October, and migration
+# 20261213171414 refuses any major but 17 on purpose. #4019 brings the night
+# back when the provider offers 18. Never on a pull request, a push or the
+# merge queue (CI-SPEED, the owner, 4 October 2026, NATHAN-CF-RECORD item 1).
+# No required check names it, and nothing waits on it. A failure is reported
+# on one standing issue. When the provider offers 18, one ticket moves
 # production, staging, CI and the restore drill to it together
 # (docs/supply-chain-pins.md). Actions are pinned by commit and the image by
 # digest, as in ci.yml.
 
 on:
-  # 03:00 in Sydney under daylight saving. Schedules run from main only.
-  schedule:
-    - cron: '0 16 * * *'
   workflow_dispatch:
 
 permissions:
@@ -61,6 +59,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The drill never downloads: its older versions' own packages come first (#3739).
+      - run: node scripts/local/upgrade-drill-fetch.mjs
       - run: pnpm run db:conformance --shard "$SHARD"
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
@@ -69,7 +69,7 @@ jobs:
           FIXTURE_PG_CONTAINER: ${{ job.services.postgres.id }}
 
   report:
-    # One standing issue holds every failed night: opened on the first, added
+    # One standing issue holds every failed run: opened on the first, added
     # to after, and only one this workflow opened. The only job here that may
     # write anything, and only issues.
     name: look-ahead failure reported
@@ -81,7 +81,7 @@ jobs:
     permissions:
       issues: write
     steps:
-      - name: Open the standing issue, or add this night to it
+      - name: Open the standing issue, or add this run to it
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -89,7 +89,7 @@ jobs:
           TITLE: Postgres 18 look-ahead failing
         run: |
           set -euo pipefail
-          body="The nightly Postgres 18 look-ahead failed: $RUN_URL"
+          body="The Postgres 18 look-ahead failed: $RUN_URL"
           number="$(gh issue list --state open --author app/github-actions --search "in:title $TITLE" --json number,title \
             --jq '[.[] | select(.title == env.TITLE)][0].number // empty')"
           if [ -n "$number" ]; then
