@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /// <reference lib="dom" />
 import { expect, it } from 'vitest';
+import { atRest } from './at-rest.ts';
 import { load, openSide } from './capture.ts';
 import { answerMadeUp } from './made-up-api.ts';
 import { withSignedInApp } from './signed-in-app.ts';
@@ -23,6 +24,8 @@ it.each(['light', 'dark'] as const)(
       await alert.waitFor();
       const checkWidth = async (width: number): Promise<void> => {
         await page.setViewportSize({ width, height: 900 });
+        // Two places are read one after the other: both once the new width is laid out.
+        await atRest(page);
         const priority = await facts.locator('.mstrip__priority').boundingBox();
         const error = await alert.boundingBox();
         if (!priority || !error) throw new Error('Missing priority or alert');

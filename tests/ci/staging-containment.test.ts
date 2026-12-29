@@ -15,6 +15,7 @@ import { createServer, connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { testNetworks } from '../support/test-networks.ts';
 import { WORKER_UNIT } from './staging-placeholders.fixture.ts';
 
 const CANARY = 'canary-5b19e2d7c4-production-secret';
@@ -371,8 +372,9 @@ it('S0-1 resource limits: the backup store’s volume is the only persistent pla
 const dockerUp = spawnSync('docker', ['info'], { stdio: 'ignore' }).status === 0;
 const live = dockerUp || process.env['CI'] ? describe : describe.skip;
 
+const networks = testNetworks();
 const docker = (args: string[], env: NodeJS.ProcessEnv = process.env, timeout = 180_000) => {
-  const result = spawnSync('docker', args, { encoding: 'utf8', env, timeout });
+  const result = spawnSync('docker', networks.labelled(args), { encoding: 'utf8', env, timeout });
   return { status: result.status, out: `${result.stdout}${result.stderr}`.trim() };
 };
 const freePort = () =>
@@ -435,6 +437,8 @@ live('S0-1 containment and resource limits, live', () => {
 
   // eslint-disable-next-line max-lines-per-function -- one setup: staging and production brought up together
   beforeAll(async () => {
+    networks.open();
+    const { labels } = networks;
     prodPort = await freePort();
     env = {
       ...process.env,
@@ -446,12 +450,12 @@ live('S0-1 containment and resource limits, live', () => {
       override,
       JSON.stringify({
         services: Object.fromEntries(
-          Object.keys(load().services).map((s) => [s, { container_name: names(s) }]),
+          Object.keys(load().services).map((s) => [s, { container_name: names(s), labels }]),
         ),
         networks: {
-          staging: { name: names('staging') },
-          'egress-link': { name: names('egress-link') },
-          egress: { name: names('egress') },
+          staging: { name: names('staging'), labels },
+          'egress-link': { name: names('egress-link'), labels },
+          egress: { name: names('egress'), labels },
         },
         volumes: {
           'ops-astro-staging-backups-data': { name: names('backups-data') },
@@ -530,6 +534,7 @@ live('S0-1 containment and resource limits, live', () => {
     docker(['rm', '-f', '-v', prod]);
     docker(['network', 'rm', prod, names('dual')]);
     rmSync(scratch, { recursive: true, force: true });
+    networks.close();
   }, 120_000);
 
   it("the way in is staging's own network, never a port on the machine", () => {

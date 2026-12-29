@@ -38,7 +38,12 @@ export async function serveReferenceList(
   const remover = await referenceAccess(tx, session, 'manage');
   const removing =
     !('refused' in remover) && (remover.allClients || remover.clients.includes(clientId));
-  return { ok: true, clientId, references: await listReferences(tx, clientId, reader, removing) };
+  return {
+    ok: true,
+    clientId,
+    uploads: deploymentMediaStore(tx.businessId) === undefined ? 'off' : 'open',
+    references: await listReferences(tx, clientId, reader, removing),
+  };
 }
 
 export async function signReferenceDownload(

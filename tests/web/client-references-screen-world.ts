@@ -57,7 +57,7 @@ const questionnaire = questionnaireView({
 });
 
 export const list = (...references: ReferenceSummary[]) =>
-  ({ ok: true, value: { clientId: CLIENT, references } }) as const;
+  ({ ok: true, value: { clientId: CLIENT, uploads: 'open', references } }) as const;
 export const refusal = { refused: true, names: [], fixes: ['Operator detail'] } as const;
 export const offline = { unavailable: true, because: 'offline' } as const;
 

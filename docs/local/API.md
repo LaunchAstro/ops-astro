@@ -1640,12 +1640,12 @@ Two system operations, the worker's and no person's command
 first, the lock `conversation.message` takes:
 
 - `writeWrapUp` after 24 hours quiet writes the next wrap-up version from
-  records: the first message as a marked quotation, seven pointer-and-fact
+  records, and no word of the conversation: seven pointer-and-fact
   items (opened, scope, exchange, tasks created, runs started, gates raised,
   cost) and item 8, what was left open, as pointers or "nothing left open". It
   is idempotent on the conversation and its last activity.
-- `purgeConversation` removes the body and keeps the conversation and every
-  wrap-up. It answers `WRAP_UP_ABSENT` without a wrap-up covering the last
+- `purgeConversation` removes the body, the title, the subject and the page the
+  conversation was about, and keeps its id, scope and times and every wrap-up. It answers `WRAP_UP_ABSENT` without a wrap-up covering the last
   activity (the database refuses the delete too), `WORK_OPEN` while cited or
   started work is open, `NOT_DUE` before the window has passed since the later
   of the last activity and the work's end, and `WINDOW_UNREADABLE` when
@@ -1666,8 +1666,26 @@ trash time. Each conversation is its own transaction under a lock timeout, so a
 failure is that conversation's alone, reported with its body kept; an
 unreadable window stops the purge for the business and the report says so.
 The purge's operation identity is derived from the conversation and its last
-activity, so a retried pass asks for the same purge. Nothing schedules the
-pass yet, and raising a failure as an inbox item is INB-1's.
+activity, so a retried pass asks for the same purge. Raising a failure as an
+inbox item is INB-1's.
+
+Two entries run the pass. `apps/api/server.ts` runs it at start and every hour
+(`conversation-sweeper.ts`). The hosted function runs it beside its
+reconciliation pass (`hosted-conversations.ts`), as `CONVERSATION_SWEEP` says:
+
+| `CONVERSATION_SWEEP` | What the function does                                                         |
+| -------------------- | ------------------------------------------------------------------------------ |
+| unset or `off`       | nothing                                                                        |
+| `wrap-ups`           | writes the wrap-up of each quiet conversation; deletes nothing                 |
+| `purge`              | the same, and deletes each body whose window has passed; this cannot be undone |
+
+Any other value stops the start. It covers the businesses of
+`RECOVERY_BUSINESS_KEYS`. A round takes at most five conversations of each kind
+in a business and ends within 1.5 seconds, the statement running then cancelled
+and its one conversation left as it was. The next round comes a minute after one
+that found work and an hour after one that did not, with the first request to
+the environment's own host. A wrap-up names the API's build, which
+`scripts/ops/release.ts` writes into the bundle.
 
 Which conversation created a task is a fact of the task's creation audit
 event: `audit_events.origin_conversation_id` (0093), a same-business
@@ -3504,6 +3522,19 @@ A preference value containing a NUL or an unpaired surrogate, including in a nes
 key, is refused `FIELD_VALUE_INVALID` naming `value` before it reaches storage.
 Availability reasons refuse the same characters, naming `reason`.
 
+**One browser page's saves keep their order** (#716). `preference.save` and
+`account/availability` read the header `X-Ops-Astro-Save-Order`:
+`<page>.<number>`, a lower-case UUID the page made for itself and the save's
+number on that page, a whole number from 1. A save that arrives after a later
+one of the same page, for the same key, is answered as applied and left out, so
+a save whose answer was lost never replaces the choice that followed it. Saves
+of different pages, and a save with no order, are kept in the order they arrive.
+A header that is not an order counts as none and is never a reason to refuse.
+The row keeps the marks of the 64 pages that saved it last
+(`save_marks`, 20261227111000); a save with no order takes no place among them.
+It is a header because a server from before it refuses a body field it does not
+know, and ignores a header.
+
 **The layout is four keys of the one store** (MP-2-3, MP-3-2, MP-3-3):
 `rail.width`, `dock.width` and `dock.sheetHeight` take a whole number of pixels
 from 1 to 10,000, and `rail.collapsed` takes `true` or `false`.
@@ -4815,15 +4846,20 @@ by its kind and the step stays owed. Where the server holds the provider key (th
 the act's own endings as soon as it commits. Hosted, the Vercel function holds
 neither the key nor the owner login, and the endings loop (`pnpm endings`,
 `apps/endings`, on the environment's machine beside the forwarder) asks for
-every owed step each `ACCESS_ENDING_RETRY_SECONDS` (60): it reads business ids
-and the shared check on the owner login only, and settles business by
-business on the application login under each one's tenancy
-(`retryAccessEndings`). Each pass prints its backlog, every ending and reset
-still owed, one another retry holds included. `pnpm endings --once` runs one
+every owed step each `ACCESS_ENDING_RETRY_SECONDS` (60). Hosted, it reads the
+businesses' ids on the lookup login and each one's owed jobs on the application
+login, under its tenancy, and hands each job to the Edge Function
+(`retryHostedJobs`); on a loopback issuer it reads business ids and the shared
+check on the owner login only, and settles business by business on the
+application login (`retryAccessEndings`). Each pass prints its backlog, every
+ending and reset still owed, one another retry holds included, and hosted how
+many businesses it asked. `pnpm endings --once` runs one
 pass and exits 1 if it could not finish or a step ended on a fault, so
 a scheduler sees the backlog. It refuses to start without `DATABASE_URL`,
-`DATABASE_ADMIN_URL`, `GOTRUE_URL` (https or loopback) and
-`AUTH_ADMIN_SECRET` for the hosted Edge Function, and refuses a database setting postgres.js would not
+`GOTRUE_URL` (https or loopback) and, hosted, `DATABASE_LOOKUP_URL` and
+`AUTH_ADMIN_SECRET`; on a loopback, `DATABASE_ADMIN_URL`. Hosted, it refuses the
+owner's login, by the setting's name and by what the database says each login
+is ([AUTH-ADMIN.md](AUTH-ADMIN.md)). It refuses a database setting postgres.js would not
 read as written (a host list, or a raw comma or second `@` before the host),
 naming the setting and never its value. Each owed ending is claimed for 30
 seconds just before its own calls, so two retries never call the provider at
@@ -5447,8 +5483,10 @@ operator's #2045 step; these commands do not provision a bucket or scanner.
 
 ### Reference lists and removal
 
-`reference.list { clientId }` returns `{ ok: true, clientId, references }` under
-`questionnaire:read` at that client. Each reference has its identifier, filename,
+`reference.list { clientId }` returns `{ ok: true, clientId, uploads, references }`
+under `questionnaire:read` at that client. `uploads` is `off` where the installation
+has no store, else `open`; it stands in a person's answer, and an agent's does not
+carry it. Each reference has its identifier, filename,
 type, byte count, digest, status, notes, uploader and timestamps. The uploader sees
 its pending uploads and references awaiting removal; teammates see ready files,
 and one who holds `questionnaire:manage` there also sees every reference awaiting

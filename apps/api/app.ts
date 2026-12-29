@@ -34,12 +34,7 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import { createAgentQuota, DEFAULT_AGENT_LIMITS, type AgentLimits } from './auth/agent-quota.ts';
-import {
-  NO_MEMBERSHIP_FIXES,
-  NO_AGENT_FIXES,
-  EXPIRED_FIXES,
-  recordBodyRefusal,
-} from '../../packages/core-records/src/index.ts';
+import { EXPIRED_FIXES, recordBodyRefusal } from '../../packages/core-records/src/index.ts';
 import type {
   Database,
   SignInLookup,
@@ -59,6 +54,7 @@ import {
 } from '../../packages/core-commands/src/index.ts';
 import {
   readServiceHealth,
+  withSaveOrder,
   type FactorProvider,
   type HealthSources,
   type LoginProvider,
@@ -70,6 +66,7 @@ import {
   COMMAND_SURFACE,
   DELEGATION_HEADER,
   PREFIX,
+  SAVE_ORDER_HEADER,
   SESSION_PATH,
   pathOf,
 } from '../../packages/core-wire/src/index.ts';
@@ -91,6 +88,7 @@ import {
   type AgentAnswerOptions,
 } from './agent-answers.ts';
 import { presentedBy } from './auth/agent-bearer.ts';
+import { AGENT, PERSON, type Entry } from './auth/prefix-entry.ts';
 import type { SSEStreamingApi } from 'hono/streaming';
 import { UNANSWERED, type LiveSignal, type LiveTopics, type Unanswered } from './live.ts';
 import { markOf, presenceAskOf, type LivePresence, type SeatAsk } from './live-presence.ts';
@@ -288,28 +286,6 @@ export type CommandExecutor = typeof executeCommand;
  * argument rather than a body field.
  */
 export type AgentExecutor = typeof executeAgentCommand;
-
-/**
- * What one prefix does differently at the door: whose login table it records
- * a body refusal against, and what a key that resolves to no business answers.
- */
-interface Entry {
-  readonly owner: 'person_login' | 'agent_login';
-  readonly unresolved: () => CommandRefusal;
-}
-
-// A key that names no business answers with the fixes the prefix's own login
-// resolution gives a caller the business does not know, imported rather than
-// copied, so the two cannot be told apart or drift apart.
-// `tests/api/admission-enumeration.test.ts` compares the bytes.
-const PERSON: Entry = {
-  owner: 'person_login',
-  unresolved: () => refuseCommand('AUTH_NO_MEMBERSHIP', [], NO_MEMBERSHIP_FIXES),
-};
-const AGENT: Entry = {
-  owner: 'agent_login',
-  unresolved: () => refuseCommand('AUTH_NO_AGENT_IDENTITY', [], NO_AGENT_FIXES),
-};
 
 interface Admitted {
   readonly presented: VerifiedSubject;
@@ -527,11 +503,11 @@ export function createApi(options: ApiOptions): Hono {
       return context.json(read, 200);
     }
 
-    const result = await options.executeCommand(options.database, businessId, presented, 'api', {
-      ...body,
-      command: name,
-    });
-
+    const asked = { ...body, command: name };
+    // A browser page's saves carry their order beside the body (`save-order.ts`, #716).
+    const result = await withSaveOrder(context.req.header(SAVE_ORDER_HEADER), () =>
+      options.executeCommand(options.database, businessId, presented, 'api', asked),
+    );
     if (isCommandRefusal(result)) return refuse(context, result);
     // C58 and C59: the provider steps the act owes, tried as soon as it
     // commits, in transactions of their own after the act's
@@ -770,6 +746,7 @@ export function createApi(options: ApiOptions): Hono {
       admitted.businessId,
       admitted.presented,
       admitted.body,
+      context.req.header(SAVE_ORDER_HEADER),
     );
     return isCommandRefusal(result) ? refuse(context, result) : context.json(result, 200);
   });

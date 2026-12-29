@@ -11,8 +11,9 @@
 // mockup, reading only once opened. Paging walks `before` back a page of
 // whole days at a time; a page that arrives after the reader changed is dropped.
 
+import { act } from 'react';
 import { pause, tick } from '../support/react-tick.ts';
-import { afterEach, beforeEach } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { Projects } from '../../apps/web/src/screens/Projects.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import type { TaskLedgerResult } from '../../packages/core-wire/src/index.ts';
@@ -79,18 +80,65 @@ export function held(): {
 type Answer = { readonly body: unknown; readonly status?: number } | Promise<Response>;
 
 /** Every ledger request's body, and the answers to give, in order. */
-export function server(ledger: Answer[]) {
+export function server(answers: Answer[]) {
   const asked: Record<string, unknown>[] = [];
   const fetch = ((url: string | URL, init?: RequestInit): Promise<Response> => {
     const at = String(url);
     if (at.endsWith('/task/board')) return Promise.resolve(json({ ok: true, tasks: [] }));
     if (!at.endsWith('/task/ledger')) return Promise.reject(new Error(`unrouted ${at}`));
     asked.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
-    const next = ledger.shift();
+    const next = answers.shift();
     if (next === undefined) return Promise.reject(new Error('no ledger answer left'));
     return next instanceof Promise ? next : Promise.resolve(json(next.body, next.status ?? 200));
   }) as unknown as typeof globalThis.fetch;
   return { fetch, asked };
+}
+
+/** A client whose ledger answers each request by its body and its number, and what it was asked and where. */
+export function ledger(
+  answer: (body: Record<string, unknown>, nth: number) => Answer,
+  businessKey = 'alpha',
+) {
+  const asked: Record<string, unknown>[] = [];
+  const urls: string[] = [];
+  const fetch: typeof globalThis.fetch = (input, init) => {
+    urls.push(String(input));
+    if (!String(input).endsWith('/task/ledger'))
+      return Promise.resolve(json({ ok: true, tasks: [], preferences: {} }));
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    asked.push(body);
+    const next = answer(body, asked.length);
+    return next instanceof Promise
+      ? next.then((response) => response.clone())
+      : Promise.resolve(json(next.body, next.status ?? 200));
+  };
+  const client = new OperationsClient({ origin: '', businessKey, signedIn: true, fetch });
+  return { asked, client, fetch, urls };
+}
+
+/** The `before` of every request, in order. */
+export const befores = (api: { readonly asked: readonly Record<string, unknown>[] }) =>
+  api.asked.map((body) => body['before']);
+
+/** Run a made-up clock `ms` on, React included. */
+export const settle = async (ms = 1): Promise<void> => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+};
+
+/** Each case on a made-up clock, with the tab shown and the Work log's own address. */
+export function onTheFloor(): void {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    window.history.replaceState(null, '', '/projects/#worklog');
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    window.history.replaceState(null, '', '/projects/');
+  });
 }
 
 export const opened: string[] = [];
@@ -132,3 +180,19 @@ export const openWorkLog = async (view: Awaited<ReturnType<typeof mount>>): Prom
 
 export const drawn = (view: Awaited<ReturnType<typeof mount>>): readonly (string | undefined)[] =>
   view.all('.act__row').map((row) => (row as HTMLElement).dataset['event']);
+
+/** The page with its Work log opened over these answers. */
+export async function openLog(answers: Answer[]) {
+  const api = server(answers);
+  const view = await mount(projects(api.fetch));
+  await tick();
+  await openWorkLog(view);
+  return { api, view };
+}
+
+export const MORE = '.act__more';
+export const more = (view: Awaited<ReturnType<typeof mount>>) => view.find('.act__more');
+export const denied = (view: Awaited<ReturnType<typeof mount>>) =>
+  view.find('[data-outcome="denied"]');
+export const BOX = 'input[type="search"]';
+export const REVOKED = { body: refused('SCOPE_NOT_GRANTED', ['task']), status: 403 } as const;

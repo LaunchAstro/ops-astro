@@ -138,10 +138,12 @@ describe('MP-4-9 half up', () => {
     expect(scoreTask(HALF_WAY, NOW).score).toBe(11);
   });
 
+  // Each build copies the source trees and imports the copy. The general 5 s cut that at 5,008 ms
+  // on the busy M5 (#2558); the limit is three times that.
   it.each([
     ['flooring', 'return Math.floor(numerator / denominator);'],
     ['truncating', 'return Math.trunc(numerator / denominator);'],
-  ])('is red against a %s build: that build gives 10', async (_label, to) => {
+  ])('is red against a %s build: that build gives 10', { timeout: 15_024 }, async (_label, to) => {
     const mutant = createSourceMutant({
       file: 'packages/core-commands/src/reads/rank.ts',
       from: ROUNDING,

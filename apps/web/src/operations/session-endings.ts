@@ -26,7 +26,7 @@ export const SESSION_ENDED: ReadonlySet<string> = new Set([
 export const ACCESS_ENDED = 'AUTH_ACCESS_ENDED';
 
 /** The API's 403 for a login with no standing in this business, or none any more. */
-const NO_MEMBERSHIP = 'AUTH_NO_MEMBERSHIP';
+export const NO_MEMBERSHIP = 'AUTH_NO_MEMBERSHIP';
 
 /**
  * Whether a refusal ends the tab's session, for an ordinary call and a renewal

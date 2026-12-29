@@ -8,7 +8,14 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ASK_SCRIPT, hello, IDLE_SCRIPT, STAND_SCRIPT } from './staging-egress.fixture.ts';
+import { testNetworks } from '../support/test-networks.ts';
+import {
+  ASK_SCRIPT,
+  hello,
+  IDLE_SCRIPT,
+  overrideFor,
+  STAND_SCRIPT,
+} from './staging-egress.fixture.ts';
 import { WORKER_UNIT } from './staging-placeholders.fixture.ts';
 
 type EgressModule = {
@@ -127,8 +134,13 @@ function nameAndRouteCases() {
 
 const dockerUp = spawnSync('docker', ['info'], { stdio: 'ignore' }).status === 0;
 const live = dockerUp || process.env['CI'] ? describe : describe.skip;
+const networks = testNetworks();
 const docker = (args: string[], env: NodeJS.ProcessEnv = process.env) => {
-  const r = spawnSync('docker', args, { encoding: 'utf8', env, timeout: 180_000 });
+  const r = spawnSync('docker', networks.labelled(args), {
+    encoding: 'utf8',
+    env,
+    timeout: 180_000,
+  });
   return { status: r.status, out: `${r.stdout}${r.stderr}`.trim() };
 };
 
@@ -175,26 +187,8 @@ const ask = (host: string, port: string, bytes: Buffer) =>
 
 /** The override naming this run's hops, networks and volumes; the app volume filled. */
 function prepare(): void {
-  const staging = names('staging');
-  const out = names('egress');
   const app = names('app');
-  const overrideDef = {
-    services: {
-      egress: { container_name: names('relay') },
-      'egress-out': { container_name: names('out') },
-    },
-    networks: {
-      staging: { name: staging },
-      'egress-link': { name: names('egress-link') },
-      egress: { name: out },
-    },
-    volumes: {
-      'ops-astro-staging-app': { name: app },
-      'ops-astro-staging-backups-data': { name: names('backups-data') },
-      'ops-astro-staging-tls': { name: names('tls') },
-    },
-  };
-  writeFileSync(override, JSON.stringify(overrideDef));
+  writeFileSync(override, overrideFor(names, networks.labels));
   // The checkout the hops run from: this script alone, in the app volume.
   const filled = docker([
     'run',
@@ -213,6 +207,7 @@ function prepare(): void {
 
 /** Both hops up, and a stand-in for each listed place and one off the list. */
 function bringUp(): void {
+  networks.open();
   prepare();
   const out = names('egress');
   const up = compose(['up', '-d', 'egress', 'egress-out']);
@@ -246,6 +241,7 @@ function tearDown(): void {
   compose(['down', '-v', '--timeout', '1']);
   docker(['volume', 'rm', '-f', names('app')]);
   rmSync(override, { force: true });
+  networks.close();
 }
 
 live('S0-1 egress allow-list, live', () => {

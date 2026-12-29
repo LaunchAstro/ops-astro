@@ -24,8 +24,11 @@ export interface ReferenceSummary extends ReferenceNotes {
   readonly createdAt: string;
   readonly updatedAt: string;
 }
+/** Whether a file may be uploaded now, as the server says it with the list. */
+export type UploadsState = 'open' | 'paused' | 'off';
 export interface ReferenceListResult {
   readonly clientId: string;
+  readonly uploads: UploadsState;
   readonly references: readonly ReferenceSummary[];
 }
 export interface ReferenceDownload {
@@ -57,7 +60,13 @@ const unreadable = {
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 const text = (value: unknown): value is string => typeof value === 'string';
-function validList(value: unknown, clientId: string): value is ReferenceListResult {
+/** An older server says nothing of uploads, and answers a start itself. */
+const uploadsOf = (value: unknown): UploadsState =>
+  value === 'off' || value === 'paused' ? value : 'open';
+function validList(
+  value: unknown,
+  clientId: string,
+): value is Omit<ReferenceListResult, 'uploads'> & { readonly uploads?: unknown } {
   if (!object(value) || value['clientId'] !== clientId || !Array.isArray(value['references']))
     return false;
   return value['references'].every(
@@ -117,7 +126,9 @@ export function referencesApi(client: OperationsClient, clientId: string): Refer
     list: async () => {
       const answer = await read<unknown>('reference.list', { clientId });
       if (!('ok' in answer)) return answer;
-      return validList(answer.value, clientId) ? { ok: true, value: answer.value } : unreadable;
+      const { value } = answer;
+      if (!validList(value, clientId)) return unreadable;
+      return { ok: true, value: { ...value, uploads: uploadsOf(value.uploads) } };
     },
     start: (file, operationId) =>
       detail(

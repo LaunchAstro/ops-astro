@@ -59,6 +59,18 @@
   margin-block-end: 0;
 }
 
+/* A page standing alone may hold its fields in a form with no gap of its own. */
+[data-alone] .field {
+  margin-block-end: var(--s-3);
+}
+
+/* Its hidden heading keeps to the type scale, as every drawn text does. */
+[data-alone] > h1 {
+  font: var(--type-title);
+  letter-spacing: var(--type-title-tracking);
+  text-transform: var(--type-title-case);
+}
+
 .signin__build {
   margin: 0;
   padding: 0;
@@ -577,6 +589,8 @@
   padding: 0;
 }
 
+/* A line of words in a flush card stands in line with the card's heading. */
+.card__note,
 .triggers__note {
   margin: 0;
   padding: var(--s-4) var(--s-5);

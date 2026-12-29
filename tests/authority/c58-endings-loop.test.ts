@@ -111,7 +111,7 @@ describe.skipIf(serverUrl === undefined)('C58 endings loop: the provider steps o
 describe('C58 endings loop: its settings', () => {
   const settings = {
     DATABASE_URL: 'postgres://app:loop-canary-1a@127.0.0.1:1/none',
-    DATABASE_ADMIN_URL: 'postgres://owner:loop-canary-1a@127.0.0.1:1/none',
+    DATABASE_LOOKUP_URL: 'postgres://lookup:loop-canary-1a@127.0.0.1:1/none',
     GOTRUE_URL: 'https://abc.supabase.co/auth/v1',
     AUTH_ADMIN_SECRET: 'loop-canary-1a-'.repeat(4),
   };
@@ -120,6 +120,19 @@ describe('C58 endings loop: its settings', () => {
     expect(endingsSettings(settings)).toMatchObject({ ok: true });
     for (const name of Object.keys(settings)) {
       const answer = endingsSettings({ ...settings, [name]: '' });
+      expect(answer, name).toMatchObject({ ok: false });
+      expect(JSON.stringify(answer), name).toContain(name);
+      expect(JSON.stringify(answer), name).not.toContain('loop-canary-1a');
+    }
+  });
+
+  it("C58 endings loop: hosted, the owner's login and the provider's keys are refused by name, never by value", () => {
+    for (const name of [
+      'DATABASE_ADMIN_URL',
+      'SUPABASE_SERVICE_KEY',
+      'SUPABASE_SERVICE_ROLE_KEY',
+    ]) {
+      const answer = endingsSettings({ ...settings, [name]: 'postgres://loop-canary-1a@db/ops' });
       expect(answer, name).toMatchObject({ ok: false });
       expect(JSON.stringify(answer), name).toContain(name);
       expect(JSON.stringify(answer), name).not.toContain('loop-canary-1a');

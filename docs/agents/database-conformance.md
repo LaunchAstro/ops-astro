@@ -118,6 +118,16 @@ and runs as k items, each with `SUITE_PART=i/k`; the suite registers only its
 part's cases (`inPart`), so each case runs once, in one part.
 `tests/acceptance/d06-generated.test.ts`, about 95 minutes whole, runs in 18,
 and `tests/acceptance/d06-agent.test.ts`, about 10, in two.
+With `D06_TURN=<n>` up to seven cells of one command on one surface in
+d06-generated, and of one operation in d06-agent, share one piece of valid work
+(`tests/acceptance/d06-groups.ts`). Without it both run their first form, every
+cell on work of its own: whole once a week, and before a release that touches
+commands, access or money. Two kinds of fault can hide behind a neighbour in one
+run of the shared form: a field accepted only on untouched work shows when it
+stands first in its group, and a harm the next refusal puts right when it stands
+last. The number, one more at each whole run, moves the places round; the first
+form catches both wherever they stand. The report prints the number, and the same
+number repeats the run.
 `tests/ci/db-shards.test.ts` proves every item lands in exactly one shard and
 every case of a split suite in exactly one part.
 `isolation tests` runs the same way in six shards (`isolation tests shard
@@ -128,7 +138,7 @@ an aggregate that passes only when every shard succeeded, and
 exactly one shard.
 The isolation suites run in the `isolation tests` shards alone: the
 `database conformance` shards split the other run items
-(`--without-isolation`, `scripts/db-shards.ts` `databaseItems`; the nightly
+(`--without-isolation`, `scripts/db-shards.ts` `databaseItems`; the
 look-ahead, with no isolation shards beside it, runs every item), and the `database conformance`
 aggregate waits on both matrices, so on a merge group or a push it passes only
 when the isolation shards succeeded too. `tests/ci/db-census.test.ts` reads
@@ -153,7 +163,7 @@ one lock, leave template1 free, and that the comparison sees disabled triggers
 and membership options. A suite that must migrate
 itself passes `fromEmpty` or its own `migrationsDirectory`, and
 `OPS_ASTRO_DB_TEMPLATE=off` sends every suite the old way. The Postgres 18
-look-ahead runs the same suites each night (`.github/workflows/lookahead.yml`),
+look-ahead runs the same suites by hand only (`.github/workflows/lookahead.yml`),
 not on pull requests or the queue, and reports a failure on one standing issue. Each shard still checks the
 whole manifest for rules 2 and 3 below, and applies every other rule to its
 own items, one at a time.

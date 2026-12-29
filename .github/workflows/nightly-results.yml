@@ -1,0 +1,74 @@
+name: nightly results
+
+# One standing ticket says how the nightly checks went (#4021). Once a day this
+# reads the last finished night of each one. A red, or a nightly with no
+# finished night in 20 hours, opens the ticket or adds to the open one. When
+# all are green again the ticket says so once, and a person closes it. GitHub
+# may start a night or this job hours late, so a good night can be called red
+# once: that is the safe side.
+#
+# It holds no key, checks out nothing and reads no log. Its text is the names
+# below, GitHub's own word for the result and a link. A new nightly is added to
+# NIGHTLIES (tests/ci/nightly-results.test.ts). The weekly scorecard is not one.
+
+on:
+  # 02:17 UTC, ten hours after the nightlies' set times: GitHub starts them hours late.
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: nightly-results
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: nightly results on one ticket (not required)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Read each nightly's last night, and keep the one ticket
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUNS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs
+          TITLE: 'Nightly checks: a night was red'
+          NIGHTLIES: codeql quarantine-nightly visual-drift-nightly
+        run: |
+          set -euo pipefail
+          lines='' word=GREEN
+          for nightly in $NIGHTLIES; do
+            # A nightly that cannot be read is red, and the others are still told.
+            runs="$(gh api "repos/$GH_REPO/actions/workflows/$nightly.yml/runs?branch=main&event=schedule&status=completed&per_page=1")" || runs='{}'
+            line="$(jq -r --arg name "$nightly" '
+              (.workflow_runs // [])[0] as $run
+              | if $run == null then "- RED \($name): no finished night could be read"
+                else "\($name): \($run.conclusion), \(env.RUNS_URL)/\($run.id)" as $said
+                | if now - ($run.created_at | fromdate) > 72000 then "- RED \($said), and no finished night since"
+                  elif $run.conclusion == "success" then "- GREEN \($said)"
+                  else "- RED \($said)" end
+                end' <<<"$runs")"
+            case "$line" in '- GREEN '*) ;; *) word=RED ;; esac
+            lines+="$line"$'\n'
+          done
+          body="$word"$'\n\n'"$lines"
+          printf '%s' "$body"
+          # Only a ticket this repository's own workflows opened: anyone may open one under that title.
+          ticket="$(gh api --paginate --slurp "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            | jq -r '[add[] | select(.title == env.TITLE and .pull_request == null)][0].number // empty')"
+          if [ "$word" = RED ]; then
+            if [ -n "$ticket" ]; then
+              gh issue comment "$ticket" --body "$body"
+            else
+              gh issue create --title "$TITLE" --body "$body"$'\nSection: checks\nWhere: `.github/workflows/`'
+            fi
+          elif [ -n "$ticket" ]; then
+            last="$(gh api --paginate --slurp "repos/$GH_REPO/issues/$ticket/comments?per_page=100" \
+              | jq -r '[add[] | select(.user.login == "github-actions[bot]")] | last | .body // ""')"
+            case "$last" in GREEN*) ;; *) gh issue comment "$ticket" --body "$body" ;; esac
+          fi
