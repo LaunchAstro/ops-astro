@@ -5,10 +5,12 @@
 // keep what was typed (#3815): the server refuses the first Done as stale, and
 // one pressed after that is a choice to save over the contact as shown. Only
 // that refusal moves the revision: a lost answer is sent again as it was
-// (#3356). Archiving the client closes the boxes for good.
-import { useState, type ReactElement, type ReactNode } from 'react';
+// (#3356). Archiving the client closes the boxes for good. The edit is held in
+// `held-contacts.ts`, above the record's read, and only drawn here (#4197).
+import type { ReactElement, ReactNode } from 'react';
 import { ContactBoxes, changedLines, type ContactCard, type Draft } from './contact-boxes.tsx';
 import type { ContactWrite } from './contact-write.ts';
+import { changeEdit, type ContactsHold, type HeldEdit } from './held-contacts.ts';
 
 /** The card as boxes start: every line's current value, or empty. */
 function draftOf(card: ContactCard): Draft {
@@ -110,58 +112,31 @@ const ChangedElsewhere = ({ card }: { readonly card: ContactCard }): ReactElemen
   </div>
 );
 
-/** The revision Done saves against: the one opened on, until the server calls it stale. */
-function useSavedAgainst(card: ContactCard) {
-  const [against, setAgainst] = useState(card.revision);
-  const [stale, setStale] = useState(false);
-  return {
-    /** For one press of Done: after a stale refusal, over the contact as now shown. */
-    take: (): number => {
-      const revision = stale ? card.revision : against;
-      setAgainst(revision);
-      setStale(false);
-      return revision;
-    },
-    stale: (): void => {
-      setStale(true);
-    },
-  };
-}
-
 function CardEdit(props: {
   readonly card: ContactCard;
-  readonly write: ContactWrite;
-  readonly onDone: (
-    changed: Readonly<Record<string, string | null>>,
-    revision: number,
-    onStale: () => void,
-  ) => void;
+  readonly edit: HeldEdit;
+  readonly busy: boolean;
+  readonly onType: (key: string, value: string) => void;
+  readonly onDone: () => void;
   readonly onCancel: () => void;
 }): ReactElement {
-  const { card } = props;
-  const [opened] = useState(card);
-  const revision = useSavedAgainst(card);
-  const [draft, setDraft] = useState<Draft>(() => draftOf(opened));
+  const { card, edit } = props;
   return (
     <div className="contact-card__edit">
       <ContactBoxes
         scope={card.personId}
         lines={card.lines}
-        draft={draft}
-        locked={props.write.busy}
-        onChange={(key, value) => {
-          setDraft((before) => ({ ...before, [key]: value }));
-        }}
+        draft={edit.draft}
+        locked={props.busy}
+        onChange={props.onType}
       />
       <div className="contact-card__actions">
         <button
           className="contact-card__action"
           type="button"
           data-contact-done
-          disabled={props.write.busy}
-          onClick={() => {
-            props.onDone(changedLines(draftOf(opened), draft), revision.take(), revision.stale);
-          }}
+          disabled={props.busy}
+          onClick={props.onDone}
         >
           ✓ Done
         </button>
@@ -174,43 +149,57 @@ function CardEdit(props: {
           Cancel
         </button>
       </div>
-      {card.revision === opened.revision ? null : <ChangedElsewhere card={card} />}
+      {card.revision === edit.opened.revision ? null : <ChangedElsewhere card={card} />}
     </div>
   );
 }
 
-/** The card's lines, or their boxes while editing; Done sends the changed lines. */
-function CardBody(props: {
+/** The boxes of an open edit; Done sends the changed lines. */
+function CardEditing(props: {
   readonly clientId: string;
   readonly card: ContactCard;
-  readonly editing: boolean;
-  readonly write: ContactWrite;
-  readonly onEditing: (editing: boolean) => void;
-  readonly onSaved: () => void;
-  readonly onStale: () => void;
+  readonly edit: HeldEdit;
+  readonly hold: ContactsHold;
+  readonly onChanged: () => void;
 }): ReactElement {
-  const { card, write } = props;
-  if (!props.editing) return <CardView card={card} />;
+  const { card, edit, hold } = props;
+  const change = (next: (held: HeldEdit) => HeldEdit | null): void => {
+    changeEdit(hold, card.personId, next);
+  };
+  const close = (): void => {
+    change(() => null);
+  };
+  const done = (): void => {
+    const changed = changedLines(draftOf(edit.opened), edit.draft);
+    if (Object.keys(changed).length === 0) {
+      close();
+      return;
+    }
+    // After a stale refusal, one press saves over the contact as now shown.
+    const revision = edit.stale ? card.revision : edit.against;
+    change((held) => ({ ...held, against: revision, stale: false }));
+    const body = { clientRecordId: props.clientId, recordId: card.personId, fields: changed };
+    const saved = (): void => {
+      close();
+      props.onChanged();
+    };
+    hold.write.send('record.update', body, saved, revision, (refusal) => {
+      if (refusal.code !== 'VERSION_STALE') return;
+      change((held) => ({ ...held, stale: true }));
+      // Nothing newer is drawn yet: read it, so the next Done is over what is shown.
+      if (card.revision === revision) props.onChanged();
+    });
+  };
   return (
     <CardEdit
       card={card}
-      write={write}
-      onCancel={() => {
-        props.onEditing(false);
+      edit={edit}
+      busy={hold.write.busy}
+      onType={(key, value) => {
+        change((held) => ({ ...held, draft: { ...held.draft, [key]: value } }));
       }}
-      onDone={(changed, revision, onStale) => {
-        if (Object.keys(changed).length === 0) {
-          props.onEditing(false);
-          return;
-        }
-        const body = { clientRecordId: props.clientId, recordId: card.personId, fields: changed };
-        write.send('record.update', body, props.onSaved, revision, (refusal) => {
-          if (refusal.code !== 'VERSION_STALE') return;
-          onStale();
-          // Nothing newer is drawn yet: read it, so the next Done is over what is shown.
-          if (card.revision === revision) props.onStale();
-        });
-      }}
+      onDone={done}
+      onCancel={close}
     />
   );
 }
@@ -219,36 +208,38 @@ export function PersonCard(props: {
   readonly clientId: string;
   readonly card: ContactCard;
   readonly archived: boolean;
-  readonly write: ContactWrite;
+  readonly hold: ContactsHold;
   readonly onChanged: () => void;
   /** The client login's line for this contact: who holds it, or Give login. */
   readonly login?: ReactNode;
 }): ReactElement {
-  const { card, clientId, write } = props;
-  const [editing, setEditing] = useState(false);
-  if (props.archived && editing) setEditing(false);
+  const { card, clientId, hold } = props;
+  const { write } = hold;
+  const held = props.archived ? null : hold.held.edit;
+  const edit = held?.opened.personId === card.personId ? held : null;
   const target = { recordId: clientId, contactRecordId: card.personId };
   return (
     <article className="contact-card" data-contact={card.personId} aria-label={card.name}>
-      <CardBody
-        clientId={clientId}
-        card={card}
-        editing={editing}
-        write={write}
-        onEditing={setEditing}
-        onSaved={() => {
-          setEditing(false);
-          props.onChanged();
-        }}
-        onStale={props.onChanged}
-      />
-      {editing ? null : props.login}
-      {props.archived || editing ? null : (
+      {edit === null ? (
+        <CardView card={card} />
+      ) : (
+        <CardEditing
+          clientId={clientId}
+          card={card}
+          edit={edit}
+          hold={hold}
+          onChanged={props.onChanged}
+        />
+      )}
+      {edit === null ? props.login : null}
+      {props.archived || edit !== null ? null : (
         <CardControls
           card={card}
           write={write}
           onEdit={() => {
-            setEditing(true);
+            hold.change(() => ({
+              edit: { opened: card, draft: draftOf(card), against: card.revision, stale: false },
+            }));
           }}
           onMain={() => {
             write.send('record.set_main_contact', target, props.onChanged);
