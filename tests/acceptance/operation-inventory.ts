@@ -89,7 +89,7 @@ export const PINNED_OPERATIONS = {
   'graduation.promote': 'identifier',
   'grant.revoke': 'identifier',
   'inbox.count': 'target-free',
-  'inbox.mark_read': 'target-free',
+  'inbox.mark_read': 'identifier',
   'inbox.read': 'target-free',
   'inbox.seen': 'identifier',
   'inbox.unattended': 'target-free',

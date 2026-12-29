@@ -2,8 +2,9 @@
 //
 // C36: a conversation at its own address (CS-7.38). While the body lives it
 // is the transcript; once the body has purged it is the wrap-up and never a
-// transcript: the request as a marked quotation, each item's fact and its
-// pointers, and what was left open. Every body and fact is drawn as text; a
+// transcript: each item's fact and its pointers, and what was left open. A
+// wrap-up holds no words of the conversation; an older one that quotes the
+// first message shows it as a marked quotation. Every body and fact is drawn as text; a
 // pointer is a link only to an address inside this product (`ownHref`), and
 // anything else is named, never linked.
 
@@ -62,9 +63,11 @@ function WrapUp(props: { readonly wrapUp: ConversationRecordWrapUp }): ReactElem
       <p className="convrec__note">
         The conversation’s body has been cleared. This is its wrap-up.
       </p>
-      <blockquote className="convrec__request" data-conversation="request">
-        {props.wrapUp.request}
-      </blockquote>
+      {props.wrapUp.request === '' ? null : (
+        <blockquote className="convrec__request" data-conversation="request">
+          {props.wrapUp.request}
+        </blockquote>
+      )}
       <dl className="convrec__items">
         {props.wrapUp.items.map((item) => (
           <div key={item.key}>

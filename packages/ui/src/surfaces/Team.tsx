@@ -22,6 +22,7 @@ import { Conversation, type Waiting } from './TeamConversation.tsx';
 import { Mine } from './TeamAvailability.tsx';
 import { GroupHead, GroupList } from './TeamGroups.tsx';
 import { Strip, type TeamWork } from './TeamStrip.tsx';
+import { tellsWhatIsShown } from './use-seen.ts';
 
 export type { TeamWork } from './TeamStrip.tsx';
 
@@ -259,7 +260,8 @@ export function TeamPanel(props: TeamPanelProps): ReactElement {
   const read = talk === null ? null : reader(talk, props.me);
   const select = (which: Selected): void => {
     if (which?.kind !== selected?.kind || which?.id !== selected?.id) setSelected(which);
-    read?.(which);
+    // Choosing a conversation has shown none of it yet: its newest message does, once on screen.
+    if (!tellsWhatIsShown()) read?.(which);
   };
   const unread = (id: string): number => {
     const thread = talk?.threads.find((t) => t.with === id);

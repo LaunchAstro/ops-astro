@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { cleanup, ENV, group, read, repo, ROOT, type Repo } from './merge-group-repo.ts';
+import { cleanup, ENV, group, read, repo, ROOT, STOPPED, type Repo } from './merge-group-repo.ts';
 import { unguarded, withoutGuardLines } from './open-pull-request.ts';
 import { script, step, top } from './workflow-text.ts';
 
@@ -59,6 +59,7 @@ function judge(heads: (r: Repo) => [string, string]) {
   writeFileSync(join(temp, 'open-issues.txt'), '');
   const event = group(r.dir, r.g12, `12-${r.main}`);
   return spawnSync('bash', ['-euo', 'pipefail', '-c', script(step(read(REVIEW), BINDS))], {
+    ...STOPPED,
     cwd: r.dir,
     env: {
       ...ENV,
@@ -177,6 +178,7 @@ function sweep(name: string, file: string, text: string) {
   const head = r.merge('pr12', 'Merge pull request #12 from LaunchAstro/pr12');
   const run = /^ {8}run: (.+)$/mu.exec(step(read(CI), name))?.[1] ?? '';
   return spawnSync('bash', ['-euo', 'pipefail', '-c', run], {
+    ...STOPPED,
     cwd: r.dir,
     env: {
       ...ENV,
@@ -197,16 +199,22 @@ describe('merge group: the range scans judge every pull request in the group', (
       `see ${['', 'Users', 'someone', 'x'].join('/')}\n`,
     ],
   ] as const) {
-    it(`${name}: passes a clean group`, () => {
+    it(`${name}: passes a clean group`, ({ task }) => {
+      // Twice the slowest time seen on the busy M5 (#2558); the limit is three times it.
+      expect(task.timeout).toBeGreaterThanOrEqual(5_322 * 2);
       const out = sweep(name, 'fine.md', 'nothing here\n');
       expect(`${out.status} ${out.stdout} ${out.stderr}`).toMatch(/^0 /u);
-    });
+    }, 15_966);
 
-    it(`${name}: fails a group when each pull request's range holds what it refuses, naming both`, () => {
+    it(`${name}: fails a group when each pull request's range holds what it refuses, naming both`, ({
+      task,
+    }) => {
+      // Twice the slowest time seen on the busy M5 (#2558); the limit is three times it.
+      expect(task.timeout).toBeGreaterThanOrEqual(4_603 * 2);
       const out = sweep(name, file, bad);
       expect(out.status).toBe(1);
       expect(out.stderr).toMatch(/failed for #11, #12\./u);
-    });
+    }, 13_809);
   }
 });
 

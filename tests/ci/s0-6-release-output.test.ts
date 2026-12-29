@@ -188,6 +188,10 @@ function bundledCase() {
       'status 421 private, no-store',
     );
     expect(callBundled(out, settings, 'ops.example.test')).toBe('status 503 private, no-store');
+    // The checkout it was bundled from is written in: a conversation's wrap-up names it.
+    const bundled = readFileSync(join(out, 'functions/api.func/index.mjs'), 'utf8');
+    expect(bundled).toContain(STAMP);
+    expect(bundled).not.toContain('OPS_ASTRO_API_BUILD');
   }, 60_000);
 }
 

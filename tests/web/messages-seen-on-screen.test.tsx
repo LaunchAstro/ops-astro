@@ -43,6 +43,14 @@ const wait = async (): Promise<void> => {
   });
 };
 
+/** The chat page's own feed, however many turns its reads take; else what stands there instead. */
+const drawn = async (m: Mounted, deadline = Date.now() + 2000): Promise<void> => {
+  await wait();
+  if (m.find('.chat-main .feed [data-message]') !== null) return;
+  if (Date.now() > deadline) throw new Error(`no chat feed was drawn: ${m.text().slice(0, 300)}`);
+  await drawn(m, deadline);
+};
+
 /** The group: a first message with one reply under it, then a second message. */
 async function chat(
   address = `/chat?conversation=${GROUP}`,
@@ -60,6 +68,8 @@ async function chat(
   for (const reply of replies)
     group.messages.push({ ...first, ...reply, parentId: 'g1' } as typeof first);
   group.view['lastMessageAt'] = replies.at(-1)?.at ?? AT.r1;
+  // As the server counts it: the page marks nothing while its count and its messages differ.
+  group.view['unread'] = group.messages.length;
   const paths: string[] = [];
   const m: Mounted = await mount(
     <ChatScreen
@@ -70,7 +80,7 @@ async function chat(
       navigate={(path) => paths.push(path)}
     />,
   );
-  await wait();
+  await drawn(m);
   await wait();
   const marks = () =>
     s.sent
@@ -112,7 +122,7 @@ it('a conversation with nothing unread is still marked, so a mention passed by a
   const s = server();
   s.chats[GROUP]!.view['unread'] = 0;
   s.chats[GROUP]!.view['lastRead'] = AT.g1;
-  await mount(
+  const m = await mount(
     <ChatScreen
       client={s.client}
       storage={null}
@@ -121,7 +131,7 @@ it('a conversation with nothing unread is still marked, so a mention passed by a
       navigate={() => {}}
     />,
   );
-  await wait();
+  await drawn(m);
   await wait();
   await on.show('g1');
   await wait();
@@ -171,28 +181,52 @@ it('a link to an older reply marks its thread up to that one', async () => {
   expect(marks().slice(1)).toEqual([{ conversationId: GROUP, upTo: newer, threadId: 'g1' }]);
 });
 
-it.each([
+const TEAM = [
   ['direct', '[data-person="p-bo"] button.tmc__face', DIRECT, 'm2'],
   ['group', `[data-group="${GROUP}"]`, GROUP, 'g1'],
-])('a mark that fails in the Team panel is tried again too: a %s conversation', async (...one) => {
+] as const;
+
+it.each(TEAM)('choosing a %s conversation in the Team panel marks nothing yet', async (...one) => {
   const [, door, conversationId, newest] = one;
+  on.behind();
   const s = server();
   const m = await mount(<TeamScreen client={s.client} grantKey="alpha:me:0" />);
   await wait();
   await wait();
-  s.state.unanswered = 'before';
   await m.click(door);
   await wait();
-  const before = s.sent.length;
+  expect(s.sent).toEqual([]);
+  // On screen, in a window behind another: still nothing has been read.
   await on.show(newest);
   await wait();
-  expect(s.sent).toHaveLength(before + 1);
-  s.state.unanswered = null;
-  await m.click('.tmc__conv .tmc__scroll');
+  expect(s.sent).toEqual([]);
+  await on.bringToFront();
   await wait();
-  expect(s.sent).toHaveLength(before + 2);
-  expect(s.sent.at(-1)).toMatchObject({ at: '/chat/mark_read', body: { conversationId } });
+  expect(s.sent).toMatchObject([{ at: '/chat/mark_read', body: { conversationId } }]);
 });
+
+it.each(TEAM)(
+  'a mark that fails in the Team panel is tried again too: a %s conversation',
+  async (...one) => {
+    const [, door, conversationId, newest] = one;
+    const s = server();
+    const m = await mount(<TeamScreen client={s.client} grantKey="alpha:me:0" />);
+    await wait();
+    await wait();
+    s.state.unanswered = 'before';
+    await m.click(door);
+    await wait();
+    expect(s.sent).toEqual([]);
+    await on.show(newest);
+    await wait();
+    expect(s.sent).toHaveLength(1);
+    s.state.unanswered = null;
+    await m.click('.tmc__conv .tmc__scroll');
+    await wait();
+    expect(s.sent).toHaveLength(2);
+    expect(s.sent.at(-1)).toMatchObject({ at: '/chat/mark_read', body: { conversationId } });
+  },
+);
 
 const TASK = [
   comment('t1', 'internal', '2026-09-20T01:00:00.000Z'),

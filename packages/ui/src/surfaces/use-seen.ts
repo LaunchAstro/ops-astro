@@ -10,6 +10,9 @@ import { useEffect, useRef, type RefObject } from 'react';
 /** Enough steps that a short message's last line is noticed as it scrolls in. */
 const STEPS = Array.from({ length: 21 }, (_, step) => step / 20);
 
+/** Whether this browser can tell what is on screen; where it can, nothing else reads a message. */
+export const tellsWhatIsShown = (): boolean => typeof IntersectionObserver !== 'undefined';
+
 const inFront = (): boolean => document.visibilityState === 'visible' && document.hasFocus();
 
 const rowOf = (host: HTMLElement, id: string): HTMLElement | undefined =>
@@ -74,8 +77,10 @@ function watch(row: HTMLElement, tell: () => void | Promise<boolean>) {
  * there is nothing to mark. A false answer is tried again at the next look.
  *
  * The returned `look` looks at once, for a click or a focus inside the messages,
- * and says whether it can tell: false where nothing is watched, and the caller
- * keeps its own rule.
+ * and says whether this browser can tell what is on screen: only where it cannot
+ * does the caller keep its own rule, a click or a focus reads. A moment when
+ * nothing is watched yet is no such case. A thread takes the focus as it opens,
+ * before the first watch, and that has shown nobody the conversation behind it.
  */
 export function useSeen(
   host: RefObject<HTMLElement | null>,
@@ -90,7 +95,7 @@ export function useSeen(
   });
   useEffect(() => {
     if (newest === null || receipt === null || host.current === null) return;
-    if (typeof IntersectionObserver === 'undefined') return;
+    if (!tellsWhatIsShown()) return;
     const row = rowOf(host.current, newest);
     if (row === undefined) return;
     const watched = watch(row, () => tell.current());
@@ -102,6 +107,6 @@ export function useSeen(
   }, [host, newest, receipt]);
   return () => {
     watching.current?.look();
-    return watching.current !== null;
+    return tellsWhatIsShown();
   };
 }

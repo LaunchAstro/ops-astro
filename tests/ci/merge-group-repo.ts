@@ -10,6 +10,8 @@ import { join } from 'node:path';
 
 export const ROOT: string = join(import.meta.dirname, '../..');
 const SCRIPT = join(ROOT, 'scripts/merge-group.mjs');
+/** No test limit stops a command waited on without a break. One stopped here has no status. */
+export const STOPPED = { timeout: 20_000, killSignal: 'SIGKILL' } as const;
 export const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 const dirs: string[] = [];
 /** Removes every repository made here; each test file calls it in afterAll. */
@@ -43,8 +45,8 @@ export function repo(): Repo {
   const dir: string = mkdtempSync(join(tmpdir(), 'merge-group-'));
   dirs.push(dir);
   const git = (...args: string[]): string => {
-    const r = spawnSync('git', args, { cwd: dir, env: ENV, encoding: 'utf8' });
-    if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
+    const r = spawnSync('git', args, { cwd: dir, env: ENV, encoding: 'utf8', ...STOPPED });
+    if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}${r.error ?? ''}`);
     return r.stdout.trim();
   };
   git('init', '-q', '-b', 'main');
@@ -95,6 +97,7 @@ export function run(
   extra = {},
 ): SpawnSyncReturns<string> {
   return spawnSync('node', [SCRIPT, ...args], {
+    ...STOPPED,
     cwd: dir,
     env: { ...ENV, GITHUB_EVENT_NAME: event, GITHUB_EVENT_PATH: eventPath, ...extra },
     encoding: 'utf8',

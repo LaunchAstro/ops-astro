@@ -30,6 +30,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import { COMMAND_SURFACE } from '../../packages/core-wire/src/surface.ts';
 import { PINNED_IDENTIFIER_OPERATIONS } from './operation-inventory.ts';
+import { raiseInboxItem } from '../../packages/core-records/src/inbox/items.ts';
 import { grantTo, type Member } from '../commands/fixture.ts';
 import { ACCEPTED_PLAN, PROPOSAL, childProbe } from './role-case-bodies.ts';
 import { targetKeyOf } from './role-case-harness.ts';
@@ -55,6 +56,8 @@ interface Cell {
   readonly operand: string;
   readonly by: Presenter;
   readonly code: string;
+  /** For a command that refuses neither arm: the whole answer wanted, as a fault reads 'ok' too. */
+  readonly detail?: Body;
   readonly foreign: () => Body;
   readonly fabricated: () => Body;
   /** Where the operand is the credential itself (AW-11's handback): one per arm. */
@@ -237,6 +240,8 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     const answer = await send(presented, cell.op, body);
     const took = performance.now() - start;
     expect(answer.code, `${cell.op} ${cell.operand}: ${answer.text}`).toBe(cell.code);
+    if (cell.detail !== undefined)
+      expect([answer.status, answer.body['detail']], answer.text).toStrictEqual([200, cell.detail]);
     return took;
   }
 
@@ -831,6 +836,16 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     );
     if (bravoItem === undefined) throw new Error('bravo raised no inbox item to aim at');
     byAda('inbox.seen', 'itemId', bravoItem.id, (itemId) => ({ itemId }));
+    // #4055: a list refuses nothing; an entry that is not the caller's closes nothing, untold.
+    out.push({
+      op: 'inbox.mark_read',
+      operand: 'itemIds',
+      by: ada,
+      code: 'ok',
+      detail: { closed: 0 },
+      foreign: () => ({ itemIds: [bravoItem.id] }),
+      fabricated: () => ({ itemIds: [randomUUID()] }),
+    });
     byAda('task.mark_read', 'recordId', f.task.id, (recordId) => ({
       recordId,
       upTo: new Date().toISOString(),
@@ -1005,6 +1020,35 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     const verdict = compare(foreign, fabricated);
     console.log(line(cell, PAIRS, verdict));
     expect(verdict.within).toBe(true);
+  }, 120_000);
+
+  it('times a colleague’s entry in inbox.mark_read like a fabricated id', async () => {
+    // #4055: the cross-business cell never finds the row. Here it is found, in
+    // the caller's own business, and only its recipient turns it away.
+    const { alpha, ada, mia, db } = w.h.world;
+    const theirs = await db.app.withBusiness(
+      alpha,
+      async (tx) =>
+        await raiseInboxItem(tx, {
+          recipientPersonId: mia.personId as string,
+          subjectRecordId: w.h.alphaTask.id,
+          reason: 'mention',
+          fact: { kind: 'record', id: randomUUID() },
+        }),
+    );
+    const cell: Cell = {
+      op: 'inbox.mark_read',
+      operand: 'itemIds (in tenant, a colleague’s)',
+      by: { kind: 'person', caller: ada },
+      code: 'ok',
+      detail: { closed: 0 },
+      foreign: () => ({ itemIds: [theirs] }),
+      fabricated: () => ({ itemIds: [randomUUID()] }),
+    };
+    const { foreign, fabricated } = await sample(cell);
+    const verdict = compare(foreign, fabricated);
+    console.log(line(cell, PAIRS, verdict));
+    expect(verdict.within, line(cell, PAIRS, verdict)).toBe(true);
   }, 120_000);
 
   it('flags an injected delay, so the comparison is not vacuous', async () => {
