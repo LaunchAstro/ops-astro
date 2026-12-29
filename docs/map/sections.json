@@ -269,6 +269,7 @@
         "apps/api/answers.ts",
         "apps/web/src/data/authorised-read.ts",
         "apps/web/src/data/intents.ts",
+        "apps/web/src/data/kept-outage.ts",
         "apps/web/src/data/kept-reads.ts",
         "apps/web/src/data/owned.ts",
         "apps/web/src/data/read-breaks.ts",

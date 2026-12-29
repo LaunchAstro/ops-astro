@@ -30,6 +30,7 @@ import {
   questionnaireRelease,
   type VoiceDefinition,
 } from '../../../../../packages/core-records/src/voice/index.ts';
+import { useKeptOutage } from '../../data/kept-outage.ts';
 import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { OperationsClient } from '../../operations/client.ts';
@@ -40,6 +41,7 @@ import { AiPermission } from '../brand-voice/AiPermission.tsx';
 import { OldAnswers } from './old-answers.tsx';
 import {
   QuestionnaireBody,
+  drawsNothing,
   questionnaireOrUnavailable,
   refusedReader,
   type CardForm,
@@ -104,12 +106,12 @@ function QuestionnaireSection(props: BrandVoiceSectionProps): ReactElement | nul
   });
   const asks = !refusedReader(state);
   useLiveRefresh(client, props.grantKey, `questionnaire:${clientId}`, refresh, asks);
-  if (state.outcome === 'denied') return null;
-  if (state.outcome === 'loading' && state.previous === null) return null;
+  const drawn = useKeptOutage(state);
+  if (drawsNothing(drawn)) return null;
   return (
     <section className="clbook__voice" aria-label="Brand voice" data-brand-voice>
       <h3 className="card__title">Brand voice</h3>
-      <RecordState state={state} subject="brand voice" onRetry={reload} keep>
+      <RecordState state={drawn} subject="brand voice" onRetry={reload} keep>
         {({ questionnaire }) => <BrandVoiceBody questionnaire={questionnaire} />}
       </RecordState>
       <ReferencesSection {...props} />

@@ -30,6 +30,7 @@ import { BOARD } from '../../data/board-live.ts';
 import { useRead } from '../../data/use-read.ts';
 import { useLiveRefresh } from '../../data/live-refresh.ts';
 import type { OperationsClient } from '../../operations/client.ts';
+import { useRereadOn } from '../task/reread-on.ts';
 import { industriesOf, nextUp } from './card-facts.ts';
 import { refusedReader } from './questionnaire-parts.tsx';
 
@@ -51,8 +52,10 @@ export function useClientWork(
   const { state, refresh } = useRead<TaskTodosResult>({
     grantKey,
     run: async () => await client.read<TaskTodosResult>('task.todos', { client: clientId }),
-    deps: [client, clientId, changes],
+    deps: [client, clientId],
   });
+  // A write on the card reads the tasks again, with the count drawn until the answer (#3931).
+  useRereadOn(changes, refresh);
   // A reader refused the tasks is not asked again; "too busy" passes, so it is (`record-state.tsx`).
   useLiveRefresh(client, grantKey, BOARD, refresh, !refusedReader(state));
   const answer = state.outcome === 'loading' ? state.previous : state.value;
