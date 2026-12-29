@@ -13,7 +13,14 @@ import {
   useClientLoginWorld,
   w,
 } from '../access/c39-c-world.ts';
+import {
+  QUOTAS,
+  createQuotaGate,
+  withQuotaScope,
+  type MediaUploadLimits,
+} from '../../packages/core-records/src/identity/quota.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
+import { grantTo, type Member } from '../commands/fixture.ts';
 import { PASS_SCAN, send, startBody } from './client-references-world.ts';
 
 useClientLoginWorld();
@@ -53,6 +60,30 @@ test('an enrolled client uploads, resumes, annotates and completes its own refer
   expect(codeOf(completed)).toBe('applied');
   if ('refused' in completed) throw new Error('Client completion refused');
   expect(completed.detail['status']).toBe('ready');
+});
+
+test('an enrolled client and a teammate at the same client are each held to their own limit', async () => {
+  const at = await clientWithLogin();
+  const teammate = c.admin;
+  await w.db.app.withBusiness(at.business, (tx) =>
+    grantTo(tx, teammate, 'write', { kind: 'party', id: at.clientId }, false, 'questionnaire'),
+  );
+  const mediaUploads = { ...(QUOTAS.mediaUploads as MediaUploadLimits), actor: 1000, person: 1 };
+  const gate = createQuotaGate({ limits: { ...QUOTAS, mediaUploads } });
+  const starts = async (who: Member) =>
+    await withQuotaScope(gate, () =>
+      withMediaStore(MEDIA_STORE, () =>
+        asLogin(who, at.business, 'reference.upload_start', startBody(at.clientId)),
+      ),
+    );
+  expect(codeOf(await starts(at.login))).toBe('applied');
+  const refused = await starts(at.login);
+  expect(refused).toMatchObject({ code: 'QUOTA_EXCEEDED', names: ['mediaUploads', 'person'] });
+  expect(codeOf(await starts(teammate))).toBe('applied');
+  expect(await starts(teammate)).toMatchObject({
+    code: 'QUOTA_EXCEEDED',
+    names: ['mediaUploads', 'person'],
+  });
 });
 
 const referenceCalls = (clientId: string, referenceId: string) =>

@@ -17,6 +17,8 @@ import {
   type ReferenceJudge,
   type ReferenceRow,
 } from './references.ts';
+import { referenceOverLimit } from './reference-quota.ts';
+import { referenceUploadGone } from './reference-refusals.ts';
 import { MOST_REFERENCE_BYTES, type ReferenceDeclaration } from './reference-types.ts';
 
 const storeRefused = (): CommandRefusal =>
@@ -25,6 +27,9 @@ const failure = (
   code: 'UPLOAD_MISMATCH' | 'TYPE_MISMATCH' | 'REFERENCE_SCAN_FAILED',
 ): CommandRefusal =>
   refuseCommand(code, [], ['Remove this pending reference and upload the file again.']);
+/** The store's refusal to list an upload: it no longer knows it, or it did not answer. */
+const unlisted = (answer: { readonly refused: string }): CommandRefusal =>
+  answer.refused === 'UPLOAD_UNKNOWN' ? referenceUploadGone() : storeRefused();
 
 export interface ReferenceStarted {
   readonly referenceId: string;
@@ -74,6 +79,16 @@ export async function signReferenceParts(
   return { referenceId: row.id, status: 'pending', partBytes: row.part_bytes, parts };
 }
 
+/** A start asked again: fresh links, once the store says it still has the upload they are for. */
+export async function renewReferenceParts(
+  row: ReferenceRow,
+  store: ObjectTransfers,
+): Promise<ReferenceStarted | CommandRefusal> {
+  if (row.upload_id === null) return storeRefused();
+  const held = await store.listParts(row.object_key, row.upload_id);
+  return 'refused' in held ? unlisted(held) : await signReferenceParts(row, store);
+}
+
 export interface ReferenceParts {
   readonly referenceId: string;
   readonly partBytes: number;
@@ -88,7 +103,7 @@ export async function resumeReferenceUpload(
   if (row.status !== 'pending' || row.upload_id === null)
     return refuseCommand('UPLOAD_NOT_OPEN', [], ['This upload is no longer pending.']);
   const held = await store.listParts(row.object_key, row.upload_id);
-  if ('refused' in held) return storeRefused();
+  if ('refused' in held) return unlisted(held);
   const count = Math.ceil(Number(row.declared_bytes) / row.part_bytes);
   if (
     held.length > count ||
@@ -126,7 +141,11 @@ export async function startReferenceUpload(
     Math.ceil(declared.byteCount / store.partBytes) > 1024
   )
     return storeRefused();
-  const denied = (await lockReferenceClient(tx, clientId)) ?? (await judge(clientId));
+  // The limits last, so a caller without the right to upload here learns nothing of them.
+  const denied =
+    (await lockReferenceClient(tx, clientId)) ??
+    (await judge(clientId)) ??
+    (await referenceOverLimit(tx, owner, declared.byteCount));
   if (denied !== undefined) return denied;
   const made = await insertReference(tx, clientId, owner, declared, store.partBytes);
   let openedId: string | undefined;

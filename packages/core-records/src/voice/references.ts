@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
 import { refuseCommand, type CommandRefusal } from '../register.ts';
+import type { UploadCharge } from '../review/media-quota.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { clientOf } from './voice-records.ts';
 import { referenceArchived, referenceMissing } from './reference-refusals.ts';
@@ -15,6 +16,7 @@ export interface ReferenceRow {
   readonly id: string;
   readonly client_id: string;
   readonly uploaded_by_person_id: string;
+  readonly uploaded_by_actor_id: string;
   readonly original_name: string;
   readonly declared_type: string;
   readonly declared_bytes: string;
@@ -100,6 +102,23 @@ export async function insertReference(
     ],
   );
   return { referenceId, key };
+}
+
+/**
+ * A removed reference's row deleted, and the charge its start still counts for. Whoever deletes a
+ * reference keeps the charge in the same transaction, or its start would be given back.
+ */
+export async function deleteReference(tx: TenantQuery, row: ReferenceRow): Promise<UploadCharge> {
+  await tx.query('delete from public.client_references where business_id = $1 and id = $2', [
+    tx.businessId,
+    row.id,
+  ]);
+  return {
+    actor_id: row.uploaded_by_actor_id,
+    person_id: row.uploaded_by_person_id,
+    declared_bytes: Number(row.declared_bytes),
+    created_at: row.created_at.toISOString(),
+  };
 }
 
 const NOTE_COLUMNS = {
