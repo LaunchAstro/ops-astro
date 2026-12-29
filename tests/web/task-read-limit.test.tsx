@@ -116,11 +116,14 @@ it.each([false, true])('bounds the first task page reads (split %s)', async (spl
   });
   let active = 0;
   let peak = 0;
+  let opening = true;
+  const first: string[] = [];
   const fetch: typeof globalThis.fetch = async (url, init) => {
     // Count request/response calls separately from the replaceable live stream.
     if (init?.method !== 'POST') return world.fetch(url, init);
     active += 1;
     peak = Math.max(peak, active);
+    if (opening) first.push(new URL(String(url), 'http://here').pathname);
     try {
       if (!String(url).endsWith('/task/read')) await slow;
       return await world.fetch(url, init);
@@ -131,6 +134,9 @@ it.each([false, true])('bounds the first task page reads (split %s)', async (spl
   const { view } = await timerApp({ ...world, fetch });
   expect(view.find('main [data-task]')?.textContent).toContain('Alpha work');
   await act(vi.dynamicImportSettled);
+  opening = false;
+  // The sidebar's unread tasks wait until the conversations have answered (#4058).
+  expect(first.filter((path) => path.endsWith('/task/unread'))).toEqual([]);
   await act(release);
   await tick();
   expect(active).toBe(0);
@@ -138,6 +144,7 @@ it.each([false, true])('bounds the first task page reads (split %s)', async (spl
   expect(peak).toBeLessThanOrEqual(12);
   const calls = (path: string) => world.sent.filter((sent) => sent.path === path);
   expect(calls('/task/read')).toHaveLength(1);
+  expect(calls('/task/unread')).toHaveLength(1);
   expect(calls('/preference/read').length).toBeGreaterThan(0);
   expect(calls('/preference/read').length).toBeLessThanOrEqual(2);
   expect(calls('/person/list')).toHaveLength(1);
