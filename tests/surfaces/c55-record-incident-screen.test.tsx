@@ -74,6 +74,7 @@ const frameAnswer = (url: string): Response | undefined => {
   if (url.endsWith('/preference/read')) return frameJson({ ok: true, preferences: {} });
   if (url.endsWith('/inbox/count')) return frameJson({ ok: true, owed: 0 });
   if (url.endsWith('/chat/conversations')) return frameJson({ ok: true, conversations: [] });
+  if (url.endsWith('/task/unread')) return frameJson({ ok: true, unreadTasks: [] });
   // The frame's held keys (#2579); unanswered, so nothing is hidden.
   if (url.endsWith('/session/capabilities')) return new Response(null, { status: 503 });
   // The staff directory's profiles (#3369): unanswered, so no profile or presence shows.

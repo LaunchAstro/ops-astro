@@ -134,6 +134,15 @@ const scopeDenied = (): Response =>
 /** The people reads: the assignee's `person.list` and the mention picker's `task.mentionable`. */
 const peopleRead = (at: string) => at.endsWith('/person/list') || at.endsWith('/task/mentionable');
 
+/** The inbox the board screen mounts (INB-1g), the Team tab's and the sidebar's unread (C71, #4058): all empty. */
+function emptyRead(at: string): Response | undefined {
+  if (at.endsWith('/inbox/read')) return Response.json({ ok: true, inbox: [] });
+  if (at.endsWith('/inbox/count')) return Response.json({ ok: true, owed: 0 });
+  if (at.endsWith('/chat/conversations')) return Response.json({ ok: true, conversations: [] });
+  if (at.endsWith('/task/unread')) return Response.json({ ok: true, unreadTasks: [] });
+  return undefined;
+}
+
 /**
  * The stand-in API and identity provider.
  *
@@ -152,11 +161,8 @@ function server(options: { readonly reads?: 'ok' | 'ended' | 'scope' } = {}) {
       return json({ ok: true, execution: { outcome: 'no-run', runs: [], events: [] } });
     // T3e2: the task page reads the team's outage reports; none here.
     if (at.endsWith('/task/queue')) return json({ ok: true, queue: [], alerts: [], outages: [] });
-    // The inbox the board screen mounts (INB-1g), answered empty.
-    if (at.endsWith('/inbox/read')) return Response.json({ ok: true, inbox: [] });
-    if (at.endsWith('/inbox/count')) return Response.json({ ok: true, owed: 0 });
-    // The Team tab's unread (C71), answered empty.
-    if (at.endsWith('/chat/conversations')) return Response.json({ ok: true, conversations: [] });
+    const empty = emptyRead(at);
+    if (empty !== undefined) return empty;
     if (at.startsWith('http://identity.invalid/token')) {
       // A new hour. Everything the old token could not do, the new one can.
       reads = 'ok';
@@ -345,11 +351,8 @@ function byBearer(): {
       return json({ ok: true, execution: { outcome: 'no-run', runs: [], events: [] } });
     // T3e2: the task page reads the team's outage reports; none here.
     if (at.endsWith('/task/queue')) return json({ ok: true, queue: [], alerts: [], outages: [] });
-    // The inbox the board screen mounts (INB-1g), answered empty.
-    if (at.endsWith('/inbox/read')) return Response.json({ ok: true, inbox: [] });
-    if (at.endsWith('/inbox/count')) return Response.json({ ok: true, owed: 0 });
-    // The Team tab's unread (C71), answered empty.
-    if (at.endsWith('/chat/conversations')) return Response.json({ ok: true, conversations: [] });
+    const empty = emptyRead(at);
+    if (empty !== undefined) return empty;
     if (at.startsWith('http://identity.invalid/token'))
       return Promise.resolve(json({ access_token: FRESH_TOKEN }));
     const headers = (init?.headers ?? {}) as Record<string, string>;
@@ -464,11 +467,8 @@ function perBusiness(): {
       return json({ ok: true, execution: { outcome: 'no-run', runs: [], events: [] } });
     // T3e2: the task page reads the team's outage reports; none here.
     if (at.endsWith('/task/queue')) return json({ ok: true, queue: [], alerts: [], outages: [] });
-    // The inbox the board screen mounts (INB-1g), answered empty.
-    if (at.endsWith('/inbox/read')) return Response.json({ ok: true, inbox: [] });
-    if (at.endsWith('/inbox/count')) return Response.json({ ok: true, owed: 0 });
-    // The Team tab's unread (C71), answered empty.
-    if (at.endsWith('/chat/conversations')) return Response.json({ ok: true, conversations: [] });
+    const empty = emptyRead(at);
+    if (empty !== undefined) return empty;
     if (at.startsWith('http://identity.invalid/token'))
       return Promise.resolve(json({ access_token: FRESH_TOKEN }));
     const headers = (init?.headers ?? {}) as Record<string, string>;

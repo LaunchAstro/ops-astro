@@ -9,6 +9,7 @@ export const KEY = 'Rank-marks';
 const SIDE_READS = new Set([
   '/inbox/count',
   '/chat/conversations',
+  '/task/unread',
   '/session/person',
   // The staff directory's shell read (#3369); unanswered, so no profile or presence shows.
   '/account/profiles',
