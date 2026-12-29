@@ -13,7 +13,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ClientsScreen } from '../../apps/web/src/screens/Clients.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { RoadmapDoor } from '../../apps/web/src/screens/brand-voice/RoadmapResults.tsx';
 import { VOICE_V5, voiceQuestion } from '../../packages/core-records/src/voice/index.ts';
+import { roadmapScore } from '../../packages/core-records/src/voice/roadmap-score.ts';
 import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
 import { CLIENT, questionnaireOf, said, sectionOf } from './client-record-brand-voice-world.ts';
 import { json } from './mp-2-1-support.tsx';
@@ -253,4 +255,24 @@ describe("a client's brand voice on the client record", () => {
     );
     expect(section(page)?.querySelector('input, textarea, select, button, form')).toBeNull();
   });
+
+  it('says the Scaling Roadmap score and leads a teammate to no client page', async () => {
+    const page = await opened(
+      standIn(() => json(questionnaireOf({ answers: { [LINE]: said('Harbour') } }))),
+    );
+    expect(section(page)?.querySelector('[data-roadmap-line]')?.textContent).toBe(
+      'Scaling Roadmap results: 0 of 24 answered: 24 more to see the results',
+    );
+    const links = page.all('[data-client-record] a[href]').map((each) => each.getAttribute('href'));
+    expect(links.filter((href) => href?.startsWith('/portal/'))).toEqual([]);
+  });
+});
+
+it("the client's own row still opens their Scaling Roadmap results", async () => {
+  const score = roadmapScore(VOICE_V5, {});
+  const page = await mount(<RoadmapDoor score={score} clientId={CLIENT.clientId} />);
+  live.push(page);
+  expect(page.find('[data-roadmap-door] a')?.getAttribute('href')).toBe(
+    `/portal/${CLIENT.clientId}/brand-voice/roadmap/`,
+  );
 });

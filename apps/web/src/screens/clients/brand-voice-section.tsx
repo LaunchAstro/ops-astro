@@ -15,7 +15,7 @@
 // nothing of this client stays after a business or person switch.
 //
 // Beside the progress, the Scaling Roadmap score from section five (or how many of its questions
-// are left), with the way to the results page the client sees.
+// are left), in words: the results page is the client's own, and the app refuses it to a teammate.
 //
 // The progress, dates and answers are drawn by `questionnaire-parts.tsx`, as the
 // website section's are. After them, the answers copied from the old questionnaire
@@ -33,7 +33,7 @@ import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
-import { RoadmapDoor, roadmapOf } from '../brand-voice/RoadmapResults.tsx';
+import { RoadmapScoreLine, roadmapOf } from '../brand-voice/RoadmapResults.tsx';
 import { ReferencesSection } from '../brand-voice/references/Screen.tsx';
 import { AiPermission } from '../brand-voice/AiPermission.tsx';
 import { OldAnswers } from './old-answers.tsx';
@@ -76,7 +76,7 @@ function BrandVoiceBody(props: { readonly questionnaire: Questionnaire }): React
       none="No brand voice answers yet."
       beside={old.length === 0 ? null : <OldAnswers answers={old} />}
     >
-      {roadmap === null ? null : <RoadmapDoor score={roadmap} clientId={questionnaire.clientId} />}
+      {roadmap === null ? null : <RoadmapScoreLine score={roadmap} />}
     </QuestionnaireBody>
   );
 }
