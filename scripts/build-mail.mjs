@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Run: node scripts/build-mail.mjs. No download, secret or hosted write.
+// Run: node scripts/build-mail.mjs [folder]. No download, secret or hosted write.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { builtinModules } from 'node:module';
 import { resolve } from 'node:path';
 import { build } from 'vite';
 
-const root = resolve('.local/ops-mail');
+const root = resolve(process.argv[2] ?? '.local/ops-mail');
 await mkdir(`${root}/supabase/functions/ops-mail`, { recursive: true });
 await build({
   configFile: false,

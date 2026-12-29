@@ -40,6 +40,7 @@ export function isBusinessId(value: string): value is BusinessId {
  * so two businesses never wait on each other, except C59's two installation-wide keys,
  * `second-factor-codes:` and `second-factor-subject:` with a login's subject digest, so
  * its businesses do: each is taken first in its transaction, before any row or chain lock.
+ * So does a reset's `password-reset-room` (#1037), one provider's, taken after its token's row.
  *
  * Where it sits in the lock order is `core-runtime/src/locks.ts`: the chain
  * class is `acquire`'s own first class, and the command layer's keys (the

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "overlapping batches of identifier observations in one business both commit, whatever their order, and lose no person or link"
+}

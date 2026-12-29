@@ -49,7 +49,8 @@ const shownOf = (row: HistoryRow, internal: boolean): readonly string[] | undefi
  * a cancel or a restart writes no task field (P21), and a restore may write
  * none though the task came back from the bin. One that recorded only a
  * step's archive mark is not that act on this record: the mark is what its
- * parent's completion or reopening carried to the step (`isArchiveMark`).
+ * parent's completion or reopening carried to the step (`isArchiveMark`). A
+ * restore is always its own act: it may take off a mark left behind (#3803).
  */
 const ACTS: ReadonlySet<string> = new Set([
   'task.start',
@@ -78,7 +79,7 @@ function isChange(row: HistoryRow, internal: boolean): boolean {
   // command's to an outside reader.
   if (keys === undefined) return internal || row.command !== 'task.set_scores';
   if (PLACEMENTS.has(row.command)) return keys.length > 0;
-  if (ACTS.has(row.command)) return !isArchiveMark(keys);
+  if (ACTS.has(row.command)) return row.command === 'task.restore' || !isArchiveMark(keys);
   // A field command's one effect is its data write, so one that changed no
   // field this reader is sent did not happen to the task for them: a repeat of
   // the stored value, a custom field's edit, or, to an outside reader, a

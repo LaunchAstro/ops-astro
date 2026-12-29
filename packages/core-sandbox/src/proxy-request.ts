@@ -11,7 +11,7 @@
 // Whether an id is one the proxy recorded, or an image one the pin list
 // holds, is the proxy's state, checked after this grammar (P3, P4, P5).
 
-import { type CreateShape, matchCreateBody } from './create-body.ts';
+import { type CreateShape, IMAGE_ID, matchCreateBody } from './create-body.ts';
 import { refuse, type SandboxResult } from './refusal.ts';
 import { MAX_JSON_BYTES, parseStrictJson } from './strict-json.ts';
 
@@ -77,7 +77,6 @@ const HEADERS = new Set(['host', 'content-type', 'content-length', 'connection',
 const HOST = /^[A-Za-z0-9.-]+$/u;
 const SEGMENT = /^[A-Za-z0-9_.:-]+$/u;
 export const CONTAINER_ID: RegExp = /^[0-9a-f]{64}$/u;
-export const IMAGE_ID: RegExp = /^sha256:[0-9a-f]{64}$/u;
 // At most 15 digits, so every length is an exact integer.
 const LENGTH = /^(?:0|[1-9]\d{0,14})$/u;
 export const ATTACH_QUERY: string = 'stream=1&stdin=1&stdout=1&stderr=1';

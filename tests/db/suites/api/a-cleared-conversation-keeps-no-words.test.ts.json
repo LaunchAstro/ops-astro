@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "once a conversation's body has purged, no table holds a word of it, its title, subject or page, and a look for due bodies that fails holds up no wrap-up"
+}

@@ -24,9 +24,9 @@ on:
   pull_request:
   push:
     branches: [main]
-  # 03:41 UTC each night.
+  # 16:17 UTC each night, beside the other nightlies (nightly-results.yml).
   schedule:
-    - cron: '41 3 * * *'
+    - cron: '17 16 * * *'
 
 permissions:
   contents: read

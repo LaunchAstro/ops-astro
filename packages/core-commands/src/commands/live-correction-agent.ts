@@ -46,28 +46,29 @@ const OUTSIDE_DELEGATION = refuseCommand(
 );
 
 /**
- * The request inside `delegation`: worked under the delegation's own task,
- * the delegation carrying `run` and `write`, and the delegating person's live
- * grant covering `run:write` at the task's client now. Another task is outside
- * the purpose whatever the delegation carries, and the operands' shape is
- * judged after both, so a caller holding nothing is told that first.
+ * A request on `taskId` inside `delegation`: worked under the delegation's own
+ * task, the delegation carrying `run` and `write`, and the delegating person's
+ * live grant covering `run:write` at the task's client now. Another task is
+ * outside the purpose whatever the delegation carries, and the operands' shape
+ * (`shape`) is judged after both, so a caller holding nothing is told that
+ * first. The request, its replay and a pickup's list all ask this one check.
  */
-async function withinDelegation(
+async function reachedBy<T extends object>(
   tx: TenantQuery,
-  sent: Readonly<Record<string, unknown>>,
   delegation: Delegation,
-): Promise<RequestOperands | { readonly refusal: CommandRefusal }> {
-  const taskId = sent['taskId'];
+  taskId: unknown,
+  shape: () => T | { readonly refusal: CommandRefusal },
+): Promise<T | { readonly refusal: CommandRefusal }> {
   if (typeof taskId !== 'string' || delegation.purposeScope.id !== taskId.toLowerCase()) {
     return { refusal: OUT_OF_PURPOSE };
   }
   const carries =
     delegation.collections.includes(RUN_COLLECTION) && delegation.actions.includes('write');
   if (!carries) return { refusal: OUTSIDE_DELEGATION };
-  const operands = typedOperands(sent);
+  const operands = shape();
   if ('refusal' in operands) return operands;
   // Asked at the task's client; a task with no client is the business's own site (R6).
-  const partyId = (await taskClient(tx, operands.taskId)) ?? null;
+  const partyId = (await taskClient(tx, delegation.purposeScope.id)) ?? null;
   const covered = await checkAuthority(tx, [{ kind: 'person', id: delegation.delegatePersonId }], {
     collection: RUN_COLLECTION,
     action: 'write',
@@ -75,6 +76,14 @@ async function withinDelegation(
   });
   return covered.ok ? operands : { refusal: covered.refusal };
 }
+
+/** The request as sent, inside `delegation`. */
+const withinDelegation = async (
+  tx: TenantQuery,
+  sent: Readonly<Record<string, unknown>>,
+  delegation: Delegation,
+): Promise<RequestOperands | { readonly refusal: CommandRefusal }> =>
+  await reachedBy(tx, delegation, sent['taskId'], () => typedOperands(sent));
 
 /**
  * The refusal unless a request on the business's own site comes from the
@@ -186,6 +195,11 @@ export const CORRECTION_REQUEST: {
   readonly authority: 'purpose';
   readonly replay: 'correctionRequest';
   readonly operands: typeof requestOperands;
+  readonly alsoAsks: (
+    tx: TenantQuery,
+    delegation: Delegation,
+    taskId: string,
+  ) => Promise<CommandRefusal | undefined>;
   readonly serve: (
     tx: TenantQuery,
     call: AgentCall,
@@ -196,6 +210,10 @@ export const CORRECTION_REQUEST: {
   authority: 'purpose',
   replay: 'correctionRequest',
   operands: requestOperands,
+  alsoAsks: async (tx, delegation, taskId) => {
+    const reached = await reachedBy(tx, delegation, taskId, () => ({}));
+    return 'refusal' in reached ? reached.refusal : undefined;
+  },
   serve: serveDelegated(
     async (tx, { session }, operands, delegation) =>
       await requestAsAgent(tx, session.actorId, operands, delegation),

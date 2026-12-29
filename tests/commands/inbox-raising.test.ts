@@ -91,7 +91,8 @@ describe.skipIf(serverUrl === undefined)('INB-1 raised on transition', () => {
       // member does: a refusal names staff only to such a reader (#419).
       await grantTo(tx, fixture.member, 'read', WHOLE_BUSINESS, false, 'person');
       await grantTo(tx, clientStaff, 'read', { kind: 'party', id: clientA });
-      // An outside party: a person with no membership, reading client A's work.
+      // An outside party: a person with no membership, standing on client A. They
+      // read only the tasks shared with them (#3032), which `shareWith` does.
       outsider = await insertPerson(tx, 'Olga Outside');
       await insertActor(tx, outsider);
       await grantTo(tx, { ...clientStaff, personId: outsider }, 'read', {
@@ -107,6 +108,12 @@ describe.skipIf(serverUrl === undefined)('INB-1 raised on transition', () => {
       );
     });
   }, 120_000);
+
+  const shareWith = async (personId: string, taskId: string): Promise<void> => {
+    await fixture.db.app.withBusiness(fixture.business, async (tx) => {
+      await grantTo(tx, { ...clientStaff, personId }, 'read', { kind: 'record', id: taskId });
+    });
+  };
 
   it('raises one decision item per decide holder on a proposal, and none for anyone else', async () => {
     const task = await newTask('decide me');
@@ -499,7 +506,8 @@ describe.skipIf(serverUrl === undefined)('INB-1 raised on transition', () => {
       expect(foreign.body['code']).toBe('MENTION_NOT_READABLE');
       expect(JSON.stringify(foreign.body)).not.toContain('Bruno');
 
-      // An outside party reads client A's task, but not a team-only comment.
+      // An outside party reads the task shared with them, but not a team-only comment.
+      await shareWith(outsider, onA.id);
       const internal = await comment(onA, [outsider]);
       expect(internal.body['code']).toBe('MENTION_NOT_READABLE');
       expect(JSON.stringify(internal.body['fixes'])).toContain('Olga Outside');
@@ -519,6 +527,7 @@ describe.skipIf(serverUrl === undefined)('INB-1 raised on transition', () => {
         return personId;
       });
       const task = await newTask('client A free contact', clientA);
+      await shareWith(freeWithLogin, task.id);
       ok(await comment(task, [freeWithLogin], 'client'));
       expect(
         (await open(freeWithLogin, 'client_comment'))
@@ -529,6 +538,7 @@ describe.skipIf(serverUrl === undefined)('INB-1 raised on transition', () => {
 
     it('an outside party without paid-client status gets no client comment item', async () => {
       const onA = await newTask('client A without paid status', clientA);
+      await shareWith(outsider, onA.id);
       ok(await comment(onA, [outsider], 'client'));
       expect(
         (await open(outsider, 'client_comment'))

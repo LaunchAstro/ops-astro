@@ -56,7 +56,7 @@ export interface LedgerPage {
  * step's archive mark (`$9`) is left out, as the task's history leaves it
  * (`isArchiveMark`): the mark is what the step's parent's completion or
  * reopening carried to it, not the step's own transition, and the event
- * stays in the audit chain.
+ * stays in the audit chain. A restore is its own act whatever it wrote.
  */
 const LEDGER_PAGE = `with changes as (
      select e.id, e.seq, e.occurred_at, e.command, e.actor_id,
@@ -71,8 +71,9 @@ const LEDGER_PAGE = `with changes as (
         and r.deleted_at is null
         and e.outcome = 'applied'
         and e.command <> all($4::text[])
-        and not coalesce((select bool_and(k = any($9::text[]))
-                            from jsonb_array_elements_text(e.field_changes -> 'keys') k), false)
+        and (e.command = 'task.restore'
+             or not coalesce((select bool_and(k = any($9::text[]))
+                                from jsonb_array_elements_text(e.field_changes -> 'keys') k), false))
         and ($5::date is null
              or e.occurred_at < ($5::date)::timestamp at time zone $3::text)
         and ($8::uuid[] is null or r.id = any($8::uuid[]))

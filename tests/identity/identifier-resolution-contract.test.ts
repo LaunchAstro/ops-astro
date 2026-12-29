@@ -20,14 +20,7 @@ import {
   insertMerge,
   insertPerson,
 } from './fixture.ts';
-
-function signal(): { promise: Promise<void>; resolve: () => void } {
-  let resolve = (): void => {};
-  const promise = new Promise<void>((open) => {
-    resolve = open;
-  });
-  return { promise, resolve };
-}
+import { runTwoBatches, signal } from './two-batches.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -258,6 +251,15 @@ describe.skipIf(serverUrl === undefined)('identifier resolution contract', () =>
             : String(result.reason),
       ),
     ).toEqual(['committed', 'committed']);
+  }, 30_000);
+
+  it('opposite-order first-sighting batches both commit', async () => {
+    const values = ['first-sighting-a@example.com', 'first-sighting-b@example.com'];
+    const world = { admin: db.admin, apps: [db.app, second], business } as const;
+    const { endings, people } = await runTwoBatches(world, [values, values.toReversed()]);
+    expect(endings).toEqual(['committed', 'committed']);
+    expect(people[1]?.toReversed()).toEqual(people[0]);
+    expect(new Set(people[0]).size).toBe(2);
   }, 30_000);
 
   it('person to person resolution preserves rejection evidence and only updates the confirmed person', async () => {

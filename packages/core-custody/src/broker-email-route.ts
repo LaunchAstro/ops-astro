@@ -139,6 +139,10 @@ export function observed(
   return { state: 'accepted', evidence: `${source}:${answer.text}` };
 }
 
+/** When a reserved email's place under the ceiling ends, less the time to record its answer. */
+export const slotEnd = (operation: ModelOperation, reserved: Reading): number =>
+  endBy(reserved.wall, operation.timeoutMs + IN_FLIGHT_GRACE_MS);
+
 /** A reserved email finishes inside its ceiling slot and, when given, its token's life. */
 export async function sendOnce(
   broker: Broker,
@@ -147,7 +151,7 @@ export async function sendOnce(
   reserved: Reading,
   tokenDeadline?: number,
 ): Promise<ReturnType<typeof observed>> {
-  const slotDeadline = endBy(reserved.wall, operation.timeoutMs + IN_FLIGHT_GRACE_MS);
+  const slotDeadline = slotEnd(operation, reserved);
   const deadlineAt = Math.floor(Math.min(slotDeadline, tokenDeadline ?? slotDeadline));
   const outcome = await broker.custody.dispatch(
     route.credentialRef,

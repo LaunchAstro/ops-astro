@@ -24,6 +24,28 @@ function cleanOwnedPids(t, pidFile) {
   });
 }
 
+// The stop is asked for before the reader answers, but the system carries it out and
+// clears the process away a moment later, longer on a busy machine (#3729). So this
+// looks again until each one has ended. One that has ended and waits to be cleared is
+// a `Z` to ps. The planted ones never end by themselves, so one left running is named,
+// and ended here: the fixture's folder, with their numbers in it, goes before `cleanOwnedPids`.
+const ENDED_WITHIN_MS = 5000;
+function leftRunning(pids) {
+  const until = Date.now() + ENDED_WITHIN_MS;
+  for (;;) {
+    const running = pids.filter((pid) => {
+      const { stdout } = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' });
+      return !/^(Z|$)/u.test(stdout.trim());
+    });
+    if (running.length === 0) return running;
+    if (Date.now() > until) {
+      for (const pid of running) process.kill(pid, 'SIGKILL');
+      return running;
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+  }
+}
+
 function fault(t, root, mode, baseline) {
   const bin = join(root, 'fault-bin');
   mkdirSync(bin);
@@ -94,9 +116,7 @@ for (const mode of ['blocked', 'pipes']) {
     assert.ok(!result.stderr.includes(sentinel));
     const pids = readFileSync(pidFile, 'utf8').trim().split('\n').map(Number);
     assert.equal(pids.length, mode === 'pipes' ? 2 : 1, 'the injected process must have started');
-    for (const pid of pids) {
-      assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
-    }
+    assert.deepEqual(leftRunning(pids), [], 'a stopped Git read is still running');
   });
 }
 

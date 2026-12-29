@@ -13,6 +13,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { testNetworks } from '../support/test-networks.ts';
 
 const captured = vi.hoisted(() => ({
   dumps: [] as string[],
@@ -52,8 +53,13 @@ const keys = generateKeyPairSync('rsa', {
   privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
 });
 
+const networks = testNetworks();
 function docker(args: string[], input?: string): string {
-  const result = spawnSync('docker', args, { encoding: 'utf8', input, timeout: 20_000 });
+  const result = spawnSync('docker', networks.labelled(args), {
+    encoding: 'utf8',
+    input,
+    timeout: 20_000,
+  });
   if (result.status !== 0) throw new Error(`proof Docker step failed: ${result.stderr}`);
   return result.stdout.trim();
 }
@@ -83,6 +89,7 @@ const delay = async (ms: number): Promise<void> => {
 };
 
 beforeAll(async () => {
+  networks.open();
   captured.network = `backup-route-net-${suffix}`;
   docker(['network', 'create', '--internal', captured.network]);
   docker([
@@ -159,6 +166,7 @@ afterAll(() => {
   spawnSync('docker', ['rm', '-f', '-v', server], { stdio: 'ignore' });
   spawnSync('docker', ['network', 'rm', captured.network], { stdio: 'ignore' });
   rmSync(scratch, { recursive: true, force: true });
+  networks.close();
 });
 
 it('a refused backup removes its pg_dump container even when the source stalls', async () => {

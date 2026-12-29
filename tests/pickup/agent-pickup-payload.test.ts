@@ -176,21 +176,25 @@ describe.skipIf(serverUrl === undefined)('W02 (a): the pickup payload, field by 
       currency: row['currency'],
       heldMinor: Number(row['held']),
     });
-    expect(detail['permittedOperations']).toStrictEqual([
-      'task.read',
-      'task.comment',
-      'task.heartbeat',
-      'task.check',
-      'task.handback',
-      'model.call',
-      'run.end',
-    ]);
+    // What its delegation reaches as the door judges it, in name order (the door's own check is
+    // proven in `a-pickup-lists-what-its-delegation-reaches-at-the-door.test.ts`).
+    expect(detail['permittedOperations']).toEqual(
+      expect.arrayContaining([
+        'model.call',
+        'run.end',
+        'task.check',
+        'task.comment',
+        'task.dispatch',
+        'task.handback',
+        'task.heartbeat',
+        'task.observe',
+        'task.read',
+      ]),
+    );
+    const listed = detail['permittedOperations'] as string[];
+    expect(listed).toStrictEqual(listed.toSorted());
     const excluded = detail['excludedOperations'] as { operation: string; reason: string }[];
-    expect(excluded.map((entry) => entry.operation)).toStrictEqual([
-      'effect dispatch',
-      'actual expenditure',
-      'task.decide on this work',
-    ]);
+    expect(excluded.map((entry) => entry.operation)).toStrictEqual(['task.decide on this work']);
     expect(excluded.every((entry) => entry.reason.length > 0)).toBe(true);
     expectShape(detail, 'agent');
 
@@ -249,11 +253,7 @@ describe.skipIf(serverUrl === undefined)('W02 (a): the pickup payload, field by 
       heldMinor: Number(row['held']),
     });
     const excluded = detail['excludedOperations'] as { operation: string; reason: string }[];
-    expect(excluded.map((entry) => entry.operation)).toStrictEqual([
-      'effect dispatch',
-      'actual expenditure',
-      'task.decide on this work',
-    ]);
+    expect(excluded.map((entry) => entry.operation)).toStrictEqual(['task.decide on this work']);
 
     const shape = expectShape(detail, 'person');
     expect(JSON.stringify(shape)).not.toContain(DELEGATION_HEADER);

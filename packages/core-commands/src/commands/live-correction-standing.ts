@@ -87,3 +87,15 @@ export function endedRefusal(stood: Exclude<Stood, 'stands'>, agent: boolean): C
   if (!agent) return GRANT_ENDED;
   return stood === 'grant-ended' ? NARROWED : NOT_LIVE;
 }
+
+/**
+ * The refusal of a write whose authority ended while it waited, or undefined while it stands: an
+ * agent's words where a delegation is named, a person's where none is.
+ */
+export async function endedAfterWaits(
+  tx: TenantQuery,
+  standing: Standing,
+): Promise<CommandRefusal | undefined> {
+  const stood = await standsAfterWaits(tx, standing);
+  return stood === 'stands' ? undefined : endedRefusal(stood, standing.delegationId !== undefined);
+}

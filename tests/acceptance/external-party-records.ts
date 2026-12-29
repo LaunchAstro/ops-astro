@@ -34,8 +34,7 @@ export const adminHooks = (
   freshMember: async () =>
     (await enrol(world.db.app, world.alpha, `ended-${randomUUID().slice(0, 8)}`)).personId,
   freshFactorMember: async () => await factorMember(world.db.app, world.alpha),
-  legalEvidence: async () =>
-    await gateEvidence(world.db.admin, world.alpha, world.ada.personId as string),
+  legalEvidence: async () => await gateEvidence(world.db, world.alpha, world.ada),
 });
 
 /** Writes the shared task, its two comments and the sibling, as the admin. */

@@ -5,14 +5,7 @@
 // asset's review was opened for, read through the asset's own review in this business. An id that
 // resolves to nothing is asked of the business, so a foreign and a fabricated id answer alike.
 
-import type { Scope, TenantQuery } from '../../../core-records/src/index.ts';
-
-type Lookup = readonly [string, (tx: TenantQuery, id: string) => Promise<Scope | undefined>];
-
-const holderOf =
-  (sql: string) =>
-  async (tx: TenantQuery, id: string): Promise<Scope | undefined> =>
-    (await tx.query<Scope>(sql, [tx.businessId, id]))[0];
+import { holderOf, TASK_HOLDER, type Lookup } from './review-lookups.ts';
 
 const ASSET_HOLDER = holderOf(
   `select case when c.party_id is null then 'business' else 'party' end as kind,
@@ -28,13 +21,7 @@ export const MEDIA_TARGET_LOOKUPS: Readonly<
     Lookup
   >
 > = {
-  'media.upload_start': [
-    'taskId',
-    holderOf(
-      `select case when uuid_7 is null then 'business' else 'party' end as kind, uuid_7 as id
-         from public.records where business_id = $1 and id = $2`,
-    ),
-  ],
+  'media.upload_start': ['taskId', TASK_HOLDER],
   'media.upload_parts': ['assetId', ASSET_HOLDER],
   'media.upload_complete': ['assetId', ASSET_HOLDER],
   'media.upload_abandon': ['assetId', ASSET_HOLDER],

@@ -3,11 +3,13 @@
 // Settings ▸ Access's acts (C32, C58, C39-T): each section sends one write at
 // a time through `useAct` and draws its own outcome line in the server's words.
 // The lists send through `useHeldSend`, which keeps a lost write's id for the
-// same act pressed again.
+// same act pressed again, and the invitations through `useInvites`.
 
 import { useRef, useState, type ReactElement } from 'react';
-import type { OperationsClient } from '../../operations/client.ts';
+import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
 import { describeFailure, type SubmitResult } from '../../records/submit.ts';
+import type { InvitationView } from '../../../../../packages/core-wire/src/index.ts';
+import { isUndecided } from '../../records/undecided.ts';
 import { settle } from '../../records/use-command.ts';
 
 /**
@@ -93,4 +95,33 @@ export function useHeldSend(client: OperationsClient): Send {
     if (settle(answer).kind !== 'unknown') held.current = null;
     return answer;
   };
+}
+
+/** One act on one invitation, as its row shows it. */
+export type InvitationSend = (
+  command: 'invitation.resend' | 'invitation.revoke',
+  invitation: Pick<InvitationView, 'invitationId' | 'state'>,
+) => Promise<SubmitResult>;
+
+/**
+ * The invitations' acts and their sender. Each act on each invitation keeps its
+ * own id until it is answered, whatever is sent between, since a second
+ * `invitation.resend` is a second email. A refusal that says nothing of the act
+ * (`undecided.ts`) is no answer to it. The next press after a lost one is always
+ * the same act, also when the row already shows a newer Sent time: that time may
+ * be the lost act's own email. The row's state is part of the act: once it is
+ * accepted, the same command sends a password link instead.
+ */
+export function useInvites(client: OperationsClient, reload: () => void) {
+  const held = useRef(new Map<string, string>());
+  const send: InvitationSend = async (command, { invitationId, state }) => {
+    const act = JSON.stringify([command, invitationId, state]);
+    const id = held.current.get(act) ?? client.newOperationId();
+    held.current.set(act, id);
+    const answer = await client.mutate(command, { invitationId }, { operationId: id });
+    const open = isUnavailable(answer) || (isRefusal(answer) && isUndecided(answer));
+    if (!open) held.current.delete(act);
+    return answer;
+  };
+  return { ...useAct(reload), send };
 }

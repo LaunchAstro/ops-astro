@@ -38,6 +38,7 @@ import { admitMadeUp, bindSeed, markMadeUp, SEED_TAG } from './ops/made-up-only.
 import { GRANTS_BY_ROLE } from './local-seed-roles.ts';
 import { PEOPLE, BUSINESS_KEYS, agentAddress, externalAddress } from './local/synthetic-logins.mjs';
 import { vouchSignIns } from './ops/made-up-sign-ins.ts';
+import { keep } from './ops/owner-only-file.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 // The staging reset names a new owner-only folder of its own (OPS_SEED_DIR), so
@@ -87,7 +88,7 @@ function readUsers() {
     return { users: JSON.parse(readFileSync(usersFile, 'utf8')), placeholder: false };
   }
   const users = placeholderUsers();
-  writeFileSync(usersFile, `${JSON.stringify(users, undefined, 2)}\n`, { mode: 0o600 });
+  keep(usersFile, `${JSON.stringify(users, undefined, 2)}\n`);
   return { users, placeholder: true };
 }
 
@@ -317,7 +318,7 @@ async function seedGrants(tx, member, person) {
   // `revokeGrant` only stamps `revoked_at`. So the seed refuses a revocation
   // that would strand a live lease, before it revokes anything, and says what
   // to do instead (final review R1 #60).
-  const keep = new Set(wanted.map(([collection, action]) => `${collection}:${action}`));
+  const wantedKeys = new Set(wanted.map(([collection, action]) => `${collection}:${action}`));
   //
   // Business grants only. A record share is not the role's to take back: it is
   // `shareRecord`'s, and a seed rerun that revoked the external party's share
@@ -333,7 +334,7 @@ async function seedGrants(tx, member, person) {
         and scope_kind = 'business' and not (collection || ':' || action = any($2::text[]))
       order by id
         for update`,
-    [person.personId, [...keep]],
+    [person.personId, [...wantedKeys]],
   );
   for (const grant of dropped) {
     // oxlint-disable-next-line no-await-in-loop
@@ -457,7 +458,7 @@ function readAgents() {
     return { agents: JSON.parse(readFileSync(agentsFile, 'utf8')), fresh: false };
   }
   const agents = Object.values(BUSINESS_KEYS).map((key) => agentFor(key));
-  writeFileSync(agentsFile, `${JSON.stringify(agents, undefined, 2)}\n`, { mode: 0o600 });
+  keep(agentsFile, `${JSON.stringify(agents, undefined, 2)}\n`);
   return { agents, fresh: true };
 }
 
@@ -831,7 +832,7 @@ try {
       );
     });
   }
-  writeFileSync(agentsFile, `${JSON.stringify(agents, undefined, 2)}\n`, { mode: 0o600 });
+  keep(agentsFile, `${JSON.stringify(agents, undefined, 2)}\n`);
   console.log(
     `local-seed: ${agents.length} agent credential(s) ` +
       `${agentsFresh ? 'written to' : 'refreshed in'} .local/synthetic-agents.json ` +
@@ -844,7 +845,7 @@ try {
   const externalUser = await seedAgentUser(auth, external.entry);
   if (externalUser.created) await vouchSignIns(admin, [externalUser.subject]);
   external.entry.subject = externalUser.subject;
-  writeFileSync(usersFile, `${JSON.stringify(users, undefined, 2)}\n`, { mode: 0o600 });
+  keep(usersFile, `${JSON.stringify(users, undefined, 2)}\n`);
   console.log(
     `local-seed: external party ${external.entry.email} ` +
       `${external.fresh ? 'added to' : 'read back from'} .local/synthetic-users.json ` +

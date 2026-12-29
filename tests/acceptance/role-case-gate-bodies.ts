@@ -10,6 +10,13 @@
 import { randomUUID } from 'node:crypto';
 import { GATE_ITEMS } from '../../packages/core-commands/src/index.ts';
 import { CAPTURE_POOL_VERSION } from '../../packages/core-connectors/src/index.ts';
+import {
+  liveFactor,
+  recordFactorEnrolled,
+  recordFactorVerified,
+  type Database,
+} from '../../packages/core-records/src/index.ts';
+import type { Caller } from './cast.ts';
 import type { BodyContext, Prepared } from './role-case-bodies.ts';
 
 type GateCommand =
@@ -109,25 +116,48 @@ export async function legalEvidence(
   );
 }
 
+/** A world's two connections: the owner's, and the application's, which row security holds. */
+interface Connections {
+  readonly admin: Owner;
+  readonly app: Database;
+}
+
+/**
+ * The recorder's own login given a verified factor, written as their enrolment
+ * and code step write it, unless it has one: the evidence is readied many
+ * times in one world, and a login has one live factor.
+ */
+async function verifiedFactor(app: Database, businessId: string, recorder: Caller): Promise<void> {
+  const { personId, subject } = recorder;
+  if (personId === null) throw new Error(`gate evidence: ${recorder.name} is no person here`);
+  await app.withBusiness(businessId, async (tx) => {
+    const factor =
+      (await liveFactor(tx, personId, subject, { lock: true })) ??
+      (await recordFactorEnrolled(tx, {
+        personId,
+        subject,
+        provider: 'supabase',
+        providerFactorId: randomUUID(),
+      }));
+    await recordFactorVerified(tx, { personId, factorId: factor.id, subject });
+  });
+}
+
 /**
  * Every item's evidence for records by `recorder`, a person of `businessId`:
  * a restore drill stamped as passed just now (0070), which `tested-backups`
- * needs; the recorder's verified factor, which `second-factor` needs, set on
- * their person row as the factor writers set it (the cast signs its admin in
- * with the second factor and writes no factor row); and items 3 to 6's links
- * (`legalEvidence`).
+ * needs; a verified factor of the recorder's own login, which `second-factor`
+ * needs (the cast signs its admin in with the second factor and writes no
+ * factor row); and items 3 to 6's links (`legalEvidence`).
  */
 export async function gateEvidence(
-  owner: Owner,
+  db: Connections,
   businessId: string,
-  recorder: string,
+  recorder: Caller,
 ): Promise<Readonly<Record<string, string>>> {
-  await owner.execute('select ops.record_tested_restore()');
-  await owner.execute(
-    'update public.people set second_factor_verified = true where business_id = $1 and id = $2',
-    [businessId, recorder],
-  );
-  return await legalEvidence(owner, businessId);
+  await db.admin.execute('select ops.record_tested_restore()');
+  await verifiedFactor(db.app, businessId, recorder);
+  return await legalEvidence(db.admin, businessId);
 }
 
 /**
@@ -135,22 +165,22 @@ export async function gateEvidence(
  * record, ready every item's evidence (`gateEvidence`).
  */
 export const gateContext = (
-  owner: Owner,
+  db: Connections,
   businessId: string,
-  recorder: string,
+  recorder: Caller,
 ): Required<Pick<BodyContext, 'clearGateItem' | 'legalEvidence' | 'madeUpInstallation'>> => ({
   clearGateItem: async (item) => {
-    await owner.execute('delete from ops.gate_items where item = $1', [item]);
+    await db.admin.execute('delete from ops.gate_items where item = $1', [item]);
   },
   // The one-way trigger guards the product's path; the fixture steps round it
   // for its own transaction only, as the restricted-call suites do.
   madeUpInstallation: async () => {
-    await owner.execute(
+    await db.admin.execute(
       `with replica as (select set_config('session_replication_role', 'replica', true))
        update ops.installation set mode = 'made-up' from replica where mode = 'real'`,
     );
   },
-  legalEvidence: async () => await gateEvidence(owner, businessId, recorder),
+  legalEvidence: async () => await gateEvidence(db, businessId, recorder),
 });
 
 /**

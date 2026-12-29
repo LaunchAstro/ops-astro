@@ -152,7 +152,7 @@ export interface TaskDetail extends TaskSummary {
   readonly agentBrief: string | null;
   /** The in-product address this task is about, path and hash (MP-4-12); null when unlinked. */
   readonly pageLink: string | null;
-  /** The time the burn bar measures against, whole minutes (MP-4-8); null when not set. */
+  /** This task's own estimate in whole minutes (MP-4-8), or null when unset. */
   readonly estimateMinutes: number | null;
   /** The work label's id as `task.set_category` stored it (MP-4-8, CS-4.16); null for none. */
   readonly category: string | null;
@@ -231,8 +231,8 @@ export interface TaskDetail extends TaskSummary {
    */
   readonly steps: readonly StepView[];
   /**
-   * Time on this task (MP-4-6): the reader's own entries and running timer,
-   * and the task's total. Null for an agent, which is sent no one's time.
+   * The reader's own entries and timer on this task, plus totals including readable
+   * subtasks (MP-4-6). Null for an agent, which is sent no one's time.
    */
   readonly time: TaskTimeView | null;
   /** The tags this task carries (MP-4-11), by name. */
@@ -277,15 +277,15 @@ export interface TagView {
   readonly name: string;
 }
 
-/**
- * A task's time as one person reads it (MP-4-6, RS-VAULT-9): `entries` are the reader's own,
- * newest first; `totalMinutes` is everyone's finished minutes, one number, for the burn bar;
- * `othersWorking` is the Q76/Q77 exception (`time-working.ts`).
- */
+/** The reader's own entries (newest first) and timer, with anonymous totals (RS-VAULT-9). */
 export interface TaskTimeView {
   readonly entries: readonly TimeEntryView[];
   readonly running: { readonly entryId: string; readonly startedAt: string } | null;
+  /** Everyone's finished minutes on this task alone. */
   readonly totalMinutes: number;
+  /** Own minutes plus subtasks along readable paths. Older task reads omit this. */
+  readonly rollup?: Pick<BoardTask, 'estimateMinutes' | 'actualMinutes'>;
+  /** Who else is timing it now, the Q76/Q77 exception (`time-working.ts`). */
   readonly othersWorking?: readonly import('./time-working.ts').OtherWorking[];
 }
 
@@ -909,10 +909,7 @@ export interface AccessPreview extends AccessPermission {
   readonly stepUp: boolean;
 }
 
-/**
- * A person on Team or Clients, with the preview of what they may do now and
- * the live grants behind it, each by id, so one can be revoked.
- */
+/** A person on Team or Clients: what they may do now, and the live grants behind it, each revocable by id. */
 export interface AccessPerson extends PersonView {
   readonly permissions: readonly AccessPreview[];
   readonly grants: readonly AccessGrant[];
@@ -925,6 +922,8 @@ export interface AccessAgent {
   readonly purpose: string;
   readonly person: PersonView;
   readonly expiresAt: string;
+  /** Its launch has started: the server holds it to that run, so no comment on its task and no edit. */
+  readonly heldToRun: boolean;
   /** Its delegation's narrowing of its person's grants, on the one record it is for. */
   readonly permissions: readonly AccessPermission[];
 }

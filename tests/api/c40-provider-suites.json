@@ -6,6 +6,7 @@
     "tests/access/first-password-owner.test.ts",
     "tests/access/hosted-first-password-owner.test.ts",
     "tests/access/first-password-ban.test.ts",
-    "tests/access/address-release-provider.test.ts"
+    "tests/access/address-release-provider.test.ts",
+    "tests/access/refused-password-alert-provider.test.tsx"
   ]
 }

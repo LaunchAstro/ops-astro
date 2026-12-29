@@ -8,12 +8,20 @@
 
 import type { Scope, TenantQuery } from '../../../core-records/src/index.ts';
 
-type Lookup = readonly [string, (tx: TenantQuery, id: string) => Promise<Scope | undefined>];
+/** Where the door asks a write: the operand that names its target, and that target's holder. */
+export type Lookup = readonly [string, (tx: TenantQuery, id: string) => Promise<Scope | undefined>];
 
-const holderOf =
+/** The scope one row of `sql` names, asked with this business and the id. */
+export const holderOf =
   (sql: string) =>
   async (tx: TenantQuery, id: string): Promise<Scope | undefined> =>
     (await tx.query<Scope>(sql, [tx.businessId, id]))[0];
+
+/** A task's client, or the business for a task with none. */
+export const TASK_HOLDER: Lookup[1] = holderOf(
+  `select case when uuid_7 is null then 'business' else 'party' end as kind, uuid_7 as id
+     from public.records where business_id = $1 and id = $2`,
+);
 
 const REVISION_HOLDER = holderOf(
   `select case when c.party_id is null then 'business' else 'party' end as kind,
@@ -41,13 +49,7 @@ type Looked =
   | 'review.record_astra_review';
 
 export const REVIEW_TARGET_LOOKUPS: Readonly<Record<Looked, Lookup>> = {
-  'review.open': [
-    'taskId',
-    holderOf(
-      `select case when uuid_7 is null then 'business' else 'party' end as kind, uuid_7 as id
-         from public.records where business_id = $1 and id = $2`,
-    ),
-  ],
+  'review.open': ['taskId', TASK_HOLDER],
   'review.capture': ['revisionId', REVISION_HOLDER],
   'review.pin_comment': ['revisionId', REVISION_HOLDER],
   // The pin's review, through the revision its anchor names.

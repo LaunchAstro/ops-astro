@@ -37,9 +37,8 @@ import { type PinList, readPinList } from './pin-list.ts';
 import type { ProxyOp } from './proxy-request.ts';
 import { type ProxyRecord, readProxyRecord, writeProxyRecord } from './proxy-record.ts';
 import { fault, refuse, type SandboxResult, unavailable } from './refusal.ts';
-import { sweep, SWEEP_RETRY_MS, type SweepDaemon } from './sweep.ts';
+import { type Reply, sweep, SWEEP_RETRY_MS, type SweepDaemon } from './sweep.ts';
 
-type Reply = { readonly status: number; readonly body: Uint8Array };
 /** The operations this flow decides: everything but P5's loads and image calls (piece 2d-ii). */
 export type StateOp = Exclude<ProxyOp, { kind: 'load' | 'image-inspect' | 'image-delete' }>;
 type CreateOp = Extract<StateOp, { kind: 'create' }>;

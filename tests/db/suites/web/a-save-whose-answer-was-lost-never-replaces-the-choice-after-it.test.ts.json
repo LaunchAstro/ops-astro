@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "#716: the browser's preference saves over the composed API: a save that reaches the server after its answer was lost never replaces the later acknowledged choice, with exactly two requests sent."
+}

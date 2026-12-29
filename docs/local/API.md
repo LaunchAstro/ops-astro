@@ -13,7 +13,7 @@ toolchain lives outside the repository; `TOOLCHAIN` below is wherever the run's
 machine.
 
 ```sh
-export PATH="$TOOLCHAIN/node-v24.21.0-darwin-arm64/bin:$PATH"
+export PATH="$TOOLCHAIN/node-v24.24.0-darwin-arm64/bin:$PATH"
 bash scripts/local/db-up.sh   # SLICE-DATA: Postgres on 127.0.0.1:54390
 bash scripts/local/auth-up.sh # GoTrue on 127.0.0.1:54391, writes .local/auth.env
 node scripts/db-migrate.mjs   # SLICE-DATA: migrations
@@ -439,6 +439,14 @@ query or a header, and every answer is `private, no-store`
 - `/api/session/abandon` ends a half-made sign-in. It answers `{ ok: true }`
   for no bearer, a bad one and a good one alike, and a good one's session is
   ended in every business and signed out at the provider.
+
+The page also posts `{ email }` to `/api/session/refused` when the provider
+refuses a password (#1452), under the same own-pages check, with no bearer. It
+counts one refused password for that address towards the `refused-passwords`
+alert, apart from the failed sign-ins the API sees itself. These reports are
+limited. No login is looked up. Every well-formed report gets the same empty
+204, counted or not. Any other body, or one over 512 bytes, is
+`COMMAND_BODY_INVALID` 400.
 
 An unknown login, a login admitted nowhere, a login its business refuses and a
 login held in two businesses all get the wrong-password answer:
@@ -976,6 +984,8 @@ A field the definitions table would refuse is `PRESET_FIELD_INVALID` 422
 naming its keys: a key outside lowercase letters, digits and underscores, a
 blank label, a searchable field that is not text, or an owning operation not
 named as `collection.action`, or one that names no write in the command catalogue.
+A field whose key is absent or not text is refused the same way, named by its
+place in the list (`fields[0]`).
 
 The two settings commands take an optional `expectedRevision`, which migration
 `0020_business_settings_revision.sql` made possible. `business_settings` now
@@ -1020,7 +1030,7 @@ comment record type.
 | --------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `task.propose`  | `/task/propose`  | `operationId`, `recordId`, `expectedRevision`, `purpose`, `maximumMinor`, `currency`, `payload`, `step`, `expiresInSeconds?`, `lineageId?`                                                                                                                                                                             | `SCOPE_NOT_GRANTED` 403, `PROPOSAL_SCOPE_EXCEEDED` 422 (also a `currency` other than the task's cap's, which is its envelope's cap or else the business cap, or a ceiling past the cap's remaining room, or past the task's open envelope's remaining room, each less what superseding the live versions gives back: a settled model call's spend stays committed, and a marked hold or one with a call still open gives back nothing), `GATE_NOT_FOUND` 404, `LINEAGE_TERMINAL` 409, `LINEAGE_NOT_ON_TASK` 409, `CHANGE_ROUNDS_EXHAUSTED` 409, `VERSION_STALE` 409, `NOT_FOUND` 404 (also a trashed task, in the same bytes as a missing one, before the handler's operand checks and the revision), `FIELD_VALUE_INVALID` 422 (naming `purpose` when absent, not a string or out of shape; `currency` when absent, not a string or empty; `payload` when not a JSON object; `step`; `expiresInSeconds`; `lineageId` when neither a string nor `null`) |
 | `task.decide`   | `/task/decide`   | `operationId`, `gateId`, `versionId`, `decision` (`approve`, `reject`, `request_changes`, or `escalate` at the revision bound), `note`, `recipientPersonId` (escalate's only: a holder of `decide` at business scope, not the assignee; the gate stays open and from then on only a business-scope decider decides it) | `NOT_FOUND` 404, `TRANSITION_NOT_PERMITTED` 409 (escalate before the bound), `SCOPE_NOT_GRANTED` 403 naming `recipientPersonId` (a recipient outside the escalation role), `GATE_ALREADY_DECIDED` 409, `GATE_EXPIRED` 410, `PROPOSAL_SUPERSEDED` 409, `EVIDENCE_MISMATCH` 409, `LINEAGE_TERMINAL` 409, `BUDGET_UNAVAILABLE` 409, `BUDGET_EXHAUSTED` 402, `CAP_BINDING_MISMATCH` 409, `CLIENT_SIGNOFF_REQUIRED` 409 (approving a reviewed output while the business requires the client's sign-off, AW-08; nothing written), `SCOPE_NOT_GRANTED` 403, `FIELD_VALUE_INVALID` 422 naming `gateId` or `versionId` when it is absent or not a string, `recipientPersonId` when escalate lacks one or another decision carries one, or `note` when the note is not a string or carries a NUL or an unpaired surrogate                                                                                                                                         |
-| `task.pickup`   | `/task/pickup`   | `operationId`, `reservationId`, `leaseSeconds?`                                                                                                                                                                                                                                                                        | `RESERVATION_NOT_CLAIMABLE` 409, `LEASE_HELD` 409, `BUDGET_UNAVAILABLE` 409 (a hold its spend used whole: the run stops at its budget and asks the person), `SCOPE_NOT_GRANTED` 403 (person), `DELEGATION_ALREADY_LIVE` 409 (agent), `DELEGATION_WIDENS` 403, `DEPENDENCY_NOT_LANDED` 501 (agent, no delegation key), `FIELD_VALUE_INVALID` 422, `COMMAND_BODY_INVALID` 400 (person)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `task.pickup`   | `/task/pickup`   | `operationId`, `reservationId`, `leaseSeconds?`                                                                                                                                                                                                                                                                        | `RESERVATION_NOT_CLAIMABLE` 409, `LEASE_HELD` 409, `BUDGET_UNAVAILABLE` 409 (a hold its spend used whole: the run stops at its budget and asks the person), `SCOPE_NOT_GRANTED` 403 (person), `DELEGATION_ALREADY_LIVE` 409 (agent; also while it has an open launch on the task and picks up outside it), `DELEGATION_REVOKED` 403 (agent whose launch on the task was revoked, with no later launch or approval), `DELEGATION_WIDENS` 403, `DEPENDENCY_NOT_LANDED` 501 (agent, no delegation key), `FIELD_VALUE_INVALID` 422, `COMMAND_BODY_INVALID` 400 (person)                                                                                                                                                                                                                                                                                                                                                                                     |
 | `task.handback` | `/task/handback` | `operationId`, `leaseId`, `fence`, `outcome`, `report?`, `actualMinor?`, `successor?`                                                                                                                                                                                                                                  | `LEASE_NOT_OWNED` 403, `LEASE_EXPIRED` 410, `SUCCESSOR_OUT_OF_BOUNDS` 409, `ACTUAL_EXPENDITURE_UNSUPPORTED` 422, `FIELD_VALUE_INVALID` 422 (also naming `report` or `successor.<key>` when it holds a NUL or an unpaired surrogate, on both prefixes)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `task.queue`    | `/task/queue`    | nothing; it is a read                                                                                                                                                                                                                                                                                                  | `SCOPE_NOT_GRANTED` 403                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
@@ -1628,12 +1638,12 @@ Two system operations, the worker's and no person's command
 first, the lock `conversation.message` takes:
 
 - `writeWrapUp` after 24 hours quiet writes the next wrap-up version from
-  records: the first message as a marked quotation, seven pointer-and-fact
+  records, and no word of the conversation: seven pointer-and-fact
   items (opened, scope, exchange, tasks created, runs started, gates raised,
   cost) and item 8, what was left open, as pointers or "nothing left open". It
   is idempotent on the conversation and its last activity.
-- `purgeConversation` removes the body and keeps the conversation and every
-  wrap-up. It answers `WRAP_UP_ABSENT` without a wrap-up covering the last
+- `purgeConversation` removes the body, the title, the subject and the page the
+  conversation was about, and keeps its id, scope and times and every wrap-up. It answers `WRAP_UP_ABSENT` without a wrap-up covering the last
   activity (the database refuses the delete too), `WORK_OPEN` while cited or
   started work is open, `NOT_DUE` before the window has passed since the later
   of the last activity and the work's end, and `WINDOW_UNREADABLE` when
@@ -1654,8 +1664,26 @@ trash time. Each conversation is its own transaction under a lock timeout, so a
 failure is that conversation's alone, reported with its body kept; an
 unreadable window stops the purge for the business and the report says so.
 The purge's operation identity is derived from the conversation and its last
-activity, so a retried pass asks for the same purge. Nothing schedules the
-pass yet, and raising a failure as an inbox item is INB-1's.
+activity, so a retried pass asks for the same purge. Raising a failure as an
+inbox item is INB-1's.
+
+Two entries run the pass. `apps/api/server.ts` runs it at start and every hour
+(`conversation-sweeper.ts`). The hosted function runs it beside its
+reconciliation pass (`hosted-conversations.ts`), as `CONVERSATION_SWEEP` says:
+
+| `CONVERSATION_SWEEP` | What the function does                                                         |
+| -------------------- | ------------------------------------------------------------------------------ |
+| unset or `off`       | nothing                                                                        |
+| `wrap-ups`           | writes the wrap-up of each quiet conversation; deletes nothing                 |
+| `purge`              | the same, and deletes each body whose window has passed; this cannot be undone |
+
+Any other value stops the start. It covers the businesses of
+`RECOVERY_BUSINESS_KEYS`. A round takes at most five conversations of each kind
+in a business and ends within 1.5 seconds, the statement running then cancelled
+and its one conversation left as it was. The next round comes a minute after one
+that found work and an hour after one that did not, with the first request to
+the environment's own host. A wrap-up names the API's build, which
+`scripts/ops/release.ts` writes into the bundle.
 
 Which conversation created a task is a fact of the task's creation audit
 event: `audit_events.origin_conversation_id` (0093), a same-business
@@ -1807,15 +1835,17 @@ the codes only the worker can see (`TOOL_NOT_CATALOGUED`, `TOOL_REFUSED`,
 or the door's refusal of its call while its delegation was live
 (`SCOPE_NOT_GRANTED`, `GATE_SHUT`, `DELEGATION_EXCLUDES_OPERATION`,
 `OPERATION_ID_REUSED`); the server derives the outcome and never takes one from
-the body. `ANSWER_LOST` needs a settled call on the lease, and
-`DEFINITION_MISMATCH` the pinned file's own mismatch, read again; otherwise the
-end is `TRANSITION_NOT_PERMITTED` and nothing is written.
+the body. `ANSWER_LOST` needs a call still open or any settled call of the
+lease, `CALL_LIMIT_REACHED` a call still open or the attempt's latest call
+settled, and `DEFINITION_MISMATCH` the pinned file's own mismatch, read again;
+otherwise the end is `TRANSITION_NOT_PERMITTED` and nothing is written.
 
 Under the run, the lease and its delegation, in the lock order, it reads the
 lease and its fence again, then records the attempt's outcome and retires the
 work: unsent holds released, the lease released, the delegation revoked. A
 call still dispatched makes the outcome `unknown_provider_outcome /
-OPEN_CALL_AT_STOP`, the claimed code kept as its stop cause. The answer is the
+OPEN_CALL_AT_STOP`, the claimed code kept as its stop cause; a claimed
+`ANSWER_LOST` is itself unknown, so that row has no stop cause. The answer is the
 retained refusal `RUN_ENDED` 409, `names` the outcome and its code, committed
 with its register row and audit event; the same operation id replays it, and
 the same id with other operands is `OPERATION_ID_REUSED`. A delegation revoked
@@ -1955,7 +1985,8 @@ It answers `detail: { runId, version }`. `knowledge` and `unknowns` are lists of
 up to 50 non-empty texts of at most 2,000 characters; anything else is
 `COMMAND_BODY_INVALID` naming the field. A version other than the newest is
 `VERSION_STALE`, and a run not on the named task answers as a made-up one
-(`reviseStateOnRun`, `commands/run-state.ts`).
+(`reviseStateOnRun`, `commands/run-state.ts`). A task in the trash is
+`NOT_FOUND`, and so is one binned while the revision waited for it.
 
 The handlers are `topUpOnRun` and `endOnRun` (`commands/run-answers.ts`), over
 `topUpAtBudgetStop` (`core-runtime/src/budget-answer.ts`) and `endAtBudgetStop`
@@ -2223,8 +2254,16 @@ disagree. The shared view carries no `adHoc`.
 task, newest first, their running timer on it or null, and `totalMinutes`,
 every person's finished minutes on the task as one number. Another person's
 entries are never sent (RS-VAULT-9: a person sees their own time, never a
-leaderboard); the total is what the burn bar reads. An agent is sent
-`time: null`, and the shared view carries none.
+leaderboard). An agent is sent `time: null`, and the shared view carries none.
+
+`time.rollup` is what the time section and its burn bar draw: `actualMinutes`
+and `estimateMinutes` for the task plus every subtask under it, at every
+level, each counted once. It is one query (`timeFor`, `reads/tasks.ts`) that
+walks down by the board's own readable-task condition. A subtask the reader
+may not read, or one in the bin, ends its branch, so nothing under it is
+counted, as on the board. `estimateMinutes` is null when no task counted has
+an estimate. `totalMinutes` and the task's own `estimateMinutes` stay the
+task's alone. `tests/reads/task-subtask-totals.test.ts` holds this.
 
 The owner's decisions Q76 and Q77 (22 December 2026) make one exception.
 `time.othersWorking` names the other people timing the task now, the reader
@@ -2233,6 +2272,13 @@ start, elapsed time or total. An owner or admin of the business is also sent
 each `startedAt`. Agents, the shared view and anyone outside the business are
 sent none of it. A start or stop invalidates the task's live topic; the message
 carries no time and no person.
+
+The owner's decision Q77 (22 December 2026) adds `time.team` for an owner or
+admin of the business alone: who is timing what now, each running entry on a
+task they may read, with the person, the task and the start. Anyone else is
+refused it, an external client with `NOT_FOUND`. A start or stop tells each
+active owner and admin of the business on their own `account` live topic; the
+message carries no time and no person, and staff are told nothing.
 
 The five `time.*` commands take `time:write`, asked of the business, and
 `time.start` and `time.log` then ask `task:read` on the task
@@ -2806,7 +2852,9 @@ binding's columns, so the test simulates a changed binding by rewriting that
 read's result. It proves the thrown type and the one retry, two attempts with
 nothing written, and not a race that can happen. A second loss reaches the
 caller as a fault. The person entry then writes one `failed` audit event in a
-transaction of its own, which is not a command attempt. The agent entry writes
+transaction of its own, which is not a command attempt. It names the actor the
+attempt was admitted as, also when that person signed out or lost their access
+in between (#1616). The agent entry writes
 none. The retry adds no agent cancellation authority and no startup command
 retry.
 
@@ -2943,7 +2991,10 @@ it. It answers `{ ok: true, invitations }`, newest first, each
 `{ invitationId, name, address, role, state, createdAt, sentAt, expiresAt }`:
 `state` is `expired` once a pending invitation's lifetime has passed, before
 the worker ends it, and `sentAt` is the last attempt the provider accepted or
-delivered (`null` when none was). Only this business's invitations are listed,
+delivered (`null` when none was). An invitation that ended longer ago than the
+business's `retention_window_days` is left out of the answer, and nothing is
+deleted; a pending one, and one whose password link can still be renewed, is
+always listed. Only this business's invitations are listed,
 and no enrolment token or hash is part of the answer. Without the key it is
 `SCOPE_NOT_GRANTED` 403; a client-scoped grant does not count. Settings ▸
 Access draws the form and the list for a holder of `access:share`
@@ -3461,6 +3512,19 @@ A preference value containing a NUL or an unpaired surrogate, including in a nes
 key, is refused `FIELD_VALUE_INVALID` naming `value` before it reaches storage.
 Availability reasons refuse the same characters, naming `reason`.
 
+**One browser page's saves keep their order** (#716). `preference.save` and
+`account/availability` read the header `X-Ops-Astro-Save-Order`:
+`<page>.<number>`, a lower-case UUID the page made for itself and the save's
+number on that page, a whole number from 1. A save that arrives after a later
+one of the same page, for the same key, is answered as applied and left out, so
+a save whose answer was lost never replaces the choice that followed it. Saves
+of different pages, and a save with no order, are kept in the order they arrive.
+A header that is not an order counts as none and is never a reason to refuse.
+The row keeps the marks of the 64 pages that saved it last
+(`save_marks`, 20261227111000); a save with no order takes no place among them.
+It is a header because a server from before it refuses a body field it does not
+know, and ignores a header.
+
 **The layout is four keys of the one store** (MP-2-3, MP-3-2, MP-3-3):
 `rail.width`, `dock.width` and `dock.sheetHeight` take a whole number of pixels
 from 1 to 10,000, and `rail.collapsed` takes `true` or `false`.
@@ -3598,7 +3662,8 @@ the removal when `enrol` answers `FACTOR_ALREADY_ENROLLED` (`WEB.md`).
 Five wrong codes in fifteen minutes answer `SECOND_FACTOR_LOCKED` 429 on
 `verify` and `remove` without asking the provider, so a caller holding only the
 password cannot walk the six digits. The count is the login's, through every
-business it reaches, since the provider holds one factor per login. The check
+business it reaches, since the provider holds one factor per login. Codes sent before a reset of
+the login's factor (`access.reset_factor`) no longer count. The check
 before a code goes to the provider takes the login's lock (a transaction-scoped
 advisory lock on its subject's digest), counts the codes the login sent in the
 window that the provider has not proved good (wrong ones, ones still at the
@@ -3726,6 +3791,14 @@ password was set and every business's ending committed, audits
 other businesses keep their ended sessions (`ended_sessions`) and no audit
 row, so a failure anywhere, in any business's ending, at the provider or in
 that last transaction, audits nothing anywhere (ORCH81 C40AUDIT).
+
+A sign-in is stamped by the provider's clock, which may run up to 60 seconds
+ahead. So the window settles no earlier than the whole second after the
+provider set the password, read from its answer's `updated_at`
+(20261223080000), and the reset answers once that second has passed. When the
+answer carries no such time, or one more than 60 seconds from the database's
+clock, the reset ends the login's sessions as a failed one does, and a sign-in
+in the following minute is refused.
 
 The answer is 200 `{ passwordSet: true }`. A token that is not live
 (unknown, out of shape, spent, past its 30 minutes, of a login no business
@@ -4093,7 +4166,8 @@ another site in the installation is `SITE_BOUND_ELSEWHERE` 409, a page bound to
 another site of the business `PAGE_BOUND_ELSEWHERE` 409, and new providers while an
 open correction holds the site `SITE_UNDER_CORRECTION` 409; none names the
 other holder. A client of another business answers as a made-up one, as
-`client.set_privacy`'s does. Nothing reaches a client: the site runner acts
+`client.set_privacy`'s does, and so does an archived client (`NOT_FOUND` 404,
+#3822): send `client.unarchive` first. Nothing reaches a client: the site runner acts
 only on the site it is configured for, and captures no client page until the
 capture pool's reviews are recorded.
 
@@ -4109,8 +4183,8 @@ none, sets `clients.archived_at` and `archived_by_actor_id`; with any it is
 client leaves `client.list`; `access.read` still carries it, marked
 `archived: true`, and Settings ▸ Access offers it in neither picker; a task
 already linked to it still names it. No task is linked to an archived client:
-a client-field write, `task.duplicate` and `onboarding.start` answer it as
-`NOT_FOUND`, as they do a made-up client, and `task.create` under a parent
+a client-field write, `task.duplicate`, `onboarding.start` and
+`client.bind_site` answer it as `NOT_FOUND`, as they do a made-up client, and `task.create` under a parent
 linked to it is `NOT_FOUND` on `client` (a subtask carries its parent's client). `client.unarchive` clears both columns. Archiving an archived
 client is `CLIENT_ALREADY_ARCHIVED` 409 and unarchiving a live one
 `CLIENT_NOT_ARCHIVED` 409. A client of another business answers as a made-up
@@ -4762,15 +4836,20 @@ by its kind and the step stays owed. Where the server holds the provider key (th
 the act's own endings as soon as it commits. Hosted, the Vercel function holds
 neither the key nor the owner login, and the endings loop (`pnpm endings`,
 `apps/endings`, on the environment's machine beside the forwarder) asks for
-every owed step each `ACCESS_ENDING_RETRY_SECONDS` (60): it reads business ids
-and the shared check on the owner login only, and settles business by
-business on the application login under each one's tenancy
-(`retryAccessEndings`). Each pass prints its backlog, every ending and reset
-still owed, one another retry holds included. `pnpm endings --once` runs one
+every owed step each `ACCESS_ENDING_RETRY_SECONDS` (60). Hosted, it reads the
+businesses' ids on the lookup login and each one's owed jobs on the application
+login, under its tenancy, and hands each job to the Edge Function
+(`retryHostedJobs`); on a loopback issuer it reads business ids and the shared
+check on the owner login only, and settles business by business on the
+application login (`retryAccessEndings`). Each pass prints its backlog, every
+ending and reset still owed, one another retry holds included, and hosted how
+many businesses it asked. `pnpm endings --once` runs one
 pass and exits 1 if it could not finish or a step ended on a fault, so
 a scheduler sees the backlog. It refuses to start without `DATABASE_URL`,
-`DATABASE_ADMIN_URL`, `GOTRUE_URL` (https or loopback) and
-`AUTH_ADMIN_SECRET` for the hosted Edge Function, and refuses a database setting postgres.js would not
+`GOTRUE_URL` (https or loopback) and, hosted, `DATABASE_LOOKUP_URL` and
+`AUTH_ADMIN_SECRET`; on a loopback, `DATABASE_ADMIN_URL`. Hosted, it refuses the
+owner's login, by the setting's name and by what the database says each login
+is ([AUTH-ADMIN.md](AUTH-ADMIN.md)). It refuses a database setting postgres.js would not
 read as written (a host list, or a raw comma or second `@` before the host),
 naming the setting and never its value. Each owed ending is claimed for 30
 seconds just before its own calls, so two retries never call the provider at
@@ -4967,9 +5046,9 @@ statement? }`: one of the eight items, two closing lines or the procedure
   `tested-backups` takes only the operations page, `https://<host>/settings/operations/`,
   with no query and the same link rules, while `ops.last_tested_restore` holds a
   passed drill inside the restore window, else `evidence` is refused;
-  `second-factor` is refused naming `item` unless the person recording it has a
-  verified factor: on their row here, or on their own signed-in login through
-  any business, not since removed. Both are read after the installation's row lock. An item is
+  `second-factor` is refused naming `item` unless the login recording it has a
+  factor of its own, verified through any business and not since removed;
+  another login of the same person does not count. Both are read after the installation's row lock. An item is
   recorded once; a second record is refused `GATE_ITEM_ALREADY_RECORDED` 409
   and the first evidence stays.
 - `operations.change_installation_mode` takes `{ operationId, mode: 'real' }`.
@@ -5394,8 +5473,10 @@ operator's #2045 step; these commands do not provision a bucket or scanner.
 
 ### Reference lists and removal
 
-`reference.list { clientId }` returns `{ ok: true, clientId, references }` under
-`questionnaire:read` at that client. Each reference has its identifier, filename,
+`reference.list { clientId }` returns `{ ok: true, clientId, uploads, references }`
+under `questionnaire:read` at that client. `uploads` is `off` where the installation
+has no store, else `open`; it stands in a person's answer, and an agent's does not
+carry it. Each reference has its identifier, filename,
 type, byte count, digest, status, notes, uploader and timestamps. The uploader sees
 its pending uploads and references awaiting removal; teammates see ready files,
 and one who holds `questionnaire:manage` there also sees every reference awaiting

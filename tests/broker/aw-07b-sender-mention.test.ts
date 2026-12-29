@@ -181,16 +181,12 @@ async function comment(
   );
 }
 
-/** A client of client A: a read grant on that party only, and a confirmed address. */
+/** A client of client A: `w.task` shared with them and nothing else, and a confirmed address. */
 async function clientOfA(tx: TenantQuery): Promise<string> {
-  const [row] = await tx.query<{ client: string }>(
-    `select data->>'client' as client from public.records where business_id = $1 and id = $2`,
-    [tx.businessId, w.task],
-  );
   const client = await insertPerson(tx, 'Cleo');
   const granted = await issueGrant(tx, [], {
     subject: { kind: 'person', id: client },
-    scope: { kind: 'party', id: row?.client ?? '' },
+    scope: { kind: 'record', id: w.task },
     collection: 'task',
     action: 'read',
     parentGrantId: null,

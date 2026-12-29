@@ -10,7 +10,7 @@ import type { OperationsClient } from '../../operations/client.ts';
 import type { SubmitResult } from '../../records/submit.ts';
 import { InviteMember, type Invitation } from './invite.tsx';
 import { Invitations, type InvitationAct } from './invitations.tsx';
-import type { Act } from './use-act.tsx';
+import type { Act, InvitationSend } from './use-act.tsx';
 
 const inviteWith =
   (client: OperationsClient, act: Act) =>
@@ -21,13 +21,10 @@ const inviteWith =
     );
 
 const actOnInvitationWith =
-  (client: OperationsClient, act: Act): InvitationAct =>
+  (send: InvitationSend, act: Act): InvitationAct =>
   (command, invitation) => {
     const done = command === 'invitation.resend' ? 'Sent again' : 'Revoked';
-    void act(
-      () => client.mutate(command, { invitationId: invitation.invitationId }),
-      `${done}: the invitation to ${invitation.name}.`,
-    );
+    void act(() => send(command, invitation), `${done}: the invitation to ${invitation.name}.`);
   };
 
 /** C39-T: the invitation form and the business's invitations, for a holder of `access:share`. */
@@ -35,6 +32,7 @@ export function InviteSection(props: {
   readonly client: OperationsClient;
   readonly busy: boolean;
   readonly act: Act;
+  readonly send: InvitationSend;
   readonly canManage: boolean;
   readonly grantKey: string;
   readonly version: number;
@@ -53,7 +51,7 @@ export function InviteSection(props: {
         client={client}
         grantKey={props.grantKey}
         version={props.version}
-        onAct={actOnInvitationWith(client, act)}
+        onAct={actOnInvitationWith(props.send, act)}
         canManage={props.canManage}
         busy={props.busy}
       />

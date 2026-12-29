@@ -30,7 +30,7 @@ export {
   type OperandSpec,
 } from './surface.ts';
 export * from './staff-profiles.ts';
-export { INSTALLATION_LEGAL_PREFIX, SIGN_IN_PATHS } from './paths.ts';
+export { INSTALLATION_LEGAL_PREFIX, SIGN_IN_PATHS, SIGN_IN_REFUSED_PATH } from './paths.ts';
 // The key a map's structural writes serialise on, which the envelope asks about.
 export { WAYFINDER_MAP_LOCK } from './surface-wayfinder.ts';
 // A currency's minor digits, the ISO 4217 table the server and the browser share.
@@ -41,8 +41,8 @@ export * from './rich-text/index.ts';
 export { TASK_STAGES, priorityStageIds, type TaskStage } from './task-stages.ts';
 export { TASK_CATEGORIES, type TaskCategory } from './task-categories.ts';
 export { HISTORY_FIELDS, HISTORY_OPERATIONS } from './history-words.ts';
-// The keys a grant may carry (C32).
 export * from './permission-keys.ts';
+export * from './save-order.ts';
 export {
   dismissedTipCount,
   isTipRef,

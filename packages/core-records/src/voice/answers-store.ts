@@ -21,7 +21,8 @@
 // Not exported from `voice/index.ts`, which is pure for the web. Who may reach which client is
 // asked by the caller first; here another business's client, a task and nothing are NOT_FOUND.
 
-import { refuseCommand, type CommandRefusal } from '../register.ts';
+import { refuseCommand } from '../register.ts';
+import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { writeRecordData } from '../records/data-write.ts';
 import { checkVoiceAnswer } from './check.ts';
@@ -39,15 +40,6 @@ import {
 import { VOICE_UNMAPPED_FIELD, type VoiceUnmapped } from './brand-voice-type.ts';
 
 export * from './brand-voice-type.ts';
-
-type Refused = { readonly ok: false; readonly refusal: CommandRefusal };
-const refusing = (refusal: CommandRefusal): Refused => ({ ok: false, refusal });
-
-const NOT_FOUND = refuseCommand(
-  'NOT_FOUND',
-  ['clientId'],
-  ['No client of this business has that id.'],
-);
 
 const ARCHIVED = refuseCommand(
   'CLIENT_ARCHIVED',
@@ -92,7 +84,7 @@ export async function saveVoiceAnswer(
   save: VoiceAnswerSave,
 ): Promise<VoiceAnswerSaved> {
   const client = await clientOf(tx, save.clientId, true);
-  if (client === undefined) return refusing(NOT_FOUND);
+  if (client === undefined) return refusing(CLIENT_NOT_FOUND);
   if (client.archived) return refusing(ARCHIVED);
   const code = typeof save.questionCode === 'string' ? save.questionCode : '';
   // Read under the client's lock: an upgrade that committed while this waited has moved the
@@ -113,7 +105,7 @@ export async function saveVoiceAnswer(
   const written = await writeRecordData(tx, record.recordId, 'data = data || $3::text::jsonb', [
     JSON.stringify({ [code]: checked.value }),
   ]);
-  if (written === undefined) return refusing(NOT_FOUND);
+  if (written === undefined) return refusing(CLIENT_NOT_FOUND);
   const changed = written.changed.includes(code);
   if (changed) await keepChange(tx, record, code, checked.value, written.revision, save);
   return {

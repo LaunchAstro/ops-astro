@@ -16,14 +16,16 @@
 // before anything is written. The first step out of reach refuses the whole
 // transition, as `task.move` refuses a subtree it cannot carry.
 
-import { checkAuthority, subjectsOf, writeRecordData } from '../../../core-records/src/index.ts';
+import {
+  checkAuthority,
+  PARENT_COMPLETED,
+  subjectsOf,
+  writeRecordData,
+} from '../../../core-records/src/index.ts';
 import type { TenantQuery } from '../../../core-records/src/index.ts';
 import type { CarriedWrite } from './outcome.ts';
 import type { CommandRefusal } from './refusal.ts';
 import type { CommandContext } from './context.ts';
-
-/** Why a step was archived by its parent's completion, the one archiving act today. */
-export const PARENT_COMPLETED = 'The parent task was completed.';
 
 export type StepMove = 'archive' | 'restore';
 
