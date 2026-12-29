@@ -87,7 +87,7 @@ describe('hosted migrations from nothing', () => {
       );
     });
   }, 240_000);
-  it('begins once a readiness probe still connected has left (#4167)', async () => {
+  it('begins once a readiness probe still connected has left', async () => {
     await hosted('probed', async (admin) => {
       expect((await applyMigrations(admin, migrations.slice(0, 1))).applied).toHaveLength(1);
     });
