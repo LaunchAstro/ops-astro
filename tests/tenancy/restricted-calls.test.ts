@@ -1031,6 +1031,7 @@ const DEFINERS: readonly string[] = [
   'live_client_read_changed(uuid,uuid)',
   'live_client_read_emit()',
   'live_client_read_record(uuid,uuid)',
+  'live_client_references_emit()',
   'live_conversation_joined()',
   'live_docs_emit()',
   'live_inbox_emit()',
