@@ -4,6 +4,7 @@
 // public page (C81's legal documents), sign-in, a manifest page's placeholder or refusal, or not-found.
 
 import type { ReactElement } from 'react';
+import { LateSaveProvider } from '@launchastro/ui';
 import { BoardEditProvider } from './screens/projects/board-edit-context.tsx';
 import { AssignmentProvider } from './screens/task/assignment-context.tsx';
 import { CommentCustodyProvider } from './screens/task/comment-custody-context.tsx';
@@ -141,7 +142,9 @@ export function frameCustody(
   );
   return (
     <KeptPages grantKey={owner.grantKey} sessionId={owner.sessionId} path={owner.path}>
-      {framed}
+      <LateSaveProvider owner={JSON.stringify([owner.grantKey, owner.sessionId])}>
+        {framed}
+      </LateSaveProvider>
     </KeptPages>
   );
 }
