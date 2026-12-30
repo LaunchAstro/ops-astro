@@ -36,6 +36,7 @@ import { ACCEPTED_PLAN, PROPOSAL, childProbe } from './role-case-bodies.ts';
 import { CASE, TARGET_FREE } from './cd-alternatives.ts';
 import { siteBody } from './role-case-access-bodies.ts';
 import { enrolAgent } from './cast.ts';
+import { PACK_PROBE } from '../records/questionnaire-pack-made-up.ts';
 import { foreignConversation } from './foreign-conversation.ts';
 import { teamTimersCaller } from './team-timers-caller.ts';
 import { serverUrl, type AgentIdentity, type Caller } from './world.ts';
@@ -662,6 +663,11 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
             clientId,
             toVersion: 'voice-2026-10-22-v5',
           })),
+        ],
+        // Bravo's client named in an alpha voice pack.
+        [
+          'voice_pack.publish',
+          pair('clientId', f.clientId, (clientId) => ({ clientId, ...PACK_PROBE })),
         ],
         // Bravo's client named in an alpha client login's invite, resend, revoke and read.
         [

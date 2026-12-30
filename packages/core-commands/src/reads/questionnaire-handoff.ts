@@ -21,6 +21,7 @@ import {
 import type { HandoffOperands } from './client-read-operands.ts';
 import { readHandoffReferences, type HandoffReferencesReader } from './handoff-references.ts';
 import { submittedSnapshot } from './handoff-snapshot.ts';
+import { packFingerprint } from './questionnaire-fingerprint.ts';
 import { readQuestionnaire } from './questionnaire-read.ts';
 import { readWebsiteQuestionnaire } from './questionnaire-website-read.ts';
 import type { ReadRow } from './read-row.ts';
@@ -80,7 +81,12 @@ export async function serveQuestionnaireHandoff(
     );
   const afterReferences = await authority(tx, session, clientId);
   if (afterReferences !== undefined) return afterReferences;
-  return { ok: true, handoff: { clientId, form, submission, ...manifest } };
+  const handoff = { clientId, form, submission, ...manifest };
+  if (form !== 'brand_voice') return { ok: true, handoff };
+  const { version, answers } = submission;
+  const { references: files } = manifest;
+  const fingerprint = packFingerprint({ clientId, version, answers, references: files });
+  return { ok: true, handoff: { ...handoff, fingerprint } };
 }
 
 export const QUESTIONNAIRE_HANDOFF_READS: {

@@ -37,6 +37,7 @@ import { targetKeyOf } from './role-case-harness.ts';
 import { TARGET_FREE as TARGET_FREE_BODIES } from './cd-alternatives.ts';
 import { siteBody } from './role-case-access-bodies.ts';
 import { enrolCaller } from './cast.ts';
+import { PACK_PROBE } from '../records/questionnaire-pack-made-up.ts';
 import { foreignConversation } from './foreign-conversation.ts';
 import { foreignInvitation } from './foreign-invitation.ts';
 import { foreignLaunch } from './foreign-launch.ts';
@@ -724,6 +725,11 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     byAda('questionnaire.upgrade', 'clientId', f.clientId, (clientId) => ({
       clientId,
       toVersion: 'voice-2026-10-22-v5',
+    }));
+    // Bravo's client named in an alpha voice pack.
+    byAda('voice_pack.publish', 'clientId', f.clientId, (clientId) => ({
+      clientId,
+      ...PACK_PROBE,
     }));
     // Bravo's client named in an alpha client login's invite, resend, revoke and read.
     byAda('client_login.invite', 'clientId', f.clientId, (clientId) => ({

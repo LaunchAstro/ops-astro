@@ -1162,6 +1162,15 @@ client-record delete takes (a client record kept for its Xero contact, or one an
 earlier erasure left) goes by the runbook's one statement on the owner's
 connection; the application role never holds a delete on submissions.
 
+A published brand voice pack (#2739, migration `20261229105000_brand_voice_packs`)
+is one `brand_voice_packs` row per client, questionnaire version and round
+(`brand_voice_packs_round_key`): the submission it was made from, the
+fingerprint of its answers and files, the thirteen parts, the sixteen samples,
+who published it and when. The submission's key carries the client, so a pack
+cannot name another client's. The application role holds `select` and `insert`
+only. Erasing the client's record removes its packs in the same statement, and
+removing a submission on the owner's connection removes the packs made from it.
+
 A submission copied from the voice app (`questionnaire.import`, migration
 `20261209170303_questionnaire_submission_copied`) is the same row with
 `submitted_at` the voice app's own submission time, `copied_from` `voice_app`

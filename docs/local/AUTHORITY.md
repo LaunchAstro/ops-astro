@@ -1061,7 +1061,9 @@ client's party scope, and an agent never submits. Moving them to a later
 questionnaire release (`questionnaire.upgrade`) is `questionnaire:manage` asked
 at that client's party scope: the owner's and administrators' on install, or a
 teammate's granted it at that client or business-wide; a client login's writes
-do not list it and an agent never moves them. Copying the voice app's answers
+do not list it and an agent never moves them. Publishing a client's voice pack
+(`voice_pack.publish`, #2739) asks the same key at the same scope, and neither a
+client login nor an agent publishes one. Copying the voice app's answers
 onto clients (`questionnaire.import`) is `questionnaire:manage` asked
 business-wide, the owner's and administrators' on install: a grant of it at one
 client copies nothing, and an agent never copies. Reading the

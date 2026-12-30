@@ -5599,7 +5599,7 @@ answers differ from the latest snapshot. Foreign and out-of-scope clients
 are indistinguishable from missing clients.
 
 The answer is `{ ok: true, handoff: { clientId, form, submission, references, leftOut,
-beingChecked } }`. `submission` carries its id, version, author, submission time and
+beingChecked, fingerprint } }`. `submission` carries its id, version, author, submission time and
 answers. The typed reference manifest carries ready files, their notes and digests, and
 a short-lived attachment download per file. Each file must belong to the requested
 client. A ready file whose object at the store is no longer the one that was checked
@@ -5611,7 +5611,11 @@ withhold the whole handoff. `beingChecked` is how many of the client's files are
 being checked. It is a number and never a name, as only the person who uploaded such a
 file is shown it; read the hand-over again later to get them. Two empty lists and 0 mean
 that the client has no ready references and none being checked. Submission fields are
-explicit, without internal copy metadata. The source fingerprint is deferred with #2739.
+explicit, without internal copy metadata.
+For `brand_voice` alone, `fingerprint` is one
+digest of the client, the release, the submitted answers and the files in
+`references` with their notes. A voice pack made from this answer carries it back.
+Submitting the same answers again gives the same fingerprint.
 
 The existing CLI sends this same read:
 
@@ -5621,6 +5625,41 @@ pnpm cli questionnaire.handoff --json '{"clientId":"<client-id>","form":"brand_v
 
 No model runs and no provider or AI-permission choice is part of this
 operator-only operation.
+
+### Voice packs
+
+`voice_pack.publish { operationId, clientId, round, fingerprint, parts,
+samples }` puts the brand voice pack prepared from a handoff on its client. It
+is `questionnaire:manage` asked at that client's party scope: never a client
+login's (`SCOPE_NOT_GRANTED`) and never an agent's
+(`DELEGATION_EXCLUDES_OPERATION`). A client the caller's grants do not reach is
+answered as an id naming nothing.
+
+`parts` holds the thirteen guidance parts by name, each Markdown
+(`VOICE_PACK_PARTS` in `packages/core-records/src/voice/pack-shape.ts`); only
+`overrides` may be empty. `samples` holds sixteen writing samples, two for each
+of eight jobs: `{ id, job, channel, audience, text, why, from_levers,
+source_ids }`. A wrong field is `FIELD_VALUE_INVALID` 422, naming the part or
+the sample's place in the list and never its text.
+
+The client is locked, then the pack must match what the client holds:
+`VOICE_NOT_SUBMITTED`, `VOICE_NOT_READY` and `VOICE_ANSWERS_CHANGED` as for the
+handoff, and `VOICE_PACK_SOURCE_CHANGED` 409 when an answer, a file or its
+notes changed after the handoff. The files are read as the handoff reads them,
+so a client with files needs the reference store on (`MEDIA_STORE_OFF`). Round
+0 is the first pack. Any other round is `VOICE_PACK_ROUND_NOT_OPEN` 409, as a
+client cannot ask for one yet. A round already published is
+`VOICE_PACK_ROUND_TAKEN` 409: a published pack never changes. An archived
+client is `CLIENT_ARCHIVED` 409. A refusal writes no pack.
+
+It answers `{ clientId, packId, round, version }`, never any of the pack. It is
+audited and classed `client-data`, so the first-client gate stands in front of
+it. A resend of one `operationId` answers as the first did. The command line
+sends the package from a file:
+
+```sh
+pnpm cli voice_pack.publish --body-file <package.json>
+```
 
 ## Media storage read-back
 

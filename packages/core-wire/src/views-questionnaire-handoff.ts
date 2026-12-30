@@ -54,5 +54,7 @@ export interface QuestionnaireHandoffResult {
     readonly leftOut: readonly HandoffLeftOut[];
     /** How many more files are still being checked. Never which: only its uploader sees such a file. */
     readonly beingChecked: number;
+    /** Of what a brand voice pack is made from; absent for the website form (#2739). */
+    readonly fingerprint?: string;
   };
 }
