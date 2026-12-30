@@ -73,6 +73,7 @@
         "apps/web/src/route-params.ts",
         "apps/web/src/route-views.tsx",
         "apps/web/src/routes-pages.ts",
+        "apps/web/src/screen-context.ts",
         "apps/web/src/screen-registry.tsx",
         "apps/web/src/search.tsx",
         "apps/web/src/strip.tsx",
