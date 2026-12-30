@@ -13,7 +13,11 @@ import {
   type TenantQuery,
   type VerifiedSubject,
 } from '../../../core-records/src/index.ts';
-import { STAFF_IDLE_MS, type StaffProfile } from '../../../core-wire/src/index.ts';
+import {
+  KNOWN_PHOTOS_LIMIT,
+  STAFF_IDLE_MS,
+  type StaffProfile,
+} from '../../../core-wire/src/index.ts';
 import { admitRead } from '../reads/dispatch.ts';
 import { isInternalReader } from '../reads/tasks.ts';
 import { writeAuditEvent } from './audit.ts';
@@ -23,23 +27,55 @@ import { asCallerVisible, refuseCommand, refuseNotFound, type CommandRefusal } f
 type Profile = Omit<StaffProfile, 'presence'>;
 type Directory = { readonly personId: string; readonly profiles: readonly Profile[] };
 
-async function directory(tx: TenantQuery, session: Session): Promise<Directory | CommandRefusal> {
+const VERSION = /^[0-9a-f]{64}$/u;
+
+/** The photo versions the caller says it holds, or undefined for a body that names none rightly. */
+function knownPhotosOf(value: unknown): readonly string[] | undefined {
+  const known = value ?? [];
+  return Array.isArray(known) &&
+    known.length <= KNOWN_PHOTOS_LIMIT &&
+    known.every((one): one is string => typeof one === 'string' && VERSION.test(one))
+    ? known
+    : undefined;
+}
+
+/** A profile as it is answered: its photo's version named, where it has a photo. */
+const versioned = ({
+  version,
+  ...profile
+}: Profile & { readonly version: string | null }): Profile =>
+  version === null ? profile : { ...profile, photoVersion: version };
+
+/**
+ * The staff directory. A photo is sent once: each comes with a version, its bytes' digest, and one
+ * whose version the caller holds comes without its bytes (#3379), as every visible tab reads this
+ * every 30 seconds.
+ */
+async function directory(
+  tx: TenantQuery,
+  session: Session,
+  known: readonly string[],
+): Promise<Directory | CommandRefusal> {
   // A member without the Team read can still view and edit their own profile.
   const team = await admitRead(tx, session, { read: 'team.list' });
-  const profiles = await tx.query<Profile>(
+  const rows = await tx.query<Profile & { readonly version: string | null }>(
     `select p.id as "personId", a.id as "actorId", p.display_name as name,
             coalesce(f.pronunciation, '') as pronunciation, coalesce(f.about, '') as about,
-            f.photo, f.time_zone as "timeZone"
+            case when v.version = any($4::text[]) then null else f.photo end as photo,
+            v.version, f.time_zone as "timeZone"
        from public.people p
        join public.memberships m on m.business_id = p.business_id and m.person_id = p.id
          and m.active and m.role_key = any($2::text[])
        join public.actors a on a.business_id = p.business_id and a.person_id = p.id
          and a.active and a.kind = 'person'
        left join public.staff_profiles f on f.business_id = p.business_id and f.person_id = p.id
+      cross join lateral (
+        select encode(sha256(convert_to(f.photo, 'UTF8')), 'hex') as version) v
       where p.business_id = $1 and ($3::uuid is null or p.id = $3)
       order by p.display_name, p.id`,
-    [tx.businessId, INTERNAL_ROLE_KEYS, 'refused' in team ? session.personId : null],
+    [tx.businessId, INTERNAL_ROLE_KEYS, 'refused' in team ? session.personId : null, known],
   );
+  const profiles = rows.map((row) => versioned(row));
   // The same snapshot that names teammates must still include this staff member.
   if (!profiles.some((row) => row.actorId === session.actorId)) return refuseNotFound();
   return { personId: session.personId, profiles };
@@ -54,17 +90,20 @@ export async function listStaffProfiles(
   const result = await withSession(database, businessId, presented, async (tx, session) => {
     const asked = Object.keys(body);
     const activeForMs = body['activeForMs'] === undefined ? 0 : body['activeForMs'];
+    const known = knownPhotosOf(body['knownPhotos']);
     const valid =
-      asked.every((field) => field === 'activeForMs') &&
+      known !== undefined &&
+      asked.every((field) => field === 'activeForMs' || field === 'knownPhotos') &&
       typeof activeForMs === 'number' &&
       Number.isInteger(activeForMs) &&
       activeForMs >= 0 &&
       activeForMs <= STAFF_IDLE_MS;
     const answer = isInternalReader(session.roleKey)
       ? valid
-        ? await directory(tx, session)
+        ? await directory(tx, session, known)
         : refuseCommand('COMMAND_BODY_INVALID', asked, [
-            'Send an empty object or up to five minutes of remaining active time in milliseconds.',
+            'Send an empty object, or up to five minutes of remaining active time in milliseconds as activeForMs.',
+            `Send knownPhotos as up to ${String(KNOWN_PHOTOS_LIMIT)} photoVersion values from an earlier answer.`,
           ])
       : refuseNotFound();
     const outcome = (await accessEndedSince(tx, session)) ?? answer;

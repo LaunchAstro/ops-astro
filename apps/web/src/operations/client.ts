@@ -180,10 +180,11 @@ export class OperationsClient {
     return await this.#post<FactorRemoved>('/account/factor/remove', { code });
   }
 
-  staffProfiles(
-    activeForMs: number,
-  ): Promise<CallResult<{ personId: string; profiles: readonly StaffProfile[] }>> {
-    return this.#post(ACCOUNT_PROFILES_PATH, activeForMs > 0 ? { activeForMs } : {});
+  staffProfiles(body: {
+    readonly activeForMs?: number;
+    readonly knownPhotos?: readonly string[];
+  }): Promise<CallResult<{ personId: string; profiles: readonly StaffProfile[] }>> {
+    return this.#post(ACCOUNT_PROFILES_PATH, body);
   }
 
   saveProfile(

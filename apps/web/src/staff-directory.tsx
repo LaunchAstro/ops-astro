@@ -8,10 +8,14 @@ import {
   type ReactNode,
 } from 'react';
 import { STAFF_PROFILES, type StaffProfiles } from '@launchastro/ui';
-import { STAFF_IDLE_MS, type StaffProfile } from '../../../packages/core-wire/src/index.ts';
+import {
+  KNOWN_PHOTOS_LIMIT,
+  STAFF_IDLE_MS,
+  type StaffProfile,
+} from '../../../packages/core-wire/src/index.ts';
 import { SignedInName } from './app-state.ts';
 import { RETIRED, useRead } from './data/use-read.ts';
-import type { OperationsClient } from './operations/client.ts';
+import type { CallResult, OperationsClient } from './operations/client.ts';
 import { BOARD } from './data/board-live.ts';
 import { hubOf } from './data/live.ts';
 import { tabRollupFloor } from './data/rollup-floor.ts';
@@ -41,6 +45,29 @@ function wellFormed(profile: StaffProfile | null | undefined): profile is StaffP
         profile.photo.length <= 32768 &&
         PHOTO.test(profile.photo)))
   );
+}
+
+/** The photos this reader's tab holds, by version (#3379): each is sent once, and again when it changes. */
+interface HeldPhotos {
+  readonly grantKey: string;
+  readonly client: OperationsClient | null;
+  byVersion: ReadonlyMap<string, string>;
+}
+
+/** The answer with the photos left out of it put back, and the held ones brought to what it names. */
+function withPhotos(held: HeldPhotos, answer: CallResult<Directory>): CallResult<Directory> {
+  if (!('value' in answer) || !Array.isArray(answer.value?.profiles)) return answer;
+  const now = new Map<string, string>();
+  const whole = (profile: StaffProfile): StaffProfile => {
+    const version = profile?.photoVersion;
+    if (typeof version !== 'string') return profile;
+    const photo = profile.photo ?? held.byVersion.get(version) ?? null;
+    if (photo !== null) now.set(version, photo);
+    return { ...profile, photo };
+  };
+  const profiles = (answer.value.profiles as Directory['profiles']).map((one) => whole(one));
+  held.byVersion = now;
+  return { ...answer, value: { ...answer.value, profiles } };
 }
 
 function directoryOf(
@@ -93,19 +120,33 @@ function useActivity(client: OperationsClient | null, activeUntil: { current: nu
 }
 
 /**
- * The first board resync arrives after subscription. Task edits and inbox
- * changes don't alter connection status. The tab's rollup timer covers peers.
+ * The first board resync arrives after subscription: this person is there now.
+ * One after an outage says so again. A stream joined again because the page
+ * follows another topic changes nobody's status, so opening a task reads
+ * nothing here (#3379). Task edits and inbox changes don't alter connection
+ * status either. The tab's rollup timer covers peers.
  */
 function useBoardJoins(client: OperationsClient | null, reload: () => void): void {
   useEffect(() => {
     if (!client) return;
-    return hubOf(client).follow(
+    const hub = hubOf(client);
+    let missed = true;
+    const unwatch = hub.watch(() => {
+      if (hub.downSince !== null) missed = true;
+    });
+    const stop = hub.follow(
       BOARD,
       (change, joined) => {
-        if (joined || change === 'closed') reload();
+        if (change !== 'closed' && !(joined && missed)) return;
+        missed = change === 'closed';
+        reload();
       },
       { floor: false },
     );
+    return () => {
+      unwatch();
+      stop();
+    };
   }, [client, reload]);
 }
 
@@ -127,13 +168,24 @@ export function StaffDirectory(props: {
   useLayoutEffect(() => {
     activeUntil.current = document.hidden ? 0 : Date.now() + STAFF_IDLE_MS;
   }, [grantKey]);
+  const photos = useRef<HeldPhotos>({ grantKey, client, byVersion: new Map() });
   const { state, reload, own } = useRead<Directory>({
     grantKey,
     deps: [client],
     ...(client ? { rollup: tabRollupFloor() } : {}),
-    run: () => {
-      if (!client) return Promise.resolve(RETIRED);
-      return client.staffProfiles(Math.min(STAFF_IDLE_MS, activeUntil.current - Date.now()));
+    run: async () => {
+      if (!client) return RETIRED;
+      // Another reader's photos are never this one's to hold.
+      if (photos.current.client !== client || photos.current.grantKey !== grantKey)
+        photos.current = { grantKey, client, byVersion: new Map() };
+      const held = photos.current;
+      const known = [...held.byVersion.keys()].slice(0, KNOWN_PHOTOS_LIMIT);
+      const activeFor = Math.min(STAFF_IDLE_MS, activeUntil.current - Date.now());
+      const asked = {
+        ...(activeFor > 0 ? { activeForMs: activeFor } : {}),
+        ...(known.length > 0 ? { knownPhotos: known } : {}),
+      };
+      return withPhotos(held, await client.staffProfiles(asked));
     },
   });
   const value = state.outcome === 'loading' ? state.previous : state.value;
