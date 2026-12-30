@@ -43,6 +43,7 @@ describe('a Postgres that never answers', () => {
 // The stand-in leaves a process that holds the command's output for 25 real seconds.
 describe('a command that outlives KILL while its output is read', () => {
   it.each([
+    ['fetch -q origin main', 2, 'setup failed: fetch of origin/main'],
     ['rev-parse', 2, 'setup failed: no origin/main'],
     ['docker run -d', 2, 'setup failed: a Postgres for tests/a.test.ts#1/2'],
     ['docker port', 2, 'setup failed: a Postgres for tests/a.test.ts#1/2'],
