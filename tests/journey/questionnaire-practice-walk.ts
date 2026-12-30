@@ -2,10 +2,9 @@
 //
 // The practice run's steps (`questionnaire-practice-run.ts`), in two browsers: the teammate's and
 // the made-up client's. The teammate gives the client a login; the client opens the mailed links,
-// sets a password, answers both forms, loses answers on the way and submits; the teammate reads
-// the brand voice answers on the client's card and is given the website answers by the server,
-// as no page shows the team those yet (#3911); the client is refused everywhere else. Answers are
-// compared word for word with what the server gives back.
+// sets a password, chooses about AI, answers both forms, loses answers and has some refused on the
+// way, and submits; the teammate reads the answers to both forms on the client's card; the client
+// is refused everywhere else. Answers are compared word for word with what the server gives back.
 
 import { setTimeout as pause } from 'node:timers/promises';
 import type { Browser, BrowserContext, Page } from 'playwright';
@@ -17,13 +16,14 @@ import {
   loseAnswers,
   must,
   openSection,
+  sectionToLose,
   submit,
-  typedAtFirst,
   type Form,
   type Walk,
 } from './questionnaire-practice-form.ts';
 import { giveLogin, readOnCard, signIn } from './questionnaire-practice-pages.ts';
-import { givenToTeam, refusedElsewhere } from './questionnaire-practice-separation.ts';
+import { choiceKept, savedAfterRefusal } from './questionnaire-practice-recovery.ts';
+import { refusedElsewhere } from './questionnaire-practice-separation.ts';
 import type { SignIn } from './questionnaire-practice-sign-in.ts';
 import type { PrivateCopy } from './questionnaire-practice-stack.ts';
 import { holdSecret } from './redact.ts';
@@ -85,7 +85,7 @@ async function mailedLink(copy: PrivateCopy, address: string, path: string): Pro
   throw new Error(`no mail with a ${path} link arrived in 60 s`);
 }
 
-/** From the mailed invitation to the client's own questionnaire. */
+/** From the mailed invitation to the client's own questionnaire, and the choice beside it. */
 async function joins(page: Page, copy: PrivateCopy, walk: Walk, voice: Form): Promise<void> {
   const client: SignIn = {
     email: copy.contact.email,
@@ -113,20 +113,28 @@ async function joins(page: Page, copy: PrivateCopy, walk: Walk, voice: Form): Pr
     must(new URL(page.url()).pathname === voice.address, `landed on ${page.url()}`);
     return `signed in with email and password alone, on ${copy.client.name}'s questionnaire`;
   });
+  await walk.step(
+    'The AI permission switch recovers after a lost connection',
+    page,
+    async () => await choiceKept(page),
+  );
 }
 
-/** One form: answers lost on the way, the rest answered, a reload, the submit. */
+/** One form: answers lost and one refused on the way, the rest answered, a reload, the submit. */
 async function fillsIn(page: Page, copy: PrivateCopy, walk: Walk, form: Form): Promise<void> {
-  // The first section with two plain typed questions to lose.
-  const section = form.definition.sections.findIndex(
-    (_, index) => typedAtFirst(form, index).length >= 2,
-  );
+  const section = sectionToLose(form);
   await walk.step(`Lost ${form.name} answers keep every typed word`, page, async () => {
     if (new URL(page.url()).pathname !== form.address)
       await page.goto(`${copy.web}${form.address}`);
     await page.locator(form.ready).waitFor();
     await openSection(page, form, section);
     const said = await loseAnswers(page, form, section, walk);
+    await closeSection(page, form);
+    return said;
+  });
+  await walk.step(`A refused ${form.name} answer is saved by Try again`, page, async () => {
+    await openSection(page, form, section);
+    const said = await savedAfterRefusal(page, form, section);
     await closeSection(page, form);
     return said;
   });
@@ -164,9 +172,9 @@ export async function walkQuestionnaire(
     async () => await readOnCard(team, copy, voice),
   );
   await walk.step(
-    'The server gives the team the website answers',
+    "The team reads the website answers on the client's card",
     team,
-    async () => await givenToTeam(team, copy, { voice, website }),
+    async () => await readOnCard(team, copy, website),
   );
   await walk.step(
     "The client is refused on another client's pages and on staff pages",

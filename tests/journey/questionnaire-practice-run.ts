@@ -25,28 +25,8 @@ import { passed, plain, writeReport, type Step } from './questionnaire-practice-
 
 const ROOT = resolve(import.meta.dirname, '../..');
 
-/** Steps main cannot pass yet, each with the change it waits for. Take one out as it lands. */
-const WAITS: readonly Step[] = [
-  {
-    name: "The team reads the website answers on the client's card",
-    detail:
-      "Waits for #3911. The client's card shows the brand voice answers only, and the app refuses the team the form's own page.",
-    status: 'waits',
-    pictures: [],
-  },
-  {
-    name: 'A website answer the server refused is saved by Try again',
-    detail: 'Waits for #3778. A lost website answer, which is not a refused one, is tried above.',
-    status: 'waits',
-    pictures: [],
-  },
-  {
-    name: 'The AI permission switch recovers after a lost connection',
-    detail: 'Waits for #2986.',
-    status: 'waits',
-    pictures: [],
-  },
-];
+/** Steps main cannot pass yet, each with the change it waits for. None today. */
+const WAITS: readonly Step[] = [];
 
 const args = process.argv.slice(2).filter((arg) => arg !== '--');
 const stamp = new Date().toISOString().replaceAll(/[:.]/gu, '-');

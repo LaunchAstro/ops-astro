@@ -4,7 +4,7 @@
 // them, losing answers on the way, and comparing what the server gives back with what was typed.
 
 import { setTimeout as pause } from 'node:timers/promises';
-import type { Page, Request, Route } from 'playwright';
+import type { Locator, Page, Request, Route } from 'playwright';
 import {
   VOICE_V5,
   type VoiceDefinition,
@@ -26,7 +26,8 @@ export interface Walk {
   readonly picture: (page: Page) => Promise<void>;
 }
 
-const ANSWER = '**/questionnaire/answer';
+/** The address every answer is sent to, for a step that comes between. */
+export const ANSWER = '**/questionnaire/answer';
 
 export function must(holds: boolean, otherwise: string): void {
   if (!holds) throw new Error(otherwise);
@@ -44,6 +45,8 @@ export interface Form {
   readonly back: string;
   readonly submit: string;
   readonly submitted: string;
+  /** The form's section on the client's card, and the name in the marks inside it. */
+  readonly onCard: { readonly section: string; readonly mark: string };
   /** Whether a `questionnaire.get` is this form's. */
   readonly reads: (body: Readonly<Record<string, unknown>>) => boolean;
 }
@@ -60,6 +63,7 @@ export const formsOf = (clientId: string): { readonly voice: Form; readonly webs
     back: '[data-voice-back] button',
     submit: '[data-voice-submit] button',
     submitted: '[data-voice-submitted]',
+    onCard: { section: '[data-brand-voice]', mark: 'brand-voice' },
     reads: (body) => body['form'] === undefined,
   },
   website: {
@@ -73,11 +77,12 @@ export const formsOf = (clientId: string): { readonly voice: Form; readonly webs
     back: '[data-website-back] button',
     submit: '[data-website-submit] button',
     submitted: 'text=/^Submitted on /',
+    onCard: { section: '[data-website-answers]', mark: 'website' },
     reads: (body) => body['form'] === 'website_onboarding',
   },
 });
 
-const bodyOf = (request: Request): Readonly<Record<string, unknown>> =>
+export const bodyOf = (request: Request): Readonly<Record<string, unknown>> =>
   (request.postDataJSON() ?? {}) as Readonly<Record<string, unknown>>;
 
 /** What `form`'s read gives the page that `go` opens or opens again. */
@@ -116,10 +121,11 @@ export async function closeSection(page: Page, form: Form): Promise<void> {
   await page.locator(form.sections).first().waitFor();
 }
 
-const boxOf = (page: Page, code: string) =>
+export const boxOf = (page: Page, code: string): Locator =>
   cardOf(page, code).locator('[data-voice-control]').locator('input, textarea').first();
 
-const failureOf = (page: Page, code: string) => cardOf(page, code).locator('[data-save="failed"]');
+export const failureOf = (page: Page, code: string): Locator =>
+  cardOf(page, code).locator('[data-save="failed"]');
 
 /** A section's plain typed questions that show before anything is answered. */
 export const typedAtFirst = (form: Form, section: number): readonly Planned[] =>
@@ -130,6 +136,10 @@ export const typedAtFirst = (form: Form, section: number): readonly Planned[] =>
       (question.kind === 'short' || question.kind === 'line') &&
       question.visibleWhen === null,
   );
+
+/** The first section with two plain typed questions to lose. */
+export const sectionToLose = (form: Form): number =>
+  form.definition.sections.findIndex((_, index) => typedAtFirst(form, index).length >= 2);
 
 /** Try again on each question still marked not saved, until none is. */
 async function savedByRetry(page: Page, lost: readonly Planned[]): Promise<void> {
