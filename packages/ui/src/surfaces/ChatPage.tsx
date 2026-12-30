@@ -8,7 +8,8 @@ import { Icon } from '../primitives/Icon.tsx';
 import { ChatComposer } from './ChatComposer.tsx';
 import { UnsentList } from './chat-outbox.tsx';
 import { ChatMessages, useOpeningBoundary } from './ChatMessages.tsx';
-import { ChatThread, replyCounts, useThread, type ChatThreadProps } from './ChatThread.tsx';
+import { ChatThread, replyCounts, useThread } from './ChatThread.tsx';
+import type { ChatThreadProps } from './chat-thread-props.ts';
 import { Toast } from './ChatDialog.tsx';
 import { useMessagesSeen } from './use-messages-seen.ts';
 

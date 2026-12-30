@@ -68,13 +68,16 @@ it('draws no group when nothing waits, nor for a reader who is refused', async (
   expect((await sidebar(refused, '/projects', 404)).view.find(GROUP)).toBeNull();
 });
 
-it('shows five and says how many more there are', async () => {
+it('shows five and leads to the rest in Notifications', async () => {
   const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
   const { rows, view } = await sidebar(list(...names.map((name) => waiting(name, 1))));
-  expect(rows()).toHaveLength(5);
-  expect(view.find(`${GROUP} button`)?.textContent).toBe('2 more');
-  await view.click(`${GROUP} button`);
-  expect(rows()).toHaveLength(7);
+  expect(rows().map((row) => row.said)).toEqual([
+    ...names.slice(0, 5).map((name) => `Task ${name}, new messages`),
+    null,
+  ]);
+  const rest = view.find(`${GROUP} a:last-of-type`);
+  expect(rest?.textContent).toBe('2 more');
+  expect(rest?.getAttribute('href')).toMatch(/\?show=tasks$/u);
 });
 
 it('names a task without a title by its key, and knows the one that is open', async () => {

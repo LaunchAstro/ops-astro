@@ -4,14 +4,13 @@
 // where a message waits, newest first, marked as a conversation is. A task leaves
 // it once its messages are seen, and with nothing new there is no group.
 
-import { useState } from 'react';
 import { Icon, WaitingMark, waitingWords } from '@launchastro/ui';
 import type { UnreadTaskView } from '../../../../../packages/core-wire/src/index.ts';
 import { useUnreadTasks } from '../../data/task-unread.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { pathTo } from '../../routes.ts';
 
-/** How many the group shows before it is asked for the rest. */
+/** How many the group shows; Notifications lists them all (#4059). */
 const SHOWN = 5;
 
 export function TaskRail(props: {
@@ -20,7 +19,6 @@ export function TaskRail(props: {
   readonly here: string;
 }) {
   const tasks = useUnreadTasks(props.client, props.grantKey);
-  const [all, setAll] = useState(false);
   if (tasks === null || tasks.length === 0) return null;
   const more = tasks.length - SHOWN;
   const path = new URL(props.here, 'https://ops.example').pathname;
@@ -29,13 +27,13 @@ export function TaskRail(props: {
       <div className="chat-rail__head">
         <h2>Tasks</h2>
       </div>
-      {(all ? tasks : tasks.slice(0, SHOWN)).map((task) => (
+      {tasks.slice(0, SHOWN).map((task) => (
         <TaskRow key={task.recordId} task={task} path={path} />
       ))}
-      {more > 0 && !all ? (
-        <button className="btn btn--ghost btn--sm" type="button" onClick={() => setAll(true)}>
+      {more > 0 ? (
+        <a className="rail__item" href={`${pathTo('agency:inbox')}?show=tasks`}>
           {more} more
-        </button>
+        </a>
       ) : null}
     </section>
   );

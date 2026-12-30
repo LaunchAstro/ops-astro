@@ -145,6 +145,26 @@ export function groupsOf(
     .toSorted((a, b) => b.owe - a.owe || b.last - a.last || a.ref.name.localeCompare(b.ref.name));
 }
 
+/** The row above the list (#4059): everything, one kind of entry, or the tasks with unread messages. */
+export const INBOX_FILTERS = ['all', 'mentions', 'replies', 'assigned', 'tasks'] as const;
+export type InboxFilter = (typeof INBOX_FILTERS)[number];
+
+const FILTERED: Readonly<Record<Exclude<InboxFilter, 'all' | 'tasks'>, InboxItem['reason']>> = {
+  mentions: 'mention',
+  replies: 'reply',
+  assigned: 'assignment',
+};
+
+/** The entries a filter shows: its one kind; tasks are no entries, so that one shows none. */
+export function filtered(items: readonly InboxItem[], filter: InboxFilter): readonly InboxItem[] {
+  if (filter === 'all') return items;
+  return filter === 'tasks' ? [] : items.filter((item) => item.reason === FILTERED[filter]);
+}
+
+/** A filter's figure: the open entries it draws. */
+export const countOf = (items: readonly InboxItem[], filter: InboxFilter): number =>
+  filtered(items, filter).filter((item) => drawable(item) && bandOf(item) !== 'done').length;
+
 /** Band heads are drawn only when the groups shown hold two live bands between them. */
 export function bandHeads(groups: readonly InboxGroup[]): boolean {
   const live = new Set<InboxBand>();

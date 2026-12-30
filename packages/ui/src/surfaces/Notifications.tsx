@@ -5,21 +5,30 @@
 // message a mention is about. It draws `inbox.read` and `inbox.count` as they arrive, and its one
 // change is "Mark all as read", which closes the mentions drawn (#4055). Opening the panel,
 // switching tabs, opening the closed items or scrolling leave every count where it was. The owed
-// figure is always `inbox.count`'s, never a tally of the rows drawn.
+// figure is always `inbox.count`'s, never a tally of the rows drawn. A row of filters above the list
+// shows one kind alone (#4059); the two tabs stand under All.
 
 import { useState, type ReactElement } from 'react';
 import { Empty } from '../primitives/Absence.tsx';
 import { TabPanel, TabStrip } from '../primitives/Tabs.tsx';
 import { follow, type OpenHow } from './gesture.ts';
-import { KindMark, MarkAllRead } from './NotificationsParts.tsx';
+import {
+  EMPTY_FILTER,
+  FilterRow,
+  UnreadTasks,
+  type UnreadTaskRow,
+} from './NotificationsFilters.tsx';
+import { GroupHead, KindMark, MarkAllRead } from './NotificationsParts.tsx';
 import {
   bandHeads,
   bandOf,
   doorOf,
+  filtered,
   groupsOf,
   liveCount,
   type DrawnItem,
   type InboxBand,
+  type InboxFilter,
   type InboxGroup,
   type InboxGroupRef,
   type InboxItem,
@@ -27,6 +36,7 @@ import {
 } from '../state/inbox.ts';
 
 export type { OpenHow } from './gesture.ts';
+export { Bell } from './NotificationsParts.tsx';
 
 export interface NotificationsProps {
   /** `inbox.read`'s items, as it returned them. */
@@ -42,6 +52,10 @@ export interface NotificationsProps {
   /** Closes the open mentions and replies named; absent, the control is not drawn. */
   readonly onMarkAllRead?: ((itemIds: readonly string[]) => void) | undefined;
   readonly onOpenClient: (key: string, how: OpenHow) => void;
+  /** `task.unread`'s tasks, null while not read; absent, the filters are not drawn. */
+  readonly unreadTasks?: readonly UnreadTaskRow[] | null | undefined;
+  /** The filter the address asks for. A new one is taken as it arrives; the reader's own choice holds. */
+  readonly show?: InboxFilter | undefined;
 }
 
 const REASON: Readonly<Record<InboxItem['reason'], string>> = {
@@ -94,37 +108,6 @@ function Row(props: { readonly item: DrawnItem; readonly list: NotificationsProp
   );
 }
 
-function GroupHead(props: {
-  readonly group: InboxGroup;
-  readonly list: NotificationsProps;
-}): ReactElement {
-  const { ref, owe } = props.group;
-  return (
-    <h3 className="nt__ghead">
-      {ref.href === undefined ? (
-        <span className="nt__gname">{ref.name}</span>
-      ) : (
-        <a
-          className="nt__gname"
-          href={ref.href}
-          onClick={(event) => {
-            follow(event, (how) => {
-              props.list.onOpenClient(ref.key, how);
-            });
-          }}
-        >
-          {ref.name}
-        </a>
-      )}
-      {owe === 0 ? null : (
-        <span className="cbadge" aria-label={`${String(owe)} owed a response`}>
-          {owe}
-        </span>
-      )}
-    </h3>
-  );
-}
-
 /** Closed items, kept for the record, folded under one line that states their count. */
 function ClosedTail(props: {
   readonly items: readonly DrawnItem[];
@@ -149,7 +132,7 @@ function Group(props: {
   const { group, list } = props;
   return (
     <section className="nt__grp">
-      <GroupHead group={group} list={list} />
+      <GroupHead group={group} onOpenClient={list.onOpenClient} />
       {(['owe', 'fyi'] as const).map((band) => {
         const rows = group.items.filter((item) => bandOf(item) === band);
         if (rows.length === 0) return null;
@@ -200,14 +183,36 @@ function Panes(props: {
   );
 }
 
+/** The filter chosen: the address's when it asks for another, else the reader's, through every live change. */
+function useFilter(show: InboxFilter = 'all') {
+  const [held, setHeld] = useState({ asked: show, filter: show });
+  const { filter } = held.asked === show ? held : { filter: show };
+  return [filter, (next: InboxFilter) => setHeld({ asked: show, filter: next })] as const;
+}
+
+/** One kind of entry, by group, its closed ones folded as everywhere. */
+function FilteredList(props: {
+  readonly filter: Exclude<InboxFilter, 'all' | 'tasks'>;
+  readonly list: NotificationsProps;
+}): ReactElement {
+  const groups = groupsOf(filtered(props.list.items, props.filter), undefined, props.list.groupOf);
+  return (
+    <div className="nt__pane">
+      {liveCount(groups) === 0 ? <Empty look="inline" title={EMPTY_FILTER[props.filter]} /> : null}
+      {groups.map((group) => (
+        <Group key={group.ref.key} group={group} heads={false} list={props.list} />
+      ))}
+    </div>
+  );
+}
+
 /** The one list the panel and `/inbox/` both draw. */
 function NotificationsList(props: NotificationsProps & { readonly name: string }): ReactElement {
-  const [selected, setSelected] = useState<InboxTab>('owed');
-  const panes: readonly Pane[] = TABS.map((tab) => ({
-    tab,
-    groups: groupsOf(props.items, tab.id, props.groupOf),
-  }));
-  if (props.owedCount === 0 && panes.every((pane) => pane.groups.length === 0)) {
+  const { unreadTasks } = props;
+  const [filter, setFilter] = useFilter(props.show);
+  const panes = panesOf(props);
+  const nothing = panes.every((pane) => pane.groups.length === 0);
+  if (props.owedCount === 0 && nothing && (unreadTasks ?? []).length === 0) {
     return (
       <Empty
         title="Nothing is waiting on you."
@@ -215,6 +220,7 @@ function NotificationsList(props: NotificationsProps & { readonly name: string }
       />
     );
   }
+  const shown = unreadTasks === undefined ? 'all' : filter;
   return (
     <div className="nt">
       {props.owedCount > 0 ? (
@@ -222,7 +228,32 @@ function NotificationsList(props: NotificationsProps & { readonly name: string }
           <b>{props.owedCount}</b> owed a response
         </p>
       ) : null}
-      <MarkAllRead {...props} />
+      {unreadTasks === undefined ? null : (
+        <FilterRow items={props.items} tasks={unreadTasks} value={shown} onChange={setFilter} />
+      )}
+      {/* What the filter hides was not shown, so it is not marked (#4059). */}
+      <MarkAllRead items={filtered(props.items, shown)} onMarkAllRead={props.onMarkAllRead} />
+      {shown === 'all' ? <Tabbed list={props} panes={panes} /> : null}
+      {shown === 'tasks' ? <UnreadTasks {...props} tasks={unreadTasks ?? null} /> : null}
+      {shown === 'all' || shown === 'tasks' ? null : <FilteredList filter={shown} list={props} />}
+    </div>
+  );
+}
+
+const panesOf = (props: NotificationsProps): readonly Pane[] =>
+  TABS.map((tab) => ({ tab, groups: groupsOf(props.items, tab.id, props.groupOf) }));
+
+/** Everything, under its two tabs. */
+function Tabbed({
+  list: props,
+  panes,
+}: {
+  readonly list: NotificationsProps & { readonly name: string };
+  readonly panes: readonly Pane[];
+}): ReactElement {
+  const [selected, setSelected] = useState<InboxTab>('owed');
+  return (
+    <>
       <div className="nt__tabs">
         <TabStrip
           label="Notifications"
@@ -239,7 +270,7 @@ function NotificationsList(props: NotificationsProps & { readonly name: string }
         />
       </div>
       <Panes panes={panes} selected={selected} list={props} />
-    </div>
+    </>
   );
 }
 
@@ -255,30 +286,5 @@ export function InboxPage(props: NotificationsProps): ReactElement {
       <h1 className="inbox__head visually-hidden">My notifications</h1>
       <NotificationsList {...props} name="inbox" />
     </main>
-  );
-}
-
-/** The bell carries `inbox.count` in its first paint; nothing owed draws no badge. */
-export function Bell(props: {
-  readonly owedCount: number;
-  readonly onOpen: () => void;
-}): ReactElement {
-  const owed = props.owedCount > 0;
-  return (
-    <button
-      type="button"
-      className="bell"
-      aria-label={
-        owed ? `Notifications, ${String(props.owedCount)} owed a response` : 'Notifications'
-      }
-      onClick={props.onOpen}
-    >
-      <span className="bell__glyph" aria-hidden="true" />
-      {owed ? (
-        <span className="cbadge cbadge--corner" aria-hidden="true">
-          {props.owedCount}
-        </span>
-      ) : null}
-    </button>
   );
 }
