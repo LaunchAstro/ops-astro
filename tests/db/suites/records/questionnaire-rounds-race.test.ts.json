@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Grades, requests and finishes sent at once each count what stands under the client's lock: one request, one finish, and no grade on a closed round."
+}

@@ -6,8 +6,9 @@
 // nothing the pack was made from changes between the check and the row. Rows are only ever
 // added: the application role may never change or remove a pack.
 //
-// A client's first pack is numbered 0. Those numbered 1 to 3 answer the client's request for a
-// refined one, which has no command yet, so they are refused here by name.
+// A client's first pack is numbered 0. Each later one is the next number after the latest, answers
+// the client's open request for a refined one (#4209) and keeps its samples' ids, so a grade can be
+// held against the one before. Nothing follows a finished pack on the same release.
 //
 // Who may reach which client is asked by the caller first; here another business's client and an
 // id naming nothing are NOT_FOUND.
@@ -15,6 +16,7 @@
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import type { VoicePackContent } from './pack-shape.ts';
+import { roundsStanding } from './review-rounds.ts';
 import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import { clientOf } from './voice-records.ts';
 
@@ -30,7 +32,19 @@ const ARCHIVED = refuseCommand(
 const ROUND_NOT_OPEN = refuseCommand(
   'VOICE_PACK_ROUND_NOT_OPEN',
   ['round'],
-  ['Publish round 0 first; a refined round needs the client’s request for one.'],
+  ['Publish round 0 first; a refined round is the next number and needs the client’s request.'],
+);
+
+const FINISHED = refuseCommand(
+  'VOICE_PACK_FINISHED',
+  [],
+  ['The review of this client’s voice pack is finished, so no round follows it.'],
+);
+
+const OTHER_SAMPLES = refuseCommand(
+  'FIELD_VALUE_INVALID',
+  ['samples'],
+  ['Keep the ids of the sixteen samples of the round before.'],
 );
 
 const ROUND_TAKEN = refuseCommand(
@@ -65,12 +79,22 @@ export async function publishVoicePack(
   tx: TenantQuery,
   pack: VoicePackPublish,
 ): Promise<{ readonly ok: true; readonly packId: string } | Refused> {
-  if (pack.round !== 0) return refusing(ROUND_NOT_OPEN);
+  const { latest, openRequestId, finished } = await roundsStanding(tx, pack.clientId, pack.version);
+  if (latest !== null && pack.round <= latest.round) return refusing(ROUND_TAKEN);
+  if (finished) return refusing(FINISHED);
+  if (
+    latest === null ? pack.round !== 0 : pack.round !== latest.round + 1 || openRequestId === null
+  )
+    return refusing(ROUND_NOT_OPEN);
+  const kept = new Set(latest?.sampleIds);
+  if (latest !== null && !pack.content.samples.every((sample) => kept.has(sample.id)))
+    return refusing(OTHER_SAMPLES);
   const [row] = await tx.query<{ readonly id: string }>(
     `insert into public.brand_voice_packs
        (business_id, client_id, questionnaire_version, round, submission_id, fingerprint, parts,
-        samples, published_by_actor_id, operation_id)
-     values ($1, $2::uuid, $3, $4, $5::uuid, $6, $7::text::jsonb, $8::text::jsonb, $9, $10)
+        samples, published_by_actor_id, operation_id, request_id)
+     values ($1, $2::uuid, $3, $4, $5::uuid, $6, $7::text::jsonb, $8::text::jsonb, $9, $10,
+             $11::uuid)
      on conflict (business_id, client_id, questionnaire_version, round) do nothing
      returning id::text as id`,
     [
@@ -84,6 +108,7 @@ export async function publishVoicePack(
       JSON.stringify(pack.content.samples),
       pack.actorId,
       pack.operationId,
+      openRequestId,
     ],
   );
   return row === undefined ? refusing(ROUND_TAKEN) : { ok: true, packId: row.id };

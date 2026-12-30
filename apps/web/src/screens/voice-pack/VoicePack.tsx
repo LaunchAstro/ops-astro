@@ -43,9 +43,7 @@ const PART_NOTES: Readonly<Record<(typeof VOICE_PACK_PARTS)[number]['key'], stri
   overrides: 'Corrections from your reviews.',
 };
 
-const NOT_YET: Readonly<
-  Record<Exclude<VoicePackGetResult['standing'], 'ready_for_review'>, string>
-> = {
+const NOT_YET: Readonly<Partial<Record<VoicePackGetResult['standing'], string>>> = {
   not_submitted: 'We write it from your brand voice answers. Submit those first.',
   awaiting_preparation: 'We have your answers and are writing it. It will show here.',
 };
@@ -180,7 +178,7 @@ function Pack(props: {
       ) : null}
       {pack === null ? (
         <Card title="Your voice pack is not here yet">
-          <p>{standing === 'ready_for_review' ? '' : NOT_YET[standing]}</p>
+          <p>{NOT_YET[standing] ?? ''}</p>
         </Card>
       ) : open === null ? (
         <Contents pack={pack} onOpen={setOpen} />

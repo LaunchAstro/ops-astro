@@ -19,7 +19,12 @@ export const REVIEW_PROBES = {
     otherNotes: '',
     expectedRevision: 0,
   },
+  'voice_review.request_refinement': { packId: NO_PACK as string },
+  'voice_review.finish': { packId: NO_PACK as string },
 } as const;
+
+/** The team's finish of no real pack (#4209). */
+export const MARK_READY_PROBE = { packId: NO_PACK as string } as const;
 
 export type ReviewName = keyof typeof REVIEW_PROBES;
 

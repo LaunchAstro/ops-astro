@@ -43,6 +43,31 @@ export const TRASH_ROWS = [
     meaning: 'That round of the voice pack no longer takes a review',
     source: '#2740',
   },
+  // #4209: a refined round asked for, or the review finished.
+  {
+    code: 'VOICE_REVIEW_INCOMPLETE',
+    status: 409,
+    meaning: 'Not every sample of the voice pack has the verdict this needs',
+    source: '#4209',
+  },
+  {
+    code: 'VOICE_REVIEW_REQUESTED',
+    status: 409,
+    meaning: 'A refined round of the voice pack is asked for and not yet published',
+    source: '#4209',
+  },
+  {
+    code: 'VOICE_REVIEW_NO_ROUNDS_LEFT',
+    status: 409,
+    meaning: 'The client has asked for every refined round it may ask for',
+    source: '#4209',
+  },
+  {
+    code: 'VOICE_PACK_FINISHED',
+    status: 409,
+    meaning: 'The voice pack’s review is finished, and nothing follows it',
+    source: '#4209',
+  },
   {
     code: 'REFERENCE_READ_UNAVAILABLE',
     status: 501,

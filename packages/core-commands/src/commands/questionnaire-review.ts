@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A client's review of its voice pack (#2740, spec #2711): `voice_review.verdict` saves one
+// A client's review of its voice pack (#2740, #4209, spec #2711): `voice_review.verdict` saves one
 // sample's verdict and note, `voice_review.feedback` the overall feedback. `questionnaire:write`
 // is asked of that client (party scope) by the envelope (`client-lookups.ts`), and the review is
 // the client's own: a teammate may hold that key for uploads, so anyone with a role in the business
-// is refused here, as an agent is at the door.
+// is refused here, as an agent is at the door. So are its two ends: `voice_review.request_refinement`
+// asks for a refined round and `voice_review.finish` finishes the review. `voice_pack.mark_ready`
+// is the team's finish, under `questionnaire:manage` at that client.
 //
 // The client is locked first, as a publish locks it. A save names the revision it was made on; one
 // made on an older revision is refused VERSION_STALE with nothing written, and what is saved is
@@ -15,10 +17,12 @@ import {
   VOICE_FEEDBACK_FIELDS,
   VOICE_REVIEW_TEXT_LIMIT,
   VOICE_VERDICTS,
+  finishReview,
   holdPackClient,
   isReviewText,
   isUuid,
   isVoiceVerdict,
+  requestRefinement,
   savePackFeedback,
   saveSampleReview,
   type Session,
@@ -61,17 +65,21 @@ interface Named {
 export const isClientLogin = (session: Session): boolean =>
   session.roleKey === null && session.credentialScope === undefined;
 
+type Held =
+  | { readonly ok: true; readonly named: Named }
+  | { readonly ok: false; readonly refusal: CommandRefusal };
+
 const no = (refusal: CommandRefusal) => ({ ok: false, refusal }) as const;
 
-/** The client and pack a review names, the client locked, or why it may not be written. */
-export async function heldReview(
+/**
+ * The client and pack a request names, the client locked, or why nothing may be written. `own` is
+ * the caller where the write is the client's own login's alone.
+ */
+async function heldPack(
   tx: TenantQuery,
-  context: CommandContext,
   request: { readonly clientId: unknown; readonly packId: unknown },
-): Promise<
-  | { readonly ok: true; readonly named: Named }
-  | { readonly ok: false; readonly refusal: CommandRefusal }
-> {
+  own?: Session,
+): Promise<Held> {
   const { clientId, packId } = request;
   if (typeof clientId !== 'string') return no(invalid('clientId', FIXES.clientId));
   if (!isUuid(clientId)) return no(refuseNotFound(['clientId']));
@@ -79,11 +87,18 @@ export async function heldReview(
   const held = await holdPackClient(tx, client);
   // Another business's client and an id naming nothing are answered alike, whoever asks.
   if (held?.code === 'NOT_FOUND') return no(held);
-  if (!isClientLogin(context.session)) return no(OWN_LOGIN);
+  if (own !== undefined && !isClientLogin(own)) return no(OWN_LOGIN);
   if (held !== undefined) return no(held);
   if (!isUuid(packId)) return no(invalid('packId', FIXES.packId));
   return { ok: true, named: { clientId: client, packId: packId.toLowerCase() } };
 }
+
+/** The same for a review, which is the client's own login's alone. */
+const heldReview = async (
+  tx: TenantQuery,
+  context: CommandContext,
+  request: Parameters<typeof heldPack>[1],
+): Promise<Held> => await heldPack(tx, request, context.session);
 
 export async function reviewSample(
   tx: TenantQuery,
@@ -139,4 +154,37 @@ export async function reviewFeedback(
   });
   if (!saved.ok) return refused(saved.refusal);
   return applied(review.named.clientId, null, { ...review.named, revision: saved.revision });
+}
+
+const actOf = (context: CommandContext, named: Named, operationId: string) => ({
+  ...named,
+  actorId: context.session.actorId,
+  operationId,
+});
+
+export async function askRefinement(
+  tx: TenantQuery,
+  context: CommandContext,
+  request: RequestOf<'voice_review.request_refinement'>,
+): Promise<HandlerOutcome> {
+  const review = await heldReview(tx, context, request);
+  if (!review.ok) return refused(review.refusal);
+  const asked = await requestRefinement(tx, actOf(context, review.named, request.operationId));
+  if (!asked.ok) return refused(asked.refusal);
+  return applied(review.named.clientId, null, { ...review.named });
+}
+
+/** The review finished: by the client's own login, or by the team as `voice_pack.mark_ready`. */
+export async function finishPack(
+  tx: TenantQuery,
+  context: CommandContext,
+  request: RequestOf<'voice_review.finish' | 'voice_pack.mark_ready'>,
+): Promise<HandlerOutcome> {
+  const by = request.command === 'voice_review.finish' ? 'client' : 'team';
+  const held =
+    by === 'client' ? await heldReview(tx, context, request) : await heldPack(tx, request);
+  if (!held.ok) return refused(held.refusal);
+  const done = await finishReview(tx, { ...actOf(context, held.named, request.operationId), by });
+  if (!done.ok) return refused(done.refusal);
+  return applied(held.named.clientId, null, { ...held.named });
 }

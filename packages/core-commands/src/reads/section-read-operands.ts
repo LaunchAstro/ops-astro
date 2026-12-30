@@ -25,6 +25,7 @@ import type {
   OnboardingReadResult,
   QuestionnaireGetResult,
   QuestionnaireHandoffResult,
+  VoicePackFeedbackResult,
   VoicePackGetResult,
   RecordGetResult,
   ServiceListResult,
@@ -58,6 +59,7 @@ export type SectionReadsResult =
   | ReferenceListResult
   | ReferenceSignedResult
   | QuestionnaireHandoffResult
+  | VoicePackFeedbackResult
   | VoicePackGetResult
   | ReviewReadsResult
   | DocsReadsResult

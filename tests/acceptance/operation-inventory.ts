@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import assert from 'node:assert/strict';
+import { VOICE_OPERATIONS } from './operation-inventory-voice.ts';
 
 // Independent of the exported surface. Add one named row when introducing an operation;
 // audit and timing coverage share these names instead of separately maintained totals.
@@ -275,10 +276,7 @@ export const PINNED_OPERATIONS: Readonly<Record<string, 'identifier' | 'target-f
   'time.start': 'identifier',
   'time.stop': 'identifier',
   'trace.read': 'identifier',
-  'voice_pack.get': 'identifier',
-  'voice_pack.publish': 'identifier',
-  'voice_review.feedback': 'identifier',
-  'voice_review.verdict': 'identifier',
+  ...VOICE_OPERATIONS,
 } as const;
 
 export const PINNED_OPERATION_NAMES: readonly string[] = Object.keys(PINNED_OPERATIONS).toSorted();

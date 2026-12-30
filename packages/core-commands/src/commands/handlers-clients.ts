@@ -26,7 +26,7 @@ import { upgradeQuestionnaire } from './questionnaire-upgrade.ts';
 import { clientLoginAct } from './client-login.ts';
 import { importQuestionnaire } from './questionnaire-import.ts';
 import { publishPack } from './questionnaire-pack.ts';
-import { reviewFeedback, reviewSample } from './questionnaire-review.ts';
+import { askRefinement, finishPack, reviewFeedback, reviewSample } from './questionnaire-review.ts';
 import { importClient } from './client-import.ts';
 
 export const CLIENT_HANDLERS: Handlers<
@@ -54,6 +54,9 @@ export const CLIENT_HANDLERS: Handlers<
   | 'voice_pack.publish'
   | 'voice_review.verdict'
   | 'voice_review.feedback'
+  | 'voice_review.request_refinement'
+  | 'voice_review.finish'
+  | 'voice_pack.mark_ready'
 > = {
   'client.import': importClient,
   'reference.import': importReferences,
@@ -84,4 +87,7 @@ export const CLIENT_HANDLERS: Handlers<
   'voice_pack.publish': publishPack,
   'voice_review.verdict': reviewSample,
   'voice_review.feedback': reviewFeedback,
+  'voice_review.request_refinement': askRefinement,
+  'voice_review.finish': finishPack,
+  'voice_pack.mark_ready': finishPack,
 };

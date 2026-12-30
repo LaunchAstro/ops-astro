@@ -90,6 +90,7 @@ const EXCEPTIONS: Readonly<Partial<Record<CommandName, Exception>>> = {
   // Asked at the client the request names.
   'client_login.get': people([on('access:share', AT_CLIENT)]),
   'questionnaire.handoff': team([on('questionnaire:manage', AT_CLIENT)]),
+  'voice_pack.feedback': team([on('questionnaire:manage', AT_CLIENT)]),
   'client.ai_permission': {
     member: [[on(null, AT_CLIENT)]],
     outsider: [[on('questionnaire:read', AT_CLIENT)]],
@@ -162,6 +163,8 @@ const EXCEPTIONS: Readonly<Partial<Record<CommandName, Exception>>> = {
   // Nor a client's review of its own voice pack (#2740).
   'voice_review.verdict': { member: NOBODY },
   'voice_review.feedback': { member: NOBODY },
+  'voice_review.request_refinement': { member: NOBODY },
+  'voice_review.finish': { member: NOBODY },
 
   // A run's worker makes these on the agent prefix; a person is refused.
   'model.call': AGENTS_ONLY,

@@ -44,6 +44,12 @@
 // - `voice_review.verdict` and `voice_review.feedback` save the client's own
 //   review of that pack, under `questionnaire:write` at the client: its own
 //   login's alone, never a teammate's and never an agent's. Audited.
+// - `voice_review.request_refinement` asks for a refined round and
+//   `voice_review.finish` finishes the review, the client's own login's alone
+//   the same way; `voice_pack.mark_ready` is the team's finish, under
+//   `questionnaire:manage` at the client. Audited.
+// - `voice_pack.feedback` reads every round with the client's review of it,
+//   under `questionnaire:manage` at the client, a staff member's only.
 
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';
@@ -82,14 +88,23 @@ export const QUESTIONNAIRE_SURFACE: readonly CommandDeclaration[] = [
     authorisedOn: 'target',
     untargetedIdentifiers: ['clientId'],
   }),
-  ...(['voice_review.verdict', 'voice_review.feedback'] as const).map((name) =>
-    declare(name, 'write', {
+  ...(
+    [
+      ['voice_review.verdict', 'write'],
+      ['voice_review.feedback', 'write'],
+      ['voice_review.request_refinement', 'write'],
+      ['voice_review.finish', 'write'],
+      ['voice_pack.mark_ready', 'manage'],
+    ] as const
+  ).map(([name, action]) =>
+    declare(name, action, {
       collection: QUESTIONNAIRE_COLLECTION,
       targetsExistingRecord: false,
       authorisedOn: 'target',
       untargetedIdentifiers: ['clientId'],
     }),
   ),
+  read('voice_pack.feedback', QUESTIONNAIRE_COLLECTION, { action: 'manage' }),
   declare('questionnaire.import', 'manage', {
     collection: QUESTIONNAIRE_COLLECTION,
     targetsExistingRecord: false,

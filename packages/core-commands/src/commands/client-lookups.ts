@@ -30,6 +30,9 @@ type ClientWrite =
   | 'voice_pack.publish'
   | 'voice_review.verdict'
   | 'voice_review.feedback'
+  | 'voice_review.request_refinement'
+  | 'voice_review.finish'
+  | 'voice_pack.mark_ready'
   | 'client_login.invite'
   | 'client_login.resend'
   | 'client_login.revoke';
@@ -62,6 +65,10 @@ export const CLIENT_TARGET_LOOKUPS: Readonly<Record<ClientWrite, Lookup>> = {
   // #2740: the client's own review of it, under `questionnaire:write` at that client.
   'voice_review.verdict': atClient('clientId'),
   'voice_review.feedback': atClient('clientId'),
+  'voice_review.request_refinement': atClient('clientId'),
+  'voice_review.finish': atClient('clientId'),
+  // #4209: the team's finish, under `questionnaire:manage` at that client.
+  'voice_pack.mark_ready': atClient('clientId'),
   // A client's login, given, sent again or ended under `access:share` at that client.
   'client_login.invite': atClient('clientId'),
   'client_login.resend': atClient('clientId'),

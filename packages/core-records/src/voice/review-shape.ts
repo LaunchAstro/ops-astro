@@ -6,6 +6,9 @@
 export const VOICE_VERDICTS = ['sounds_like_us', 'close', 'not_us'] as const;
 export type VoiceVerdict = (typeof VOICE_VERDICTS)[number];
 
+/** How many refined rounds a client may ask for on one questionnaire release. */
+export const VOICE_REFINEMENTS = 3;
+
 /** The longest note or feedback field, in characters. */
 export const VOICE_REVIEW_TEXT_LIMIT = 5000;
 

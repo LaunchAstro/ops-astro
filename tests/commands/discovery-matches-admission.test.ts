@@ -85,6 +85,8 @@ const HANDLED: ReadonlySet<string> = new Set([
   'time.log',
   'time.start',
   'voice_review.feedback',
+  'voice_review.finish',
+  'voice_review.request_refinement',
   'voice_review.verdict',
 ]);
 

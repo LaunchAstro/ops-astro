@@ -88,6 +88,8 @@ const NOT_THE_CASTS: ReadonlySet<string> = new Set([
   'client.set_ai_permission',
   'voice_review.verdict',
   'voice_review.feedback',
+  'voice_review.request_refinement',
+  'voice_review.finish',
   'time.team',
 ]);
 /** The caller's own time reads: the running timer (#636) and the week's entries (#2535). */

@@ -21,6 +21,9 @@ export const CLIENT_RECORD_GROUPS: readonly (readonly [string, string])[] = [
   // A client's review of its pack: each save is a row, never changed or removed (20261229110200).
   ['si', 'voice_review_verdicts'],
   ['si', 'voice_review_feedback'],
+  // A refined round asked for and a review finished, each written once (20261229110300).
+  ['si', 'voice_review_requests'],
+  ['si', 'voice_review_finishes'],
   // A consent receipt copied from the voice app is never changed or removed (20261210051710).
   ['si', 'client_voice_consents'],
   // A choice option is retired, never deleted (20261210164800).
@@ -136,6 +139,17 @@ export const SUBMISSION_SEEDS: Readonly<Record<string, string>> = {
      select p.business_id, p.client_id, p.id, 1, '', '', '', p.published_by_actor_id,
             'restricted-calls-seed'
        from public.brand_voice_packs p where p.business_id = $1 order by p.id limit 1 returning 1`,
+  // A refined round asked for on that pack, and its finish.
+  'public.voice_review_requests': `insert into public.voice_review_requests
+       (business_id, client_id, pack_id, requested_by_actor_id, operation_id)
+     select p.business_id, p.client_id, p.id, p.published_by_actor_id,
+            'restricted-calls-seed'
+       from public.brand_voice_packs p where p.business_id = $1 order by p.id limit 1 returning 1`,
+  'public.voice_review_finishes': `insert into public.voice_review_finishes
+       (business_id, client_id, pack_id, finished_by, finished_by_actor_id, operation_id)
+     select p.business_id, p.client_id, p.id, 'client', p.published_by_actor_id,
+            'restricted-calls-seed'
+       from public.brand_voice_packs p where p.business_id = $1 order by p.id limit 1 returning 1`,
   // A consent receipt copied from the voice app onto the suite's seed client (the one with no
   // record); no journey copies one.
   'public.client_voice_consents': `insert into public.client_voice_consents
@@ -202,6 +216,19 @@ export const CLIENT_RECORD_PREFIX_SEEDS: Readonly<
     what_to_change: '',
     other_notes: '',
     saved_by_actor_id: randomUUID(),
+    operation_id: 'restricted-calls-seed',
+  },
+  'public.voice_review_requests': {
+    client_id: randomUUID(),
+    pack_id: randomUUID(),
+    requested_by_actor_id: randomUUID(),
+    operation_id: 'restricted-calls-seed',
+  },
+  'public.voice_review_finishes': {
+    client_id: randomUUID(),
+    pack_id: randomUUID(),
+    finished_by: 'client',
+    finished_by_actor_id: randomUUID(),
     operation_id: 'restricted-calls-seed',
   },
   'public.client_voice_consents': {

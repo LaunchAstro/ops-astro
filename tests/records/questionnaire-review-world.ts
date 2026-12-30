@@ -94,6 +94,37 @@ export const feedback = async (
     api,
   );
 
+/** An act on a client's pack that sends nothing but it, by the client's own login unless named. */
+export const act = async (
+  name: 'voice_review/request_refinement' | 'voice_review/finish' | 'voice_pack/mark_ready',
+  { clientId, packId, person, key }: PackedClient,
+  token: string = person.token,
+  api?: World['api'],
+): Promise<Answer> =>
+  await send(`/${name}`, { operationId: randomUUID(), clientId, packId }, token, key, api);
+
+/** The operator's package for a round of a client's pack, published by its business's owner. */
+export async function publishRound(
+  client: PackedClient,
+  round: number,
+  samples?: unknown,
+): Promise<Answer> {
+  const body = packBody(client.clientId, await handoffFingerprint(client.clientId, client.key));
+  const token = client.key === 'alpha' ? harness.world.ada.token : harness.world.bea.token;
+  return await publish(
+    { ...body, round, ...(samples === undefined ? {} : { samples }) },
+    token,
+    client.key,
+  );
+}
+
+/** The same client on the round just published. */
+export const onRound = (client: PackedClient, published: Answer): PackedClient => {
+  expect(outcome(published)).toEqual(OK);
+  const detail = published.body['detail'] as Readonly<Record<string, unknown>>;
+  return { ...client, packId: String(detail['packId']) };
+};
+
 /** The review `voice_pack.get` gives a caller, the client's own login unless named. */
 export async function reviewOf(
   client: PackedClient,
@@ -111,7 +142,11 @@ export async function reviewsStored(): Promise<string> {
        (select coalesce(string_agg(t::text, '|' order by t::text), '')
           from public.voice_review_verdicts t) || '#' ||
        (select coalesce(string_agg(t::text, '|' order by t::text), '')
-          from public.voice_review_feedback t)) as digest`,
+          from public.voice_review_feedback t) || '#' ||
+       (select coalesce(string_agg(t::text, '|' order by t::text), '')
+          from public.voice_review_requests t) || '#' ||
+       (select coalesce(string_agg(t::text, '|' order by t::text), '')
+          from public.voice_review_finishes t)) as digest`,
   );
   return String(row?.digest);
 }
