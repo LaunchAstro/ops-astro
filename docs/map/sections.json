@@ -1729,6 +1729,8 @@
         "apps/web/src/screens/forms/**",
         "apps/web/src/styles/forms.css",
         "tests/web/forms-page.test.tsx",
+        "apps/api/open-form*.ts",
+        "tests/api/open-form*.ts",
         "packages/core-records/src/client-tags/**",
         "packages/core-records/src/voice/**",
         "packages/core-commands/src/commands/client*.ts",

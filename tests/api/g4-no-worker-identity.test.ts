@@ -125,6 +125,9 @@ const SETTINGS = [
   'MEDIA_R2_KEY_ID',
   'MEDIA_R2_SECRET',
   'MODEL_BROKER_CARRIER',
+  // #4208: the key this server signs an open form's pass with, and checks it with. A pass names a
+  // business, a form and its version, and signs nobody in; it is never a worker's.
+  'OPEN_FORMS_KEY',
   'OPS_ASTRO_CRASH_POINT',
   'OPS_ENVIRONMENT',
   // C55: the sink's DSN is checked only to refuse it; the web address is permitted (ORCH49).

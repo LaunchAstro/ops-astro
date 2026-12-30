@@ -78,6 +78,7 @@ import { errorSinkLink } from './health/error-sink-link.ts';
 import { keySetUrlFor } from './auth/supabase.ts';
 import { perInstance } from './instance-limits.ts';
 import { carriedOption } from './model-carriage.ts';
+import { openFormsOption } from './open-form-pass.ts';
 import { passUntil } from './pass-deadline.ts';
 import {
   parseRecoveryScope,
@@ -136,6 +137,7 @@ export function createFunctionHandler(settings: Settings): (request: Request) =>
     ...carriedOption(settings),
     ...hostedAuth(settings, database, lookup),
     ...enquiryHookOption(settings),
+    ...openFormsOption(settings),
   });
   const pass = recoveryPass(settings, databaseUrl, lookup, keys);
   const conversations = conversationSweep(settings, databaseUrl, lookup, keys);

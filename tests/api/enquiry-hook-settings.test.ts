@@ -2,9 +2,11 @@
 //
 // The enquiry hook's three settings (#3342): all or none; one alone or a bad one is refused, by
 // the setting's name and never its value; and a key shorter than the contract's 24 bytes is bad.
+// The open forms' one setting (#4208) is judged beside them, as its key may not be theirs.
 
 import { expect, it } from 'vitest';
 import { enquiryHookOption, enquiryHookSettings } from '../../apps/api/enquiry-hook.ts';
+import { openFormsOption } from '../../apps/api/open-form-pass.ts';
 
 const secret = `whsec_${Buffer.alloc(24, 5).toString('base64')}`;
 const all = {
@@ -40,4 +42,27 @@ it.each([
   }
   expect(message).toContain(name);
   if (value !== undefined) expect(message).not.toContain(value);
+});
+
+it('the open forms’ key is absent, or 32 bytes of its own, never the signed way’s', () => {
+  const bytes = Buffer.alloc(32, 7);
+  const key = bytes.toString('base64');
+  expect(openFormsOption({})).toEqual({});
+  expect(openFormsOption({ ...all, OPEN_FORMS_KEY: key })).toEqual({ openForms: { key: bytes } });
+  const signed = { ...all, ENQUIRY_HOOK_SECRET: `whsec_${key}` };
+  for (const [settings, planted] of [
+    [{ OPEN_FORMS_KEY: 'PLANTED!' }, 'PLANTED'],
+    [{ OPEN_FORMS_KEY: Buffer.alloc(31, 7).toString('base64') }, 'BwcHBwcH'],
+    [{ ...signed, OPEN_FORMS_KEY: key }, 'BwcHBwcH'],
+    [{ ...signed, OPEN_FORMS_KEY: bytes.toString('base64url') }, 'BwcHBwcH'],
+  ] as const) {
+    let message = '';
+    try {
+      openFormsOption(settings);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain('OPEN_FORMS_KEY');
+    expect(message).not.toContain(planted);
+  }
 });

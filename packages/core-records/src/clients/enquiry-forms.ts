@@ -168,3 +168,26 @@ export async function readForm(
   );
   return { ...form, versions };
 }
+
+/** A published form as a website may show it: its newest version. */
+export interface PublishedForm {
+  readonly versionId: string;
+  readonly number: number;
+  readonly content: FormContent;
+}
+
+/** The newest version of an open form by its key; undefined for a draft, a closed one or none. */
+export async function publishedForm(
+  tx: TenantQuery,
+  formKey: string,
+): Promise<PublishedForm | undefined> {
+  const [row] = await tx.query<PublishedForm>(
+    `select v.id as "versionId", v.number, v.content
+       from public.enquiry_forms f
+       join public.enquiry_form_versions v on v.business_id = f.business_id and v.form_id = f.id
+      where f.business_id = $1 and f.form_key = $2 and f.state = 'published'
+      order by v.number desc limit 1`,
+    [tx.businessId, formKey],
+  );
+  return row;
+}
