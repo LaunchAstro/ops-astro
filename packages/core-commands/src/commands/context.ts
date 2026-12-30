@@ -25,6 +25,7 @@ import type {
   CommandRefusal,
   EntryPoint,
   ObjectTransfers,
+  Scope,
   Session,
   TaskStateRow,
   TenantQuery,
@@ -67,6 +68,11 @@ export interface CommandContext {
   readonly spine: TaskSpine;
   /** Present exactly when the declaration targets an existing record. */
   readonly target: TaskRow | undefined;
+  /**
+   * Where `askedAgain` asks the target's grant, when that is not the task itself. Only
+   * `completeStepTask` (#4240) sets it, to the client a step's result was asked at. Never a body.
+   */
+  readonly askedAt?: Scope;
   /** The deployment's model agent and its people (#1531), from the composition root, never a body. */
   readonly carrier: Carrier | undefined;
   /**

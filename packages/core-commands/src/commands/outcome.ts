@@ -65,6 +65,11 @@ export const FIELD_WRITES: readonly CommandName[] = [
 export interface CarriedWrite {
   readonly recordId: string;
   readonly fieldChanges?: FieldChanges;
+  /**
+   * The transition the change went through, where that is another command's own: a done
+   * onboarding step completes its task as `task.complete` does (#4240). Its event has this name.
+   */
+  readonly as?: CommandName;
 }
 
 export interface Applied {

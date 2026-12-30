@@ -26,11 +26,18 @@ import {
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
 import type { CommandContext } from './context.ts';
-import { grantsStillHold, type StillHolds } from './onboarding-authority.ts';
+import { completeStepTask } from './onboarding-complete.ts';
+import { grantsStillHold, type StepAsked, type StillHolds } from './onboarding-authority.ts';
 import { refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
 import { textOf } from './record-create.ts';
 import { representedPerson } from './tasks-comment.ts';
-import { applied, refused, type HandlerOutcome, type Refused } from './outcome.ts';
+import {
+  applied,
+  refused,
+  type CarriedWrite,
+  type HandlerOutcome,
+  type Refused,
+} from './outcome.ts';
 
 const FIXES: Readonly<Record<string, string>> = {
   templateKey: `Send templateKey as one of: ${Object.keys(ONBOARDING_TEMPLATES).join(', ')}.`,
@@ -179,11 +186,26 @@ function parseResult(
   return { outcome, text, commentTypeId };
 }
 
+/** A done step closes and parks what it opens with its owner; a second failure stops the onboarding. */
+async function moveOn(
+  tx: TenantQuery,
+  { step, siblings }: NonNullable<Awaited<ReturnType<typeof lockStepOfTask>>>,
+  outcome: 'done' | 'failed',
+  actorId: string,
+): Promise<{ readonly opened: readonly string[]; readonly stopped: boolean }> {
+  if (outcome === 'failed') return { opened: [], stopped: await failStep(tx, step) };
+  const opened = await closeStep(tx, step, siblings);
+  await closeStepMove(tx, step, actorId);
+  await raiseStepMoves(tx, step.onboardingId, opened);
+  return { opened, stopped: false };
+}
+
 /**
  * A step's result on its own task, authority asked again under the lock;
  * agents record agent steps only (ORCH79). The result and any stop report
  * record `onBehalfOfPersonId`, the person an agent's result is written for
- * (catalogue #414); null for a person's own.
+ * (catalogue #414); null for a person's own. A person's done result completes the task with the
+ * step (`complete`, #4240), asked before anything is written; an agent completes no task.
  */
 export async function writeStepResult(
   tx: TenantQuery,
@@ -194,6 +216,7 @@ export async function writeStepResult(
     readonly commentTypeId: string | undefined;
     readonly stillHolds: StillHolds;
     readonly onBehalfOfPersonId: string | null;
+    readonly complete?: (step: StepAsked) => Promise<readonly CarriedWrite[] | Refused>;
   },
   request: { readonly recordId: string; readonly outcome?: unknown; readonly result?: unknown },
 ): Promise<HandlerOutcome> {
@@ -202,13 +225,16 @@ export async function writeStepResult(
   const { outcome, text, commentTypeId } = parsed;
   const found = await lockStepOfTask(tx, request.recordId.toLowerCase());
   if (found === undefined) return refused(refuseNotFound());
-  const lost = await author.stillHolds({ clientId: found.clientId, taskId: found.step.taskId });
+  const asked = { clientId: found.clientId, taskId: found.step.taskId };
+  const lost = await author.stillHolds(asked);
   if (lost !== undefined) return refused(lost);
   if (author.actorKind === 'agent' && found.step.kind !== 'agent') return refused(AGENT_ONLY);
   if (found.onboardingState !== 'running') return notPermitted(found.onboardingState, NOT_RUNNING);
   if (found.step.state !== 'ready') {
     return notPermitted(found.step.state, STEP_FIXES[found.step.state] ?? '');
   }
+  const completed = outcome === 'done' ? await author.complete?.(asked) : undefined;
+  if (completed !== undefined && 'refusal' in completed) return completed;
   const comment = {
     taskId: found.step.taskId,
     authorActorId: author.actorId,
@@ -219,17 +245,17 @@ export async function writeStepResult(
   };
   const written = await writeComment(tx, commentTypeId, { ...comment, body: text });
   await nameStepResult(tx, found.step, written);
-  let stopped = false;
-  let opened: readonly string[] = [];
-  if (outcome === 'done') {
-    opened = await closeStep(tx, found.step, found.siblings);
-    await closeStepMove(tx, found.step, author.actorId);
-    await raiseStepMoves(tx, found.step.onboardingId, opened);
-  } else {
-    stopped = await failStep(tx, found.step);
-    if (stopped) await writeComment(tx, commentTypeId, { ...comment, body: STOPPED_REPORT });
-  }
-  return applied(found.step.taskId, null, { step: found.step.key, outcome, opened, stopped });
+  const { opened, stopped } = await moveOn(tx, found, outcome, author.actorId);
+  if (stopped) await writeComment(tx, commentTypeId, { ...comment, body: STOPPED_REPORT });
+  const answer = applied(found.step.taskId, null, {
+    step: found.step.key,
+    outcome,
+    opened,
+    stopped,
+  });
+  return completed === undefined || completed.length === 0
+    ? answer
+    : { ...answer, carried: completed };
 }
 
 export async function recordStepResult(
@@ -237,15 +263,19 @@ export async function recordStepResult(
   context: CommandContext,
   request: { readonly recordId: string; readonly outcome?: unknown; readonly result?: unknown },
 ): Promise<HandlerOutcome> {
+  const byPerson = context.session.credentialScope === undefined;
   return await writeStepResult(
     tx,
     {
       actorId: context.session.actorId,
-      actorKind: context.session.credentialScope === undefined ? 'person' : 'agent',
+      actorKind: byPerson ? 'person' : 'agent',
       entryPoint: context.entryPoint,
       commentTypeId: context.spine.taskCommentTypeId,
       stillHolds: await grantsStillHold(tx, context.session),
       onBehalfOfPersonId: representedPerson(context.session),
+      ...(byPerson
+        ? { complete: async (step: StepAsked) => await completeStepTask(tx, context, step) }
+        : {}),
     },
     request,
   );

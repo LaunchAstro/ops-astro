@@ -18,11 +18,14 @@ import {
 import { credentialNotLive } from './credential-not-live.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 
-/** The caller's authority asked again under the onboarding's lock: the refusal, or undefined. */
-export type StillHolds = (step: {
+/** The step a result is asked for: its onboarding's client, and its task. */
+export interface StepAsked {
   readonly clientId: string;
   readonly taskId: string;
-}) => Promise<CommandRefusal | undefined>;
+}
+
+/** The caller's authority asked again under the onboarding's lock: the refusal, or undefined. */
+export type StillHolds = (step: StepAsked) => Promise<CommandRefusal | undefined>;
 
 const NOT_LIVE = refuseCommand(
   'DELEGATION_NOT_LIVE',

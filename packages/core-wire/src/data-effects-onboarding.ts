@@ -26,9 +26,12 @@ export const ONBOARDING_EFFECTS: { readonly [Name in OnboardingCommand]: DataEff
   'onboarding.start': writing(
     client('records', 'record_unique_values', 'onboardings', 'onboarding_steps', 'inbox_items'),
   ),
-  'onboarding.step_result': writing(
-    client('records', 'onboardings', 'onboarding_steps', 'inbox_items'),
-  ),
+  // #4240: a done result completes the step's task and archives its open subtasks, so it writes
+  // all that `task.complete` does: their unique values, and a map's summary when one is a ticket.
+  'onboarding.step_result': writing([
+    ...TASK.writes,
+    ...client('onboardings', 'onboarding_steps', 'inbox_items'),
+  ]),
   'onboarding.restart': writing(
     client('records', 'onboardings', 'onboarding_steps', 'inbox_items'),
   ),

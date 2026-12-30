@@ -4095,6 +4095,18 @@ anything is written (ORCH79 P12STEPACTOR). A person records a step of any kind. 
 item (`closeStepMove`); an agent's withdraws it, naming nobody, which is
 reached only by an agent step's task carrying an ordinary `task.assign` item,
 since the step's own items are raised on person and client-wait steps alone.
+A person's done result also completes the step's task (#4240), through
+`task.complete`'s own transition and in the same transaction: an open approval on
+the task refuses the result (`GATE_PENDING`), and the step and the task both stay
+unfinished. The task's history shows it as `task.complete`. One completed already
+is left as it is, and its step still takes its result. One an agent holds
+completes too, without a stop at Needs review: the person's result is the review.
+The step's own task is completed on the `task:write` its result was asked with, at
+the step's client, asked again once its subtasks are held. Each unfinished subtask
+is asked on its own, as `task.complete` asks it: one out of the person's reach
+refuses the result, and nothing is written.
+An agent's done result
+leaves the task for a person to complete.
 It answers `{ step, outcome, opened, stopped }`;
 `FIELD_VALUE_INVALID` 422 names `recordId`, `outcome` or `result`; a task that
 is no step here, or is in the trash, is `NOT_FOUND` 404, as `task.comment`
