@@ -2,9 +2,12 @@
 /* eslint-disable max-lines-per-function -- the suite keeps each public-request scenario together */
 import { describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
+import { connect, lockLoginFactors } from '../../packages/core-records/src/index.ts';
 import { mountPasswordRequest } from '../../apps/api/password-request.ts';
 import { requestPasswordReset } from '../../packages/core-custody/src/password-reset-request.ts';
 import { useCloudMailWorld, w, noDatabase } from './cloud-mail-world.ts';
+import { ADVISORY, meetAtLock } from '../support/at-once.ts';
+import { hold } from '../support/lock-waits.ts';
 import { enrol } from '../commands/fixture.ts';
 import { insertIdentifier } from '../identity/fixture.ts';
 import { teamAccepted, made, type Accepted } from './first-password-world.ts';
@@ -45,12 +48,24 @@ describe.skipIf(noDatabase)('password reset requests', () => {
   it('coalesces simultaneous requests for one login without issuing a token in the API', async () => {
     const login = await teamAccepted();
     await made(login);
-    await Promise.all(
-      Array.from(
-        { length: 4 },
-        async () => await requestPasswordReset(w.db.app, [w.alpha, w.bravo], login.address),
-      ),
-    );
+    // Four connections, all seen waiting at the login's own key before any may write.
+    const callers = Array.from({ length: 4 }, () => connect(w.db.appUrl));
+    try {
+      const key = await hold(w.db.appUrl, login.business, async (tx) => {
+        await lockLoginFactors(tx, login.subject);
+      });
+      await meetAtLock(
+        w.db.admin,
+        [key],
+        ADVISORY,
+        callers.map(
+          (database) => async () =>
+            await requestPasswordReset(database, [w.alpha, w.bravo], login.address),
+        ),
+      );
+    } finally {
+      await Promise.all(callers.map(async (database) => await database.close()));
+    }
     expect(await requests(login)).toBe(1);
     const tokens = await w.db.admin.execute(
       'select id from password_reset_tokens where login_id = $1 and link_id is null',

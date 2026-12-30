@@ -13,7 +13,9 @@ import {
   revokeAgentCredential,
 } from '../../packages/core-records/src/index.ts';
 import { connect, type Database } from '../../packages/core-records/src/tenancy/database.ts';
-import { serverUrl } from '../acceptance/world.ts';
+import { rebuildApi, serverUrl } from '../acceptance/world.ts';
+import { meetAtLock } from '../support/at-once.ts';
+import { hold as holdOpen } from '../support/lock-waits.ts';
 import {
   detailOf,
   harness,
@@ -64,7 +66,27 @@ describe.skipIf(serverUrl === undefined)('API-2 the agent credential, issued and
 describe.skipIf(serverUrl === undefined)('API-2 the agent credential, issued and revoked', () => {
   it('API-2 revoked once: two revocations apply once, and the agent actor is deactivated', async () => {
     const credentialId = detailOf(await issue())['credentialId'];
-    const answers = await Promise.all([revoke(credentialId), revoke(credentialId)]);
+    // Two servers, each with a connection of its own, both seen waiting for the credential's row.
+    const { world } = harness;
+    const servers = [rebuildApi(world), rebuildApi(world)];
+    const row = await holdOpen(world.db.appUrl, world.alpha, async (tx) => {
+      await tx.query(
+        'select 1 from public.agent_credentials where business_id = $1 and id = $2 for update',
+        [tx.businessId, credentialId],
+      );
+    });
+    const answers = await meetAtLock(
+      world.db.admin,
+      [row],
+      'from public.agent_credentials',
+      servers.map(
+        ({ api }) =>
+          async () =>
+            await revoke(credentialId, undefined, undefined, api),
+      ),
+    ).finally(async () => {
+      await Promise.all(servers.map(async (server) => await server.close()));
+    });
     expect(answers.map((answer) => answer.status).toSorted()).toEqual([200, 409]);
     expect(answers.find((answer) => answer.status === 409)?.code).toBe(
       'CREDENTIAL_ALREADY_REVOKED',

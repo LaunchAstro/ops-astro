@@ -19,7 +19,8 @@ import {
   sentItem,
   sign,
 } from './email-hook-world.ts';
-import { heldOpen, stillWaiting } from './email-timing-world.ts';
+import { meetAtLock } from '../support/at-once.ts';
+import { hold } from '../support/lock-waits.ts';
 
 const it = noDatabase ? vitestIt.skip : vitestIt;
 
@@ -79,7 +80,8 @@ it('AW-07b hook signature: a stale or future timestamp and a replayed event id a
     });
   }
   expect(await states(item)).toEqual(['asked', 'accepted']);
-  // Inside the window, the same event twice at once: one lands, one is a replay.
+  // Inside the window, the same event twice at once in one process: one lands, one is a replay.
+  // Two processes, held apart by the item's lock alone, are a case of their own below.
   const signed = sign(body, hook.clock - 299);
   const both = await Promise.all([post(body, signed), post(body, signed)]);
   expect(both.map((answer) => answer.code).toSorted()).toEqual(['DELIVERED', 'REPLAYED']);
@@ -228,23 +230,19 @@ it('AW-07b hook signature: two processes taking the same event at once settle it
     connect(w.db.appUrl, { source: 'runtime' }),
   ];
   try {
-    const sender = await heldOpen(async (tx) => {
+    const sender = await hold(w.db.appUrl, w.alpha, async (tx) => {
       await tx.query(
         'select 1 from public.inbox_items where business_id = $1 and id = $2 for update',
         [tx.businessId, item],
       );
     });
-    const landed = processes.map(
-      async (database) => await landEmailEvent(database, [w.alpha], event),
+    const landed = await meetAtLock(
+      w.db.admin,
+      [sender],
+      'from public.inbox_items',
+      processes.map((database) => async () => await landEmailEvent(database, [w.alpha], event)),
     );
-    let waited = false;
-    try {
-      waited = await stillWaiting(Promise.race(landed));
-    } finally {
-      await sender.release();
-    }
-    expect(waited).toBe(true);
-    expect((await Promise.all(landed)).toSorted()).toEqual(['DELIVERED', 'REPLAYED']);
+    expect(landed.toSorted()).toEqual(['DELIVERED', 'REPLAYED']);
   } finally {
     await Promise.all(processes.map(async (database) => await database.close()));
   }
