@@ -50,7 +50,10 @@ export const FIELD_MAX = {
   subject: 1_024,
 } as const;
 /** Visible ASCII without `"` or `\`, so no permitted character needs escaping. */
-export const tokenText = (max: number): RegExp => new RegExp(`^[!#-\\[\\]-~]{8,${max}}$`, 'u');
+const TOKEN_TEXT = /^[!#-[\]-~]{8,}$/u;
+/** A field the token file can hold: from 8 to `max` of those characters. */
+export const tokenText = (value: unknown, max: number): value is string =>
+  typeof value === 'string' && value.length <= max && TOKEN_TEXT.test(value);
 /** P2's host registration file: the one sibling `commitBytes` may also write under the token lock. */
 export const HOST_REGISTRATION_FILE = 'chatgpt-host.json';
 
@@ -105,15 +108,13 @@ const exactKeys = (value: Record<string, unknown>, keys: readonly string[]): boo
   Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
 const instant = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0;
-const text = (value: unknown, max: number): value is string =>
-  typeof value === 'string' && tokenText(max).test(value);
 
 function planTokens(value: unknown): PlanTokens | undefined {
   if (!record(value) || !exactKeys(value, TOKEN_KEYS)) return undefined;
   const { clientId, accessToken, refreshToken, subject, expiresAt } = value;
-  if (!text(clientId, FIELD_MAX.clientId) || !text(accessToken, FIELD_MAX.accessToken))
+  if (!tokenText(clientId, FIELD_MAX.clientId) || !tokenText(accessToken, FIELD_MAX.accessToken))
     return undefined;
-  if (!text(refreshToken, FIELD_MAX.refreshToken) || !text(subject, FIELD_MAX.subject))
+  if (!tokenText(refreshToken, FIELD_MAX.refreshToken) || !tokenText(subject, FIELD_MAX.subject))
     return undefined;
   if (!instant(expiresAt)) return undefined;
   return { clientId, accessToken, refreshToken, subject, expiresAt };
@@ -126,7 +127,7 @@ function tokenFile(value: unknown): TokenFile | undefined {
   if (state !== 'ready' && state !== 'pending' && state !== 'spent') return undefined;
   if (!exactKeys(value, STATE_KEYS[state])) return undefined;
   if (state === 'spent')
-    return text(value['subject'], FIELD_MAX.subject)
+    return tokenText(value['subject'], FIELD_MAX.subject)
       ? { state, subject: value['subject'] }
       : undefined;
   const tokens = planTokens(value['tokens']);

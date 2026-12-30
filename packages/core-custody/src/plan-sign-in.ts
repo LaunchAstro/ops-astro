@@ -75,7 +75,7 @@ export const issuedClientId = (value: unknown): value is string =>
   typeof value === 'string' &&
   /^[\w-]{1,200}$/u.test(value) &&
   value !== 'dynamic_agent_client' &&
-  tokenText(FIELD_MAX.clientId).test(value);
+  tokenText(value, FIELD_MAX.clientId);
 
 interface Registration {
   readonly extAgentHostId: string;
