@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#3964: a contact's card save and a batch resolving the same person's identifiers both finish whichever began first, with no deadlock broken, and a save without an email or phone waits for no batch"
+}

@@ -185,11 +185,11 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // C52-A (PRV-oa-984-R2.1): the session-ending keys, exclusive for an ending,
   // in one order: the audit chain, the login's subject, each session sorted.
   'packages/core-records/src/identity/ending-keys.ts',
-  // #770, #901: a business's one first-sighting lock, taken by
-  // `resolveIdentifier` only when its lookup finds nobody or the person found
-  // has no link of their own, so two first observations make one person and two
-  // batches of them queue.
-  'packages/core-records/src/identity/identifier-resolution.ts',
+  // #770, #901: a business's one first-sighting lock, taken by `resolveIdentifier` only when it
+  // finds nobody or a person with no link of their own, so two first observations make one person
+  // and two batches of them queue. #3964: and its identifier lock, shared by every resolution and
+  // taken alone, before any row, by a change to a contact's card that carries an email or a phone.
+  'packages/core-records/src/identity/identifier-locks.ts',
   // A renewable session's one renewal key (`session-renewal:<session>`), with
   // a five-second lock timeout, held only inside a transaction that calls no
   // provider; taken after the login's resolution and before the session's
