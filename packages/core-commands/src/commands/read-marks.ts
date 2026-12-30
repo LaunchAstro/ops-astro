@@ -13,8 +13,9 @@
 // agent acting for somebody marks nothing seen for them. A task the caller
 // cannot read, one of another business, a conversation, a trashed task and an
 // unknown identifier get the one NOT_FOUND, so a refusal does not tell whether
-// the task exists. The caller's standing is read again under the access lock,
-// shared, so a revocation committed before it refuses and a later one waits.
+// the task exists. A body that names no task is told which field is missing
+// (#4271). The caller's standing is read again under the access lock, shared, so
+// a revocation committed before it refuses and a later one waits.
 
 import {
   closeListedNews,
@@ -32,6 +33,7 @@ import type { CommandContext } from './context.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { refuseCommand, refuseNotFound } from './refusal.ts';
 
+const RECORD_FIXES: readonly string[] = ['Send recordId as the task’s identifier.'];
 const UP_TO_FIXES: readonly string[] = [
   'Send upTo as the newest message you were shown, its posted_at exactly as task.read gave it, or leave it out when you only opened the task.',
 ];
@@ -50,11 +52,13 @@ const readsAsStaff = ({ session }: CommandContext): boolean =>
 export async function markTaskRead(
   tx: TenantQuery,
   context: CommandContext,
-  recordId: string,
+  recordId: unknown,
   upTo: unknown,
   audience: unknown,
 ): Promise<HandlerOutcome> {
   if (!readsAsStaff(context)) return refused(refuseNotFound());
+  if (typeof recordId !== 'string')
+    return refused(refuseCommand('FIELD_VALUE_INVALID', ['recordId'], RECORD_FIXES));
   const position = upTo === undefined ? null : readPositionOf(upTo);
   if (position === undefined)
     return refused(refuseCommand('FIELD_VALUE_INVALID', ['upTo'], UP_TO_FIXES));

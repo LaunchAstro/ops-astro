@@ -27,7 +27,7 @@ export type SelfRequest<E> =
   | ({ readonly command: 'inbox.mark_read'; readonly itemIds: unknown } & E)
   | ({
       readonly command: 'task.mark_read';
-      readonly recordId: string;
+      readonly recordId: unknown;
       /** The newest message shown, its `posted_at` as task.read gave it; absent, the task was opened. */
       readonly upTo?: unknown;
       /** `internal` or `client`, the messages shown; absent, both. */
