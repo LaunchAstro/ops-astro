@@ -5,7 +5,7 @@
 // for the person it is assigned to. One behind another window says nothing.
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { STAFF_PROFILES } from '@launchastro/ui';
+import { STAFF_PROFILES } from '../../packages/ui/src/index.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { useTaskOpened } from '../../apps/web/src/screens/task/task-opened.ts';
 import { mount, settle } from '../surfaces/mount.tsx';
