@@ -16,7 +16,7 @@
 // - The industries the book's clients already have (`client.list`), offered
 //   as Industry is typed, so one industry is spelt one way.
 // - The team (`team.list`), naming the owner; a reader refused the list sees
-//   ids as "a former team member".
+//   ids as "a former team member", and is not asked again (#3998).
 
 import type {
   CapabilitiesResult,
@@ -31,6 +31,7 @@ import { useRead } from '../../data/use-read.ts';
 import { useLiveRefresh } from '../../data/live-refresh.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { industriesOf, nextUp } from './card-facts.ts';
+import { refusedReader } from './questionnaire-parts.tsx';
 
 export interface ClientWork {
   /** How many open tasks are under the client; null while unread or refused. */
@@ -53,8 +54,7 @@ export function useClientWork(
     deps: [client, clientId, changes],
   });
   // A reader refused the tasks is not asked again; "too busy" passes, so it is (`record-state.tsx`).
-  const refused = state.outcome === 'denied' && state.refusal.code !== 'QUOTA_EXCEEDED';
-  useLiveRefresh(client, grantKey, BOARD, refresh, !refused);
+  useLiveRefresh(client, grantKey, BOARD, refresh, !refusedReader(state));
   const answer = state.outcome === 'loading' ? state.previous : state.value;
   if (answer === null) return { open: null, next: null, known: false };
   const todos = Array.isArray(answer.todos) ? answer.todos : [];
@@ -93,7 +93,7 @@ export function useTeam(client: OperationsClient, grantKey: string): readonly Te
     run: async () => await client.read<TeamListResult>('team.list', {}),
     deps: [client],
   });
-  useLiveRefresh(client, grantKey, 'people', refresh);
+  useLiveRefresh(client, grantKey, 'people', refresh, !refusedReader(state));
   return state.outcome === 'ready' ? state.value.people : [];
 }
 

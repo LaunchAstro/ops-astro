@@ -8,8 +8,8 @@
 // refusal shows in the server's words.
 //
 // It reads `client_login.get`, which answers only a teammate holding
-// `access:share` at this client: anyone else is refused, and no login line is
-// drawn. The read names the contact, never the address, and so does the card.
+// `access:share` at this client: anyone else is refused, no login line is
+// drawn, and the read is not asked again while the record stays open (#3998). The read names the contact, never the address, and so does the card.
 // A contact given a login can leave the contacts list (it lists people outside
 // the team only), so the record draws a chip for them beside the contacts.
 // Its writes (`client-login-acts.ts`) go one at a time; an answered one reads
@@ -26,6 +26,7 @@ import { useRead } from '../../data/use-read.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { useLoginActs, type LoginIds } from './client-login-acts.ts';
+import { refusedReader } from './questionnaire-parts.tsx';
 
 const DAY = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium' });
 const STATES: ReadonlySet<string> = new Set(['none', 'pending', 'active']);
@@ -179,7 +180,8 @@ export function useClientLogin(props: {
       loginOrUnavailable(await client.read<ClientLoginGetResult>('client_login.get', { clientId })),
     deps: [client, clientId],
   });
-  useLiveRefresh(client, props.grantKey, `client-login:${clientId}`, refresh);
+  const asks = !refusedReader(state);
+  useLiveRefresh(client, props.grantKey, `client-login:${clientId}`, refresh, asks);
   const { because, ...acts } = useLoginActs(client, clientId, props.ids, reload);
   if (state.outcome === 'denied') return null;
   if (state.outcome === 'loading' && state.previous === null) return null;
