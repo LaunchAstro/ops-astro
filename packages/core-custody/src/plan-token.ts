@@ -75,9 +75,6 @@ export function signInVerdict(
   return owner === subject ? 'write' : 'SIGN_IN_OTHER_ACCOUNT';
 }
 
-const usable = (value: unknown, max: number): value is string =>
-  typeof value === 'string' && tokenText(max).test(value);
-
 type Next =
   | {
       readonly kind: 'store';
@@ -122,7 +119,7 @@ function fromAnswer(
   sentAt: number,
 ): Next | undefined {
   const refresh = body['refresh_token'];
-  if (refresh !== undefined && !usable(refresh, FIELD_MAX.refreshToken)) return;
+  if (refresh !== undefined && !tokenText(refresh, FIELD_MAX.refreshToken)) return;
   const expiresIn = body['expires_in'];
   const lifetime =
     Number.isSafeInteger(expiresIn) && (expiresIn as number) > 0
@@ -130,7 +127,7 @@ function fromAnswer(
       : undefined;
   const access = body['access_token'];
   if (
-    usable(access, FIELD_MAX.accessToken) &&
+    tokenText(access, FIELD_MAX.accessToken) &&
     lifetime !== undefined &&
     Number.isSafeInteger(sentAt + lifetime)
   ) {

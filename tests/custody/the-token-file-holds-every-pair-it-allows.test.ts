@@ -35,6 +35,7 @@ const world = () => {
   return w;
 };
 const fill = (n: number) => 'x'.repeat(n);
+const stored = (subject: string) => Buffer.isBuffer(encodeTokenFile({ state: 'spent', subject }));
 const largest: PlanTokens = {
   clientId: fill(FIELD_MAX.clientId),
   accessToken: fill(FIELD_MAX.accessToken),
@@ -78,6 +79,21 @@ it('one character more in each field, a quote, a backslash and an extra key are 
   expect(encodeTokenFile({ state: 'ready', tokens: { ...largest, expiresAt: -1 } })).toBe(
     'NOT_TOKENS',
   );
+});
+
+it('a field holds 8 characters or more, never 7', () => {
+  expect(stored(fill(7))).toBe(false);
+  expect(stored(fill(8))).toBe(true);
+});
+
+it('a field holds visible ASCII without a quote or a backslash, and nothing else', () => {
+  const taken = Array.from({ length: 256 }, (_, code) => String.fromCodePoint(code)).filter(
+    (char) => stored(`${fill(8)}${char}`),
+  );
+  expect(taken.join('')).toBe(
+    "!#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+  );
+  expect(stored(`${fill(8)}\u{1F600}`)).toBe(false);
 });
 
 it('a 32,768 + 32,768 pair is refused before any write', () => {
