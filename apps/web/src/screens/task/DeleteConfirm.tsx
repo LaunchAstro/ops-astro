@@ -72,7 +72,7 @@ export function DeleteConfirm(props: DeleteConfirmProps): ReactElement {
  * While `on`, every other child of the body is inert, so no key or pointer
  * reaches the board or the dock; the focus goes back where it was on close.
  */
-function useInertBehind(on: boolean) {
+export function useInertBehind(on: boolean) {
   const scrim = useRef<HTMLDivElement>(null);
   // Read at the first render, before Cancel takes the focus in its own effect.
   const [opener] = useState(() =>
@@ -93,7 +93,7 @@ function useInertBehind(on: boolean) {
 }
 
 /** Tab and Shift+Tab cycle the dialog's own enabled buttons and never leave it. */
-function keepTabInside(event: KeyboardEvent<HTMLElement>): void {
+export function keepTabInside(event: KeyboardEvent<HTMLElement>): void {
   if (event.key !== 'Tab') return;
   const stops = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled])')];
   if (stops.length === 0) return;

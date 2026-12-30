@@ -22,14 +22,14 @@ import { useLastRoute } from './assistant/last-route.ts';
 import { useDockPanel } from './screens/task/DockPanel.tsx';
 import { TaskPinsProvider } from './screens/task/task-pins-context.tsx';
 import { OperationsClient, type WireRefusal } from './operations/client.ts';
-import { grantKeyOf, sessionGeneration, type Session } from './session/token.ts';
+import { grantKeyOf, type Session } from './session/token.ts';
 import { useSignedIn, type HeldNotice } from './session/use-signed-in.ts';
 import { useStepUps } from './session/use-step-ups.ts';
 import { useRenewal } from './session/use-renewal.tsx';
 import { StepUpProviders } from './records/step-up-providers.tsx';
 import { SignIn } from './screens/SignIn.tsx';
 import { endThenSignOut, signOutEndedAccess } from './sign-out.ts';
-import { takePendingWrites } from './session/pending-writes.ts';
+import { useLeaving } from './session/leaving.tsx';
 import { PagePresenceProvider } from './views/presence.tsx';
 import { PageFreshnessProvider } from './views/freshness.tsx';
 import { AssistantView } from './views/assistant.tsx';
@@ -115,7 +115,6 @@ export function App(props: AppProps): ReactElement {
       }),
     [props.apiOrigin, props.fetch, session],
   );
-  const clientGeneration = useMemo(() => sessionGeneration(), [client]);
   const grantKey = grantKeyOf(session);
   const bare = here.split(/[?#]/u)[0] ?? here;
   const portal = session?.portal ?? null;
@@ -129,10 +128,10 @@ export function App(props: AppProps): ReactElement {
   const docked = useDockShell(client, team, props.storage, props, taskDock.panel, agency);
   useAskOpensAgent(docked.dock.change);
 
-  // Clear locally, then drain saves, record session.end and clear only the ended cookie.
-  const onSignOut = (): void => {
+  // Clear locally, then drain saves, record session.end and clear only the ended cookie. Asked
+  // first when it would lose an answer the person has still to choose about (#3988).
+  const { leave: onSignOut, leaving } = useLeaving(client, (writes) => {
     const ended = session;
-    const writes = clientGeneration === sessionGeneration() ? takePendingWrites(client) : [];
     props.sessions.clear();
     setSession(null);
     setNotice(null);
@@ -140,7 +139,7 @@ export function App(props: AppProps): ReactElement {
     props.navigate(pathTo('agency:sign-in'));
     if (ended === null) return;
     void endThenSignOut(() => client.mutate('session.end', {}), props, ended, writes);
-  };
+  });
 
   // The money step-up and signing in again (C59): `use-step-ups.ts`.
   const route = { apiOrigin: props.apiOrigin, fetch: props.fetch };
@@ -150,7 +149,6 @@ export function App(props: AppProps): ReactElement {
   const renewing = useRenewal(session, props, (from, refusal) => {
     endedRef.current(from, refusal, true);
   });
-  const { idleWarning } = renewing;
 
   const personName = usePersonName(client, team, props.storage);
   const onSwitch = (businessKey: string, address: string): void => {
@@ -216,7 +214,8 @@ export function App(props: AppProps): ReactElement {
   if (portal !== null) {
     return (
       <>
-        {idleWarning}
+        {leaving}
+        {renewing.idleWarning}
         <ClientFrame portal={portal} address={bare} page={content} {...shown} />
       </>
     );
@@ -242,7 +241,8 @@ export function App(props: AppProps): ReactElement {
     );
   const framed = (
     <StepUpProviders on={session !== null} stepUp={stepUp} signInAgain={signInAgain}>
-      {idleWarning}
+      {leaving}
+      {renewing.idleWarning}
       <TaskPinsProvider client={client} grantKey={grantKey} active={session !== null && agency}>
         <StaffDirectory
           client={team !== null && agency ? client : null}

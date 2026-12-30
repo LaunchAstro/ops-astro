@@ -13,7 +13,8 @@
 //
 // A waiting answer never goes by itself over a different one a read has brought since, as in the
 // website form (`newer-answers.ts`, #3986): it is held, sign-out included, until the person
-// chooses. Keeping theirs saves it once; taking the other sends nothing.
+// chooses. Keeping theirs saves it once; taking the other sends nothing. Signing out names its
+// question first, as its words would go (`leaving.tsx`, #3988).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { VoiceDefinition } from '../../../../../packages/core-records/src/voice/definition.ts';
@@ -26,10 +27,12 @@ import { sessionGeneration } from '../../session/token.ts';
 import { NO_ANSWER } from '../website-onboarding/drafts.ts';
 import {
   NewerAnswers,
+  questionWords,
   type Landed,
   type SavedRead,
   type Waiting,
 } from '../website-onboarding/newer-answers.ts';
+import { sectionTitle } from './labels.ts';
 
 /** How long a person pauses before their answer saves. */
 export { SAVE_PAUSE_MS } from './save-queue.ts';
@@ -100,7 +103,7 @@ function useQueue(
   latest: ReadonlyMap<string, number>,
   newer: NewerAnswers,
 ): VoiceSaveQueue {
-  const { client, clientId, version, enabled } = options;
+  const { client, clientId, version, enabled, definition } = options;
   const queue = useMemo(() => new VoiceSaveQueue(save, store.current), [store, clientId, version]);
   queue.save = save;
   useEffect(() => {
@@ -110,21 +113,27 @@ function useQueue(
       queue.stop();
     };
   }, [queue]);
-  useEffect(
-    () =>
-      registerPendingWrites(client, () =>
+  useEffect(() => {
+    const drafts = (): Drafts => (enabled && store.current() ? store.of(clientId) : {});
+    const undecided = (code: string): boolean => newer.standing(code) !== undefined;
+    return registerPendingWrites(
+      client,
+      () =>
         queue.capture(
           new Map(
-            Object.entries(enabled ? store.of(clientId) : {}).map(([code, answer]) => [
+            Object.entries(drafts()).map(([code, answer]) => [
               code,
               { answer, edit: latest.get(code) ?? 0 },
             ]),
           ),
-          (code) => newer.standing(code) !== undefined,
+          undecided,
         ),
-      ),
-    [client, clientId, enabled, latest, newer, queue, store],
-  );
+      () => {
+        const codes = Object.keys(drafts()).filter((code) => undecided(code));
+        return definition === undefined ? codes : questionWords(definition, codes, sectionTitle);
+      },
+    );
+  }, [client, clientId, enabled, latest, newer, queue, store, definition]);
   return queue;
 }
 
