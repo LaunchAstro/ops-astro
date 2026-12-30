@@ -2296,6 +2296,16 @@ an hour for the business or 5 for one address; 503 for a fault, a business with 
 worker, or a shut first-client gate. The sending site mails every enquiry whatever
 the answer. To switch it off, take the settings out of the sending site first.
 
+Forms made in the app are open to the websites they list (#4151): `GET
+/api/forms/<business>/<form>` (`apps/api/open-forms.ts`) gives a published form with a pass,
+mounted by `main` and the hosted function only with `OPEN_FORMS_KEY`, at least 32 random
+bytes in base64. A bad key, or one that is also the key of `ENQUIRY_HOOK_SECRET`, stops the
+start, naming the setting. No sign-in is asked and no cookie read or set. The browser is told
+yes for the caller's own address when it stands on the form's list, and everything else is one
+answer, 404 `FORM_NOT_FOUND`. A pass (`open-form-pass.ts`) is good for two hours, for that
+business, form and version. Each copy of the app holds a form's text for a minute, so a closed
+form is gone within one. Taking the setting away closes every form at once.
+
 Two parts are Stage 1 only, held for Sol in `stage1/SOL-OWED.md`:
 
 - **The sender check is a mock.** The sending subdomain's setup check (DKIM,

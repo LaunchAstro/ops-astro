@@ -106,6 +106,8 @@ import { createLivePresence } from './live-presence.ts';
 import { isLoopback, migrationHead, readIdentity, type ServedIdentity } from './identity.ts';
 import { mountAuthEmailHook, type AuthEmailHookOptions } from './auth-email-hook.ts';
 import { enquiryHookOption, mountEnquiryHook, type EnquiryHook } from './enquiry-hook.ts';
+import { openFormsOption, type OpenForms } from './open-form-pass.ts';
+import { mountOpenForms } from './open-forms.ts';
 import { mailHookSettings, mountMailHook, type MailHookOptions } from './mail-hook.ts';
 import { brokerSettings, startModelBroker } from './model-broker.ts';
 import { carrierSettings } from './model-carrier.ts';
@@ -255,6 +257,8 @@ export interface ApiConfig {
   readonly authEmailHook?: AuthEmailHookOptions;
   /** A form outside the app sending enquiries (#3342); absent, the route is not mounted. */
   readonly enquiryHook?: EnquiryHook;
+  /** Forms made in the app, open to the websites they list (#4208); absent, not mounted. */
+  readonly openForms?: OpenForms;
   /** C40's `POST /api/password/set` over these businesses and broker; absent, not mounted. */
   readonly passwordSet?: PasswordSetOptions;
   /** The hosted key holder acts only on recorded jobs. */
@@ -417,6 +421,10 @@ export function composeApi(config: ApiConfig): ComposedApi {
   // #3342: enquiries from a form outside the app, verified by signature (`enquiry-hook.ts`).
   if (config.enquiryHook !== undefined) {
     mountEnquiryHook(server, database, { ...config.enquiryHook, resolveBusiness, ...observe });
+  }
+  // #4208: a form made in the app, given to the websites on its list (`open-forms.ts`).
+  if (config.openForms !== undefined) {
+    mountOpenForms(server, database, { ...config.openForms, resolveBusiness });
   }
   // C39-T: an invitation accepted on its one-time link, which needs the database alone.
   mountEnrolment(server, database, config.provisionAccepted);
@@ -687,10 +695,10 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   let errorSink: ErrorSinkLink;
-  let enquiries: ReturnType<typeof enquiryHookOption>;
+  let enquiries: ReturnType<typeof enquiryHookOption> & ReturnType<typeof openFormsOption>;
   try {
     errorSink = errorSinkLink(environment);
-    enquiries = enquiryHookOption(environment);
+    enquiries = { ...enquiryHookOption(environment), ...openFormsOption(environment) };
   } catch (error) {
     console.error(`api: ${(error as Error).message}`);
     process.exit(1);

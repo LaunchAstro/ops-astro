@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#4208: the open address gives a published form to a website on its own list alone, and a draft, a closed form, another business's and one that doesn't exist are one refusal; it reads and sets no cookie, and the live app mounts it only with its setting."
+}
