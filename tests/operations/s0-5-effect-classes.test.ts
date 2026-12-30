@@ -121,6 +121,8 @@ describe('Docs rows hold a task id, so each docs write is client-scoped', () => 
       'docs.move_folder',
       'docs.rename_folder',
       'docs.update_page',
+      // A published voice pack files its page in the client's folder (#2934).
+      'voice_pack.publish',
     ]);
     const narrower = declaring.flatMap(([name, effects]) =>
       effects.writes

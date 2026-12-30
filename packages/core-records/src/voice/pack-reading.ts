@@ -34,7 +34,8 @@ export interface ClientVoicePack {
 /** The block between two `---` lines that opens a part: its writer's own settings. */
 const SETTINGS = /^\uFEFF?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/u;
 
-const readable = (parts: VoicePackParts): VoicePackParts =>
+/** The parts as anyone but their writer reads them, without that block. */
+export const readableParts = (parts: VoicePackParts): VoicePackParts =>
   Object.fromEntries(
     VOICE_PACK_PARTS.map(({ key }) => [key, (parts[key] ?? '').replace(SETTINGS, '')]),
   ) as VoicePackParts;
@@ -82,7 +83,7 @@ export async function readClientVoicePack(
       version: row.version,
       round: row.round,
       publishedAt: row.at,
-      parts: readable(row.parts),
+      parts: readableParts(row.parts),
       samples: row.samples.map(({ id, job, channel, audience, text, why }) => ({
         id,
         job,

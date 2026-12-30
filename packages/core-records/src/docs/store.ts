@@ -78,7 +78,7 @@ export async function createDocsFolder(
     return { kind: 'no-parent' };
   }
   if (!(await writeStands(tx, writer.subjects))) return { kind: 'not-granted' };
-  const rows = await tx.query<{ readonly id: string }>(
+  const [row] = await tx.query<{ readonly id: string }>(
     `insert into public.docs_folders
        (business_id, id, parent_id, name, created_by_actor_id, task_id, delegation_id)
      values ($1, $2, $3::uuid, $4, $5, $6::uuid, $7::uuid)
@@ -94,7 +94,6 @@ export async function createDocsFolder(
       ...agentPair(writer),
     ],
   );
-  const row = rows[0];
   return row === undefined ? { kind: 'taken' } : { kind: 'created', folderId: row.id };
 }
 
@@ -127,7 +126,13 @@ async function appendVersion(
 export async function createDocsPage(
   tx: TenantQuery,
   writer: DocsWriter,
-  input: { readonly folderId: string; readonly title: string; readonly body: string },
+  input: {
+    readonly folderId: string;
+    readonly title: string;
+    readonly body: string;
+    /** The client and pack a voice pack's page keeps (`pack-page.ts`); no command names them. */
+    readonly voicePack?: { readonly clientId: string; readonly voicePackId: string };
+  },
 ): Promise<
   | { readonly kind: 'created'; readonly pageId: string; readonly version: 1 }
   | { readonly kind: 'no-folder' }
@@ -138,9 +143,19 @@ export async function createDocsPage(
   const id = randomUUID();
   await tx.query(
     `insert into public.docs_pages
-       (business_id, id, folder_id, title, body, version, created_by_actor_id, updated_by_actor_id)
-     values ($1, $2, $3::uuid, $4, $5, 1, $6, $6)`,
-    [tx.businessId, id, input.folderId.toLowerCase(), input.title, input.body, writer.actorId],
+       (business_id, id, folder_id, title, body, version, created_by_actor_id, updated_by_actor_id,
+        client_id, voice_pack_id)
+     values ($1, $2, $3::uuid, $4, $5, 1, $6, $6, $7::uuid, $8::uuid)`,
+    [
+      tx.businessId,
+      id,
+      input.folderId.toLowerCase(),
+      input.title,
+      input.body,
+      writer.actorId,
+      input.voicePack?.clientId ?? null,
+      input.voicePack?.voicePackId ?? null,
+    ],
   );
   await appendVersion(tx, { id, number: 1, title: input.title, body: input.body }, writer);
   return { kind: 'created', pageId: id, version: 1 };
@@ -216,12 +231,13 @@ export interface DocsFolderRow {
   readonly clientId?: string;
 }
 
-/** A page in the tree: its folder, title and version, never its body. */
+/** A page in the tree, never its body; a voice pack's page (#2934) names its client. */
 export interface DocsPageEntry {
   readonly id: string;
   readonly folderId: string;
   readonly title: string;
   readonly version: number;
+  readonly clientId?: string;
 }
 
 /** One page as a reader opens it: the Markdown body and the version a save starts from. */
@@ -240,7 +256,7 @@ export async function readDocsTree(
 ): Promise<{ readonly folders: DocsFolderRow[]; readonly pages: DocsPageEntry[] }> {
   const [tree] = await tx.query<{
     readonly folders: readonly (Omit<DocsFolderRow, 'clientId'> & { clientId: string | null })[];
-    readonly pages: DocsPageEntry[];
+    readonly pages: readonly (Omit<DocsPageEntry, 'clientId'> & { clientId: string | null })[];
   }>(
     `select coalesce((select json_agg(json_build_object('id', f.id::text, 'name', coalesce(c.name, f.name),
                      'parentId', f.parent_id::text, 'clientId', f.client_id::text)
@@ -249,7 +265,7 @@ export async function readDocsTree(
               left join public.clients c on c.business_id = f.business_id and c.id = f.client_id
              where f.business_id = $1), '[]'::json) as folders,
             coalesce((select json_agg(json_build_object('id', p.id::text, 'folderId', p.folder_id::text,
-                     'title', p.title, 'version', p.version)
+                     'title', p.title, 'version', p.version, 'clientId', p.client_id::text)
                      order by lower(p.title), p.id)
               from public.docs_pages p where p.business_id = $1), '[]'::json) as pages`,
     [tx.businessId],
@@ -258,7 +274,9 @@ export async function readDocsTree(
     folders: (tree?.folders ?? []).map(({ id, name, parentId, clientId }) =>
       clientId === null ? { id, name, parentId } : { id, name, parentId, clientId },
     ),
-    pages: tree?.pages ?? [],
+    pages: (tree?.pages ?? []).map(({ clientId, ...page }) =>
+      clientId === null ? page : Object.assign(page, { clientId }),
+    ),
   };
 }
 
@@ -268,14 +286,7 @@ export async function readDocsPage(
   pageId: string,
 ): Promise<DocsPageRow | undefined> {
   if (!isUuid(pageId)) return undefined;
-  const [row] = await tx.query<{
-    readonly id: string;
-    readonly folderId: string;
-    readonly title: string;
-    readonly body: string;
-    readonly version: number;
-    readonly updatedAt: Date;
-  }>(
+  const [row] = await tx.query<Omit<DocsPageRow, 'updatedAt'> & { readonly updatedAt: Date }>(
     `select id::text as "id", folder_id::text as "folderId", title, body, version,
             updated_at as "updatedAt"
        from public.docs_pages where business_id = $1 and id = $2`,
