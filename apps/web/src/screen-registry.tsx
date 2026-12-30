@@ -104,7 +104,13 @@ export const SCREENS: {
     />
   ),
   'agency:gallery': () => <Gallery />,
-  'agency:onboarding': (context) => <OnboardingScreen client={context.client} />,
+  'agency:onboarding': (context) => (
+    <OnboardingScreen
+      client={context.client}
+      grantKey={context.grantKey}
+      clientId={clientNamedIn(context.address)}
+    />
+  ),
   // Settings ▸ General, then the person's own sessions (C58) and authenticator app (C59),
   // which post to their own account routes rather than to the settings commands.
   'agency:settings': (context) => (

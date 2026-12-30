@@ -51,7 +51,7 @@ package imports, resolved to files and then to the section that owns each file.
 - tasks → access, chat, crm, design, engine, live, records, review, runs, team
 - team → access, chat, crm, design, engine, hosting, live, people, runs, tasks
 - wayfinder → access, conn, design, engine, live, sitefix, tasks
-- people → access, chat, design, engine, hosting, tasks, team
+- people → access, chat, crm, design, engine, hosting, live, tasks, team
 - chat → access, design, engine, hosting, live, people, runs, sitefix, tasks, team, wayfinder
 - runs → access, chat, checks, conn, design, engine, hosting, sitefix, tasks, team, wayfinder
 - auto → access, engine, hosting
