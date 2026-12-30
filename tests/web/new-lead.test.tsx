@@ -4,7 +4,7 @@ import { act, useState } from 'react';
 import { expect, it, vi } from 'vitest';
 import { ClientPages } from '../../apps/web/src/screens/clients/ClientPages.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
-import { mount } from '../surfaces/mount.tsx';
+import { mount, settle } from '../surfaces/mount.tsx';
 import { json } from './mp-2-1-support.tsx';
 import { held } from './work-log-stand-in.tsx';
 
@@ -155,4 +155,94 @@ it('a creation answer arriving after a business switch cannot open the old busin
   expect(read).not.toHaveBeenCalled();
   expect(openClient).not.toHaveBeenCalled();
   expect(page.find('.leads__new')).toBeNull();
+});
+
+const RETRY = '.readstate[data-outcome="unavailable"] button';
+type Board = Awaited<ReturnType<typeof board>>;
+
+/** The page back online reads the board again; `status` is what that read answers. */
+async function readAgain({ page, read }: Board, status: number): Promise<void> {
+  read.mockImplementation(() =>
+    Promise.resolve(
+      status === 200 ? json({ ok: true, clients: [] }) : new Response('{}', { status }),
+    ),
+  );
+  await act(async () => {
+    window.dispatchEvent(new Event('online'));
+    await Promise.resolve();
+  });
+  await settle();
+  expect(page.all(RETRY).length === 0, 'setup: the failure notice shows as the read answered').toBe(
+    status === 200,
+  );
+}
+
+const nameIn = ({ page }: Board) => page.host.querySelector<HTMLInputElement>(field)?.value;
+
+it('a typed name is still there after a failed background read and a good Try again', async () => {
+  const at = await board();
+  await at.page.type(field, 'New Clinic');
+  await readAgain(at, 503);
+  expect(at.page.find('.leads__new')).toBeNull();
+  at.read.mockImplementation(() => Promise.resolve(json({ ok: true, clients: [] })));
+  await at.page.click(RETRY);
+  await settle();
+  expect(nameIn(at)).toBe('New Clinic');
+  expect(at.sent).toEqual([]);
+});
+
+it('a create whose answer was lost keeps its operation id through a failed read', async () => {
+  const at = await board((attempt) =>
+    attempt === 1 ? Promise.reject(new TypeError('answer lost')) : Promise.resolve(json(created)),
+  );
+  await at.page.type(field, 'New Clinic');
+  await at.page.click(submit);
+  await readAgain(at, 503);
+  await readAgain(at, 200);
+  expect(at.sent).toHaveLength(1);
+  await at.page.click(submit);
+  expect(at.sent).toHaveLength(2);
+  expect(at.sent[1]).toEqual(at.sent[0]);
+  expect(at.openClient).toHaveBeenCalledExactlyOnceWith('new-lead');
+});
+
+it('a create that lands while the failure notice shows reads the list and opens no card', async () => {
+  const at = await board();
+  await at.page.type(field, 'New Clinic');
+  await at.page.click(submit);
+  await readAgain(at, 503);
+  at.read.mockClear();
+  at.read.mockImplementation(() => Promise.resolve(json({ ok: true, clients: [] })));
+  await at.finish();
+  await settle();
+  expect(at.read).toHaveBeenCalledOnce();
+  expect(at.openClient).not.toHaveBeenCalled();
+  expect(at.page.find('.leads__new')).toBeNull();
+  await at.page.click(toggle);
+  expect(nameIn(at)).toBe('');
+});
+
+it('a business switch while the failure notice shows drops the typed name', async () => {
+  const at = await board();
+  await at.page.type(field, 'New Clinic');
+  await readAgain(at, 503);
+  at.read.mockImplementation(() => Promise.resolve(json({ ok: true, clients: [] })));
+  await at.switchBusiness();
+  await settle();
+  expect(at.page.find('.leads__new')).toBeNull();
+  await at.page.click(toggle);
+  expect(nameIn(at)).toBe('');
+});
+
+it('the form drawn again by a background read leaves the caret where the person is typing', async () => {
+  const at = await board();
+  await at.page.type(field, 'New Clinic');
+  await readAgain(at, 503);
+  const elsewhere = document.createElement('input');
+  document.body.append(elsewhere);
+  elsewhere.focus();
+  await readAgain(at, 200);
+  expect(nameIn(at)).toBe('New Clinic');
+  expect(document.activeElement).toBe(elsewhere);
+  elsewhere.remove();
 });

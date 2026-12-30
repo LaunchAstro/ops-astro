@@ -7,8 +7,9 @@ import { useCreateClient } from './add-client.tsx';
 export const ReloadLeads = createContext<(() => void) | null>(null);
 
 /**
- * The new lead being typed and its create, held by the filter row, which stays mounted while
- * another tab shows: the form is only drawn from it (#3815).
+ * The new lead being typed and its create, held above the board's read (`LeadsBoard.tsx`), so
+ * another tab (#3815) or a failed read (#4196) takes the form away and never its words. The form
+ * is only drawn from it, so nothing is sent while the read has failed.
  */
 export function useNewLead(client: OperationsClient) {
   const [open, setOpen] = useState(false);
@@ -16,8 +17,16 @@ export function useNewLead(client: OperationsClient) {
   return { open, setOpen, name, setName, ...useCreateClient(client) };
 }
 
+export type HeldLead = ReturnType<typeof useNewLead>;
+
+/** The form drawn again by a background read leaves the caret of whoever is typing elsewhere. */
+const focusUnlessTyping = (field: HTMLInputElement | null): void => {
+  if (document.activeElement?.closest('input, textarea, select, [contenteditable]')) return;
+  field?.focus();
+};
+
 export function NewLead(props: {
-  readonly lead: ReturnType<typeof useNewLead>;
+  readonly lead: HeldLead;
   readonly onCreated: (clientId: string) => void;
 }): ReactElement {
   const { open, setOpen, name, setName, busy, locked, because, create } = props.lead;
@@ -40,7 +49,7 @@ export function NewLead(props: {
     <form className="leads__new" onSubmit={submit}>
       <input
         className="tf"
-        autoFocus
+        ref={focusUnlessTyping}
         aria-label="New lead's name"
         placeholder="New lead's name"
         maxLength={200}

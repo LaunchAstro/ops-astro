@@ -13,6 +13,7 @@ import {
   EMPTY_LEAD_FACETS,
   LeadFilters,
 } from '../../apps/web/src/screens/clients/lead-filters.tsx';
+import { useNewLead } from '../../apps/web/src/screens/clients/NewLead.tsx';
 import {
   ClientContacts,
   type ContactCard,
@@ -144,24 +145,24 @@ async function leads() {
   const { client, sent } = losesTheFirstAnswer();
   const onCreated = vi.fn();
   const title = titleRow();
-  const row = (showing: boolean) => (
+  const Row = ({ showing }: { readonly showing: boolean }) => (
     <LeadFilters
       rows={[]}
       value={EMPTY_LEAD_FACETS}
       change={() => {}}
       filtered={false}
-      client={client}
+      lead={useNewLead(client)}
       onCreated={onCreated}
       toolbar={showing ? title.toolbar : null}
       inline={false}
     />
   );
-  const mounted = await mount(row(true));
+  const mounted = await mount(<Row showing />);
   view = mounted;
   const elsewhereAndBack = async () => {
-    await mounted.render(row(false));
+    await mounted.render(<Row showing={false} />);
     expect(title.name()).toBeUndefined();
-    await mounted.render(row(true));
+    await mounted.render(<Row showing />);
   };
   await title.press('.leads__action > button');
   return { ...title, sent, onCreated, elsewhereAndBack };
