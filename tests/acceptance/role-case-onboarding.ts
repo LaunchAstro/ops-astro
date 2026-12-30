@@ -172,6 +172,9 @@ async function aiPermissionBody(name: CommandName, context: BodyContext): Promis
   };
 }
 
+/** Reads of a fresh client: its enquiries (#3342), its onboarding (#4199). None is an answer. */
+const FRESH_CLIENT_READS: ReadonlySet<string> = new Set(['enquiry.list', 'onboarding.read']);
+
 /** The recipe for an onboarding operation; any other name has no recipe. */
 export async function onboardingBody(
   name: CommandName,
@@ -181,6 +184,7 @@ export async function onboardingBody(
   if (name === 'client.ai_permission' || name === 'client.set_ai_permission')
     return await aiPermissionBody(name, context);
   if (isClientLogin(name)) return { body: await clientLoginBody(name, context) };
+  if (FRESH_CLIENT_READS.has(name)) return { body: { clientId: await newClient(context) } };
   switch (name) {
     case 'record.create':
       return { body: { type: 'client', fields: { name: clientName() } } };
@@ -189,9 +193,6 @@ export async function onboardingBody(
     // #2642: a fresh client's record, read.
     case 'record.get':
       return { body: { recordId: await newClient(context) } };
-    // #3342: a fresh client's enquiries, read.
-    case 'enquiry.list':
-      return { body: { clientId: await newClient(context) } };
     // #2642: a fresh client's record, its facts changed from the revision it was made at.
     case 'record.update':
       return {

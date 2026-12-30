@@ -4095,6 +4095,16 @@ is no step here, or is in the trash, is `NOT_FOUND` 404, as `task.comment`
 answers a trashed task; a step of a stopped or finished onboarding is
 `TRANSITION_NOT_PERMITTED` 409 naming `state=stopped` or `state=done`, and a
 step still waiting, already closed or stopped is that 409 naming its own state.
+
+`onboarding.read` takes `{ clientId }` and answers `{ ok: true, clientId,
+clientName, onboarding }` (#4199), the last null for a client whose onboarding was never started,
+else `{ onboardingId, templateKey, templateVersion, state, steps }`, the steps
+in template order, each `{ key, taskId, title, phase, kind, dependsOn, state,
+ownerPersonId, result }`. `ownerPersonId` is whose move a ready person or client
+step is, `result` the last one written on its task. It asks what `task.todos`
+asks for a client: `task:read` across the business, by a team member who reaches
+that client; an id out of reach is `NOT_FOUND` 404. A step whose task is in the
+trash or on another client is left out. It is never an agent's.
 A result is content on its task (S0-5): it locks the onboarding, then its
 steps, then every step's task in id order (`lockStepTasks`), then reads its own
 task again under that lock and asks whether it is still on the onboarding's

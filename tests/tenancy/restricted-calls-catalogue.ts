@@ -3,7 +3,6 @@
 
 import { type AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
 import { OCCURRENCE_ROLE, PART_GRANTS, PART_UPDATES } from './restricted-calls-cases.ts';
-
 import { MAIL_COLUMN_GRANTS } from './restricted-calls-mail.ts';
 
 const ARCHIVED = ['archived_at', 'archived_by_actor_id'];
@@ -49,7 +48,7 @@ const COLUMN_UPDATES: readonly {
     from: '20261004040200',
     columns: ['expires_at', 'released_at', 'state'],
   },
-  // C41-A: an onboarding's state, stop and revision, a step's state, failures and close.
+  // C41-A: an onboarding's state, stop, revision; a step's state, failures, close, result (#4199).
   {
     table: 'public.onboardings',
     from: '20261005200007',
@@ -60,6 +59,7 @@ const COLUMN_UPDATES: readonly {
     from: '20261005200007',
     columns: ['closed_at', 'failures', 'state'],
   },
+  { table: 'public.onboarding_steps', from: '20261229104500', columns: ['result_comment_id'] },
   ...PART_UPDATES,
   // C60: a client's four privacy settings, by `client.set_privacy` alone.
   {

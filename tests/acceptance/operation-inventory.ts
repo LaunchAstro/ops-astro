@@ -124,6 +124,7 @@ export const PINNED_OPERATIONS = {
   'media.upload_start': 'identifier',
   'model.call': 'identifier',
   'notifications.set_channel': 'target-free',
+  'onboarding.read': 'identifier',
   'onboarding.start': 'identifier',
   'onboarding.step_result': 'identifier',
   'operations.change_installation_mode': 'target-free',

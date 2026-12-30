@@ -682,6 +682,7 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     byAda('credential.revoke', 'credentialId', f.credentialId, (credentialId) => ({
       credentialId,
     }));
+    byAda('onboarding.read', 'clientId', f.clientId, (clientId) => ({ clientId }));
     byAda('onboarding.start', 'clientId', f.clientId, (clientId) => ({
       clientId,
       templateKey: 'standard',

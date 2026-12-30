@@ -16,6 +16,8 @@ export type * from './views-client-board.ts';
 export type * from './views-enquiries.ts';
 // One client's record (#2642).
 export type * from './views-client-record.ts';
+// One client's onboarding (#4199).
+export type * from './views-onboarding.ts';
 export type * from './views-website.ts';
 export type * from './views-questionnaire-handoff.ts';
 // Settings ▸ Access's agent credentials (#1837).

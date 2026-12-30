@@ -135,6 +135,7 @@ const CLIENT_ID_ONLY: ReadonlySet<string> = new Set([
   'questionnaire.get',
   'questionnaire.submit',
   'client.ai_permission',
+  'onboarding.read',
 ]);
 
 function referenceProbe(name: CommandName): Body {
