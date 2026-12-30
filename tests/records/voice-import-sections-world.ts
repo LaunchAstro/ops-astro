@@ -20,6 +20,9 @@ import {
   type ExportSpace,
   type ImportOptions,
 } from './brand-voice-import-world.ts';
+import type { ExportReceipt } from './voice-consent-receipt.ts';
+
+export { receipt } from './voice-consent-receipt.ts';
 
 export const ROADMAP_VERSION = 'roadmap-2026-10-13-v1';
 
@@ -54,40 +57,6 @@ export const byCode = (roadmap: ReturnType<typeof roadmapOf>): Readonly<Record<s
       ({ sourceId, code }) => [code, roadmap.answers[sourceId] as Said],
     ),
   );
-
-/** One made-up consent receipt as the voice app's export writes it. */
-export interface ExportReceipt {
-  readonly revision: number;
-  readonly noticeVersion: string;
-  readonly termsAgreed: boolean;
-  readonly privacyAcknowledged: boolean;
-  readonly allowExternalAi: boolean;
-  readonly acceptedAt: string;
-  readonly recordedAt: string;
-  readonly privacyVersion: string;
-  readonly privacySourceUrl: string;
-  readonly privacySourceSha256: string;
-  readonly termsSourceUrl: string;
-  readonly termsPolicyId: string;
-  readonly termsSnapshotSha256: string;
-}
-
-export const receipt = (revision: number, options: Partial<ExportReceipt> = {}): ExportReceipt => ({
-  revision,
-  noticeVersion: 'voice-consent-2026-10-11-v1',
-  termsAgreed: true,
-  privacyAcknowledged: true,
-  allowExternalAi: revision % 2 === 1,
-  acceptedAt: '2026-10-11T04:05:06.000Z',
-  recordedAt: `2026-10-${String(11 + revision).padStart(2, '0')}T04:05:06.000Z`,
-  privacyVersion: 'Version 1.0, made up for a test',
-  privacySourceUrl: 'https://example.test/privacy',
-  privacySourceSha256: 'a'.repeat(64),
-  termsSourceUrl: 'https://example.test/terms',
-  termsPolicyId: 'made-up-policy',
-  termsSnapshotSha256: 'b'.repeat(64),
-  ...options,
-});
 
 /** A space of the export with its other sections, and its brand voice answers unless `bare`. */
 export const sectionsSpace = (

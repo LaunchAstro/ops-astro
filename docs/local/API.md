@@ -4602,8 +4602,8 @@ submission, referenceCount }`: counts, never an answer.
   field of the file reaches the server or its audit. It prints one receipt:
   `{ applied, copied, skipped, copiedEarlier, totals }`,
   each copied space with its counts, each skipped one with the refusal's
-  code and fixes, and in `copiedEarlier` the client id and space code of each
-  space an earlier run already copied (`VOICE_ALREADY_COPIED`), which is not
+  code, `names` and fixes, and in `copiedEarlier` the client id and space code
+  of each space an earlier run already copied (`VOICE_ALREADY_COPIED`), which is not
   skipped. So a file sent again after an answer was lost on the way back
   (`NO_ANSWER` or `HTTP_<status>` on the first run) lists that space as copied
   earlier. It exits 0 when no space was skipped, 1 when any was refused,
@@ -4680,6 +4680,14 @@ consents?, apply? }`, in its own transaction, after the brand voice answers:
   naming the question, and a source id naming no Scaling Roadmap question is
   the same refusal naming `roadmap`, never the id. Either refuses the whole
   call, receipts included. The written answers' changes are kept as any copy's.
+- A receipt that is wrong refuses the whole call as `FIELD_VALUE_INVALID`
+  naming its field, as `consents.acceptedAt`, and the fix says which receipt,
+  by its `revision`, and what the field must be. A receipt whose `revision` is
+  itself wrong goes by its place in the list, from 1. A field the format does
+  not name, a receipt that is no object and a list that is no list or is too
+  long name `consents` alone. Apart from the revision, no value sent is
+  repeated, nor the name of a field the format does not have. The first fault
+  is named, in a dry run and an apply alike.
 - A receipt is copied once per client and `revision`
   (`client_voice_consents`), read only. It is history: copying a receipt
   whose `allowExternalAi` is true never switches the client's model use on;

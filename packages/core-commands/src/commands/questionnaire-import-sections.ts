@@ -21,7 +21,7 @@ import {
 import type { CommandContext } from './context.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { invalid } from './operands.ts';
-import { refuseNotFound } from './refusal.ts';
+import { isCommandRefusal, refuseNotFound, type CommandRefusal } from './refusal.ts';
 import type { RequestOf } from './handler-types.ts';
 
 const FIXES = {
@@ -67,55 +67,101 @@ function roadmapOf(value: unknown): Readonly<Record<string, unknown>> | undefine
     : undefined;
 }
 
-const RECEIPT_TEXTS = [
-  'noticeVersion',
-  'privacyVersion',
-  'privacySourceUrl',
-  'termsSourceUrl',
-  'termsPolicyId',
-] as const;
-const RECEIPT_FLAGS = ['termsAgreed', 'privacyAcknowledged', 'allowExternalAi'] as const;
-const RECEIPT_DIGESTS = ['privacySourceSha256', 'termsSnapshotSha256'] as const;
-const RECEIPT_FIELDS = new Set<string>([
-  'revision',
-  'acceptedAt',
-  'recordedAt',
-  ...RECEIPT_TEXTS,
-  ...RECEIPT_FLAGS,
-  ...RECEIPT_DIGESTS,
-]);
-
-/** One receipt with every field the format names and no other, or undefined. */
-function receiptOf(value: unknown): VoiceConsentReceipt | undefined {
-  if (!isObject(value)) return undefined;
-  const keys = Object.keys(value);
-  if (keys.length !== RECEIPT_FIELDS.size || !keys.every((key) => RECEIPT_FIELDS.has(key)))
-    return undefined;
-  const { revision } = value;
-  if (typeof revision !== 'number' || !Number.isInteger(revision)) return undefined;
-  if (revision < 1 || revision > MAX_REVISION) return undefined;
-  if (!RECEIPT_TEXTS.every((key) => isText(value[key], 500))) return undefined;
-  if (!RECEIPT_FLAGS.every((key) => typeof value[key] === 'boolean')) return undefined;
-  if (!RECEIPT_DIGESTS.every((key) => typeof value[key] === 'string' && SHA256.test(value[key])))
-    return undefined;
-  const acceptedAt = pastInstantOf(value['acceptedAt'])?.toISOString();
-  const recordedAt = pastInstantOf(value['recordedAt'])?.toISOString();
-  if (acceptedAt === undefined || recordedAt === undefined) return undefined;
-  return { ...(value as unknown as VoiceConsentReceipt), acceptedAt, recordedAt };
+/** A receipt's field judged, and what it must be, in words that quote nothing sent. */
+interface ReceiptField {
+  readonly takes: (value: unknown) => boolean;
+  readonly must: string;
 }
 
-/** The receipts, each once by revision, or undefined when any is malformed. */
-function consentsOf(value: unknown): readonly VoiceConsentReceipt[] | undefined {
-  if (value === undefined) return [];
-  if (!Array.isArray(value) || value.length > MAX_CONSENTS) return undefined;
-  const receipts: VoiceConsentReceipt[] = [];
-  for (const one of Array.from(value as unknown[])) {
-    const receipt = receiptOf(one);
-    if (receipt === undefined) return undefined;
-    if (receipts.some((kept) => kept.revision === receipt.revision)) return undefined;
-    receipts.push(receipt);
+const REVISION: ReceiptField = {
+  takes: (value) =>
+    typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_REVISION,
+  must: `be a whole number from 1 to ${MAX_REVISION}`,
+};
+const TEXT: ReceiptField = {
+  takes: (value) => isText(value, 500),
+  must: 'be text of 1 to 500 characters',
+};
+const FLAG: ReceiptField = {
+  takes: (value) => typeof value === 'boolean',
+  must: 'be true or false',
+};
+const DIGEST: ReceiptField = {
+  takes: (value) => typeof value === 'string' && SHA256.test(value),
+  must: 'be a SHA-256 digest: 64 characters, 0 to 9 and a to f',
+};
+const INSTANT: ReceiptField = {
+  takes: (value) => pastInstantOf(value) !== undefined,
+  must: 'be a real date and time with its zone, no later than now',
+};
+
+/** Every field the format names, in its order. */
+const RECEIPT_FIELDS: ReadonlyMap<string, ReceiptField> = new Map(
+  Object.entries({
+    revision: REVISION,
+    noticeVersion: TEXT,
+    termsAgreed: FLAG,
+    privacyAcknowledged: FLAG,
+    allowExternalAi: FLAG,
+    acceptedAt: INSTANT,
+    recordedAt: INSTANT,
+    privacyVersion: TEXT,
+    privacySourceUrl: TEXT,
+    privacySourceSha256: DIGEST,
+    termsSourceUrl: TEXT,
+    termsPolicyId: TEXT,
+    termsSnapshotSha256: DIGEST,
+  } satisfies Record<keyof VoiceConsentReceipt, ReceiptField>),
+);
+
+/**
+ * What is wrong with one receipt: the operand named, and the receipt with the reason. The
+ * receipt goes by its revision, or by its place in the list when its revision is what is wrong.
+ * A field the format does not name is said to be there, never by its name, which is the caller's.
+ */
+function receiptFault(value: unknown, place: number): CommandRefusal | undefined {
+  const byPlace = `The consent receipt at place ${place} in the list`;
+  if (!isObject(value)) return invalid('consents', `${byPlace} must be an object.`);
+  const { revision } = value;
+  const named = REVISION.takes(revision)
+    ? `The consent receipt with revision ${String(revision)}`
+    : byPlace;
+  for (const [field, { takes, must }] of RECEIPT_FIELDS) {
+    if (!Object.hasOwn(value, field))
+      return invalid(`consents.${field}`, `${named} has no ${field}: it must ${must}.`);
+    if (!takes(value[field]))
+      return invalid(`consents.${field}`, `${named} has a wrong ${field}: it must ${must}.`);
   }
-  return receipts;
+  return Object.keys(value).length > RECEIPT_FIELDS.size
+    ? invalid('consents', `${named} has a field the format does not name. Leave it out.`)
+    : undefined;
+}
+
+/** A receipt that passed, its two instants as the database keeps them. */
+const keptReceipt = (receipt: VoiceConsentReceipt): VoiceConsentReceipt => ({
+  ...receipt,
+  acceptedAt: pastInstantOf(receipt.acceptedAt)?.toISOString() ?? receipt.acceptedAt,
+  recordedAt: pastInstantOf(receipt.recordedAt)?.toISOString() ?? receipt.recordedAt,
+});
+
+/** The receipts, each once by revision, or the refusal naming the first that is wrong. */
+function consentsOf(value: unknown): readonly VoiceConsentReceipt[] | CommandRefusal {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_CONSENTS)
+    return invalid('consents', FIXES.consents);
+  const receipts = new Map<number, VoiceConsentReceipt>();
+  for (const [at, one] of Array.from(value as unknown[]).entries()) {
+    const fault = receiptFault(one, at + 1);
+    if (fault !== undefined) return fault;
+    const receipt = one as VoiceConsentReceipt;
+    if (receipts.has(receipt.revision))
+      return invalid(
+        'consents.revision',
+        `The consent receipt with revision ${receipt.revision} is in the list more than once. Send each revision once.`,
+      );
+    receipts.set(receipt.revision, keptReceipt(receipt));
+  }
+  return [...receipts.values()];
 }
 
 /**
@@ -163,7 +209,7 @@ export async function importQuestionnaireSections(
   if (request.roadmap !== undefined && roadmap === undefined)
     return refused(invalid('roadmap', FIXES.roadmap));
   const consents = consentsOf(request.consents);
-  if (consents === undefined) return refused(invalid('consents', FIXES.consents));
+  if (isCommandRefusal(consents)) return refused(consents);
   if (apply !== undefined && typeof apply !== 'boolean')
     return refused(invalid('apply', FIXES.apply));
   const answeredFirst = answeredFirstOf(request.brandVoiceCodes, apply === true);
