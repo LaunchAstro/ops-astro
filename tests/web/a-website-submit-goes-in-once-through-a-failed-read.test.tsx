@@ -73,6 +73,36 @@ it('a submit pressed again after "too busy" keeps the id of the lost one', async
   expect(api.state.submissions).toBe(1);
 });
 
+it('answers changed back after two lost submits go in as a new submission', async () => {
+  const { api, page, read } = await form();
+  const first = api.state.answers[PHONE]!;
+  api.next('lost', 'lost');
+  await press(page);
+  api.elsewhere({ [PHONE]: said('Changed') });
+  await read();
+  await press(page);
+  api.elsewhere({ [PHONE]: first });
+  await read();
+  await press(page);
+  expect(api.ids('submit')).toHaveLength(3);
+  expect(api.state.submissions).toBe(3);
+});
+
+it('a submit refused as "too busy" leaves the lost one before it its id', async () => {
+  const { api, page, read } = await form();
+  const first = api.state.answers[PHONE]!;
+  api.next('lost', 'busy');
+  await press(page);
+  api.elsewhere({ [PHONE]: said('Changed') });
+  await read();
+  await press(page);
+  api.elsewhere({ [PHONE]: first });
+  await read();
+  await press(page);
+  expect(api.ids('submit')).toHaveLength(3);
+  expect(api.state.submissions).toBe(1);
+});
+
 it('an answer typed after a slow one lands after it, though the form went and came back', async () => {
   const { api, page, drop, back } = await form();
   const slow = held();

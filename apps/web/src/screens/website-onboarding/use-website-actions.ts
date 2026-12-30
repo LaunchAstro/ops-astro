@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Submit and download wait for every answer save. A failed save or departed owner stops them.
-// A submit keeps its operation id until the page can say what became of it (`holding`): a lost
+// Submit and download wait for every answer save. A failed save or departed owner stops them. A
+// submit keeps its operation id until the page can say what became of it (`holding`): a lost
 // answer keeps it, a refusal ends it, and one that landed keeps it until a read asked for since
-// is drawn, so pressing again before then is the same submission. A submit takes the answers the
-// server holds, so while a question waits for the person to choose between two answers, neither
-// goes: the page shows one and the server holds the other. The question is named instead.
+// is drawn, so pressing again before then is the same submission. One that landed, or may have,
+// lets go of the older ids, so answers changed back since are a new submission. A submit takes
+// the answers the server holds, so while a question waits for the person to choose between two
+// answers, neither goes: the page shows one and the server holds the other. The question is
+// named instead.
 
 import { useRef, useState } from 'react';
 import type { VoiceAnswers } from '../../../../../packages/core-records/src/voice/rules.ts';
 import { WEBSITE_V1 } from '../../../../../packages/core-records/src/voice/website-definition.ts';
 import { websiteReadiness } from '../../../../../packages/core-records/src/voice/website-rules.ts';
-import type { OperationsClient } from '../../operations/client.ts';
+import { isUnavailable, type OperationsClient } from '../../operations/client.ts';
 import { describeFailure } from '../../records/submit.ts';
+import { letOlderGo } from '../brand-voice/use-submit.ts';
 import { moment } from '../brand-voice/use-voice-saves.ts';
 import { holding, type Held } from '../task/held-operations.ts';
 import { websiteExport } from './model.ts';
@@ -93,9 +96,11 @@ export function useWebsiteActions(options: Options) {
         const words = Object.entries(options.answers)
           .toSorted(([a], [b]) => a.localeCompare(b))
           .map(([code, answer]) => [code, answer.main, answer.followup, answer.note]);
-        const hold = holding(held.current, 'questionnaire.submit', words, () =>
+        const ids = held.current;
+        const hold = holding(ids, 'questionnaire.submit', words, () =>
           options.client.newOperationId(),
         );
+        const earlier = { ...ids };
         const result = await options.client.mutate(
           'questionnaire.submit',
           {
@@ -106,6 +111,7 @@ export function useWebsiteActions(options: Options) {
         );
         const why = describeFailure(result);
         if (why === null) landed.current = moment();
+        if (why === null || isUnavailable(result)) letOlderGo(ids, earlier, hold.id);
         if (endsId(result)) hold.settle('refused');
         if (!options.current() || !allowed.current) return;
         setFailure(why);

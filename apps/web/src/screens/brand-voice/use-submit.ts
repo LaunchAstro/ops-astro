@@ -44,10 +44,20 @@ export function useSubmitHold(owner: string): Held {
 }
 
 /**
- * What an answer does to the held ids. One that landed lets go of every id held when it was sent
- * (`earlier`), so answers changed back since are a new submission; an id minted after it stays.
- * "Too busy" is said before the server looks the id up, so it says nothing of an earlier press
- * and keeps the id. Any other refusal ends its own.
+ * Lets go of the ids held beside `own` when it was sent (`earlier`). Once a submit is stored, or
+ * may be, an older one is no longer the newest on record, so its answers sent again are a new
+ * submission, never a replay of the old one (#3919). An id minted since stays.
+ */
+export function letOlderGo(held: Held, earlier: Held, own: string): void {
+  for (const [key, id] of Object.entries(earlier))
+    if (id !== own && held[key] === id) held[key] = undefined;
+}
+
+/**
+ * What an answer does to the held ids. One that landed lets go of its own and of every older one;
+ * a lost one may have landed, so it keeps its own and lets the older ones go. "Too busy" is said
+ * before the server looks the id up, so it says nothing of an earlier press and keeps them all.
+ * Any other refusal ends its own alone.
  */
 function settleHeld(
   held: Held,
@@ -55,11 +65,8 @@ function settleHeld(
   own: ReturnType<typeof holding>,
   sent: Settlement,
 ): void {
-  if (sent.kind === 'ok') {
-    for (const [key, id] of Object.entries(earlier)) if (held[key] === id) held[key] = undefined;
-    return;
-  }
-  if (sent.kind !== 'unknown' && sent.refusal.code === 'QUOTA_EXCEEDED') return;
+  if (sent.kind === 'ok' || sent.kind === 'unknown') letOlderGo(held, earlier, own.id);
+  else if (sent.refusal.code === 'QUOTA_EXCEEDED') return;
   own.settle(sent.kind);
 }
 
