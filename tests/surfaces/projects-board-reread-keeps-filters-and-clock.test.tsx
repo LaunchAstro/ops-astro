@@ -67,12 +67,13 @@ const clockBoard = (rows: readonly ProjectRow[], changedAt: string) => (
 
 it('a board on the real clock judges overdue on the new day once fresh rows arrive', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date(2026, 9, 4, 23, 59));
+  // 23:59 on the 4th, then 00:01 on the 5th, on the business's clock.
+  vi.setSystemTime(new Date('2026-10-04T13:59:00Z'));
   const due = '2026-10-04';
   const view = await mount(clockBoard([row('today', { due })], new Date().toISOString()));
   try {
     expect(shown(view)).toEqual([]);
-    vi.setSystemTime(new Date(2026, 9, 5, 0, 1));
+    vi.setSystemTime(new Date('2026-10-04T14:01:00Z'));
     await view.render(clockBoard([row('today', { due })], new Date().toISOString()));
     expect(shown(view), 'yesterday’s open task is not overdue on the new day').toEqual(['today']);
   } finally {

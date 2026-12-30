@@ -2,6 +2,7 @@
 import { useCallback, useState } from 'react';
 import {
   readReceipt,
+  shownReceipt,
   ChatPage,
   ChatCreateDialog,
   ChatPeopleDialog,
@@ -89,6 +90,30 @@ async function markLatestRead({ view, thread, chat }: Model, me: string): Promis
   return 'value' in answer;
 }
 
+/** What was on screen (#4055): the conversation or a thread, to its newest message or `messageId`. */
+async function markShown(
+  { view, thread, chat }: Model,
+  me: string,
+  threadId: string | null,
+  messageId?: string,
+): Promise<boolean> {
+  if (!view?.members.includes(me) || !thread) return false;
+  const newest = shownReceipt(thread);
+  const upTo =
+    messageId === undefined
+      ? threadId === null
+        ? newest
+        : thread.messages.findLast((one) => one.id === threadId || one.parentId === threadId)?.at
+      : thread.messages.find((one) => one.id === messageId)?.at;
+  if (newest === null || upTo === null || upTo === undefined) return false;
+  const answer = await chat.run('chat.mark_read', {
+    conversationId: view.conversationId,
+    upTo,
+    ...(threadId === null ? {} : { threadId }),
+  });
+  return 'value' in answer;
+}
+
 function starter(model: Model, members: ChatMembers): string | null {
   return model.view?.creatorId === members.you
     ? 'you'
@@ -129,11 +154,13 @@ function pageFor(
     readAtMarker: thread.readAtMarker,
     tasks: model.tasks,
     target: model.address.hash.slice(1) || null,
-    ...threadProps(model.address, props.navigate),
+    ...threadProps(model.address, props.navigate, thread.messages),
     canSend: member,
     replyDrafts: model.replyDrafts,
     onPeople: members.people && view.canManage ? () => setShowPeople(view.conversationId) : null,
     onRead: () => markLatestRead(model, members.you),
+    receipt: member ? shownReceipt(thread) : null,
+    onSeen: (threadId, messageId) => markShown(model, members.you, threadId, messageId),
     ...reactionProps(reactions, member, (change) => model.chat.reread(view.conversationId, change)),
     waiting: waitingFor(outbox, to),
     onSend: (body, bindings, parentId) => {

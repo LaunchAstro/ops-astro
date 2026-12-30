@@ -192,6 +192,15 @@ export function createPositiveBody(
       // #2316: `operations:manage`, the operator's: a client made for the case, its site bound.
       case 'client.bind_site':
         return { body: { clientId: await madeClient(context), ...siteBody() } };
+      case 'task.mark_read': {
+        const task = await context.freshTask('a task whose messages are shown');
+        return { body: { recordId: task.id, upTo: new Date().toISOString() } };
+      }
+      case 'inbox.mark_read': {
+        const listed = await context.asPerson('inbox.read', {});
+        const items = listed.body['inbox'] as readonly Record<string, unknown>[];
+        return { body: { itemIds: items.slice(-5).map((item) => String(item['id'])) } };
+      }
       case 'inbox.seen': {
         // The caller's own item: a proposal raises a decision item for every
         // decide holder, the admin among them, read back from their inbox.

@@ -850,8 +850,10 @@ jobs:
       # runner-min in the last three green groups of 13 October, so 3 take
       # about 19 min each. The migration-prefix suite runs in four parts of
       # under 5 min each.
+      # 4 since 29 December 2026: the suites had grown until the heaviest of 3
+      # shards no longer fitted its 25 minutes (tests/ci/ci-shards.test.ts).
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     services:
       postgres:
         # The same digest and throwaway password as `database conformance`.

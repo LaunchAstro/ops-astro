@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { gitHistory } from '../support/git-history.ts';
 
 const read = (path: string): string =>
@@ -208,22 +208,33 @@ describe('the #41 guard reads a hash after a dash', () => {
 describe.skipIf(gitHistory(root) !== 'full')(
   'commit hashes cited in docs, code comments and test titles',
   () => {
+    // Every tracked file and the history, only read here; the case finds the hashes and judges them.
+    let docs: readonly (readonly [file: string, text: string])[] = [];
+    let scripts: readonly (readonly [file: string, text: string])[] = [];
+    let history: ReadonlySet<string> = new Set();
+    beforeAll(() => {
+      docs = git(['ls-files', 'docs/*.md'])
+        .split('\n')
+        .filter(Boolean)
+        .map((file) => [file, read(file)] as const);
+      // Migrations are protected and keep the hashes they were written with.
+      scripts = git(['ls-files', '*.ts', '*.tsx', '*.mjs', '*.js'])
+        .split('\n')
+        .filter((file) => file !== '' && !file.startsWith('migrations/'))
+        .map((file) => [file, read(file)] as const);
+      history = new Set(git(['rev-list', 'HEAD']).split('\n'));
+    });
+
     it('resolve in the history of this head', () => {
       const cited: { readonly file: string; readonly hash: string }[] = [];
       // A hash inside a path names an evidence directory outside the
       // repository, filed under the head's name when it was recorded.
-      for (const file of git(['ls-files', 'docs/*.md']).split('\n').filter(Boolean)) {
-        for (const hash of hashTokens(read(file))) cited.push({ file, hash });
+      for (const [file, text] of docs) {
+        for (const hash of hashTokens(text)) cited.push({ file, hash });
       }
-      // Comments in code and tests. Migrations are protected and keep the
-      // hashes they were written with.
-      const scripts = git(['ls-files', '*.ts', '*.tsx', '*.mjs', '*.js'])
-        .split('\n')
-        .filter((file) => file !== '' && !file.startsWith('migrations/'));
-      for (const file of scripts) {
-        for (const line of read(file)
-          .split('\n')
-          .filter((text) => isCommentLine(text))) {
+      // Comments in code and tests.
+      for (const [file, text] of scripts) {
+        for (const line of text.split('\n').filter((each) => isCommentLine(each))) {
           for (const hash of hashTokens(line)) cited.push({ file, hash });
         }
       }
@@ -236,7 +247,6 @@ describe.skipIf(gitHistory(root) !== 'full')(
         const hash = hashes[index];
         if (type === 'commit' && name !== undefined && hash !== undefined) commits.set(hash, name);
       }
-      const history = new Set(git(['rev-list', 'HEAD']).split('\n'));
       const unreachable = cited
         .filter(({ hash }) => commits.has(hash) && !history.has(commits.get(hash) ?? ''))
         .map(({ file, hash }) => `${file}: ${hash}`);

@@ -124,3 +124,12 @@ it('a users file left readable by others is owner-only once the passwords are in
   });
   expect({ status, mode }).toEqual({ status: 0, mode: 0o600 });
 });
+
+it("the local sign-in seed gives Ada a made-up surname, not a real person's", async () => {
+  // The list auth:seed creates, read as the module it is, not as text.
+  const logins = new URL('../../scripts/local/synthetic-logins.mjs', import.meta.url).href;
+  const { PEOPLE } = (await import(logins)) as {
+    PEOPLE: readonly { email: string; person: string }[];
+  };
+  expect(PEOPLE.find((entry) => entry.email === 'ada@alpha.local')?.person).toBe('Ada Alpha');
+});

@@ -1,25 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useRef, useState } from 'react';
-import { ChatMessages, type ChatTask } from './ChatMessages.tsx';
-import { ChatComposer, type ChatComposerProps } from './ChatComposer.tsx';
-import type { ReplyDrafts } from './chat-editor.ts';
-import type { ReactToMessage } from './ChatReactions.tsx';
-import type { ReadBoundary, TeamMessage } from '../state/team.ts';
-
-export interface ChatThreadProps extends ChatComposerProps, ReadBoundary {
-  readonly replyDrafts?: ReplyDrafts;
-  readonly threadId?: string | null;
-  readonly onThread?: (id: string | null) => void;
-  readonly conversationId: string;
-  readonly me: string;
-  readonly messages: readonly TeamMessage[];
-  readonly tasks: ReadonlyMap<string, ChatTask>;
-  readonly target: string | null;
-  readonly canSend: boolean;
-  readonly onReact?: ReactToMessage | undefined;
-  readonly reactionPending?: boolean;
-  readonly onOpenTask: (key: string) => void;
-}
+import { ChatMessages } from './ChatMessages.tsx';
+import { ChatComposer } from './ChatComposer.tsx';
+import type { TeamMessage } from '../state/team.ts';
+import type { ChatThreadProps } from './chat-thread-props.ts';
+import { useMessagesSeen } from './use-messages-seen.ts';
 
 export function useThread(props: ChatThreadProps) {
   const [opened, setOpened] = useState<string | null>(null);
@@ -111,6 +96,7 @@ export function ChatThread({
 }) {
   const messages = [root, ...props.messages.filter((m) => m.parentId === root.id)];
   const panel = usePanel(root.id, props.target, messages.length);
+  useMessagesSeen(panel, props, messages, root.id);
   return (
     <aside
       className="chat-thread"

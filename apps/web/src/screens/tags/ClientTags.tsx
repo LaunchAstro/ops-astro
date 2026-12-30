@@ -38,7 +38,7 @@ import type {
   RecordTagView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
-import { useContactWrite, type ContactWrite } from '../contacts/contact-write.ts';
+import { useContactWrite, type ContactWrite, type Unanswered } from '../contacts/contact-write.ts';
 
 type Row =
   | { readonly kind: 'tag'; readonly tag: RecordTagView }
@@ -103,6 +103,8 @@ export interface ClientTagsProps {
   readonly onChanged: () => void;
   /** Read as chips only, as the card's facts read until the pencil is on. */
   readonly readOnly?: boolean;
+  /** The unanswered changes, held by the client record above its read. */
+  readonly ids?: Unanswered;
 }
 
 /** What is typed, whether the menu is open, its marked row, and the writes. */
@@ -112,6 +114,7 @@ function useTagBox(props: ClientTagsProps) {
   const write: ContactWrite = useContactWrite(
     async (name, body, options) => await client.mutate(name, body, options),
     () => client.newOperationId(),
+    props.ids,
   );
   const field = useTagPicker();
   const changed = (): void => {

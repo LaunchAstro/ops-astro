@@ -15,11 +15,13 @@ import type { TimeReadOperands, TimeReadsResult } from './time-read-operands.ts'
 import type {
   ChatChannelsResult,
   ChatConversationsResult,
+  UnreadTasksResult,
   ChatMessagesResult,
   ClientAiPermissionResult,
   ClientLoginGetResult,
   ClientTagListResult,
   CredentialListResult,
+  EnquiryListResult,
   QuestionnaireGetResult,
   QuestionnaireHandoffResult,
   RecordGetResult,
@@ -43,6 +45,8 @@ export interface SectionReadOperands
     CredentialReadOperands {
   /** The reader's team conversations, each with its unread (C71-D). */
   readonly 'chat.conversations': NoOperands;
+  /** The caller's own tasks where a message waits (#4058). */
+  readonly 'task.unread': NoOperands;
   readonly 'chat.channels': NoOperands;
   /** One conversation's messages, the reader's own member row the filter. */
   readonly 'chat.messages': { readonly conversationId: string };
@@ -58,11 +62,13 @@ export type SectionReadsResult =
   | RecordGetResult
   | QuestionnaireGetResult
   | ClientLoginGetResult
+  | EnquiryListResult
   | WebsiteQuestionnaireGetResult
   | ClientAiPermissionResult
   | ServiceListResult
   | ClientTagListResult
   | ChatChannelsResult
   | ChatConversationsResult
+  | UnreadTasksResult
   | ChatMessagesResult
   | CredentialListResult;

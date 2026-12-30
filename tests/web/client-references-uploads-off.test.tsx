@@ -13,6 +13,7 @@ import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
 
 const CLIENT = '7a3c1f0e-0000-4000-8000-000000000001';
 const OFF = 'Uploads are not available yet.';
+const PAUSED = 'Uploads are paused. Your files so far are safe.';
 const file = (referenceId: string, status: string) => ({
   referenceId,
   clientId: CLIENT,
@@ -97,9 +98,9 @@ it('keeps the files and notes that are there while uploads are off', async () =>
   expect(view.find('input[type="file"]')).toBeNull();
 });
 
-it('offers no file while uploads are paused either', async () => {
+it('offers no new file while uploads are paused either, and says it is a pause', async () => {
   const view = await opened({ uploads: 'paused' });
-  expect(view.text()).toContain(OFF);
+  expect(view.find('[data-uploads="paused"]')?.textContent).toBe(PAUSED);
   expect(view.find('input[type="file"]')).toBeNull();
 });
 

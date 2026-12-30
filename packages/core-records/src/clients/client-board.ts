@@ -17,6 +17,9 @@ export interface BoardClient {
   readonly lifecycle: string | null;
   readonly type: string | null;
   readonly mainContact: string | null;
+  readonly source: string | null;
+  /** The ad campaign of the first enquiry that named one (#3344), as it was sent. */
+  readonly campaign: string | null;
   readonly tags: readonly string[];
   readonly services: readonly string[];
   readonly monthlyValue: number | null;
@@ -48,6 +51,11 @@ const BOARD_SQL = `${EFFECTIVE}, mine as (
             nullif(btrim(rec.data ->> 'industry'), '') as industry,
             nullif(btrim(rec.data ->> 'lifecycle'), '') as lifecycle,
             nullif(btrim(rec.data ->> 'client_type'), '') as type,
+            nullif(btrim(rec.data ->> 'source'), '') as source,
+            (select btrim(e.attribution ->> 'utmCampaign') from public.enquiries e
+              where e.business_id = c.business_id and e.client_id = c.id
+                and btrim(e.attribution ->> 'utmCampaign') <> ''
+              order by e.received_at, e.id limit 1) as campaign,
             case when jsonb_typeof(rec.data -> 'monthly_value') = 'number'
               then (rec.data ->> 'monthly_value')::numeric else null end as "monthlyValue",
             (select p.display_name from public.live_record_links l

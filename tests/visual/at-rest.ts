@@ -9,6 +9,8 @@
 //
 // Each wait is timed here, outside the page, so one that never ends fails with
 // its own name instead of running to the test's limit.
+//
+// `heldSlide` is the other half: one slide read on its way, with no clock.
 
 import type { Page } from 'playwright';
 
@@ -95,6 +97,45 @@ function places(): string[] {
 }
 
 const silent = (): string => 'the page did not answer';
+
+/**
+ * Runs in the page: once `selector`'s own style is next changed, how far down it stands a tenth of
+ * the way into the slide that starts. The slide is held for the reading in the same moment, before
+ * a frame can pass, and then goes on. Null when nothing slides.
+ */
+function holdNextSlide(selector: string): Promise<number | null> {
+  const element = document.querySelector(selector);
+  if (element === null) throw new Error(`no ${selector}`);
+  return new Promise((resolve) => {
+    const observer = new MutationObserver(() => {
+      observer.disconnect();
+      const slide = element
+        .getAnimations()
+        .find((each) => each instanceof CSSTransition && each.transitionProperty === 'transform');
+      const length = Number(slide?.effect?.getComputedTiming().duration ?? 0);
+      if (slide === undefined || length === 0) {
+        resolve(null);
+        return;
+      }
+      slide.pause();
+      slide.currentTime = length / 10;
+      resolve(element.getBoundingClientRect().top);
+      slide.play();
+    });
+    observer.observe(element, { attributes: true, attributeFilter: ['style'] });
+  });
+}
+
+/** The top of `selector` on its way, in the slide that a press of `door` starts; fails when it does not slide. */
+export async function heldSlide(page: Page, selector: string, door: string): Promise<number> {
+  // Asked first, so the page listens before the press.
+  const held = page.evaluate(holdNextSlide, selector);
+  held.catch(() => {});
+  await page.click(door);
+  const top = await within(held, () => `${selector} was not moved`);
+  if (top === null) throw new Error(`visual: ${selector} was moved without a slide`);
+  return top;
+}
 
 /** Whether anything ran or moved since `last`, over one drawn frame; and where everything is now. */
 async function readAfterFrame(

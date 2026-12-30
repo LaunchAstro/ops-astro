@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#3344: the board shows a lead's source by name and the first campaign named, and neither reaches a person whose grants stop short of that client"
+}

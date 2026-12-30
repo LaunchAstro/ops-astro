@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { Avatar, Icon, IconButton, CountBadge } from '@launchastro/ui';
+import { Avatar, Icon, IconButton, WaitingMark, waitingWords } from '@launchastro/ui';
 import type {
   ChatConversationView,
   ChatConversationsResult,
@@ -57,10 +57,13 @@ function RailRow({
   readonly selected: string | null;
 }) {
   const name = one.kind === 'direct' ? (person?.name ?? 'Teammate') : (one.name ?? 'Channel');
+  const waiting = { unread: one.unread, mentions: one.mentions ?? 0 };
+  const words = waitingWords(waiting);
   return (
     <a
-      className={`rail__item${one.unread > 0 ? ' is-unread' : ''}${selected === one.conversationId ? ' is-here' : ''}`}
+      className={`rail__item${words === null ? '' : ' is-unread'}${selected === one.conversationId ? ' is-here' : ''}`}
       href={`${pathTo('agency:chat')}?conversation=${encodeURIComponent(one.conversationId)}`}
+      aria-label={words === null ? undefined : `${name}, ${words}`}
       aria-current={selected === one.conversationId ? 'page' : undefined}
     >
       {one.kind === 'channel' ? (
@@ -71,7 +74,7 @@ function RailRow({
         <Icon name={one.kind === 'group' ? 'lock' : 'user'} size="sm" />
       )}
       <span className="crow__name">{name}</span>
-      <CountBadge count={one.unread} title={`${one.unread} unread`} />
+      <WaitingMark {...waiting} />
     </a>
   );
 }

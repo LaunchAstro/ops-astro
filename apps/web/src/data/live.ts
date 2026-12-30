@@ -242,8 +242,11 @@ class TabStream implements LiveHub {
       if (!abort.signal.aborted) this.#poll(pages);
     };
     const topics = this.#wanted();
+    // With every followed topic closed there is no stream to join, and none is down (#3255).
     const body =
-      topics.length === 0 ? null : await this.#open(topics, abort.signal, onGaps).catch(() => null);
+      topics.length === 0
+        ? 'no-channel'
+        : await this.#open(topics, abort.signal, onGaps).catch(() => null);
     if (abort.signal.aborted) return;
     if (body === 'no-channel') this.#status(null);
     else if (body === null) this.#down();
@@ -255,7 +258,8 @@ class TabStream implements LiveHub {
       await readEvents(body, this.#onEvent, abort.signal).catch(() => {});
       if (abort.signal.aborted) return;
       this.#reseat(null);
-      if (this.#quiet) this.#poll();
+      // The server ends a stream once it has closed the last topic on it.
+      if (this.#quiet || this.#wanted().length === 0) this.#poll();
       else this.#down();
     }
     const floor = body === null || body === 'no-channel' || this.#quiet;

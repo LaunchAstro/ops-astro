@@ -632,7 +632,9 @@ administrators read only their own. A member reads nothing written before they
 joined or after they left. The same query asks again that the reader is staff
 holding `chat:comment`, so a revocation committed after the door serves nothing
 written or renamed since. The read marker (`chat.mark_read`) is the reader's
-own member row, self-scoped like `inbox.seen`, and not audited (CS-7.25). The
+own member row, self-scoped like `inbox.seen`, and not audited (CS-7.25). It and
+`task.mark_read` and `inbox.mark_read` (#4055) close the caller's own mentions they
+may read now, and nobody else's; an agent closes none. The
 client projection refuses a `direct` comment, as it refuses an internal note.
 `tests/api/c71-d-direct-messages.test.ts`, `tests/api/c71-d-isolation.test.ts` and
 `tests/api/c71-c-chat-messages-after-revocation.test.ts` hold it.

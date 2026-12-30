@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 //
-// A contact write that waits for its answer. A create whose answer was
-// lost keeps its operation id even when another contact command runs before
-// it is sent again, so the retry replays and never adds the person twice.
-// While Done or Save waits, the boxes take no typing, so the answer that
-// closes them never drops text typed after the write left. An edit is sent
-// at the revision it opened on until the server calls it stale, and goes with
-// its contact or its client (#3356).
+// A contact write that waits for its answer. A lost create keeps its operation id though another
+// command runs before it is sent again, so nobody is added twice. While Done or Save waits, the
+// boxes take no typing. An edit is sent at the revision it opened on until the server calls it
+// stale, goes with its contact (#3356), and is put away while the client is archived (#3920).
 
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -190,19 +187,61 @@ async function refusalThenAChangeKeepsTheOpeningRevision(): Promise<void> {
   expect(sent.map((each) => each.expectedRevision)).toEqual([3, 3]);
 }
 
-async function archivingWithdrawsTheBoxes(): Promise<void> {
+async function archivingPutsTheBoxesAway(): Promise<void> {
   const { view, sent, again, typed } = await editingRuth();
   await view.click('[data-contact-add]');
   expect(pick(view, '[data-contact-new]')).not.toBeNull();
   await again(CONTACTS, true);
   expect(typed()).toBeUndefined();
   expect(pick(view, '[data-contact-new]')).toBeNull();
-  // The client is restored: nothing opens by itself.
+  // The client is restored: what was typed is there again, as the facts' words are (#3920).
   await again(CONTACTS);
-  expect(typed()).toBeUndefined();
-  expect(pick(view, '[data-contact-new]')).toBeNull();
-  expect(pick(view, '[data-contact-edit]')).not.toBeNull();
+  expect(typed()).toBe('ruth.new@example.test');
+  expect(pick(view, '[data-contact-new]')).not.toBeNull();
   expect(sent).toEqual([]);
+}
+
+async function aLinePutBackAfterALostSaveIsSent(): Promise<void> {
+  const { view, sent, again } = await editingRuth([LOST, refusedAs('VERSION_STALE')]);
+  await view.click('[data-contact-done]');
+  await view.type(EMAIL, 'ruth@example.test');
+  await view.click('[data-contact-done]');
+  expect(sent[1]).toMatchObject({
+    body: { fields: { email: 'ruth@example.test' } },
+    expectedRevision: 3,
+  });
+  // The lost save had been stored: the contact as it stands is shown, and Done then puts it back.
+  await again([{ ...ruth, email: 'ruth.new@example.test', revision: 4 }, lee]);
+  await view.click('[data-contact-done]');
+  expect(sent[2]).toMatchObject({
+    body: { fields: { email: 'ruth@example.test' } },
+    expectedRevision: 4,
+  });
+}
+
+async function aRefusedLinePutBackIsNotSent(): Promise<void> {
+  const { view, sent, typed } = await editingRuth([refusedAs('FIELD_VALUE_INVALID')]);
+  await view.click('[data-contact-done]');
+  await view.type(EMAIL, 'ruth@example.test');
+  await view.click('[data-contact-done]');
+  expect(sent).toHaveLength(1);
+  expect(typed()).toBeUndefined();
+}
+
+async function theNoticeNamesNobodyForAChangeThatMayBeTheirOwn(): Promise<void> {
+  const own = await editingRuth([LOST]);
+  await own.view.click('[data-contact-done]');
+  await own.again([{ ...ruth, email: 'ruth.new@example.test', revision: 4 }, lee]);
+  await own.view.type(EMAIL, 'ruth.other@example.test');
+  const notice = pick(own.view, '[data-contact-changed]')?.textContent;
+  expect(notice).toContain('It may be your own last save');
+  expect(notice).toContain('ruth.new@example.test');
+  expect(notice).not.toContain('changed elsewhere');
+  // One view at a time: both would hold a box of the same id.
+  await unmountAll();
+  const theirs = await editingRuth();
+  await theirs.again([newPhone(4), lee]);
+  expect(pick(theirs.view, '[data-contact-changed]')?.textContent).toContain('changed elsewhere');
 }
 
 async function unlinkingWithdrawsTheBoxes(): Promise<void> {
@@ -248,8 +287,14 @@ describe('a contact being edited while its record is read again', () => {
     refusalThenAChangeKeepsTheOpeningRevision,
   );
   it(
-    'archiving the client closes the boxes, and restoring it opens none',
-    archivingWithdrawsTheBoxes,
+    'archiving the client puts the boxes away, and restoring it brings back what was typed',
+    archivingPutsTheBoxesAway,
+  );
+  it('a line put back after a save that got no answer is sent', aLinePutBackAfterALostSaveIsSent);
+  it('a line put back after a refused save is not sent', aRefusedLinePutBackIsNotSent);
+  it(
+    'the notice names nobody else for a change that may be the person’s own',
+    theNoticeNamesNobodyForAChangeThatMayBeTheirOwn,
   );
   it('a contact unlinked while its boxes are open takes them with it', unlinkingWithdrawsTheBoxes);
 });

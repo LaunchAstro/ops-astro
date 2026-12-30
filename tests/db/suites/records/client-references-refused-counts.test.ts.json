@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "#4004: a reference the check refused goes on counting against its uploader's upload limit, before and after it is removed."
+}

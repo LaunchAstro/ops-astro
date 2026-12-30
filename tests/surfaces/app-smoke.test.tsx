@@ -64,6 +64,8 @@ function inboxReply(url: string): Response | undefined {
   if (url.includes('/live?')) return new Response(null, { status: 503 });
   if (url.endsWith('/inbox/read')) return Response.json({ ok: true, inbox: [] });
   if (url.endsWith('/inbox/count')) return Response.json({ ok: true, owed: 0 });
+  // The sidebar's unread tasks (#4058), beside the board's own read.
+  if (url.endsWith('/task/unread')) return Response.json({ ok: true, unreadTasks: [] });
   if (url.endsWith('/chat/conversations')) return Response.json({ ok: true, conversations: [] });
   return undefined;
 }

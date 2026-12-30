@@ -246,13 +246,13 @@ export type CommandName =
   | 'time.team'
   | 'preference.save'
   | 'preference.dismiss_tip'
-  // The inbox inside Tasks (INB-1d): the caller's own items and owed count,
-  // and `seen` stamped on the caller's own attention row.
+  // The inbox (INB-1d): the caller's own items, owed count and `seen` stamp, and #4055's marks.
   | 'inbox.read'
   | 'inbox.count'
   | 'inbox.seen'
-  // Items no path reaches, for the operations view (INB-1e), and the caller's
-  // own notification setting on one channel.
+  | 'inbox.mark_read'
+  | 'task.mark_read'
+  // Items no path reaches (INB-1e), and the caller's own notification setting on one channel.
   | 'inbox.unattended'
   | 'notifications.set_channel'
   // Team conversation discovery, membership and messages.

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#4055: a mention closes only by its reader's own mark-read call, for staff on what they may read; never by a send, another person, another business or an agent"
+}

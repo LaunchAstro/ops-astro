@@ -121,6 +121,10 @@
 // The thirtieth is the copy of the voice app's References files: `reference.import`, an
 // untargeted write under `questionnaire:manage` naming the client in `clientId`, which no agent
 // reaches, to `importReferences` with its request.
+// The thirty-first is #4055's reading marks: `inbox.mark_read` with its list, to
+// `markEntriesRead`, and `task.mark_read` naming the task in `recordId`, to `markTaskRead`, two
+// self-scoped, unaudited writes no agent reaches; and `chat.mark_read` hands its optional
+// `threadId` on. One row each in the tables that list every write or every untargeted one.
 //
 // This suite moves the database counter by zero, so it is a unit suite and
 // must not be named in `tests/db/named-suites.json`.
@@ -621,6 +625,11 @@ vi.mock('../../packages/core-commands/src/commands/inbox-seen.ts', async (origin
   ...(await original<object>()),
   stampOwnSeen: recorder('stampOwnSeen'),
 }));
+vi.mock('../../packages/core-commands/src/commands/read-marks.ts', async (original) => ({
+  ...(await original<object>()),
+  markEntriesRead: recorder('markEntriesRead'),
+  markTaskRead: recorder('markTaskRead'),
+}));
 vi.mock('../../packages/core-commands/src/commands/tasks-controls.ts', async (original) => ({
   ...(await original<object>()),
   cancelOnTask: recorder('cancelOnTask'),
@@ -785,6 +794,8 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'run.revise_state': ['recordId', 'runId'],
   'run.top_up': ['recordId', 'runId'],
   'inbox.seen': ['itemId'],
+  'inbox.mark_read': [],
+  'task.mark_read': ['recordId'],
   'invitation.create': [],
   'invitation.resend': ['invitationId'],
   'invitation.revoke': ['invitationId'],
@@ -918,6 +929,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'docs.rename_folder',
   'docs.tree',
   'docs.update_page',
+  'enquiry.list',
   'finance.agent_costs',
   'finance.skill_costs',
   'gate.pending',
@@ -925,6 +937,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'graduation.promote',
   'grant.revoke',
   'inbox.count',
+  'inbox.mark_read',
   'inbox.read',
   'inbox.seen',
   'inbox.unattended',
@@ -1047,6 +1060,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'task.handback',
   'task.heartbeat',
   'task.ledger',
+  'task.mark_read',
   'task.mentionable',
   'task.observe',
   'task.pickup',
@@ -1060,6 +1074,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'task.search',
   'task.take_launch',
   'task.todos',
+  'task.unread',
   'team.list',
   'time.delete',
   'time.log',
@@ -1180,6 +1195,7 @@ const REQUESTS: readonly CommandRequest[] = [
     commentId: 'c-edit',
     body: 'b-edit',
     expectedEditedAt: 'e-edit',
+    mentions: 'm-edit',
   },
   { command: 'task.delete_comment', operationId: 'op', recordId: 'r', commentId: 'c-delete' },
   {
@@ -1635,6 +1651,14 @@ const REQUESTS: readonly CommandRequest[] = [
     version: 1,
   },
   { command: 'inbox.seen', operationId: 'op', itemId: 'item' },
+  { command: 'inbox.mark_read', operationId: 'op', itemIds: ['item'] },
+  {
+    command: 'task.mark_read',
+    operationId: 'op',
+    recordId: 'task',
+    upTo: 'then',
+    audience: 'internal',
+  },
   { command: 'chat.send_direct', operationId: 'op', teammateId: 'mate', body: 'hello' },
   { command: 'chat.mark_read', operationId: 'op', conversationId: 'talk', upTo: 'then' },
   { command: 'chat.react', operationId: 'op', messageId: 'message', emoji: '👍', present: true },
@@ -1683,7 +1707,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
     'p-comment',
     'm-comment',
   ],
-  'task.edit_comment': ['editTaskComment', 'c-edit', 'b-edit', 'e-edit'],
+  'task.edit_comment': ['editTaskComment', 'c-edit', 'b-edit', 'e-edit', 'm-edit'],
   'task.delete_comment': ['deleteTaskComment', 'c-delete'],
   'task.propose': ['proposeOnTask', 'request'],
   'task.decide': ['decideOnGate', 'request'],
@@ -1888,8 +1912,10 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'preference.save': ['saveOwnPreference', 'appearance', 'dark'],
   'preference.dismiss_tip': ['dismissOwnTip', 'request'],
   'inbox.seen': ['stampOwnSeen', 'item'],
+  'inbox.mark_read': ['markEntriesRead', ['item']],
+  'task.mark_read': ['markTaskRead', 'task', 'then', 'internal'],
   'chat.send_direct': ['sendDirect', 'mate', 'hello', undefined, undefined],
-  'chat.mark_read': ['markOwnRead', 'talk', 'then'],
+  'chat.mark_read': ['markOwnRead', 'talk', 'then', undefined],
   'chat.react': ['reactToMessage', 'message', '👍', true],
   'chat.join': ['joinChannel', 'channel'],
   'chat.start_group': ['startGroupConversation', 'crew', ['m1', 'm2'], true],

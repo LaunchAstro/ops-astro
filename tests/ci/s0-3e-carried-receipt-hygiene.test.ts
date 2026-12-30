@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   CANARY,
   TAKEN,
@@ -21,6 +21,12 @@ import {
   keys,
   scope,
 } from './carried-archive.fixture.ts';
+
+// The drill's script brings the whole API with it: loaded here, no case's time pays for that.
+beforeAll(async () => {
+  await drillModule();
+  await carried();
+});
 
 const save = (receipt: Record<string, unknown>): string => {
   const file = join(folder('sol-receipt'), 'receipt.json');

@@ -86,6 +86,12 @@
   display: grid;
   place-items: center;
 }
+/* New messages and no mention: the chip's corner, a dot (#4057). */
+.dock__new {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+}
 /* Open is an OUTLINE and a rule, never a fill. */
 .dock__tab[aria-expanded='true'] {
   color: var(--accent);

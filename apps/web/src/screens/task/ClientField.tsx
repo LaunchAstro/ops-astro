@@ -30,12 +30,15 @@ import {
   type TaskClientFacts,
 } from './client-seam.ts';
 import { DuplicateForm } from './DuplicateForm.tsx';
+import { useFieldId } from './field-ids.ts';
 
 export const LOCKED_LINE =
   'This task has content, so its client is locked. Duplicate it without contents to start one for another client.';
 
 /** The select's value for a client the reader cannot see, which no client id can equal. */
 const UNSEEN = 'unseen';
+
+const CLIENT_ID = 'panel-field-client';
 
 export interface ClientFieldProps extends ClientSeams {
   readonly client: OperationsClient;
@@ -50,13 +53,14 @@ function ClientSelect(props: {
   readonly onChoose: (client: string) => void;
 }): ReactElement {
   const { choices, current, hasContent } = props.facts;
+  const id = useFieldId()(CLIENT_ID);
   // A client the list does not name, or one task.read sent no id for (CS-4.12).
   const unseen =
     props.facts.unseen || (current !== null && !choices.some((choice) => choice.id === current));
   const shown = current ?? (unseen ? UNSEEN : '');
   return (
     <StyledSelect
-      id="panel-field-client"
+      id={id}
       className="input"
       disabled={hasContent || props.busy}
       value={shown}
@@ -156,6 +160,15 @@ function DuplicateSection(props: {
   );
 }
 
+function ClientLabel(): ReactElement {
+  const id = useFieldId()(CLIENT_ID);
+  return (
+    <label className="tf__k" htmlFor={id}>
+      Client
+    </label>
+  );
+}
+
 export function ClientField(props: ClientFieldProps): ReactElement {
   const real = useMemo(() => realClientFacts(props.client), [props.client]);
   const source = props.clientFacts ?? real;
@@ -169,9 +182,7 @@ export function ClientField(props: ClientFieldProps): ReactElement {
   const [duplicating, setDuplicating] = useState(false);
   return (
     <>
-      <label className="tf__k" htmlFor="panel-field-client">
-        Client
-      </label>
+      <ClientLabel />
       <div className="dtp__client" data-panel-field="client">
         <SourceRegion provenance={source.provenance}>
           <RecordState state={facts.state} subject="clients" onRetry={facts.reload}>

@@ -12,7 +12,9 @@ export {
 } from './contact-values.ts';
 export {
   addContact,
+  BY_FORM,
   BY_HAND,
+  CARD_SOURCES,
   CONTACT_LINK,
   endContact,
   setMainContact,

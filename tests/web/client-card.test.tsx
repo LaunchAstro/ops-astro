@@ -13,6 +13,7 @@
 // the industries the book already has. Every name is made up.
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { LEAD_SOURCES } from '../../packages/core-wire/src/index.ts';
 import { settle, type Mounted } from '../surfaces/mount.tsx';
 import { json } from './mp-2-1-support.tsx';
 import {
@@ -193,6 +194,17 @@ describe('the client card on the Clients panel', () => {
     ]);
     expect(page.find('[data-client-edit]')).toBeNull();
     expect(textOf(page, '[data-field="industry"] .clcard__fv')).toBe('Physiotherapy');
+  });
+
+  it('the Source box offers the names a website’s enquiry gets, and only it does', async () => {
+    const page = await openCard(standIn({ record: () => recordAt(3, MERIDIAN) }), live);
+    await page.click(EDIT);
+    await page.click(MORE);
+    const list = page.find('#client-field-source')?.getAttribute('list') ?? '';
+    const offered = page.all(`[id="${list}"] option`);
+    expect(offered.map((one) => one.getAttribute('value'))).toEqual([...LEAD_SOURCES]);
+    expect(LEAD_SOURCES).toContain('Google Ads');
+    expect(page.find('#client-field-abn')?.hasAttribute('list')).toBe(false);
   });
 
   it('every box says what goes in it, and Engagement offers the engagements', async () => {

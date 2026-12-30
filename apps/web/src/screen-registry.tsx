@@ -158,6 +158,7 @@ export const SCREENS: {
       client={context.client}
       grantKey={context.grantKey}
       navigate={context.navigate}
+      {...(context.address === undefined ? {} : { address: context.address })}
       {...(context.openPanel === undefined ? {} : { openPanel: context.openPanel })}
       {...(context.taskPanel === undefined ? {} : { taskPanel: context.taskPanel })}
     />
@@ -222,6 +223,7 @@ export const SCREENS: {
       client={context.client}
       grantKey={context.grantKey}
       taskKey={context.params.key}
+      {...(context.address === undefined ? {} : { address: context.address })}
       layoutStore={context.layoutStore}
       dockHistory={context.dockHistory}
       onNewTask={context.fileTask ?? undefined}

@@ -10,13 +10,17 @@ export function threadAddress(address: URL, id: string | null): string {
   return `${next.pathname}${next.search}`;
 }
 
-/** The reply thread an address opens, and how to open another from it. */
+/** The reply thread an address opens, or the one its linked message is in, and how to open another. */
 export function threadProps(
   address: URL,
   navigate: (path: string) => void,
+  messages: readonly TeamMessage[] = [],
 ): Pick<ChatPageProps, 'threadId' | 'onThread'> {
   return {
-    threadId: address.searchParams.get('thread'),
+    threadId:
+      address.searchParams.get('thread') ??
+      messages.find((one) => one.id === address.hash.slice(1))?.parentId ??
+      null,
     onThread: (id) => navigate(threadAddress(address, id)),
   };
 }

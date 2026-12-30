@@ -40,7 +40,8 @@ const temp = scratch();
 // groups fit the account's 60 runners, each job at most 25 minutes, which every measured full
 // run meets (#1753 takes it to ten). A shard's measured items plus what every shard repeats
 // outside them: checkout, install, the cached build and the summary, under a minute in run
-// 38695912255. A plan past it needs more shards or a finer split.
+// 38695912255. A plan past it needs more shards or a finer split: `isolation tests` has 4
+// since 29 December 2026.
 const SHARD_JOB_SECONDS = 25 * 60;
 const SHARD_SETUP_SECONDS = 60;
 

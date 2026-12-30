@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type ComponentProps, type KeyboardEvent } from 'react';
 import type { PersonListResult } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { useRead, type UseReadLive } from '../../data/use-read.ts';
@@ -22,8 +22,10 @@ export const sameMentionsOwner = (
   left.grantKey === right.grantKey;
 
 /** Person-list authority supplies choices; recipient task-read authority remains server-owned. */
-interface MentionsProps {
-  readonly people: UseReadLive<PersonListResult>;
+export type MentionPeople = UseReadLive<PersonListResult>;
+
+export interface MentionsProps {
+  readonly people: MentionPeople;
   readonly enabled: boolean;
   readonly id: string;
   readonly selected: readonly string[];
@@ -34,6 +36,13 @@ interface MentionsProps {
   readonly placeholder: string;
   readonly onChange: (ids: readonly string[], body?: string) => void;
   readonly onSend: () => void;
+  /** A box with keys of its own: asked first, and true when it has taken the key. */
+  readonly ownKeys?: (
+    event: KeyboardEvent<HTMLTextAreaElement>,
+    menu: { readonly open: boolean; readonly choosing: boolean },
+  ) => boolean;
+  /** What a box other than the composer's wears instead of the composer's. */
+  readonly box?: Omit<ComponentProps<'textarea'>, 'value' | 'onChange' | 'onKeyDown' | 'onSelect'>;
 }
 
 export function useInternalTaskMentions(
@@ -76,7 +85,7 @@ export function CommentComposer(props: MentionsProps) {
 }
 
 // oxlint-disable-next-line max-lines-per-function -- caret, keyboard selection and dismissal share one editor controller.
-function useMentionEditor(props: MentionsProps) {
+export function useMentionEditor(props: MentionsProps) {
   const [caret, setCaret] = useState(props.body.length);
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
@@ -144,6 +153,7 @@ function useMentionEditor(props: MentionsProps) {
   };
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (event.nativeEvent.isComposing) return;
+    if (props.ownKeys?.(event, { open, choosing: open && candidates.length > 0 }) === true) return;
     if (open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       event.preventDefault();
       setActive((index) =>
@@ -176,7 +186,7 @@ function useMentionEditor(props: MentionsProps) {
   };
 }
 
-function MentionInput(
+export function MentionInput(
   props: MentionsProps & { readonly editor: ReturnType<typeof useMentionEditor> },
 ) {
   const { input, open, candidates, active, onKey, setCaret, setActive, setDismissed } =
@@ -191,6 +201,7 @@ function MentionInput(
       aria-label="Say something"
       placeholder={props.placeholder}
       disabled={props.locked}
+      {...props.box}
       value={props.body}
       aria-autocomplete={props.enabled ? 'list' : undefined}
       aria-controls={open ? props.id : undefined}
@@ -214,7 +225,7 @@ function MentionInput(
   );
 }
 
-function MentionSuggestions(
+export function MentionSuggestions(
   props: MentionsProps & { readonly editor: ReturnType<typeof useMentionEditor> },
 ) {
   const { open, candidates, active, choose, people } = props.editor;

@@ -547,6 +547,8 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
       ['client.unarchive', pair('clientId', client, (clientId) => ({ clientId }))],
       // #2642: bravo's client record read, and its facts changed, from alpha.
       ['record.get', pair('recordId', client, (recordId) => ({ recordId }))],
+      // #3342: bravo's client's enquiries read from alpha.
+      ['enquiry.list', pair('clientId', client, (clientId) => ({ clientId }))],
       [
         'record.update',
         pair('recordId', client, (recordId) => ({

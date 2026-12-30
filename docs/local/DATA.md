@@ -282,8 +282,8 @@ schema, an up-to-date install
 with the application connected, a session that starts a transaction inside a
 migration, one that does so during the second of two pending files and a
 failure in the second of two (neither leaves the first), the refusal of each
-statement the transaction cannot hold, the strict reader the staging reset
-keeps, and the CLI, the lock-timeout refusal included.
+statement the transaction cannot hold, the strict reader that counts an idle
+session too, and the CLI, the lock-timeout refusal included.
 `tests/ci/staging-hosted-roles.test.ts` covers a platform login holding a lock
 outside `ops` and `public`, which neither refuses nor delays the run.
 The test harness's `closeSessions()` ends its own application pool before a
@@ -838,6 +838,13 @@ Nine reads are declared in `COMMAND_SURFACE` with `kind: 'read'` and served by
   and the client messages owed a reply (MP-7-1), for a reader of the
   business's tasks; `{ person }` a teammate's, `{ client }`
   every one under that client (MP-7-2), under the same key
+- `task.unread {}` → the tasks the reader made, is assigned to, wrote in or was
+  mentioned in, that they can read now and where something waits (#4058): others'
+  messages after their own marker (`task_read_marks`, 20261229100000, one time for
+  team notes and one for messages to the client, moved forward only, by that
+  person's `task.mark_read`) and their open mentions. Without a marker, messages
+  written since `businesses.task_unread_since` count. Staff only; a client's
+  person and an agent's key are answered `NOT_FOUND`
 - `team.list {}` → the staff with an active membership and each one's
   availability (`person_availability`, 0066, set only by that person), for the
   Team panel; a client of the business is answered `NOT_FOUND`
@@ -1605,24 +1612,103 @@ the revision's digest; a digest other than the latest revision's is refused
 (`VERSION_STALE`). Both tables are insert and select only, tenancy-keyed with
 the restrictive policy.
 
+### Enquiries
+
+`enquiries` (#3342) holds each message a form outside the app sent, one row a
+message, on one business and the client it was filed at. Unique on
+`(business_id, delivery_id)`, the signed message's own id, so the same message is
+one row whichever copy of the app took it. The application may insert and read a
+row, never change or remove one: a second message, or an edited one, stands beside
+the first. `enquiry_id` comes from the sender's page and is looked up by nothing.
+The rows hold what a visitor typed about themselves, so they are personal data.
+Their addresses reach the new lead's contact with the source `website_enquiry`,
+left `observed`, as an address typed by hand is: it signs nobody in, and a client's login
+is offered to a contact only when a person of the team chooses it.
+
 ### Client reference files
 
 `client_references` holds each uploaded reference on one business and client, with
 its uploader person and actor, original name, declaration, six note fields and
-pending or ready state. Composite foreign keys keep the client and uploader in the
+state. Composite foreign keys keep the client and uploader in the
 same business. The uploader identity, client, declaration and object key are fixed
-after insertion. The application can update only notes, multipart state and scan
-state, or delete the row for the later removal command.
+after insertion.
+
+A reference is `pending` until its upload is whole, `waiting` while it is checked,
+then `ready` or `refused` with one reason: `virus`, `unreadable`, `mismatch` or
+`missing`. From any state it can be `removing`. `client_reference_guard`
+(20261229102000, #4004) holds the steps, by who takes them:
+
+| Who                     | May do                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| The application         | Insert `pending` with no upload; name the upload once; `pending` to `waiting`; any state to `removing`; delete from there |
+| `ops_astro_scan_path`   | `waiting` to `ready`, with an engine and a time, or to `refused`, with a reason                                           |
+| `ops_astro_reopen_path` | `ready`, or `refused` as `missing`, back to `waiting`                                                                     |
+| The database's owner    | Any state to `removing`, and delete from there                                                                            |
+
+Everything else is refused, to the owner too, and the declared size, digest and
+key never change. The guard is no definer function: it judges `current_user`,
+which is the login's own name for the application and the mail worker, so it names
+the other three and holds everybody else as the application. Notes and
+`updated_at` are outside it. "Upload again" is always a new row with a new key.
+
+`file_scans` holds one row per checked reference. The trigger `file_scan_made`
+writes it as the reference becomes `waiting`, taking the key, size and digest from
+the reference itself; the application has no insert, and stamps only
+`object_removed_at`, `audited_at` and `found_changed_at`. The last is set when a
+download finds that the store holds another object than the one scanned, by the
+statement that writes one `stored-file-changed` signal to `ops.api_events`. The
+trigger `file_scan_found_changed` sets it once, at the database's own time, and
+refuses to move or empty it; a reopening empties it. No download, verdict or limit
+reads it. `waiting_since` says since when a file is being checked. The row goes with
+its reference.
+
+`ops.api_events` also takes `stored-file-stuck`: the object of a refused file, or of
+a file being removed, is still at the store after a day; `stored-file-waiting`: a file
+has waited over an hour for its check; `file-scanner-silent`: the scanner was not seen
+for 15 minutes; and `file-scanner-signatures-old`: its signatures are over 24 hours
+old. Each is its kind alone and names no file, client or person. When the operator was
+told of the last two stands in `silence_told_at` and `signatures_told_at` on
+`ops.file_scanner`, the only columns there the application writes.
+
+A scanner on another machine calls four functions in `ops` through a login that is
+a member of `ops_astro_scanner` alone, and reads no table:
+
+- `claim_file_scan(business)` gives the oldest due scan and a claim that lasts ten
+  minutes.
+- `land_file_scan(business, scan, claim, verdict, reason, seen_bytes, seen_digest,
+seen_tag, engine, signatures_at)` lands one verdict once, under the live claim.
+  `clean` needs the declared bytes and digest, the store's tag of what was scanned
+  and signatures under 48 hours old. A late or second call answers false and
+  changes nothing.
+- `defer_file_scan(business, scan, claim, reason)` puts a failed scan off for 1, 5
+  and 15 minutes, then an hour each time. The reason is `absent`, `time_out`,
+  `link_lost`, `engine_gone` or `other`; any other word changes nothing. `absent`,
+  the store has no such object, ends at the fifth time as `missing`.
+- `file_scanner_beat(engine, signatures_at, self_test)` keeps the heartbeat in
+  `ops.file_scanner`.
+
+A landing locks an imported file's row in `client_reference_copies` first, then
+the reference, then the scan, and waits for neither the client nor the business.
+
+`ops.file_uploads` says whether uploads are on. They are off as installed.
+`ops.set_file_uploads(turn_on, by_whom, bucket_answer)` is granted to no role, so
+only the database's owner calls it. It refuses `on` unless the scanner was seen in
+the last 10 minutes, its signatures are under 48 hours old and its last self-test,
+under 2 hours old, was good.
+
+`ops.reopen_file_scan(business, reference, reason)` is the owner's step after
+files were restored from a copy: a `ready` file, or one refused as `missing`, is
+checked again. A file refused for any other reason is uploaded anew. Each
+reopening leaves the verdict that stood before in `ops.file_scan_reopenings`.
 
 The object key is exactly four UUIDs: business/client/reference/object. The database
 checks that shape against its row IDs. Original names and note values stay in this
 table; command receipts and audit events contain neither. Signed part URLs are
 response-only and regenerated under current uploader authority on retry. A ready
-row requires scan metadata; absent production scanner wiring leaves all references
-pending. The application role is tenant wrapped and restricted-calls proofs cover
-table and column grants.
+row requires scan metadata. The application role is tenant wrapped and
+restricted-calls proofs cover table and column grants.
 
 Submission and reference mutations lock the client before the reference, then
-recheck current authority. Any pending reference blocks brand voice submission;
-a refusal identifies only a reference uploaded by the submitter. List, signed read
-and removal are #2736. Scanner integration is #2127 and operator activation is #2045.
+recheck current authority. No reference holds up a brand voice submission, whatever
+its state. List, signed read and removal are #2736. The scanner itself is #4004 and
+operator activation is #2045.

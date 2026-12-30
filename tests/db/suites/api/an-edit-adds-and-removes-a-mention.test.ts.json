@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#4061: a mention added by an edit is raised once and only for one who can read the message, and an unread one the words drop is withdrawn"
+}

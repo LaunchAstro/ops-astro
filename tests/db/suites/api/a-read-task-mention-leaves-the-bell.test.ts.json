@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#4055: a task's mention closes only by its reader's own task.mark_read, for staff on a task they may read; never by another person, another business or an agent"
+}
