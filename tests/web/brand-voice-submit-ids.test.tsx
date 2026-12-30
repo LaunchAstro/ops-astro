@@ -2,8 +2,8 @@
 // @vitest-environment jsdom
 //
 // Which operation id a brand voice submit goes under (#3926): the first one while its answer is
-// not known, "too busy" included, and a new one once a submit has landed. The ids belong to one
-// person at one client. The form's own journey is in
+// not known, "too busy" included, and a new one once a submit has landed, or a later one may have
+// (#3919). The ids belong to one person at one client. The form's own journey is in
 // `a-brand-voice-submit-sends-the-answers-on-the-page-once.test.tsx`.
 
 import { act } from 'react';
@@ -70,6 +70,25 @@ it('answers changed and then changed back after a landed submit are a new submis
   const third = await submit('A', 'lands');
   expect(new Set([first, second, third]).size).toBe(3);
 });
+
+it('answers changed back after two lost submits are a new submission, and the last keeps its id', async () => {
+  const { submit } = await form();
+  const first = await submit('A', 'lost');
+  const second = await submit('B', 'lost');
+  const third = await submit('A', 'lost');
+  expect(new Set([first, second, third]).size).toBe(3);
+  expect(await submit('A', 'lands')).toBe(third);
+});
+
+it.each(['busy', 'refused'] as const)(
+  'a submit answered "%s" was not stored, so the lost one before it keeps its id',
+  async (answer) => {
+    const { submit } = await form();
+    const first = await submit('A', 'lost');
+    await submit('B', answer);
+    expect(await submit('A', 'lands')).toBe(first);
+  },
+);
 
 it('"too busy" keeps the id of a submit whose answer was lost', async () => {
   const { submit } = await form();
