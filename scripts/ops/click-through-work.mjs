@@ -153,7 +153,7 @@ export async function seedClickThrough(database, cast) {
     const state = await stateOf(w, item);
     if (state === 'stranded') {
       throw new Refusal(
-        `'${item.title}' is there without its end state: reset staging and seed again.`,
+        `'${item.title}' is there without its end state: reset the database and seed again.`,
       );
     }
     if (state === 'absent') wanted.push(item);

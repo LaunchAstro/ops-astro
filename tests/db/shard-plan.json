@@ -2,7 +2,7 @@
   "comment": [
     "Read by scripts/db-shards.ts, which splits the database conformance run items across the CI shards.",
     "parts: a suite too long for one shard runs as k items, <path>#i/k, each with SUITE_PART=i/k; the suite registers only the cases inPart gives its part. d06-generated took 5721s across its six parts (median, below), 12 to 18 minutes a part, so it runs in 18; d06-agent took 591s whole, so it runs in 2.",
-    "together: groups of suites kept in one shard, run one after another: the eight staging-reset suites each run a full staging reset and failed together under load when spread across shards side by side (M5 pre-check batch, 22 Dec 2026), passing alone.",
+    "together: groups of suites kept in one shard, run one after another. None today.",
     "seconds: each run item's time in a hosted shard, the median over the green merge groups of 19 October 2026 (runs 39187815599, 39187815006, 39187101958, 39186908423, 39186909362; the 'moved the database counter by N in Ss' lines), every one of the 1630 items then named, the parts of a split suite each timed as run. Only the balance reads them: an item missing here still runs, weighted at the median. Refresh from a recent run when the shards drift apart."
   ],
   "parts": {
@@ -13,18 +13,7 @@
     "tests/tenancy/restricted-calls-prefixes-3.test.ts": 2,
     "tests/tenancy/restricted-calls-prefixes-4.test.ts": 2
   },
-  "together": [
-    [
-      "tests/ci/s0-1-staging-reset.test.ts",
-      "tests/ci/staging-reset-keeps-ended-session-times.test.ts",
-      "tests/ci/staging-reset-agent-signs-in.test.ts",
-      "tests/ci/staging-reset-refuses-unvouched-sign-in.test.ts",
-      "tests/ci/staging-reset-seeds-beside-provider-sign-ins.test.ts",
-      "tests/review/staging-reset-keeps-revoked-session-proof.test.ts",
-      "tests/review/reset-finds-cast-sign-in-past-fifty-provider-pages.test.ts",
-      "tests/ci/staging-migrate-vouches-for-its-writes.test.ts"
-    ]
-  ],
+  "together": [],
   "seconds": {
     "tests/acceptance/a-credential-cannot-write-another-clients-or-persons-task.test.ts": 4.9,
     "tests/acceptance/audit-per-operation.test.ts": 57.6,
@@ -515,8 +504,6 @@
     "tests/ci/restore-includes-sign-in-tables.test.ts": 9.9,
     "tests/ci/restore-includes-staging-guards.test.ts": 11.4,
     "tests/ci/s0-1-staging-logins-live.test.ts": 6.4,
-    "tests/ci/s0-1-staging-reset-record.test.ts": 4.5,
-    "tests/ci/s0-1-staging-reset.test.ts": 30.9,
     "tests/ci/s0-3e-operating-business-installed.test.ts": 5.3,
     "tests/ci/s0-3e-operating-business.test.ts": 8.3,
     "tests/ci/s0-7-postgres-major.test.ts": 1.6,
@@ -528,13 +515,6 @@
     "tests/ci/staging-hosted-roles.test.ts": 4.0,
     "tests/ci/staging-no-production-data-guard.test.ts": 9.3,
     "tests/ci/staging-no-production-data.test.ts": 3.8,
-    "tests/ci/staging-reset-agent-signs-in.test.ts": 14.9,
-    "tests/ci/staging-reset-refuses-discarded-record-before-emptying.test.ts": 2.8,
-    "tests/ci/staging-reset-refuses-invalid-service-key-before-emptying.test.ts": 2.9,
-    "tests/ci/staging-reset-refuses-sign-in-during-first-reset.test.ts": 3.7,
-    "tests/ci/staging-reset-refuses-unvouched-sign-in.test.ts": 18.4,
-    "tests/ci/staging-reset-refuses-unwritable-record-before-emptying.test.ts": 2.7,
-    "tests/ci/staging-reset-seeds-beside-provider-sign-ins.test.ts": 22.0,
     "tests/ci/staging-seed-admissions-keep-each-session.test.ts": 1.4,
     "tests/ci/staging-special-objects.test.ts": 2.0,
     "tests/ci/upgrade-drill-declared.test.ts": 14.7,
@@ -1025,10 +1005,6 @@
     "tests/review/staging-logins-duplicate-sslmode-proof.test.ts": 1.4,
     "tests/review/staging-logins-group-race-proof.test.ts": 1.2,
     "tests/review/staging-reset-encoded-user-proof.test.ts": 2.0,
-    "tests/review/staging-reset-keeps-revoked-session-proof.test.ts": 12.9,
-    "tests/review/staging-reset-keeps-session-ended-during-reset-proof.test.ts": 6.3,
-    "tests/review/staging-reset-proof-copies-before-competing-ending-proof.test.ts": 1.8,
-    "tests/review/staging-reset-write-after-admission-proof.test.ts": 2.9,
     "tests/review/stop-production-installation-gate-proof.test.ts": 5.1,
     "tests/review/store-hands-out-no-part-after-session-end-proof.test.ts": 5.6,
     "tests/review/trace-jobs-log-and-retention.test.ts": 5.0,
@@ -1533,9 +1509,6 @@
     "tests/ci/agent-login-stop-restore.test.ts": 11.8,
     "tests/ci/db-conformance-skipped-names-hide-credentials.proof.test.ts": 2.7,
     "tests/ci/operator-authorised-act.test.ts": 4.9,
-    "tests/ci/staging-reset-keeps-ended-session-times.test.ts": 15.1,
-    "tests/ci/staging-reset-names-backup-reach-gap.test.ts": 5.4,
-    "tests/ci/staging-reset-refuses-other-sessions-before-emptying.test.ts": 3.6,
     "tests/cli/c39-t-invitation-cli.test.ts": 4.7,
     "tests/cli/login-second-factor-reaches-operator-gate.test.ts": 5.0,
     "tests/commands/a-launch-no-runner-took-within-its-bound-can-be-launched-again.test.ts": 4.9,
@@ -1595,7 +1568,6 @@
     "tests/review/a-ticket-leaving-its-granted-map-reads-no-later-assignee-for-its-gate.test.ts": 4.7,
     "tests/review/a-ticket-leaving-its-granted-map-shows-no-later-board-details.test.ts": 5.2,
     "tests/review/read-refusals-scan-schemas-and-mandate-cases-hold-proof.test.ts": 64.5,
-    "tests/review/reset-finds-cast-sign-in-past-fifty-provider-pages.test.ts": 14.9,
     "tests/review/search-gives-a-member-outside-the-team-no-map-ticket.test.ts": 3.9,
     "tests/review/sign-out-waits-for-no-other-sessions-rewrite-proof.test.ts": 4.3,
     "tests/runtime/a-parent-expiring-during-its-own-row-lock-wait-cannot-mint-a-child.test.ts": 6.4,
