@@ -7,8 +7,7 @@
 // the cut must not lose the enquiry.
 
 import { z } from 'zod';
-import { normaliseIdentifier } from '../../../core-records/src/identity/identifier-resolution.ts';
-import type { EnquiryMessage } from '../../../core-records/src/index.ts';
+import { normaliseIdentifier, type EnquiryMessage } from '../../../core-records/src/index.ts';
 
 const UNSTORABLE = /[\0\p{Surrogate}]/gu;
 const kept = (sent: string): string => sent.replaceAll(UNSTORABLE, '\u{FFFD}').trim();

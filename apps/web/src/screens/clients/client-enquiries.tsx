@@ -5,9 +5,10 @@
 // there and that its address was not checked. A client with none draws nothing.
 
 import type { ReactElement } from 'react';
-import type {
-  EnquiryListResult,
-  EnquiryView,
+import {
+  sourceLabel,
+  type EnquiryListResult,
+  type EnquiryView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRead } from '../../data/use-read.ts';
@@ -21,15 +22,6 @@ const MATCHED: Readonly<Record<EnquiryView['matchedBy'], string>> = {
   email: 'Put here by its email address, which was typed and not checked.',
   phone: 'Put here by its phone number, which was typed and not checked.',
   name: 'Put here by the business name alone, which was typed and not checked.',
-};
-
-const SOURCES: Readonly<Record<string, string>> = {
-  'google-ads': 'Google Ads',
-  'meta-ads': 'Meta Ads',
-  campaign: 'Campaign',
-  'organic-search': 'Google search',
-  referral: 'Referral',
-  direct: 'Direct',
 };
 
 const CAME_WITH: readonly (readonly [key: string, label: string])[] = [
@@ -66,7 +58,7 @@ function linesOf(one: EnquiryView): readonly Line[] {
     ['business', 'Business', one.businessName],
     ['interest', 'Interested in', one.interest],
     ['heard', 'How they heard', one.howHeard],
-    ['source', 'Source', SOURCES[one.source] ?? one.source],
+    ['source', 'Source', sourceLabel(one.source)],
     ...one.answers.map(({ question, answer }, at) => [`answer-${at}`, question, answer] as const),
     ...one.withheld.map(
       (question, at) =>

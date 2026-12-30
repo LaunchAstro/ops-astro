@@ -11,6 +11,7 @@ export type { DeleteRequestView } from './views-delete-request.ts';
 export type { TaskBinResult, TaskBinRow } from './views-bin.ts';
 export type { DocsPageResult, DocsTreeResult } from './views-docs.ts';
 export type * from './time-reads.ts';
+export type * from './views-client-board.ts';
 // The messages a form outside the app sent about a client (#3342).
 export type * from './views-enquiries.ts';
 // One client's record (#2642).
