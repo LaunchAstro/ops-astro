@@ -16,6 +16,7 @@ import type {
   QuestionnaireGetResult,
   RecordGetResult,
   ServiceListResult,
+  VoicePackGetResult,
   WebsiteQuestionnaireGetResult,
 } from '../../packages/core-wire/src/index.ts';
 import {
@@ -30,6 +31,7 @@ import {
   websiteReadiness,
 } from '../../packages/core-records/src/voice/index.ts';
 import { HARBOUR, MERIDIAN, MIA, NATHAN } from './made-up-access.ts';
+import { HARBOUR_PACK } from './made-up-voice-pack.ts';
 import { CONTACTS } from './made-up-client-contacts.ts';
 
 const AT = '2026-09-24T03:00:00.000Z';
@@ -213,6 +215,7 @@ export const CLIENT_READS: {
   readonly 'questionnaire.get': QuestionnaireGetResult;
   readonly 'reference.list': ReferenceListResult;
   readonly 'enquiry.list': EnquiryListResult;
+  readonly 'voice_pack.get': VoicePackGetResult;
 } = {
   // A team member's book: each client's industry and its open tasks beside its name.
   'client.list': {
@@ -233,6 +236,7 @@ export const CLIENT_READS: {
     ],
   },
   'questionnaire.get': HARBOUR_VOICE,
+  'voice_pack.get': HARBOUR_PACK,
   'reference.list': {
     ok: true,
     clientId: HARBOUR.clientId,

@@ -20,6 +20,7 @@ import { ClientsPage } from './client-views/ClientsPage.tsx';
 import { BrandVoicePage } from './client-views/BrandVoicePage.tsx';
 import { RoadmapPage } from './client-views/RoadmapPage.tsx';
 import { ReferencesPage } from './client-views/ReferencesPage.tsx';
+import { VoicePackPage } from './client-views/VoicePackPage.tsx';
 import { WebsitePage } from './client-views/WebsitePage.tsx';
 import { ConnectionsScreen } from './screens/Connections.tsx';
 import { ConversationScreen } from './screens/Conversation.tsx';
@@ -268,6 +269,13 @@ export const SCREENS: {
   'portal:brand-voice': (context) => <BrandVoicePage {...ownClientProps(context)} />,
   'portal:brand-voice-roadmap': (context) => (
     <RoadmapPage
+      client={context.client}
+      grantKey={context.grantKey}
+      clientId={context.params.client}
+    />
+  ),
+  'portal:voice-pack': (context) => (
+    <VoicePackPage
       client={context.client}
       grantKey={context.grantKey}
       clientId={context.params.client}

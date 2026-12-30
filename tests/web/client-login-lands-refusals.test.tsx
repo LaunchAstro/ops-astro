@@ -46,6 +46,7 @@ const OWN_PAGES = {
   [ROUTES['portal:brand-voice-references'].path]: 'brand-voice-references',
   [ROUTES['portal:website'].path]: 'website-onboarding',
   [ROUTES['portal:brand-voice-roadmap'].path]: 'roadmap-results',
+  [ROUTES['portal:voice-pack'].path]: 'voice-pack',
 };
 
 /** Every portal address the application answers, the manifest's and the registry's, once each. */
