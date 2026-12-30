@@ -2,7 +2,8 @@
 //
 // Somebody else's answer to a question whose typed one is still waiting, shown under the boxes
 // as the contact editor shows a contact changed elsewhere (`contacts/PersonCard.tsx`): the boxes
-// keep what was typed, both answers read as text, and the person says which stays.
+// keep what was typed, both answers read as text, and the person says which stays. The pressed
+// button leaves the page with the choice, so the keyboard focus goes to the question's own box.
 
 import type { ReactElement } from 'react';
 import { Button, Card } from '@launchastro/ui';
@@ -46,6 +47,13 @@ const Words = ({ lines }: { readonly lines: readonly string[] }): ReactElement =
   </>
 );
 
+/** Puts the keyboard focus on the question's own box: the first of its controls that takes it. */
+function focusBox(code: string): void {
+  const control = document.querySelector(`[data-question="${code}"] [data-voice-control]`);
+  const boxes = control?.querySelectorAll<HTMLElement>('input, textarea, select, button') ?? [];
+  [...boxes].find((box) => box.tabIndex >= 0 && !box.matches(':disabled'))?.focus();
+}
+
 export function ChangedElsewhere(props: {
   readonly question: VoiceQuestion;
   /** The waiting answer, as the boxes above hold it. */
@@ -56,6 +64,10 @@ export function ChangedElsewhere(props: {
   readonly onTake: () => void;
 }): ReactElement {
   const { question } = props;
+  const chosen = (choose: () => void) => (): void => {
+    choose();
+    focusBox(question.code);
+  };
   return (
     <div data-website-changed={question.code}>
       <Card
@@ -73,12 +85,12 @@ export function ChangedElsewhere(props: {
           </div>
           <div className="form__actions">
             <span data-website-keep>
-              <Button disabled={props.disabled} onClick={props.onKeep}>
+              <Button disabled={props.disabled} onClick={chosen(props.onKeep)}>
                 Keep my answer
               </Button>
             </span>
             <span data-website-take>
-              <Button disabled={props.disabled} onClick={props.onTake}>
+              <Button disabled={props.disabled} onClick={chosen(props.onTake)}>
                 Use the other answer
               </Button>
             </span>

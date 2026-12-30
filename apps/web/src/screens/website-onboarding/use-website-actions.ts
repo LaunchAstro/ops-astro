@@ -19,6 +19,7 @@ import { letOlderGo } from '../brand-voice/use-submit.ts';
 import { moment } from '../brand-voice/use-voice-saves.ts';
 import { holding, type Held } from '../task/held-operations.ts';
 import { websiteExport } from './model.ts';
+import { chooseWords } from './newer-answers.ts';
 import { endsId } from './use-website-saves.ts';
 
 interface Options {
@@ -34,17 +35,6 @@ interface Options {
   /** The questions where the person has still to choose between two answers. */
   readonly undecided: () => readonly string[];
   readonly reload: () => void;
-}
-
-/** The questions to choose at, by their words and section; null when there are none. */
-function chooseWords(codes: readonly string[]): string | null {
-  if (codes.length === 0) return null;
-  const named = codes.map((code) => {
-    const prompt = WEBSITE_V1.questions.find((each) => each.code === code)?.prompt ?? code;
-    const section = WEBSITE_V1.sections.find((each) => each.questionCodes.includes(code));
-    return `“${prompt}”${section === undefined ? '' : ` in ${section.title}`}`;
-  });
-  return `Choose which answer to keep for ${named.join('; ')}. Then try again.`;
 }
 
 function download(version: string, answers: VoiceAnswers): void {
@@ -124,7 +114,7 @@ export function useWebsiteActions(options: Options) {
   };
   return {
     busy,
-    failure: failure ?? (stopped ? chooseWords(options.undecided()) : null),
+    failure: failure ?? (stopped ? chooseWords(WEBSITE_V1, options.undecided()) : null),
     submit: () => void run(true),
     download: () => void run(false),
   };

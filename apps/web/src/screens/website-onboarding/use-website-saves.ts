@@ -28,9 +28,9 @@ import {
 } from '../../operations/client.ts';
 import { registerPendingWrites } from '../../session/pending-writes.ts';
 import { sessionGeneration, tabOwnerGeneration } from '../../session/token.ts';
-import { moment, type Landed } from '../brand-voice/use-voice-saves.ts';
+import { moment } from '../brand-voice/use-voice-saves.ts';
 import { websiteDrafts, type PendingAnswer } from './drafts.ts';
-import { NewerAnswers, type SavedRead } from './newer-answers.ts';
+import { NewerAnswers, type Landed, type SavedRead } from './newer-answers.ts';
 
 export interface WebsiteSaveOptions {
   readonly client: OperationsClient;
@@ -104,7 +104,7 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
   // A save came due while none could be sent.
   const owed = useRef(false);
   const told = useRef<NewerAnswers | null>(null);
-  told.current ??= new NewerAnswers(queue, options.definition);
+  told.current ??= new NewerAnswers(() => queue, options.definition);
   const newer = told.current;
   const read = options.read ?? null;
   if (read !== null && newer.learn(read)) owed.current = true;
@@ -184,14 +184,14 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
         const [code, held] = next;
         attempted.add(held.operationId);
         queue.set(code, newer.sent(code, held));
-        newer.out = code;
+        newer.out.add(code);
         // oxlint-disable-next-line no-await-in-loop -- one save at a time, newest edits last
         const result = await client.mutate(
           'questionnaire.answer',
           { clientId, version, form: 'website_onboarding', questionCode: code, value: held.answer },
           { operationId: held.operationId },
         );
-        newer.out = null;
+        newer.out.delete(code);
         if (!mine() || epoch.current !== generation) return false;
         const fresh = heard(code, held, result);
         if (fresh !== null) attempted.add(fresh);

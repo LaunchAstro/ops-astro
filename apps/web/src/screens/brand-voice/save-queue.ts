@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { VoiceAnswer } from '../../../../../packages/core-records/src/voice/rules.ts';
+import type { OperationsClient } from '../../operations/client.ts';
 import type { PendingWrite } from '../../session/pending-writes.ts';
 
 export const SAVE_PAUSE_MS = 650;
@@ -10,6 +11,25 @@ export interface Queued {
 }
 /** Sends one answer; a sign-out's drain passes its deadline's signal. */
 export type Save = (code: string, queued: Queued, signal?: AbortSignal) => Promise<void>;
+
+const turns = new WeakMap<OperationsClient, Map<string, Promise<unknown>>>();
+/** One question's sends one after another, whichever page of this tab began them. */
+export async function inTurn<T>(
+  client: OperationsClient,
+  key: string,
+  send: () => Promise<T>,
+): Promise<T> {
+  const mine = turns.get(client) ?? new Map<string, Promise<unknown>>();
+  turns.set(client, mine);
+  const before = mine.get(key);
+  const turn = before === undefined ? send() : before.then(send, send);
+  mine.set(key, turn);
+  try {
+    return await turn;
+  } finally {
+    if (mine.get(key) === turn) mine.delete(key);
+  }
+}
 
 /** One serial queue per question, with a detached handover at sign-out. */
 export class VoiceSaveQueue {
@@ -68,6 +88,14 @@ export class VoiceSaveQueue {
     }
   }
 
+  /** Puts away a question's waiting answer: the person took another one. */
+  forget(code: string): void {
+    clearTimeout(this.#timers.get(code));
+    this.#timers.delete(code);
+    this.waiting.delete(code);
+    this.#pending.delete(code);
+  }
+
   /** Whether this question has an answer waiting or on its way. */
   holds(code: string): boolean {
     return this.waiting.has(code) || this.#flights.has(code);
@@ -85,7 +113,11 @@ export class VoiceSaveQueue {
     this.#pending.clear();
   }
 
-  capture(drafts: ReadonlyMap<string, Queued> = new Map()): PendingWrite | undefined {
+  /** `undecided`: a question the person has still to choose at, whose waiting answer is not sent. */
+  capture(
+    drafts: ReadonlyMap<string, Queued> = new Map(),
+    undecided: (code: string) => boolean = () => false,
+  ): PendingWrite | undefined {
     if (!(this.active && this.#current())) return undefined;
     const codes = new Set([
       ...this.waiting.keys(),
@@ -96,6 +128,7 @@ export class VoiceSaveQueue {
     const held = [...codes]
       .map((code) => {
         const before = this.#flights.get(code);
+        if (undecided(code)) return { code, before, values: [] };
         const values = [
           ...(this.#pending.get(code) ?? []),
           ...(this.waiting.has(code) ? [this.waiting.get(code)!] : []),

@@ -102,6 +102,18 @@ it('keeping my answer saves it once, over the colleague’s', async () => {
   expect(api.sent).toHaveLength(1);
 });
 
+it.each([
+  ['Keep my answer', KEEP],
+  ['Use the other answer', TAKE],
+])('after "%s" the focus is on the question’s box, not lost with the button', async (_, button) => {
+  const { page } = await choosing();
+  page.host.querySelector<HTMLElement>(button)?.focus();
+  await page.click(button);
+  await wait(700);
+  expect(asked(page)).toBe(false);
+  expect(document.activeElement).toBe(page.host.querySelector(BOX));
+});
+
 it('an answer kept after its first save landed unheard goes under a new id, or it would not land', async () => {
   const { api, page, drop, back } = await form();
   await page.click(OPEN);

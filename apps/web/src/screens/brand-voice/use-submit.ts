@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Submitting the brand voice questionnaire (#3814): only what is on the page goes in, so a
-// submit waits for every answer to be saved and stops, saying which, when one is not.
+// submit waits for every answer to be saved and stops, saying which, when one is not. A question
+// where the person has still to choose between two answers stops it too, by name (#3986).
 
 import { useRef, useState } from 'react';
 import { VOICE_V5 } from '../../../../../packages/core-records/src/voice/definition.ts';
@@ -12,6 +13,7 @@ import {
 import type { OperationsClient } from '../../operations/client.ts';
 import { settle, type Settlement } from '../../records/use-command.ts';
 import { holding, type Held } from '../task/held-operations.ts';
+import { chooseWords } from '../website-onboarding/newer-answers.ts';
 import { sectionTitle } from './labels.ts';
 import type { VoiceSaves } from './use-voice-saves.ts';
 
@@ -84,17 +86,22 @@ export function useSubmit(
   },
   answers: VoiceAnswers,
   saveAll: VoiceSaves['saveAll'],
+  undecided: VoiceSaves['undecided'] = () => [],
 ): Submitting {
   const { client, clientId, reload, submitHold } = form;
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // The last press stopped at an open choice: said until the last one is made.
+  const [stopped, setStopped] = useState(false);
   const run = async (): Promise<void> => {
     setBusy(true);
     setFailure(null);
+    setStopped(false);
     const unsaved = await saveAll();
     if (unsaved === null || unsaved.length > 0) {
       setBusy(false);
-      setFailure(unsaved === null ? null : unsavedWords(unsaved));
+      if (unsaved !== null && undecided().length > 0) setStopped(true);
+      else setFailure(unsaved === null ? null : unsavedWords(unsaved));
       return;
     }
     const words = Object.entries(answers)
@@ -112,5 +119,6 @@ export function useSubmit(
     setFailure(sent.kind === 'ok' ? null : sent.because);
     if (sent.kind === 'ok') reload();
   };
-  return { busy, failure, submit: () => void run() };
+  const choose = stopped ? chooseWords(VOICE_V5, undecided(), sectionTitle) : null;
+  return { busy, failure: failure ?? choose, submit: () => void run() };
 }
