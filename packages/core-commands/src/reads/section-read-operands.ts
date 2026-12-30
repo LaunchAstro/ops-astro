@@ -27,6 +27,7 @@ import type {
   QuestionnaireHandoffResult,
   VoicePackFeedbackResult,
   VoicePackGetResult,
+  VoicePackPageResult,
   RecordGetResult,
   ServiceListResult,
   WebsiteQuestionnaireGetResult,
@@ -61,6 +62,7 @@ export type SectionReadsResult =
   | QuestionnaireHandoffResult
   | VoicePackFeedbackResult
   | VoicePackGetResult
+  | VoicePackPageResult
   | ReviewReadsResult
   | DocsReadsResult
   | TimeReadsResult

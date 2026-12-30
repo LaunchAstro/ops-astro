@@ -17,6 +17,8 @@
 //
 // #2930: at `/docs/?client=<id>` the screen opens that client's own folder, made the first time
 // (`docs/client-folder.ts`), and marks it in the tree under Clients.
+//
+// #4234: a client's voice pack page is published to the client from here (`docs/PublishPack.tsx`).
 
 import { useState, type Dispatch, type ReactElement, type SetStateAction } from 'react';
 import { Empty } from '@launchastro/ui';
@@ -191,20 +193,23 @@ function DocsHead(props: {
   );
 }
 
+/** Whether the page is a client's voice pack's own (#4234). */
+const isPackPage = (tree: DocsTreeResult, pageId: string): boolean =>
+  tree.pages.some((page) => page.id === pageId && page.clientId !== undefined);
+
 /** The screen for one business and sign-in: its tree, its page, and what it may write. */
 function DocsFor(props: DocsProps): ReactElement {
   const { chosen, choose } = usePageChoice(props);
   const screen = useDocsScreen(props);
   const { drafting, changes, tree, writing } = screen;
-  const { state, reload } = tree;
   return (
     <section className="stack" aria-label="Docs">
       <DocsHead screen={screen} onChoose={choose} />
       <RecordState
-        state={state}
+        state={tree.state}
         subject="docs"
         keep
-        onRetry={reload}
+        onRetry={tree.reload}
         empty={
           <Empty
             title="No docs yet."
@@ -228,6 +233,7 @@ function DocsFor(props: DocsProps): ReactElement {
                 <DocsPage
                   key={chosen}
                   changes={changes}
+                  packPage={isPackPage(value, chosen)}
                   {...props}
                   pageId={chosen}
                   writing={writing}

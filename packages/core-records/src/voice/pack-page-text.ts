@@ -62,11 +62,17 @@ function section(source: string): string {
 /** The page's title, which names the round. */
 export const packPageTitle = (round: number): string => `Brand voice pack, round ${round}`;
 
+/** Each part's text as the page holds it, without its heading. */
+export function packPageSections(parts: VoicePackParts): VoicePackParts {
+  const read = readableParts(parts);
+  return Object.fromEntries(
+    VOICE_PACK_PARTS.map(({ key }) => [key, section(read[key])]),
+  ) as VoicePackParts;
+}
+
 /** The page's Markdown: every part under its own heading, an empty one's heading alone. */
 export function packPageBody(parts: VoicePackParts): string {
-  const read = readableParts(parts);
-  const sections = VOICE_PACK_PARTS.map(({ key, title }) =>
-    `## ${title}\n\n${section(read[key])}`.trim(),
-  );
+  const held = packPageSections(parts);
+  const sections = VOICE_PACK_PARTS.map(({ key, title }) => `## ${title}\n\n${held[key]}`.trim());
   return `${sections.join('\n\n')}\n`;
 }

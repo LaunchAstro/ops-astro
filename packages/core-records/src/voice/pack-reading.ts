@@ -38,6 +38,9 @@ export interface ClientVoicePack {
 /** The block between two `---` lines that opens a part: its writer's own settings. */
 const SETTINGS = /^\uFEFF?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/u;
 
+/** That block at the top of a part, or nothing. */
+export const partSettings = (part: string): string => SETTINGS.exec(part)?.[0] ?? '';
+
 /** The parts as anyone but their writer reads them, without that block. */
 export const readableParts = (parts: VoicePackParts): VoicePackParts =>
   Object.fromEntries(

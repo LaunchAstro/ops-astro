@@ -109,6 +109,8 @@ export const READ_NAMES = [
   'voice_pack.get',
   // Every round of it with the client's review, for the team (#4209).
   'voice_pack.feedback',
+  // What publishing its edited Docs page would change (#4234).
+  'voice_pack.page',
   // A client's login state, under `access:share` at that client on the server.
   'client_login.get',
   // The messages a form outside the app sent about a client (#3342).

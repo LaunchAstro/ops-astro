@@ -29,6 +29,7 @@ export interface ClientReadOperands {
   readonly 'questionnaire.handoff': HandoffOperands;
   readonly 'voice_pack.get': { readonly clientId: string };
   readonly 'voice_pack.feedback': { readonly clientId: string };
+  readonly 'voice_pack.page': { readonly pageId: string };
 }
 
 export type ReferenceListResult = {

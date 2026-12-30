@@ -41,6 +41,7 @@ describe('a call the handler permits is listed', () => {
     ['live_correction.list', 'run:write'],
     ['questionnaire.handoff', 'questionnaire:manage'],
     ['voice_pack.feedback', 'questionnaire:manage'],
+    ['voice_pack.page', 'questionnaire:manage'],
     ['client_login.get', 'access:share'],
     ['task.board', 'task:read'],
     ['map.list', 'task:read'],

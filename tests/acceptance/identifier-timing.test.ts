@@ -586,6 +586,13 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     byAda('docs.rename_folder', 'folderId', docs.folderId, (folderId) => ({ folderId, name: 't' }));
     byAda('docs.move_folder', 'folderId', docs.folderId, (folderId) => ({ folderId }));
     byAda('docs.page', 'pageId', docs.pageId, (pageId) => ({ pageId }));
+    // #4234: bravo's page named as an alpha voice pack's.
+    byAda('voice_pack.page', 'pageId', docs.pageId, (pageId) => ({ pageId }));
+    byAda('voice_pack.publish_page', 'pageId', docs.pageId, (pageId) => ({
+      pageId,
+      expectedVersion: 1,
+      ...MARK_READY_PROBE,
+    }));
     // MP-4-8: the old task names what is duplicated; the copy goes to no client.
     byAda('task.duplicate', 'recordId', f.task.id, (recordId) => ({
       recordId,

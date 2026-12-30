@@ -262,6 +262,10 @@ const CATALOGUE: readonly (readonly [string, number, 'caller' | 'audit'])[] = [
   ['VOICE_REVIEW_REQUESTED', 409, 'caller'],
   ['VOICE_REVIEW_NO_ROUNDS_LEFT', 409, 'caller'],
   ['VOICE_PACK_FINISHED', 409, 'caller'],
+  // #4234: a page whose headings are wrong, one out of its client's folder, one that changes nothing.
+  ['VOICE_PACK_PAGE_SHAPE', 409, 'caller'],
+  ['VOICE_PACK_PAGE_MOVED', 409, 'caller'],
+  ['VOICE_PACK_PAGE_UNCHANGED', 409, 'caller'],
   ['REFERENCE_READ_UNAVAILABLE', 501, 'caller'],
   ['PARENT_TRASHED', 409, 'caller'],
   ['ALREADY_TRASHED', 409, 'caller'],

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A voice pack's edited page published at the moment it is saved, graded or published again: the text seen is what is published, or nothing is, and one round comes of it."
+}

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "A voice pack's edited Docs page is published as the next round only by a person who manages that client's questionnaire, on the version and round they saw, while it lies in that client's folder; the client comes from the page's own key; a page out of reach is an id naming nothing; older rounds, grades and an open request stay, and nothing follows a finish."
+}

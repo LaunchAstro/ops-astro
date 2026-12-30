@@ -20,6 +20,7 @@ import { VOICE_V5 } from '../../packages/core-records/src/voice/index.ts';
 import type { BodyContext, Prepared } from './role-case-bodies.ts';
 import { stopAt } from './role-case-onboarding-stopped.ts';
 import { laterBody } from './role-case-automations.ts';
+import { editedPage } from './role-case-voice-page.ts';
 import type { Target } from './role-case-wayfinder.ts';
 import type { Answer } from './world.ts';
 import { madeUpParts, madeUpSamples } from '../records/questionnaire-pack-made-up.ts';
@@ -210,6 +211,11 @@ export async function onboardingBody(
     return graded === undefined
       ? { exception: 'this harness grades no voice pack (#4209)' }
       : { body: { ...graded } };
+  }
+  if (name === 'voice_pack.page' || name === 'voice_pack.publish_page') {
+    const page = await editedPage(context, await questionnaireBody('voice_pack.publish', context));
+    if (name === 'voice_pack.page') return { body: { pageId: page.pageId } };
+    return { body: { ...page, expectedVersion: 2 } };
   }
   if (name === 'voice_pack.feedback') return { body: { clientId: await newClient(context) } };
   return await recordBody(name, context, target);

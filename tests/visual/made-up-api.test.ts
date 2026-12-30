@@ -16,6 +16,8 @@ import { MADE_UP_READS, madeUpAnswer, MOCKUP_TASK_KEY, TASKS } from './made-up-a
 const NOT_DRAWN = new Set([
   // The team's read of a client's review; no screen draws it (#4209).
   'voice_pack.feedback',
+  // No made-up Docs page belongs to a voice pack (#4234).
+  'voice_pack.page',
   'questionnaire.handoff',
   'preset.plan',
   'inbox.unattended',

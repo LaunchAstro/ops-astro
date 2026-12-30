@@ -104,6 +104,11 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
   'voice_review.finish': writing(client('voice_review_finishes')),
   'voice_pack.mark_ready': writing(client('voice_review_finishes')),
   'voice_pack.feedback': READ,
+  // #4234: what publishing the edited page would change, and the page published as a round.
+  'voice_pack.page': READ,
+  'voice_pack.publish_page': writing(
+    client('brand_voice_packs', 'docs_folders', 'docs_pages', 'docs_page_versions'),
+  ),
   // A client's login: the invitation, which holds the client's id, and its link admit an
   // outsider (the gate's invitation class); ending it only withdraws access, a stop control
   // the gate never holds.

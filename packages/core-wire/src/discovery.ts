@@ -91,6 +91,7 @@ const EXCEPTIONS: Readonly<Partial<Record<CommandName, Exception>>> = {
   'client_login.get': people([on('access:share', AT_CLIENT)]),
   'questionnaire.handoff': team([on('questionnaire:manage', AT_CLIENT)]),
   'voice_pack.feedback': team([on('questionnaire:manage', AT_CLIENT)]),
+  'voice_pack.page': team([on('questionnaire:manage', AT_CLIENT)]),
   'client.ai_permission': {
     member: [[on(null, AT_CLIENT)]],
     outsider: [[on('questionnaire:read', AT_CLIENT)]],

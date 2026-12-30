@@ -267,6 +267,7 @@ const OPERANDS = {
   'questionnaire.get': { clientId: '00000000-0000-4000-8000-000000000000' },
   'voice_pack.get': { clientId: '00000000-0000-4000-8000-000000000000' },
   'voice_pack.feedback': { clientId: '00000000-0000-4000-8000-000000000000' },
+  'voice_pack.page': { pageId: '00000000-0000-4000-8000-000000000000' },
   'reference.list': { clientId: '00000000-0000-4000-8000-000000000000' },
   'reference.sign_read': { referenceId: '00000000-0000-4000-8000-000000000000' },
   // Asked as `access:share` at the client's party scope inside `serve`, once the id parses.

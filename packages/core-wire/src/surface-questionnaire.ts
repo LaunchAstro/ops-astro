@@ -50,6 +50,10 @@
 //   `questionnaire:manage` at the client. Audited.
 // - `voice_pack.feedback` reads every round with the client's review of it,
 //   under `questionnaire:manage` at the client, a staff member's only.
+// - `voice_pack.publish_page` publishes the pack's page, edited in Docs, as the
+//   client's next round, and `voice_pack.page` reads what that would change.
+//   Both under `questionnaire:manage` at the client the page itself names, a
+//   person's only.
 
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';
@@ -105,6 +109,13 @@ export const QUESTIONNAIRE_SURFACE: readonly CommandDeclaration[] = [
     }),
   ),
   read('voice_pack.feedback', QUESTIONNAIRE_COLLECTION, { action: 'manage' }),
+  read('voice_pack.page', QUESTIONNAIRE_COLLECTION, { action: 'manage' }),
+  declare('voice_pack.publish_page', 'manage', {
+    collection: QUESTIONNAIRE_COLLECTION,
+    targetsExistingRecord: false,
+    authorisedOn: 'target',
+    untargetedIdentifiers: ['pageId'],
+  }),
   declare('questionnaire.import', 'manage', {
     collection: QUESTIONNAIRE_COLLECTION,
     targetsExistingRecord: false,

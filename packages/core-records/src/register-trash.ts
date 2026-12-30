@@ -68,6 +68,25 @@ export const TRASH_ROWS = [
     meaning: 'The voice pack’s review is finished, and nothing follows it',
     source: '#4209',
   },
+  // #4234: a voice pack's edited page published as the next round.
+  {
+    code: 'VOICE_PACK_PAGE_SHAPE',
+    status: 409,
+    meaning: 'The page’s headings no longer part it into the voice pack’s thirteen parts',
+    source: '#4234',
+  },
+  {
+    code: 'VOICE_PACK_PAGE_MOVED',
+    status: 409,
+    meaning: 'The voice pack’s page no longer lies in its client’s folder',
+    source: '#4234',
+  },
+  {
+    code: 'VOICE_PACK_PAGE_UNCHANGED',
+    status: 409,
+    meaning: 'The voice pack’s page says what the latest round says',
+    source: '#4234',
+  },
   {
     code: 'REFERENCE_READ_UNAVAILABLE',
     status: 501,

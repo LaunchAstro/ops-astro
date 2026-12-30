@@ -30,7 +30,7 @@ import { isReadName } from '../../packages/core-commands/src/reads/catalogue.ts'
 import { serveUnaudited } from '../../packages/core-commands/src/reads/dispatch.ts';
 import type { ReadRequest } from '../../packages/core-commands/src/reads/requests.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { readBodies, writeBody } from './discovery-matches-admission.bodies.ts';
+import { readBodies, voicePageFound, writeBody } from './discovery-matches-admission.bodies.ts';
 import {
   createWorld,
   holding,
@@ -108,6 +108,7 @@ const FOUND = (world: World, task: string, revoked: HeldGrant['scope']) =>
     ],
     [/join public\.review_revisions v[\s\S]*anchor/u, { kind: 'party', id: world.client }],
     [/join public\.login_provisions p[\s\S]*as held/u, { held: true }],
+    ...voicePageFound(world.client),
   ] as const;
 
 /** `tx`, its lookups of a target answered, and every key a statement asks about kept. */

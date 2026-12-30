@@ -5789,6 +5789,31 @@ finished, samples, feedback }`: the client's review as saved, whether the client
 asked for that round, and when it asked for the next. It is `questionnaire:manage` at
 that client, a staff member's only, refused and answered as the handoff is.
 
+`voice_pack.publish_page { operationId, pageId, expectedVersion, packId }` publishes a
+voice pack's Docs page, as the team edited it, as the client's next round (#4234):
+the only way an edit reaches the client. The client is the one the page's own key
+names, never one the caller sends, and `questionnaire:manage` is asked at that
+client, with `docs:write` for the new round's own page. A page out of the caller's
+reach, one that is no voice pack's and a copy of one are answered as an id naming
+nothing. `voice_pack.page { pageId }` answers, under the same key and a staff
+member's only, what that would change: `{ ok: true, clientId, pageId, version, packId,
+round, finished, changes }`, `packId` the latest pack it is held against, each change `{ part, title, before, after }`.
+
+`expectedVersion` (its `version`) and `packId` are what that read gave. A page saved
+since, or another pack published since on any release, is `VERSION_STALE` 409 naming
+the one that moved. A
+page outside its client's folder is `VOICE_PACK_PAGE_MOVED` 409, one that changes
+nothing `VOICE_PACK_PAGE_UNCHANGED` 409, and one whose `##` headings are not the
+thirteen parts', each once and in its own words, `VOICE_PACK_PAGE_SHAPE` 409,
+naming the part. After the finish it is `VOICE_PACK_FINISHED` 409. A refusal writes
+nothing and quotes nothing.
+
+A part nobody changed keeps the last round's own text. The samples, their ids, the
+submission and the fingerprint are the last round's. The round answers no request of
+the client's, leaves an open one open and is not one of the three they may ask for;
+earlier rounds and their grades stay. It answers `{ clientId, packId, pageId, round,
+version }`, `pageId` the new round's page, and is audited and classed `client-data`.
+
 ## Media storage read-back
 
 The operator command `media.store_read_back` records the configured bucket's

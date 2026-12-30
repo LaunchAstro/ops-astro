@@ -858,6 +858,14 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
         ],
         ['docs.move_folder', 'folderId', docs.folderId, (folderId: string) => ({ folderId })],
         ['docs.page', 'pageId', docs.pageId, (pageId: string) => ({ pageId })],
+        // #4234: bravo's page named as an alpha voice pack's, read and published.
+        ['voice_pack.page', 'pageId', docs.pageId, (pageId: string) => ({ pageId })],
+        [
+          'voice_pack.publish_page',
+          'pageId',
+          docs.pageId,
+          (pageId: string) => ({ pageId, expectedVersion: 1, ...MARK_READY_PROBE }),
+        ],
       ] as const;
       for (const [op, field, foreignId, body] of cells) {
         const { operand, forms } = pair(field, foreignId, body);
