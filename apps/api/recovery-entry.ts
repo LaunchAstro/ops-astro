@@ -32,7 +32,7 @@
 // and the next has its turn, so one cannot hold up the rest (#841).
 
 import type { BusinessId, Database, TenantQuery } from '../../packages/core-records/src/index.ts';
-import { lookupEffect } from '../../packages/core-commands/src/index.ts';
+import { lookupEffect, type FileSweep } from '../../packages/core-commands/src/index.ts';
 import { sweepModelCalls } from '../../packages/core-custody/src/index.ts';
 import {
   EFFECT_OPERATIONS,
@@ -295,11 +295,43 @@ export const registerEffectLookup: EffectLookup = async (tx, step) => {
   return providerReached ? undefined : false;
 };
 
+/** #4004: one business's stored files, `sweepFiles` over the deployment's store. */
+export type FilePhase = (database: Database, businessId: BusinessId) => Promise<FileSweep>;
+
+/**
+ * A business's files swept. A store or a statement that fails here is named and fails no pass:
+ * a failed pass runs again with the next request, which would then wait on that store each time.
+ */
+async function filesOf(
+  files: FilePhase,
+  database: Database,
+  { key, businessId }: Turn,
+): Promise<void> {
+  try {
+    const done = await files(database, businessId);
+    const moved = done.audited + done.objectsRemoved + done.removalsFinished;
+    if (moved > 0) {
+      console.log(
+        `files: ${key} committed, ${String(done.audited)} audited, ${String(done.objectsRemoved)} refused objects removed, ${String(done.removalsFinished)} removals finished`,
+      );
+    }
+    if (done.stuck > 0) {
+      console.error(`files: ${key} has ${String(done.stuck)} still owed after a day`);
+    }
+    if (done.waiting > 0) {
+      console.error(`files: ${key} has ${String(done.waiting)} not checked after an hour`);
+    }
+  } catch (cause) {
+    console.error(`files: ${key} rolled back: ${faultCode(cause)}`);
+  }
+}
+
 /**
  * The one reconciliation pass, as the API runs it on its interval: the sweep,
  * then the recorded-transition replay (its production caller from T3d1 on,
  * beside start-time recovery), then the register's answers, then the stop of a
- * written-off step's replacement (#2321). Each phase is one
+ * written-off step's replacement (#2321), then the stored files (`files`), where the deployment
+ * has a store. Each phase is one
  * transaction per business on the tenancy connection, so no phase takes a
  * lock after another phase's in the same transaction.
  *
@@ -309,6 +341,7 @@ export const registerEffectLookup: EffectLookup = async (tx, step) => {
  * the phase that failed rolls back whole, and the next pass begins it again.
  * The businesses after it go on (#841).
  */
+// oxlint-disable-next-line max-lines-per-function -- one pass, each phase in its order
 export async function passDeployment(
   database: Database,
   resolveBusiness: (businessKey: string) => Promise<string | undefined>,
@@ -320,6 +353,7 @@ export async function passDeployment(
     businessId: BusinessId,
     unanswered: Set<string>,
   ) => Promise<unknown>,
+  files?: FilePhase,
 ): Promise<PassOutcome> {
   const turns = await openTurns(resolveBusiness, keys, unresolved);
   const phase = async <T>(name: string, run: Phase<T>, keep: (turn: Turn) => T[]) =>
@@ -350,6 +384,15 @@ export async function passDeployment(
     (turn) => turn.reconciled,
   );
   await phase('written-off', stopWrittenOffReplacements, () => []);
+  if (files !== undefined) {
+    // Last: what a stored file still owes waits for no one's work, and fails nobody's pass.
+    await turns.each(
+      async (turn) => {
+        await filesOf(files, database, turn);
+      },
+      (key, cause) => `files for business ${JSON.stringify(key)} failed: ${faultCode(cause)}`,
+    );
+  }
 
   const { failures } = turns;
   const businesses: readonly RecoveredBusiness[] = turns.standing();

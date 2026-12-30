@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4004: a removal that stopped is finished once, for the person who asked, its upload still counted, whoever else removes or sweeps at the same moment."
+}

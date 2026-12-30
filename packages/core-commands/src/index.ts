@@ -194,4 +194,6 @@ export {
   refuseHeldElsewhere,
 } from './commands/login-address.ts';
 
+export { sweepFiles, type FileSweep } from './commands/file-sweep.ts';
+export { TOLD_STUCK, TOLD_WAITING } from './commands/file-sweep-telling.ts';
 export { withReferenceAgentProvider } from './commands/reference-runtime.ts';
