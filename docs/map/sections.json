@@ -1741,6 +1741,7 @@
         "tests/web/the-ai-permission-control-recovers-when-its-transport-changes.test.tsx",
         "tests/**/*brand-voice*",
         "tests/web/an-idle-end-keeps-reference-notes-for-the-same-person-only.test.tsx",
+        "tests/web/a-reference-download-outlives-a-failed-read.test.tsx",
         "tests/**/*client-record*",
         "tests/**/*client-tag*",
         "tests/**/*lead*",
