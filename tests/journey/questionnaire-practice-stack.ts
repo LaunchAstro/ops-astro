@@ -8,7 +8,7 @@
 // processes by the group or handle this run made.
 
 import { spawn } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -16,9 +16,6 @@ import {
   startFakeEmailProvider,
   type FakeEmailProvider,
 } from '../../packages/core-connectors/src/index.ts';
-import { addContact } from '../../packages/core-records/src/people/contacts.ts';
-import { checkLines } from '../../packages/core-records/src/people/contact-values.ts';
-import { installBrandVoiceType } from '../../packages/core-records/src/voice/brand-voice-type.ts';
 import {
   DOCKER,
   refusalsBeforeStarting,
@@ -26,7 +23,7 @@ import {
   startPostgres,
 } from '../../scripts/local/journey-stack.ts';
 import type { World } from '../acceptance/world.ts';
-import { insertLogin, insertMapping } from '../identity/fixture.ts';
+import { fillPractice, type MadeUpBusiness } from './questionnaire-practice-fill.ts';
 import {
   answersOk,
   AUTH_IMAGE,
@@ -34,7 +31,6 @@ import {
   removeNamed,
   startSignIn,
   until,
-  type SignIn,
   type SignInService,
   type Started,
 } from './questionnaire-practice-sign-in.ts';
@@ -42,15 +38,9 @@ import { dockerIsHere } from './questionnaire-practice-refusals.ts';
 import { holdSecret } from './redact.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
-export interface PrivateCopy {
+export interface PrivateCopy extends MadeUpBusiness {
   readonly web: string;
   readonly mail: FakeEmailProvider;
-  /** The teammate who invites and reads; an administrator of the made-up business. */
-  readonly team: SignIn;
-  readonly client: { readonly id: string; readonly name: string };
-  readonly contact: { readonly personId: string; readonly email: string };
-  /** Another client of the same business, which the first may never see. */
-  readonly other: { readonly id: string; readonly name: string };
   /** One pass of the endings loop, which makes the login an accepted invitation is owed. */
   readonly makeLogins: () => Promise<void>;
 }
@@ -118,54 +108,6 @@ async function startWeb(web: string, api: string, started: Started): Promise<voi
 
 /** The sending subdomain the mock's made-up check finds verified. */
 const SENDING = 'send.example.test';
-
-const made = (name: string): string => `${name}-${randomUUID().slice(0, 8)}@example.test`;
-
-/** The made-up business's people and clients: one teammate to sign in, two clients, one contact. */
-async function fill(world: World, signIn: SignInService) {
-  const adminActor = world.ada.actorId as string;
-  const subject = randomUUID();
-  const team = { email: made('team'), password: holdSecret(`team ${randomUUID()}`) };
-  await signIn.makeUser(subject, team);
-  const client = { id: randomUUID(), name: 'Made-up Bakery' };
-  const other = { id: randomUUID(), name: 'Neighbouring Florist' };
-  const email = made('casey');
-  const lines = checkLines({ name: 'Casey Contact', email }, true);
-  if (!lines.ok) throw new Error(`the contact was refused: ${lines.refusal.code}`);
-  const personId = await world.db.app.withBusiness(world.alpha, async (tx) => {
-    await insertMapping(
-      tx,
-      await insertLogin(tx, subject),
-      world.ada.personId as string,
-      adminActor,
-    );
-    await installBrandVoiceType(tx);
-    // Mail goes out under the business's worker, as system work.
-    await tx.query(
-      `insert into public.actors (business_id, id, kind, person_id, active)
-       values ($1, $2, 'worker', null, true)`,
-      [tx.businessId, randomUUID()],
-    );
-    for (const one of [client, other]) {
-      // eslint-disable-next-line no-await-in-loop -- one client after the other
-      await tx.query(
-        `insert into public.clients (business_id, id, name, created_by_actor_id)
-         values ($1, $2, $3, $4)`,
-        [tx.businessId, one.id, one.name, adminActor],
-      );
-    }
-    const added = await addContact(tx, {
-      clientId: client.id,
-      actorId: adminActor,
-      byAgent: false,
-      lines: lines.lines,
-      main: true,
-    });
-    if (!added.ok) throw new Error(`the contact was refused: ${added.refusal.code}`);
-    return added.personId;
-  });
-  return { team, client, other, contact: { personId, email } };
-}
 
 /** `node apps/endings/main.ts --once`: the loop's one pass, over this copy alone. */
 async function endingsPass(env: Readonly<Record<string, string>>, started: Started): Promise<void> {
@@ -243,13 +185,32 @@ function loginSettings(
   };
 }
 
-/** Build the copy. What it starts goes into `started` first, so the caller can always stop it. */
-export async function startPrivateCopy(options: {
+interface CopyOptions {
   readonly name: string;
   readonly ports: Ports;
   readonly evidence: string;
   readonly started: Started;
-}): Promise<PrivateCopy> {
+}
+
+/** A copy that runs, whatever walk it is for, and what that walk filled it with. */
+export interface RunningCopy<Filled> {
+  readonly web: string;
+  readonly mail: FakeEmailProvider;
+  readonly world: World;
+  readonly signIn: SignInService;
+  /** The database owner's address. */
+  readonly admin: string;
+  readonly filled: Filled;
+}
+
+/**
+ * Build a copy and fill it before anybody opens it. What it starts goes into `started` first, so
+ * the caller can always stop it.
+ */
+export async function startCopy<Filled>(
+  options: CopyOptions,
+  fillIt: (world: World, signIn: SignInService) => Promise<Filled>,
+): Promise<RunningCopy<Filled>> {
   const { name, ports, started } = options;
   const web = `http://127.0.0.1:${ports.web}`;
   const folder = mkdtempSync(join(tmpdir(), 'questionnaire-practice-'));
@@ -270,7 +231,7 @@ export async function startPrivateCopy(options: {
   const { serveApi } = await import('../cli/cli-process-harness.ts');
   const world = await createWorld('practice');
   started.add('made-up business', async () => await world.close());
-  const filled = await fill(world, signIn);
+  const filled = await fillIt(world, signIn);
 
   const api = await serveApi(world, {
     port: Number(ports.api),
@@ -284,10 +245,16 @@ export async function startPrivateCopy(options: {
   });
   await startWeb(web, api.origin, started);
 
+  return { web, mail, world, signIn, admin, filled };
+}
+
+/** The questionnaire's copy: one teammate, two clients and the contact who is invited. */
+export async function startPrivateCopy(options: CopyOptions): Promise<PrivateCopy> {
+  const { web, mail, world, signIn, admin, filled } = await startCopy(options, fillPractice);
   return {
     web,
     mail,
     ...filled,
-    makeLogins: async () => await endingsPass(loginSettings(world, admin, signIn), started),
+    makeLogins: async () => await endingsPass(loginSettings(world, admin, signIn), options.started),
   };
 }
