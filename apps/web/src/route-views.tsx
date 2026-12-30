@@ -87,6 +87,7 @@ const SECTION_KEYS: Readonly<Record<string, string>> = {
  */
 const TAB_KEYS: Readonly<Record<string, string>> = {
   'agency:projects/maps': 'access:manage',
+  'agency:clients/forms': 'settings:read',
 };
 
 /** A refused address gets no rail: one naming another client would say what the refusal hides. */
