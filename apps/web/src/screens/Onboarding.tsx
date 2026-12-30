@@ -6,8 +6,8 @@
 //
 // It reads `onboarding.read` and follows the board (#4201): starting an
 // onboarding makes its tasks and each result is a comment on one, and both are
-// told on that topic. One is started from the command palette or the CLI, so
-// the page places no button.
+// told on that topic. A client without one is offered the templates the read
+// names (#4236).
 
 import type { ReactElement } from 'react';
 import { Empty } from '@launchastro/ui';
@@ -18,6 +18,7 @@ import { useRead } from '../data/use-read.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import { RecordState } from '../views/record-state.tsx';
 import { useTeam } from './clients/card-reads.ts';
+import { NotStarted, useStartOnboarding } from './onboarding/start.tsx';
 import { OnboardingPhases } from './onboarding/steps.tsx';
 
 interface OnboardingProps {
@@ -36,6 +37,8 @@ const STATE = {
 function ClientOnboarding(props: OnboardingProps & { readonly clientId: string }): ReactElement {
   const { client, grantKey, clientId } = props;
   const team = useTeam(client, grantKey);
+  // Above the read, so a failed one loses neither the choice nor an unanswered press.
+  const starting = useStartOnboarding(client, clientId);
   const { state, reload } = useRead<OnboardingReadResult>({
     grantKey,
     run: async () => await client.read<OnboardingReadResult>('onboarding.read', { clientId }),
@@ -44,11 +47,13 @@ function ClientOnboarding(props: OnboardingProps & { readonly clientId: string }
   });
   return (
     <RecordState state={state} subject="onboarding" onRetry={reload} keep>
-      {({ clientName, onboarding }) =>
+      {({ clientName, onboarding, templates }) =>
         onboarding === null ? (
-          <Empty
-            title={`${clientName} has no onboarding yet.`}
-            description="Start one from the command palette or the CLI."
+          <NotStarted
+            starting={starting}
+            clientName={clientName}
+            templates={templates}
+            onSettled={reload}
           />
         ) : (
           <>

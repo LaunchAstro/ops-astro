@@ -27,6 +27,24 @@ const step = (
   ...more,
 });
 
+/** The same client before its onboarding, for someone who may start one from either template. */
+export const NOT_STARTED: OnboardingReadResult = {
+  ok: true,
+  clientId: HARBOUR.clientId,
+  clientName: HARBOUR.name,
+  onboarding: null,
+  templates: [
+    {
+      key: 'standard',
+      version: 1,
+      title: 'New client onboarding',
+      phases: ['Kick-off', 'Access'],
+      tasks: 4,
+    },
+    { key: 'site-only', version: 2, title: 'Site only', phases: ['Site'], tasks: 1 },
+  ],
+};
+
 export const ONBOARDING: OnboardingReadResult & { readonly onboarding: OnboardingView } = {
   ok: true,
   clientId: HARBOUR.clientId,
@@ -54,4 +72,5 @@ export const ONBOARDING: OnboardingReadResult & { readonly onboarding: Onboardin
       }),
     ],
   },
+  templates: [],
 };

@@ -27,7 +27,8 @@ export interface OnboardingRead {
 }
 
 /**
- * The client's name, and its one onboarding with the steps in template order, or null without one.
+ * The client's name, whether it is archived, and its one onboarding with the steps in template
+ * order, or null without one.
  * A step whose task is in the trash or was moved to another client is left out, as it takes no
  * result either (`lockStepOfTask`). Whose move a ready person or client step is follows `moves.ts`:
  * the task's assignee, else who started it. A step's result is the comment `onboarding.step_result`
@@ -36,19 +37,25 @@ export interface OnboardingRead {
 export async function readOnboarding(
   tx: TenantQuery,
   clientId: string,
-): Promise<{ readonly clientName: string; readonly onboarding: OnboardingRead | null }> {
-  const [client] = await tx.query<{ readonly name: string }>(
-    'select name from public.clients where business_id = $1 and id = $2',
+): Promise<{
+  readonly clientName: string;
+  readonly archived: boolean;
+  readonly onboarding: OnboardingRead | null;
+}> {
+  const [client] = await tx.query<{ readonly name: string; readonly archived: boolean }>(
+    `select name, archived_at is not null as archived
+       from public.clients where business_id = $1 and id = $2`,
     [tx.businessId, clientId],
   );
   const clientName = client?.name ?? '';
+  const archived = client?.archived ?? true;
   const [held] = await tx.query<Omit<OnboardingRead, 'steps'>>(
     `select id as "onboardingId", template_key as "templateKey",
             template_version as "templateVersion", state
        from public.onboardings where business_id = $1 and client_id = $2`,
     [tx.businessId, clientId],
   );
-  if (held === undefined) return { clientName, onboarding: null };
+  if (held === undefined) return { clientName, archived, onboarding: null };
   const steps = await tx.query<OnboardingStepRead>(
     `select s.step_key as key, s.task_id as "taskId", coalesce(r.data ->> 'title', '') as title,
             s.phase, s.kind, s.depends_on as "dependsOn", s.state,
@@ -66,5 +73,5 @@ export async function readOnboarding(
       order by s.position`,
     [tx.businessId, held.onboardingId],
   );
-  return { clientName, onboarding: { ...held, steps } };
+  return { clientName, archived, onboarding: { ...held, steps } };
 }

@@ -27,10 +27,22 @@ export interface OnboardingView {
   readonly steps: readonly OnboardingStepView[];
 }
 
+/** A template an onboarding may be started from, and what a start of it lays out. */
+export interface OnboardingTemplateView {
+  /** Sent to `onboarding.start` as `templateKey`. */
+  readonly key: string;
+  readonly version: number;
+  readonly title: string;
+  readonly phases: readonly string[];
+  readonly tasks: number;
+}
+
 export interface OnboardingReadResult {
   readonly ok: true;
   readonly clientId: string;
   readonly clientName: string;
   /** Null for a client whose onboarding was never started. */
   readonly onboarding: OnboardingView | null;
+  /** What this caller may start one from now (#4236); empty when they may not, or one exists. */
+  readonly templates: readonly OnboardingTemplateView[];
 }
