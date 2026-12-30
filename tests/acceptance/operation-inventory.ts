@@ -274,6 +274,7 @@ export const PINNED_OPERATIONS = {
   'time.start': 'identifier',
   'time.stop': 'identifier',
   'trace.read': 'identifier',
+  'voice_pack.get': 'identifier',
   'voice_pack.publish': 'identifier',
 } as const;
 

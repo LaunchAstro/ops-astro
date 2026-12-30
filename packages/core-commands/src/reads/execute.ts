@@ -59,14 +59,16 @@ const SNAPSHOT = { isolation: 'repeatable read' } as const;
 
 /**
  * The reads served from one snapshot. `task.read` (contract T5); `session.portal`, whose answer
- * is the face a sign-in lands in; and `questionnaire.get`, a client's one page. Each judges
- * standing, asks its grant and reads its rows at one instant: a revoke that commits before it is
- * refused, and one that commits after it leaves an answer that was true at that instant.
+ * is the face a sign-in lands in; and `questionnaire.get` and `voice_pack.get`, a client's
+ * pages. Each judges standing, asks its grant and reads its rows at one instant: a revoke that
+ * commits before it is refused, and one that commits after it leaves an answer that was true at
+ * that instant.
  */
 const SNAPSHOT_READS: ReadonlySet<ReadRequest['read']> = new Set([
   'task.read',
   'session.portal',
   'questionnaire.get',
+  'voice_pack.get',
 ]);
 
 // A snapshot read (`SNAPSHOT_READS`): charged read committed, served repeatable

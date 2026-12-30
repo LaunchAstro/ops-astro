@@ -118,6 +118,7 @@ export const READ_OPERANDS: Readonly<Partial<Record<CommandName, ReadBody>>> = {
       optional: true,
     },
   },
+  'voice_pack.get': { clientId: 'id' },
   'client_login.get': { clientId: 'id' },
   'enquiry.list': { clientId: 'id' },
   'service.list': NONE,

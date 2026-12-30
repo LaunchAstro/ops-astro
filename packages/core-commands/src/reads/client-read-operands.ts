@@ -26,6 +26,7 @@ export interface ClientReadOperands {
   readonly 'enquiry.list': { readonly clientId: string };
   readonly 'client.ai_permission': { readonly clientId: string };
   readonly 'questionnaire.handoff': HandoffOperands;
+  readonly 'voice_pack.get': { readonly clientId: string };
 }
 
 export type ReferenceListResult = {

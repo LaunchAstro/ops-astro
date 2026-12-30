@@ -38,6 +38,9 @@
 //   client, one row a round, never changed after. Under `questionnaire:manage`
 //   at the client, a person's only: never an agent's and never a client
 //   login's. Audited.
+// - `voice_pack.get` reads where that pack stands and the latest one published,
+//   under `questionnaire:read` at the client: the client person on their own
+//   client and teammates where granted. Never an agent's.
 
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';
@@ -69,6 +72,7 @@ export const QUESTIONNAIRE_SURFACE: readonly CommandDeclaration[] = [
     authorisedOn: 'target',
     untargetedIdentifiers: ['clientId'],
   }),
+  read('voice_pack.get', QUESTIONNAIRE_COLLECTION, { authorisedOn: 'target' }),
   declare('voice_pack.publish', 'manage', {
     collection: QUESTIONNAIRE_COLLECTION,
     targetsExistingRecord: false,

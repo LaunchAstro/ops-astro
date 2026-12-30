@@ -105,6 +105,8 @@ export const READ_NAMES = [
   'reference.list',
   'reference.sign_read',
   'questionnaire.handoff',
+  // Where a client's voice pack stands, and the latest one (#4205).
+  'voice_pack.get',
   // A client's login state, under `access:share` at that client on the server.
   'client_login.get',
   // The messages a form outside the app sent about a client (#3342).

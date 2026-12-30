@@ -1092,6 +1092,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'time.stop',
   'time.team',
   'trace.read',
+  'voice_pack.get',
   'voice_pack.publish',
 ];
 

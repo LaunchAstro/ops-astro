@@ -39,6 +39,7 @@ const PAGE_READS: ReadonlySet<CommandName> = new Set<CommandName>([
   'reference.list',
   'reference.sign_read',
   'client.ai_permission',
+  'voice_pack.get',
 ]);
 
 /**
@@ -123,7 +124,12 @@ describe.skipIf(noDatabase)('an enrolled client login, outside its onboarding pa
   it("is answered its pages' reads at its own client, and refused them at a neighbour's", async () => {
     const { at, login } = await seated();
     const neighbour = await placed();
-    for (const read of ['questionnaire.get', 'reference.list', 'client.ai_permission'] as const) {
+    for (const read of [
+      'questionnaire.get',
+      'reference.list',
+      'client.ai_permission',
+      'voice_pack.get',
+    ] as const) {
       // eslint-disable-next-line no-await-in-loop -- one read at a time
       const own = await readAs(login, at.business, read, { clientId: at.clientId });
       // eslint-disable-next-line no-await-in-loop

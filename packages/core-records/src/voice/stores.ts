@@ -20,4 +20,5 @@ export * from './reference-types.ts';
 export * from './reference-refusals.ts';
 export * from './handoff-store.ts';
 export * from './packs.ts';
+export * from './pack-reading.ts';
 export * from './reference-reading.ts';

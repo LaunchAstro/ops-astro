@@ -75,4 +75,5 @@ export const DECLARED_READS: string[] = [
   'time.running',
   'time.team',
   'trace.read',
+  'voice_pack.get',
 ];

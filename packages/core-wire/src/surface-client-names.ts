@@ -16,6 +16,7 @@ type QuestionnaireCommandName =
   | 'questionnaire.submit'
   | 'questionnaire.upgrade'
   | 'questionnaire.import'
+  | 'voice_pack.get'
   | 'voice_pack.publish';
 
 type ClientLoginCommandName =

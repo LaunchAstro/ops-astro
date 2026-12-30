@@ -18,6 +18,7 @@ export type * from './views-enquiries.ts';
 export type * from './views-client-record.ts';
 export type * from './views-website.ts';
 export type * from './views-questionnaire-handoff.ts';
+export type * from './views-questionnaire-pack.ts';
 // Settings ▸ Access's agent credentials (#1837).
 export type * from './views-credentials.ts';
 // The tasks where a message waits for the reader (#4058).
