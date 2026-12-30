@@ -11,9 +11,13 @@
 // the one person. The provider's token hash is never used.
 
 import { describe, expect, it } from 'vitest';
+import { connect } from '../../packages/core-records/src/tenancy/database.ts';
+import { meetAtLock } from '../support/at-once.ts';
+import { hold } from '../support/lock-waits.ts';
 import {
   ah,
   attemptRows,
+  authHookOver,
   authMessage,
   mailTo,
   mountAuthHook,
@@ -112,12 +116,45 @@ describe.skipIf(noDatabase)('C39-T Auth email hook', () => {
     // A second act, so a replay is refused for being one, not for want of an act.
     expect(codeOf(await as(c.admin, 'invitation.resend', { invitationId: id }))).toBe('applied');
     const signed = signAuth(raw, ah.clock - 299);
+    // One process: its own memory refuses the second. Two processes are the next case.
     const both = await Promise.all([postAuth(raw, signed), postAuth(raw, signed)]);
     expect(both.map((answer) => answer.status).toSorted()).toEqual([200, 409]);
     expect(await recorded(id)).toEqual([1, 2]);
     // On a fresh route, as another process would serve it: the id is held in the database.
     mountAuthHook();
     expect(await postAuth(raw, signed)).toStrictEqual({ status: 409, text: '{"code":"REPLAYED"}' });
+    expect(mailTo(address)).toHaveLength(1);
+    expect(await recorded(id)).toEqual([1, 2]);
+  });
+
+  it('C39-T hook signature: one message at two processes at once sends once, held apart by the invitation', async () => {
+    w.provider.mode('accept');
+    const address = addressFor('two-processes');
+    const id = await invite(c.admin, address);
+    // A second act, so the later one is refused for being a replay, not for want of an act.
+    expect(codeOf(await as(c.admin, 'invitation.resend', { invitationId: id }))).toBe('applied');
+    const raw = authMessage('invite', address);
+    const signed = signAuth(raw);
+    const processes = [connect(w.db.appUrl), connect(w.db.appUrl)];
+    try {
+      const invitation = await hold(w.db.appUrl, w.alpha, async (tx) => {
+        await tx.query(
+          'select 1 from public.invitations where business_id = $1 and id = $2 for update',
+          [tx.businessId, id],
+        );
+      });
+      const both = await meetAtLock(
+        w.db.admin,
+        [invitation],
+        "state = 'pending' for update",
+        processes.map(
+          (database) => async () => await postAuth(raw, signed, undefined, authHookOver(database)),
+        ),
+      );
+      expect(both.map((answer) => answer.status).toSorted()).toEqual([200, 409]);
+    } finally {
+      await Promise.all(processes.map(async (database) => await database.close()));
+    }
     expect(mailTo(address)).toHaveLength(1);
     expect(await recorded(id)).toEqual([1, 2]);
   });

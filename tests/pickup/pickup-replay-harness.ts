@@ -53,7 +53,14 @@ export interface ReplayWorld {
   readonly agentToken: string;
   approver(name: string): Promise<Approver>;
   approved(by: Approver, purpose: string): Promise<{ taskId: string; reservationId: string }>;
-  asAgent(name: Operation, body: Body, credential?: string, token?: string): Promise<Answer>;
+  asAgent(
+    name: Operation,
+    body: Body,
+    credential?: string,
+    token?: string,
+    /** Another server than the world's own, for calls that must not share its one connection. */
+    api?: Hono,
+  ): Promise<Answer>;
   pickUp(by: Approver, purpose: string): Promise<Picked>;
   counts(taskId: string): Promise<Counts>;
   scalar(text: string, values: readonly unknown[]): Promise<string | null>;
@@ -120,8 +127,8 @@ export async function replayWorld(part: string): Promise<ReplayWorld> {
         reservationId: String(detailOf(decided)['reservationId']),
       };
     },
-    async asAgent(name, body, credential, token = agentToken) {
-      return await post(world.api, agentPath(name), body, {
+    async asAgent(name, body, credential, token = agentToken, api = world.api) {
+      return await post(api, agentPath(name), body, {
         ...authorised(token),
         ...(credential === undefined ? {} : { 'x-agent-delegation': credential }),
       });

@@ -9,6 +9,7 @@
 
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
+import type { Database } from '../../packages/core-records/src/tenancy/database.ts';
 import { AUTH_EMAIL_HOOK_PATH, mountAuthEmailHook } from '../../apps/api/auth-email-hook.ts';
 import { MAIL, w } from './c39-t-world.ts';
 
@@ -21,16 +22,25 @@ export const ah: { app: Hono; clock: number } = {
   clock: Math.floor(Date.now() / 1000),
 };
 
-/** The route over the world, the deployment's businesses alpha and bravo unless named. */
-export function mountAuthHook(businesses: readonly string[] = [w.alpha, w.bravo]): Hono {
-  ah.app = new Hono();
-  mountAuthEmailHook(ah.app, w.db.app, {
+/** One process's route, over a database handle of its own. */
+export function authHookOver(
+  database: Database,
+  businesses: readonly string[] = [w.alpha, w.bravo],
+): Hono {
+  const app = new Hono();
+  mountAuthEmailHook(app, database, {
     secret: AUTH_HOOK_SECRET.slice('v1,'.length),
     businesses: async () => await Promise.resolve(businesses),
     broker: w.broker,
     mail: MAIL,
     now: () => ah.clock * 1000,
   });
+  return app;
+}
+
+/** The route over the world, the deployment's businesses alpha and bravo unless named. */
+export function mountAuthHook(businesses?: readonly string[]): Hono {
+  ah.app = authHookOver(w.db.app, businesses);
   return ah.app;
 }
 
