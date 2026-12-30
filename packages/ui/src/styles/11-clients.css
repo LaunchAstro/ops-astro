@@ -160,10 +160,9 @@ button.clbook__door {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* A client's contacts (#2654), set apart from the facts and their Edit above,
-   and its services (#2703) below them, each a row with its Remove. */
-/* The client's login sits between them, set apart the same way. */
-.clbook__contacts,
+/* A client's login and, below it, its services (#2703), each set apart from
+   what stands above. Its contacts (#2654) sit closer; their margin is with the
+   card's own rules below. */
 .clbook__login,
 .clbook__services {
   margin-top: var(--s-6);
@@ -567,6 +566,10 @@ textarea.clcard__ed {
   position: relative;
   display: grid;
   gap: var(--s-2);
+}
+/* The menu opens under its own box, also with the manage list open below it. */
+.clcard__tagedit > .tf__row {
+  position: relative;
 }
 .clcard__tagedit .tf__row {
   display: block;

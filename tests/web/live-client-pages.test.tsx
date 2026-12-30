@@ -92,6 +92,26 @@ it('Leads follows the authorised board once and moves converted leads to Clients
   }
 });
 
+it.each(['/clients/leads', '/clients/leads/', '/clients/#leads'])(
+  '%s opens Leads, and the Clients board stays hidden',
+  async (address) => {
+    const { realtime, hosted, screen, start } = book(true);
+    const page = await mount(screen('/clients/'));
+    try {
+      await start();
+      await hosted.joined();
+      expect(page.find('[data-client-board]')?.closest('[hidden]')).toBeNull();
+      await page.render(screen(address));
+      expect(page.find('[data-client-board]')?.closest('[hidden]')).not.toBeNull();
+      expect(page.find('.leads__name')?.textContent).toBe('Fresh Clinic');
+      expect(page.find('.leads__name')?.closest('[hidden]')).toBeNull();
+    } finally {
+      await page.unmount();
+      realtime.stop();
+    }
+  },
+);
+
 it('Clients still rereads just its board on the shared floor without Realtime', async () => {
   const { realtime, hosted, screen, calls, start, convert } = book(false);
   const page = await mount(screen('/clients/'));

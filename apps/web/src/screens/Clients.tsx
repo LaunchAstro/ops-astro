@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // THE CLIENTS PANEL (DOCK.md section 2; the dock's `clients`): the client book
-// as a list kept beside any page, and at `/clients/` that list in full-page
-// form until MP-8-5's CRM board takes the address.
+// as a list kept beside any page, and the page an address naming a client opens
+// (`/clients/?client=`). `/clients/` itself is the board and its Leads tab
+// (`clients/ClientsRoute.tsx`, `clients/ClientPages.tsx`).
 //
 // The book is the business's own clients as `client.list` (C32) names them:
 // those the reader's grants reach, A to Z, each with its industry under the
@@ -26,9 +27,9 @@
 // board filtered to that client (`/projects/?f=client:"<name>"`, the board's
 // Client facet), by the dock's gesture law when the Tasks panel is registered
 // (plain solos, shift stacks) and as a link when it is not. The board names a row's client only
-// where the reader's grants reach it, as `client.list` does. Portal and Docs
-// are drawn disabled, each with a tooltip naming what brings it (R56): the
-// full client view, and the client's own Docs folder. A press on a client's
+// where the reader's grants reach it, as `client.list` does. Docs opens the
+// client's own folder. Portal is drawn disabled, with a tooltip naming what
+// brings it (R56): the full client view. A press on a client's
 // name walks into its record in the panel (#2642, `clients/ClientRecord.tsx`),
 // and All clients walks back. Not drawn: waiting messages, which no read
 // serves yet.
