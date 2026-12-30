@@ -138,6 +138,10 @@ export function useReferenceNotes(options: NoteOptions) {
       if (timer.current !== null) clearTimeout(timer.current);
     };
   }, []);
+  useEffect(() => {
+    // A wait may have ended while notes were off, as during a removal that then failed (#3997).
+    if (options.enabled) void send();
+  }, [options.enabled]);
   const edit = (field: NoteField, value: string): void => {
     if (!current.current.enabled || !owned()) return;
     pending.current[field] = {
