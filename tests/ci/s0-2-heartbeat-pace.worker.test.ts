@@ -4,7 +4,7 @@
 // finding 3): six answered passes inside one gap send one ping, so the worker's
 // loop is proven to use the paced beat, not only to read the setting.
 
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { SIGN_IN_SETTINGS, signedInReach } from '../support/stand-in-gotrue.ts';
 
 let passes = 0;
@@ -15,6 +15,11 @@ vi.mock('../../apps/worker/worker.ts', () => ({
     applyOnce: () => Promise.resolve({ applied: { taskId: 't' } }),
   }),
 }));
+
+// The worker's entry brings its whole graph with it: loaded here, no case's time pays for that.
+beforeAll(async () => {
+  await import('../../apps/worker/main.ts');
+});
 
 it('the worker pings once per gap, not once per answered pass', async () => {
   const { main } = await import('../../apps/worker/main.ts');

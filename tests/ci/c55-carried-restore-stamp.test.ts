@@ -3,7 +3,7 @@
 import { chmodSync, existsSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 import {
   TAKEN,
   carriedFile,
@@ -14,6 +14,11 @@ import {
   noStore,
   scope,
 } from './carried-archive.fixture.ts';
+
+// The drill's script brings the whole API with it: loaded here, no case's time pays for that.
+beforeAll(async () => {
+  await drillModule();
+});
 
 const RESULT = {
   target: 'throwaway container',

@@ -14,7 +14,7 @@
 import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   CANARY,
   NAMES_NOTHING,
@@ -29,6 +29,12 @@ import {
   scope,
   type Receipt,
 } from './carried-archive.fixture.ts';
+
+// The drill's script brings the whole API with it: loaded here, no case's time pays for that.
+beforeAll(async () => {
+  await drillModule();
+  await carried();
+});
 
 describe('S0-3 carried archive', () => {
   keptCases();
