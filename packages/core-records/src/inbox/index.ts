@@ -47,4 +47,5 @@ export {
   raiseDeleteRequest,
   withdrawLapsedDeleteRequests,
 } from './delete-request.ts';
+export { moveTaskMark, readUnreadTasks, type UnreadTask } from './task-unread.ts';
 export { readUnattended, type UnattendedItem } from './unattended.ts';

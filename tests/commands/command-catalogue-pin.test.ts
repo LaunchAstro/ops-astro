@@ -1074,6 +1074,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'task.search',
   'task.take_launch',
   'task.todos',
+  'task.unread',
   'team.list',
   'time.delete',
   'time.log',

@@ -133,6 +133,7 @@ export const READ_OPERANDS: Readonly<Partial<Record<CommandName, ReadBody>>> = {
   'inbox.read': NONE,
   'inbox.count': NONE,
   'inbox.unattended': NONE,
+  'task.unread': NONE,
   'chat.conversations': NONE,
   'chat.channels': NONE,
   'chat.messages': { conversationId: 'id' },

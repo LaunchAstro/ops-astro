@@ -744,6 +744,11 @@ const UNREACHED: Readonly<Record<string, string>> = {
      select r.business_id, r.id, p.id
        from public.records r join public.people p on p.business_id = r.business_id
       where r.business_id = $1 order by r.id, p.id limit 1 returning 1`,
+  'public.task_read_marks': `insert into public.task_read_marks
+       (business_id, task_id, person_id, internal_read_at)
+     select r.business_id, r.id, p.id, now()
+       from public.records r join public.people p on p.business_id = r.business_id
+      where r.business_id = $1 order by r.id, p.id limit 1 returning 1`,
   // Nothing in the journey raises an inbox item yet (INB-1b does), so one item,
   // its recipient's attention row and one attempt are written here, in order.
   'public.inbox_items': `insert into public.inbox_items

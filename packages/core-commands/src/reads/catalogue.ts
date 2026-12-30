@@ -70,6 +70,7 @@ import { BIN_READS } from './bin.ts';
 import { TIME_READS } from './time-running.ts';
 import { DOCS_READS } from './docs.ts';
 import { MENTIONABLE_READS } from './mentionable.ts';
+import { TASK_UNREAD_READS } from './task-unread.ts';
 import { CLIENT_BOARD_READS } from './client-board.ts';
 import { QUESTIONNAIRE_HANDOFF_READS } from './questionnaire-handoff.ts';
 import { CLIENT_READS } from './client-reads.ts';
@@ -934,6 +935,7 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
   ...DOCS_READS,
   // #1245: the staff an internal comment on this task may name.
   ...MENTIONABLE_READS,
+  ...TASK_UNREAD_READS,
   ...CLIENT_READS,
   ...CLIENT_BOARD_READS,
   ...SESSION_PORTAL_READS,

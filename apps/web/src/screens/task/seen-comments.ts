@@ -2,13 +2,15 @@
 //
 // A task's messages as the reader sees them (#4055): once the newest one on the
 // tab showing is on screen in a window in front, `task.mark_read` says so, and
-// the server closes the reader's own mentions up to it. A tab shows one
+// the server closes the reader's own mentions up to it and moves their marker
+// there (#4058), so the task leaves the sidebar. A tab shows one
 // audience, so the mark names it; All names none. The answer changes nothing
 // drawn here, and a failed mark is tried again at the next look, unsaid.
 
 import type { RefObject } from 'react';
 import { useSeen } from '@launchastro/ui';
 import type { InternalCommentView } from '../../../../../packages/core-wire/src/index.ts';
+import { taskMarkedRead } from '../../data/task-unread.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import type { ConversationTab } from './Perspectives.tsx';
 
@@ -71,7 +73,10 @@ function useMark(
       ...(audience === 'all' ? {} : { audience }),
     });
     const taken = 'value' in answer;
-    if (taken) markedBy(client).add(receipt);
+    if (taken) {
+      markedBy(client).add(receipt);
+      taskMarkedRead(client);
+    }
     return taken;
   });
 }

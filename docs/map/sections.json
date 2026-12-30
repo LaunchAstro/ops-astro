@@ -1118,6 +1118,7 @@
         "tests/api/the-sidebar-number-is-the-readers-own-open-mentions.test.ts",
         "tests/web/the-sidebar-shows-a-number-for-a-mention-and-a-dot-for-anything-else-new.test.tsx",
         "apps/web/src/data/read-elsewhere.ts",
+        "apps/web/src/data/task-unread.ts",
         "tests/api/a-reply-hidden-while-its-seen-waits-is-not-stamped.test.ts",
         "tests/api/a-reply-tells-its-thread.test.ts",
         "tests/web/messages-seen-on-screen.test.tsx",

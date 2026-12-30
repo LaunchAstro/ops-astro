@@ -49,6 +49,7 @@ const EMPTY: readonly CommandName[] = [
   'inbox.read',
   'inbox.count',
   'inbox.unattended',
+  'task.unread',
   // C39-T's `invitation.list` asks `access:share`, which the admin holds.
   'invitation.list',
   // Settings > Access's agent credentials (#1837): the admin holds `credential:write`

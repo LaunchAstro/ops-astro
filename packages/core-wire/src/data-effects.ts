@@ -109,7 +109,7 @@ export const COMMAND_EFFECTS: { readonly [Name in CommandName]: DataEffects } = 
     ...TASK.writes,
     ...client('record_links', 'grants', 'conversations', 'time_entries', 'task_tags'),
     ...client('inbox_items', 'inbox_attention', 'inbox_delivery_attempts'),
-    ...client('map_components', 'map_versions', 'task_delete_requests'),
+    ...client('map_components', 'map_versions', 'task_delete_requests', 'task_read_marks'),
   ]),
   'task.read': READ,
   'task.board': READ,
@@ -154,7 +154,8 @@ export const COMMAND_EFFECTS: { readonly [Name in CommandName]: DataEffects } = 
   // The caller's own seen stamp, on an item that points at a task, and a mention's own close.
   'inbox.seen': writing(client('inbox_attention', 'inbox_items')),
   'inbox.mark_read': writing(client('inbox_attention', 'inbox_items')),
-  'task.mark_read': writing(client('inbox_attention', 'inbox_items')),
+  'task.mark_read': writing(client('inbox_attention', 'inbox_items', 'task_read_marks')),
+  'task.unread': READ,
   // Validated only: in-app is always on, and nothing is stored (INB-1e).
   'notifications.set_channel': READ,
   ...CHAT_EFFECTS,

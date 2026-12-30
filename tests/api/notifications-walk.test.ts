@@ -2,7 +2,7 @@
 //
 // The walk for #4047: two made-up people, Ada (told) and Mia (writes), and every
 // way a person should hear of something, over the real HTTP routes. Each line is
-// one wanted behaviour. The lines for a task's unread messages come with #4058.
+// one wanted behaviour.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -193,6 +193,30 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Notifications walk'
       fine(await g.as(ada, 'task.mark_read', { recordId, upTo }));
       expect((await about(last)).filter((item) => item.counted)).toEqual([]);
       expect(await owed(ada)).toBeLessThan(before);
+    },
+  );
+
+  it.each(['task', 'subtask'] as const)(
+    '5c a plain message in a %s you are part of waits there, and not on the bell, till it was shown',
+    async (place) => {
+      const recordId = String(where.get(place));
+      const waits = async (): Promise<number> =>
+        (
+          fine(await g.as(ada, 'task.unread')).body['unreadTasks'] as {
+            readonly recordId: string;
+            readonly unread: number;
+          }[]
+        ).find((task) => task.recordId === recordId)?.unread ?? 0;
+      const [bell, before] = [await owed(ada), await waits()];
+      const last = await write(mia, place);
+      expect(await waits()).toBe(before + 1);
+      expect(await owed(ada)).toBe(bell);
+      const task = fine(await g.as(ada, 'task.read', { recordId })).body['task'] as {
+        readonly comments: readonly { readonly id: string; readonly posted_at: string }[];
+      };
+      const upTo = task.comments.find((message) => message.id === last)?.posted_at;
+      fine(await g.as(ada, 'task.mark_read', { recordId, upTo }));
+      expect(await waits()).toBe(0);
     },
   );
 

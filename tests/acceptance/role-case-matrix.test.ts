@@ -79,6 +79,7 @@ const INBOX_SELF: ReadonlySet<string> = new Set([
   'inbox.seen',
   'inbox.mark_read',
   'task.mark_read',
+  'task.unread',
   'notifications.set_channel',
 ]);
 

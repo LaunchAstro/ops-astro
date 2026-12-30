@@ -262,6 +262,7 @@ export const PINNED_OPERATIONS = {
   'task.todos': 'target-free',
   'task.trash': 'identifier',
   'task.triage': 'identifier',
+  'task.unread': 'target-free',
   'task.update': 'identifier',
   'team.list': 'target-free',
   'time.delete': 'identifier',
