@@ -252,6 +252,7 @@
         "apps/api/server.ts",
         "apps/api/records-in.ts",
         "apps/api/function.ts",
+        "apps/api/instance-limits.ts",
         "apps/api/gather.ts",
         "apps/api/every.ts",
         "apps/api/settle-after-commit.ts",
@@ -268,6 +269,7 @@
         "apps/api/answers.ts",
         "apps/web/src/data/authorised-read.ts",
         "apps/web/src/data/intents.ts",
+        "apps/web/src/data/kept-outage.ts",
         "apps/web/src/data/kept-reads.ts",
         "apps/web/src/data/owned.ts",
         "apps/web/src/data/read-breaks.ts",
@@ -498,6 +500,7 @@
         "tests/browser/r4-shared-page.mjs",
         "tests/operations/a-pinned-legal-evidence-link-shows-the-version-it-names.test.ts",
         "tests/operations/a-secret-file-is-owner-only-and-never-a-links-target.test.ts",
+        "tests/operations/a-stored-file-signal-raises-one-alert-that-names-no-file.test.ts",
         "tests/operations/actor-login-cleanup-migration.test.ts",
         "tests/operations/an-older-legal-version-cannot-be-published-over-a-newer-one.test.ts",
         "tests/operations/audit-proof-956-PRV-oa-956-R2-1.test.ts",
@@ -848,7 +851,12 @@
         "tests/rich-text/impact-report.test.tsx",
         "apps/api/held-elsewhere.ts",
         "apps/web/connection-policy.ts",
-        "apps/web/page-function.ts"
+        "apps/web/page-function.ts",
+        "apps/media-gate/**",
+        "apps/api/media-gate-client.ts",
+        "packages/core-custody/src/media-gate.ts",
+        "scripts/build-media-gate.mjs",
+        "tests/custody/*media-gate*"
       ]
     },
     {
@@ -1132,6 +1140,7 @@
         "packages/ui/src/surfaces/ChatPage.tsx",
         "packages/ui/src/surfaces/ChatReactions.tsx",
         "packages/ui/src/surfaces/ChatThread.tsx",
+        "packages/ui/src/surfaces/chat-thread-props.ts",
         "packages/ui/src/surfaces/ProfileEditor.tsx",
         "packages/ui/src/surfaces/TeamAvailability.tsx",
         "packages/ui/src/surfaces/TeamConversation.tsx",
@@ -1709,7 +1718,9 @@
       "title": "CRM",
       "does": "Client records, tags, the client questionnaire and voice notes, the client board and the client card.",
       "paths": [
+        "apps/api/enquiry-hook.ts",
         "packages/core-records/src/clients/**",
+        "tests/api/enquiry-hook-*.test.ts",
         "packages/core-records/src/client-tags/**",
         "packages/core-records/src/voice/**",
         "packages/core-commands/src/commands/client*.ts",

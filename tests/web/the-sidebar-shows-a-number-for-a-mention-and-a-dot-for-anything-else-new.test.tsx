@@ -7,7 +7,7 @@
 
 import { act } from 'react';
 import { expect, it, vi } from 'vitest';
-import { Dock } from '@launchastro/ui';
+import { Dock } from '../../packages/ui/src/index.ts';
 import type { ChatConversationView } from '../../packages/core-wire/src/index.ts';
 import { useTeamWaiting } from '../../apps/web/src/data/dock-counts.ts';
 import { hearRead, sayRead } from '../../apps/web/src/data/read-elsewhere.ts';

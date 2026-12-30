@@ -19,6 +19,7 @@ import { checkLines } from '../../packages/core-records/src/people/contact-value
 import { addContact } from '../../packages/core-records/src/people/contacts.ts';
 import { installBrandVoiceType } from '../../packages/core-records/src/voice/brand-voice-type.ts';
 import { addClient, freshSubject, grantTo, type Member } from '../commands/fixture.ts';
+import { openUploads } from '../support/file-scans.ts';
 import { addressFor, as, c, codeOf, linkIn, send, useInvitationWorld, w } from './c39-t-world.ts';
 
 export { addressFor, as, c, codeOf, send, w };
@@ -199,11 +200,12 @@ export async function grantsOf(personId: string): Promise<readonly string[]> {
 
 /**
  * The world for a client-login file: the invitation world, and the brand voice type in both
- * businesses, so a seated login can answer; clients are made by each case.
+ * businesses, so a seated login can answer, and uploads on; clients are made by each case.
  */
 export function useClientLoginWorld(options: { readonly auth?: boolean } = {}): void {
   useInvitationWorld(options);
   beforeAll(async () => {
+    await openUploads(w.db.admin);
     for (const business of [w.alpha, w.bravo]) {
       // oxlint-disable-next-line no-await-in-loop -- two businesses, in order
       await w.db.app.withBusiness(business, async (tx) => await installBrandVoiceType(tx));

@@ -3,14 +3,13 @@
 // The words the Projects board's cells draw (MP-5-8, BOARDS P-20, P-25, P-27,
 // P-28, P-36). Pure; the column declarations are in `projects.ts`.
 
+import { todayOn } from '../../../core-wire/src/index.ts';
 import type { Actual, Estimate, ProjectRow } from './project-row.ts';
 import { shownActual, shownEstimate } from './project-rollup.ts';
 
 const NOT_RANKED = 'Not ranked yet — it is in the review queue';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAY_MINUTES = 480;
-
-export const pad = (n: number): string => String(n).padStart(2, '0');
 
 /** `18 Jul` from a stored day (`YYYY-MM-DD…`, the day as picked). */
 export const dayWords = (iso: string): string => {
@@ -41,8 +40,8 @@ export function rankCell(row: ProjectRow): { readonly text: string; readonly tit
 
 /**
  * The due cell (P-25): overdue with its day, `Today`, or the plain day,
- * judged against the reader's own calendar day; a completed task is never
- * overdue.
+ * judged against the business's day, as the to-do list judges it; a completed
+ * task is never overdue.
  */
 export function dueWords(
   iso: string | null,
@@ -50,7 +49,7 @@ export function dueWords(
   now: Date,
 ): { readonly text: string; readonly tone: 'overdue' | 'today' | 'plain' | 'none' } {
   if (iso === null) return { text: '—', tone: 'none' };
-  const today = `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const today = todayOn(now);
   const day = iso.slice(0, 10);
   if (!completed && day < today) return { text: `Overdue · ${dayWords(day)}`, tone: 'overdue' };
   if (!completed && day === today) return { text: 'Today', tone: 'today' };

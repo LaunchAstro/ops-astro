@@ -28,7 +28,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   CANARY,
   NAMES_NOTHING,
@@ -49,6 +49,12 @@ import {
 import { twoPhaseStore } from './two-phase-store.fixture.ts';
 
 describe('S0-3 carried archive', () => {
+  // The drill's script brings the whole API with it: loaded here, no case's time pays for that.
+  beforeAll(async () => {
+    await drillModule();
+    await carried();
+  });
+
   exportCases();
   openCases();
   plaintextCases();

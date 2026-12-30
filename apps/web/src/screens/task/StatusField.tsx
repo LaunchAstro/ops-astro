@@ -38,7 +38,7 @@ export interface StatusFieldProps {
   readonly client: OperationsClient;
   readonly task: Task;
   readonly states: readonly TaskStateView[];
-  /** The select's id: `panel-field-status` or `task-field-status`. */
+  /** The select's id, the host's own: no two on the page are the same. */
   readonly id: string;
   /** The host's own writes in flight or an unsaved edit (the task page). */
   readonly disabled?: boolean;

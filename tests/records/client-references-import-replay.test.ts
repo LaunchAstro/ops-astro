@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /* eslint-disable max-lines-per-function, no-await-in-loop -- compare each import transaction with its durable state */
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
 import {
@@ -12,7 +12,16 @@ import {
   tiaToken,
   useClientsWorld,
 } from '../authority/c32-clients-world.ts';
-import { file, prepare, complete, upload, snapshot } from './client-references-import-world.ts';
+import {
+  complete,
+  copied,
+  file,
+  prepare,
+  scanCopies,
+  snapshot,
+  upload,
+} from './client-references-import-world.ts';
+import { MediaStoreDouble } from '../review/media-store-double.ts';
 import { PDF, send } from './client-references-world.ts';
 import { GATE_ITEMS } from '../../packages/core-commands/src/index.ts';
 import { gateRecordBody } from '../acceptance/role-case-gate-bodies.ts';
@@ -46,16 +55,58 @@ describe.skipIf(serverUrl === undefined)('client-references import isolation', (
     expect(JSON.stringify(durable)).not.toContain('https://');
     send(uploads[0]!, PDF);
     expect((await complete(clientId, [one.voiceReferenceId])).status).toBe(200);
-    const completedReplay = await as('/reference/import', body);
-    expect(detailOf(completedReplay)['uploads']).toEqual([]);
-    expect(detailOf(completedReplay)['skipped']).toEqual([one.voiceReferenceId]);
+    // While the file is checked the first run's answer names it as waiting, and signs nothing.
+    const calls = MEDIA_STORE.calls.length;
+    expect(detailOf(await as('/reference/import', body))).toMatchObject({
+      uploads: [],
+      waiting: [one.voiceReferenceId],
+      skipped: [],
+    });
+    expect(MEDIA_STORE.calls.length).toBe(calls);
+    await scanCopies([one.voiceReferenceId]);
+    expect(detailOf(await as('/reference/import', body))).toMatchObject({
+      uploads: [],
+      waiting: [],
+      skipped: [one.voiceReferenceId],
+    });
+  });
+
+  it('goes on from a file the store had joined in a finish whose answer was lost', async () => {
+    const clientId = await createClient('Lost finish');
+    const one = file(clientId);
+    const started = await upload(one);
+    const lost = vi
+      .spyOn(MEDIA_STORE, 'complete')
+      .mockImplementationOnce(async (key, uploadId, parts) => {
+        await MediaStoreDouble.prototype.complete.call(MEDIA_STORE, key, uploadId, parts);
+        return { refused: 'STORE_UNAVAILABLE' };
+      });
+    try {
+      expect(detailOf(await complete(clientId, [one.voiceReferenceId]))).toMatchObject({
+        waiting: [],
+        refused: [{ voiceReferenceId: one.voiceReferenceId, code: 'STORE_REFUSED' }],
+      });
+    } finally {
+      lost.mockRestore();
+    }
+    expect(detailOf(await prepare(clientId, [one], true))).toMatchObject({
+      uploads: [],
+      refused: [],
+      waiting: [one.voiceReferenceId],
+    });
+    await scanCopies([one.voiceReferenceId]);
+    const [row] = await harness.world.db.admin.execute<{ status: string }>(
+      'select status from public.client_references where id = $1',
+      [started['referenceId']],
+    );
+    expect(row?.status).toBe('ready');
   });
 
   it('does not resurrect a copied file after removal and can restage a removed pending upload', async () => {
     const clientId = await createClient('Removed copy');
     const one = file(clientId);
     const started = await upload(one);
-    expect((await complete(clientId, [one.voiceReferenceId])).status).toBe(200);
+    expect((await copied(clientId, [one.voiceReferenceId])).status).toBe(200);
     expect(
       (
         await as('/reference/remove', {
@@ -96,7 +147,7 @@ describe.skipIf(serverUrl === undefined)('client-references import isolation', (
     await upload(good);
     const result = await complete(clientId, [bad.voiceReferenceId, good.voiceReferenceId]);
     expect(result.status).toBe(200);
-    expect(detailOf(result)['copied']).toEqual([good.voiceReferenceId]);
+    expect(detailOf(result)['waiting']).toEqual([good.voiceReferenceId]);
     expect(detailOf(result)['refused']).toEqual([
       expect.objectContaining({ voiceReferenceId: bad.voiceReferenceId }),
     ]);

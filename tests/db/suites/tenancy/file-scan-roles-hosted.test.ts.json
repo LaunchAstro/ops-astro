@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#4004: with a hosted project's roles and default grants in place before the migrations, the scan's three roles hold exactly the rights listed, their functions answer their one caller, and the scanner's login reads no table."
+}

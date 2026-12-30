@@ -41,8 +41,8 @@ import { vouchSignIns } from './ops/made-up-sign-ins.ts';
 import { keep } from './ops/owner-only-file.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-// The staging reset names a new owner-only folder of its own (OPS_SEED_DIR), so
-// no local sign-in or key is carried into staging.
+// OPS_SEED_DIR names another owner-only folder, so no local sign-in or key is
+// carried into a database that is not this checkout's.
 const local = process.env['OPS_SEED_DIR'] || `${root}.local`;
 const usersFile = `${local}/synthetic-users.json`;
 const agentsFile = `${local}/synthetic-agents.json`;
@@ -670,7 +670,7 @@ async function seedAgentUser(auth, agent) {
  * key as auth-seed's is. Absent when `auth-up.sh` has not run yet.
  */
 async function authAdmin() {
-  // On staging, the provider's admin key the staging reset hands over.
+  // A provider's own admin key when one is given, else the local server's.
   const { localServiceToken } = await import('./local/signing-key.mjs');
   const token = process.env['SUPABASE_SERVICE_KEY'] || (await localServiceToken(root));
   if (token === undefined) return;

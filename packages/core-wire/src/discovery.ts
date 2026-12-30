@@ -95,6 +95,7 @@ const EXCEPTIONS: Readonly<Partial<Record<CommandName, Exception>>> = {
     outsider: [[on('questionnaire:read', AT_CLIENT)]],
   },
   'record.get': team([on(null, AT_CLIENT)]),
+  'enquiry.list': team([on(null, AT_CLIENT)]),
   'service.list': team([on(null, AT_CLIENT)]),
   'client_tag.list': team([on(null, AT_CLIENT)]),
   'client.board': team([on(null, ANYWHERE)]),

@@ -73,6 +73,7 @@ import { installBusinessSettings } from '../../packages/core-records/src/records
 import { generateSealingPair } from '../../packages/core-records/src/custody/index.ts';
 import { createApi } from '../../apps/api/app.ts';
 import { createSupabaseVerifier } from '../../apps/api/auth/supabase.ts';
+import { openUploads } from '../support/file-scans.ts';
 import { testSignIn } from '../support/sign-in.ts';
 import { executeAgentCommand } from '../../packages/core-commands/src/commands/agent-envelope.ts';
 import { executeCredentialCommand } from '../../packages/core-commands/src/commands/credential-envelope.ts';
@@ -132,6 +133,9 @@ export async function createWorld(part: string, options: WorldOptions = {}): Pro
   const bravo = (await insertBusiness(db.app, 'bravo')) as BusinessId;
   // S0-5 (0059): alpha operates the installation, as provisioning sets it.
   await db.admin.execute('update ops.installation set operator_business_id = $1', [alpha]);
+  // #4004: the file scanner is seen and uploads are on, as the operator would turn them on, so the
+  // reference commands apply beside the store stand-in. Off is proven where the switch is.
+  await openUploads(db.admin);
   const spineAlpha = await installSpine(db.app, alpha);
   const spineBravo = await installSpine(db.app, bravo);
 

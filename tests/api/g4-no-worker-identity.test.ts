@@ -104,6 +104,12 @@ const SETTINGS = [
   'DATABASE_URL',
   'DELEGATION_CREDENTIAL_KEYS',
   'DELEGATION_CREDENTIAL_KEY_ID',
+  // #3342: the website form's signed way in: the business its enquiries go to, the form's name and
+  // the key its sender signs with. The key proves one message and signs nobody in; the route files
+  // enquiries and nothing else.
+  'ENQUIRY_HOOK_BUSINESS',
+  'ENQUIRY_HOOK_FORM',
+  'ENQUIRY_HOOK_SECRET',
   // #2265, #2361: this deployment's own retired gate signing keys, read only to verify the
   // decision-chain rows signed under them; a credential like GATE_SIGNING_SECRET, never a worker's.
   'GATE_RETAINED_KEYS',
@@ -114,6 +120,10 @@ const SETTINGS = [
   // page's Realtime token, like GATE_SIGNING_SECRET; it signs no one in and is never a worker's.
   'LIVE_REALTIME_KEY_ID',
   'LIVE_REALTIME_SIGNING_KEY',
+  // #4003: the media gate's store key and its scanner's secret, read only to reject their presence.
+  'MEDIA_GATE_SCANNER_SECRET',
+  'MEDIA_R2_KEY_ID',
+  'MEDIA_R2_SECRET',
   'MODEL_BROKER_CARRIER',
   'OPS_ASTRO_CRASH_POINT',
   'OPS_ENVIRONMENT',

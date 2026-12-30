@@ -14,6 +14,7 @@ import type { OperationsClient } from '../../operations/client.ts';
 import type { InternalTaskDetail as Task } from '../../../../../packages/core-wire/src/index.ts';
 import { useTaskAssignment } from './assignment-context.tsx';
 import { AssignmentRecovery } from './AssignmentRecovery.tsx';
+import { useFieldId } from './field-ids.ts';
 import { LaunchRun } from './LaunchRun.tsx';
 
 /**
@@ -36,6 +37,7 @@ export interface AssignToAIProps {
 
 export function AssignToAI(props: AssignToAIProps): ReactElement | null {
   const { task } = props;
+  const id = useFieldId()(`${props.scope}-assign-ai`);
   const assignment = useTaskAssignment(props.client, props.grantKey, task.id, props.onChanged);
   const assign = (agent: string): void => {
     void assignment.custody.choose(task.id, task.revision, { agent });
@@ -47,7 +49,6 @@ export function AssignToAI(props: AssignToAIProps): ReactElement | null {
   const held = task.agent;
   const offered = AI_ASSIGN_HIDDEN ? [] : task.myAgents;
   if (held === null && offered.length === 0) return recovery;
-  const id = `${props.scope}-assign-ai`;
   return (
     <div className="field" data-assign-ai>
       {held === null ? null : (

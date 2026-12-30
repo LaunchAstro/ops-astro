@@ -8,12 +8,12 @@
 // `questionnaire_submissions` (migration 20261209002000): the answers as they stand, the
 // version, the brand voice record's revision, who and when. Submitting again adds a row, and
 // nothing is locked against later answers. The application role may never change or remove a
-// submission.
+// submission. It holds the answers, not the client's reference files: no file, unfinished, being
+// checked or refused, holds one up (#4004).
 //
 // Who may reach which client is asked by the caller first; here another business's client and
 // an id naming nothing are NOT_FOUND.
 
-import { pendingReferenceRefusal } from './references.ts';
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import { CLIENT_NOT_FOUND, refusing, type Refused } from './store-refusals.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
@@ -74,8 +74,6 @@ export async function submitVoiceQuestionnaire(
   const held = await readVoiceAnswers(tx, submit.clientId, { lock: true });
   if (held === undefined) return refusing(CLIENT_NOT_FOUND);
   if (held.archived) return refusing(ARCHIVED);
-  const pending = await pendingReferenceRefusal(tx, submit.clientId, submit.actorId);
-  if (pending !== undefined) return refusing(pending);
   const release = questionnaireRelease(BRAND_VOICE_FORM, held.version);
   const readiness = voiceReadiness(release?.definition ?? UNRELEASED, held.answers);
   if (!readiness.ready || held.recordId === null || held.revision === null) {

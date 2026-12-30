@@ -107,6 +107,8 @@ export const READ_NAMES = [
   'questionnaire.handoff',
   // A client's login state, under `access:share` at that client on the server.
   'client_login.get',
+  // The messages a form outside the app sent about a client (#3342).
+  'enquiry.list',
   // The business's services, the list a client's services card picks from (#2703).
   'service.list',
   // The business's client tags, the list a client's tag box offers.

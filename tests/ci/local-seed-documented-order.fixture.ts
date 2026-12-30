@@ -72,6 +72,8 @@ export interface World {
   readonly root: string;
   readonly identity: Server;
   readonly identityUrl: string;
+  /** Whether the identity service signs this address in with this password. */
+  readonly signsIn: (user: { email: string; password: string }) => boolean;
 }
 
 interface IdentityFailures {
@@ -86,21 +88,38 @@ function failsCreation(email: string, kind: IdentityFailures['failedCreate']): b
   );
 }
 
+/** A server on this machine's own address that hands each whole request to `respond`. */
+async function listening(
+  respond: (request: IncomingMessage, response: ServerResponse, body: string) => Promise<void>,
+): Promise<{ server: Server; url: string }> {
+  const server = createServer((request, response) => {
+    let body = '';
+    request.on('data', (chunk: Buffer) => (body += chunk.toString()));
+    request.on('end', () => void respond(request, response, body));
+  });
+  await new Promise<void>((ready) => {
+    server.listen(0, '127.0.0.1', ready);
+  });
+  return { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+}
+
 /** The stand-in identity service: each created login is a row in `auth.users`. */
 async function identityService(
   owner: () => FreshDatabase,
   failures: IdentityFailures,
-): Promise<{ server: Server; url: string }> {
+): Promise<{ server: Server; url: string; signsIn: World['signsIn'] }> {
   let loseFirstCreateResponse = failures.loseFirstCreateResponse === true;
   const users: { id: string; email: string }[] = [];
+  const passwords = new Map<string, string | undefined>();
   /** One admin call's answer, and the sign-in row it writes. */
   const answer = async (method: string, path: string, body: string): Promise<[number, unknown]> => {
     if (method === 'GET') return [200, { users }];
-    const { email } = JSON.parse(body) as { email?: string };
+    const { email, password } = JSON.parse(body) as { email?: string; password?: string };
     if (method === 'PUT') {
       // A password reset updates the sign-in's row, as GoTrue's does.
       const id = path.split('/').at(-1);
       await owner().admin.execute('update auth.users set email = email where id = $1', [id]);
+      passwords.set(users.find((user) => user.id === id)?.email ?? '', password);
       return [200, { id }];
     }
     if (users.some((user) => user.email === email)) return [422, { msg: 'already registered' }];
@@ -110,6 +129,7 @@ async function identityService(
       user.email,
     ]);
     users.push(user);
+    passwords.set(user.email, password);
     return [failsCreation(user.email, failures.failedCreate) ? 503 : 200, { id: user.id }];
   };
   const respond = async (request: IncomingMessage, response: ServerResponse, body: string) => {
@@ -127,15 +147,8 @@ async function identityService(
     response.writeHead(answered[0], { 'content-type': 'application/json' });
     response.end(JSON.stringify(answered[1]));
   };
-  const server = createServer((request, response) => {
-    let body = '';
-    request.on('data', (chunk: Buffer) => (body += chunk.toString()));
-    request.on('end', () => void respond(request, response, body));
-  });
-  await new Promise<void>((listening) => {
-    server.listen(0, '127.0.0.1', listening);
-  });
-  return { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+  const { server, url } = await listening(respond);
+  return { server, url, signsIn: (user) => passwords.get(user.email) === user.password };
 }
 
 /** A scratch checkout holding the seed steps' scripts, and the local signing key. */
@@ -163,7 +176,8 @@ export async function openWorld(failures: IdentityFailures = {}): Promise<World>
   writeFileSync(join(root, '.local/auth-signing-key.json'), key.stdout, { mode: 0o600 });
   const opened: Partial<World> = { root };
   const identity = await identityService(() => opened.db!, failures);
-  return Object.assign(opened, { identity: identity.server, identityUrl: identity.url }) as World;
+  const { server, url, signsIn } = identity;
+  return Object.assign(opened, { identity: server, identityUrl: url, signsIn }) as World;
 }
 
 export interface Ran {

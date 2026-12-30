@@ -25,6 +25,7 @@ export const DECLARED_READS: string[] = [
   'definition.attribution',
   'docs.page',
   'docs.tree',
+  'enquiry.list',
   'finance.agent_costs',
   'finance.skill_costs',
   'gate.pending',

@@ -12,6 +12,7 @@ import type { ReferenceListResult } from '../../packages/core-commands/src/reads
 import type {
   ClientListResult,
   ClientTagListResult,
+  EnquiryListResult,
   QuestionnaireGetResult,
   RecordGetResult,
   ServiceListResult,
@@ -211,6 +212,7 @@ export const CLIENT_READS: {
   readonly 'client_tag.list': ClientTagListResult;
   readonly 'questionnaire.get': QuestionnaireGetResult;
   readonly 'reference.list': ReferenceListResult;
+  readonly 'enquiry.list': EnquiryListResult;
 } = {
   // A team member's book: each client's industry and its open tasks beside its name.
   'client.list': {
@@ -239,4 +241,6 @@ export const CLIENT_READS: {
       { ...WRITING_EXAMPLE, clientId: HARBOUR.clientId, digest: `sha256:${'a'.repeat(64)}` },
     ],
   },
+  // None sent, so the card draws no section; `client-enquiries.test.tsx` draws them.
+  'enquiry.list': { ok: true, clientId: HARBOUR.clientId, enquiries: [] },
 };

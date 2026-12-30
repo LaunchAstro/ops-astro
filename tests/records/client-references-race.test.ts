@@ -3,10 +3,8 @@ import { expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { connect, type TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
-import {
-  completeReferenceUpload,
-  startReferenceUpload,
-} from '../../packages/core-records/src/voice/reference-uploads.ts';
+import { completeReferenceUpload } from '../../packages/core-records/src/voice/reference-finish.ts';
+import { startReferenceUpload } from '../../packages/core-records/src/voice/reference-uploads.ts';
 import {
   annotateReference,
   type ReferenceJudge,
@@ -18,14 +16,7 @@ import { as, harness, tia, tiaToken, useClientsWorld } from '../authority/c32-cl
 import { holdClient } from './brand-voice-submit-racers.ts';
 import { gate, waitingOn } from '../support/lock-waits.ts';
 import { fill, READY_AT } from './brand-voice-submit-world.ts';
-import {
-  PASS_SCAN,
-  referenceClient,
-  rows,
-  send,
-  start,
-  startBody,
-} from './client-references-world.ts';
+import { referenceClient, rows, send, start, startBody } from './client-references-world.ts';
 
 useClientsWorld();
 const test = it.skipIf(serverUrl === undefined);
@@ -43,9 +34,7 @@ async function own<T>(work: (tx: TenantQuery) => Promise<T>): Promise<T> {
 }
 
 const completeOwn = (referenceId: string) =>
-  own((tx) =>
-    completeReferenceUpload(tx, referenceId, tia.personId, MEDIA_STORE, PASS_SCAN, allowed),
-  );
+  own((tx) => completeReferenceUpload(tx, referenceId, tia.personId, MEDIA_STORE, allowed));
 const annotateOwn = (referenceId: string) =>
   own((tx) =>
     annotateReference(
@@ -59,7 +48,7 @@ const annotateOwn = (referenceId: string) =>
 
 async function twoClientWaiters(): Promise<void> {
   for (let attempt = 0; attempt < 500; attempt += 1) {
-    // oxlint-disable-next-line no-await-in-loop -- observe both writers before releasing the scanner
+    // oxlint-disable-next-line no-await-in-loop -- observe both writers before the store joins the parts
     const [row] = await harness.world.db.admin.execute<{ waiting: number }>(
       `select count(*)::int as waiting from pg_stat_activity
         where datname = current_database() and wait_event_type = 'Lock'
@@ -96,34 +85,24 @@ test('a start replay waiting on the client signs nothing after its grant is revo
   expect(MEDIA_STORE.calls.length).toBe(before);
 });
 
-test('two concurrent completes seal once and an annotation waiting during the scan survives', async () => {
+test('two concurrent completes seal once and an annotation waiting during the finish survives', async () => {
   const clientId = await referenceClient();
   const upload = await start(clientId);
   send(upload.detail);
-  const scanning = gate();
+  const joining = gate();
   const finish = gate();
   const before = MEDIA_STORE.calls.filter((name) => name === 'complete').length;
-  const first = own((tx) =>
-    completeReferenceUpload(
-      tx,
-      upload.referenceId,
-      tia.personId,
-      MEDIA_STORE,
-      {
-        engine: 'paused-test-scanner',
-        async scan(chunks) {
-          scanning.release();
-          await finish.promise;
-          return await PASS_SCAN.scan(chunks);
-        },
-      },
-      allowed,
-    ),
-  );
+  const original = MEDIA_STORE.complete.bind(MEDIA_STORE);
+  const spy = vi.spyOn(MEDIA_STORE, 'complete').mockImplementation(async (...call) => {
+    joining.release();
+    await finish.promise;
+    return await original(...call);
+  });
+  const first = completeOwn(upload.referenceId);
   let second: ReturnType<typeof completeOwn> | undefined;
   let note: ReturnType<typeof annotateOwn> | undefined;
   try {
-    await scanning.promise;
+    await joining.promise;
     second = completeOwn(upload.referenceId);
     await waitingOn(harness.world.db.admin, 'transactionid', 'public.clients');
     note = annotateOwn(upload.referenceId);
@@ -131,18 +110,25 @@ test('two concurrent completes seal once and an annotation waiting during the sc
   } finally {
     finish.release();
     await Promise.allSettled([first, second, note]);
+    spy.mockRestore();
   }
-  expect(await first).toEqual({ referenceId: upload.referenceId, status: 'ready' });
+  expect(await first).toEqual({ referenceId: upload.referenceId, status: 'waiting' });
   expect(await second).toEqual(await first);
   expect(await note).toEqual({ changed: true });
   expect(MEDIA_STORE.calls.filter((name) => name === 'complete').length).toBe(before + 1);
   expect((await rows(clientId))[0]).toMatchObject({
-    status: 'ready',
+    status: 'waiting',
     likes: 'Saved during completion',
   });
+  // One finish, one scan: the second found the file whole already.
+  const scans = await harness.world.db.admin.execute(
+    'select 1 from public.file_scans where reference_id = $1',
+    [upload.referenceId],
+  );
+  expect(scans).toHaveLength(1);
 });
 
-test('a submission waiting for a starting upload sees its pending reference and refuses', async () => {
+test('a submission waiting for a starting upload goes through once the upload began', async () => {
   const clientId = await referenceClient();
   await fill(clientId, READY_AT, tia.actorId, 'Made-up race');
   const opened = gate();
@@ -169,11 +155,6 @@ test('a submission waiting for a starting upload sees its pending reference and 
     await Promise.allSettled([upload, submitted]);
     spy.mockRestore();
   }
-  const made = await upload;
-  const answer = await submitted;
-  expect(made).not.toHaveProperty('refused');
-  expect(answer?.ok).toBe(false);
-  if (answer?.ok !== false || 'refused' in made) throw new Error('Expected pending reference');
-  expect(answer.refusal.code).toBe('REFERENCES_PENDING');
-  expect(answer.refusal.names).toEqual([made.referenceId]);
+  expect(await upload).toMatchObject({ status: 'pending' });
+  expect(await submitted).toMatchObject({ ok: true });
 });

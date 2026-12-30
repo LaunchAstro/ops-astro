@@ -55,6 +55,8 @@ export function standIn(
   onUpdate: (body: Record<string, unknown>) => Response | Promise<Response> = () =>
     json({ ok: true }),
   realtime?: FakeRealtime,
+  /** Any other write, by the end of its path; none given is not found. */
+  onWrite?: (path: string, body: Record<string, unknown>) => Response | Promise<Response>,
 ): Stand {
   const sent: Stand['sent'] = [];
   const hosted = hostedStandIn(async (url, init) => {
@@ -68,7 +70,9 @@ export function standIn(
           ? json({ ok: true, people: [] })
           : path.endsWith('/record/update')
             ? await onUpdate(body)
-            : new Response('{}', { status: 404 });
+            : path.includes('/record/') && onWrite !== undefined
+              ? await onWrite(path, body)
+              : new Response('{}', { status: 404 });
   }, realtime);
   const client = new OperationsClient({
     origin: 'http://api.test',

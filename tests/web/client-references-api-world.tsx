@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { act } from 'react';
 import { expect } from 'vitest';
-import { withMediaStore, withReferenceScanner } from '../../packages/core-commands/src/index.ts';
+import { withReferenceStore } from '../../packages/core-commands/src/index.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
 import { harness } from '../authority/c32-clients-world.ts';
-import { PASS_SCAN } from '../records/client-references-world.ts';
 import type { Mounted } from '../surfaces/mount.tsx';
 
-/** Storage and its scan are stand-ins; operations reach the real API and its database. */
+/** Storage is a stand-in; operations reach the real API and its database. */
 export function referencesClient(token: string): OperationsClient {
   return new OperationsClient({
     origin: '',
@@ -17,11 +16,9 @@ export function referencesClient(token: string): OperationsClient {
     fetch: async (input, init) => {
       const headers = new Headers(init?.headers);
       headers.set('authorization', `Bearer ${token}`);
-      return await withMediaStore(MEDIA_STORE, () =>
-        withReferenceScanner(PASS_SCAN, () =>
-          harness.world.api.fetch(
-            new Request(`http://api.test${String(input)}`, { ...init, headers }),
-          ),
+      return await withReferenceStore(MEDIA_STORE, () =>
+        harness.world.api.fetch(
+          new Request(`http://api.test${String(input)}`, { ...init, headers }),
         ),
       );
     },

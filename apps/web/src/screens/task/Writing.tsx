@@ -11,6 +11,7 @@ import { Empty, RichTextView } from '@launchastro/ui';
 import { submitEdit } from '../../records/submit.ts';
 import { useCommand } from '../../records/use-command.ts';
 import { briefFacts } from './brief-facts.ts';
+import { useFieldId } from './field-ids.ts';
 import { DescriptionField, type TextFieldProps } from './DescriptionField.tsx';
 
 export { DescriptionField, type TextFieldProps };
@@ -119,7 +120,7 @@ function useBriefEdit(props: TextFieldProps) {
 
 export function BriefField(props: TextFieldProps): ReactElement {
   const edit = useBriefEdit(props);
-  const id = 'task-brief';
+  const id = useFieldId()('task-brief');
   return (
     <div className="field">
       <label className="tf__k" htmlFor={id}>

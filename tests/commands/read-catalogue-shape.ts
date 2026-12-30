@@ -19,6 +19,7 @@ export const PINNED_SHAPE = {
   'client.board': { spine: false, subject: false, authority: 'holds-any-grant' },
   'client.list': { spine: false, subject: false, authority: 'holds-any-grant' },
   'record.get': { spine: false, subject: false, authority: 'holds-any-grant' },
+  'enquiry.list': { spine: false, subject: false, authority: 'holds-any-grant' },
   'reference.list': { spine: false, subject: false, authority: 'holds-any-grant' },
   'reference.sign_read': { spine: false, subject: false, authority: 'holds-any-grant' },
   'questionnaire.handoff': { spine: false, subject: false, authority: 'holds-any-grant' },
@@ -90,6 +91,7 @@ export const PINNED_OUTSIDER_NOT_FOUND: readonly string[] = [
   'client.ai_permission',
   'client.board',
   'client_tag.list',
+  'enquiry.list',
   'map.frontier',
   'map.list',
   'map.view',
@@ -110,3 +112,10 @@ export const PINNED_OUTSIDER_NOT_FOUND: readonly string[] = [
   'time.team',
   'trace.read',
 ];
+
+/** None of the bodies names a zone, so the ledger refuses each for that first. */
+export const LEDGER_ZONE: Readonly<Record<string, unknown>> = {
+  code: 'FIELD_VALUE_INVALID',
+  names: ['timeZone'],
+  fixes: ['Send timeZone as a zone name the server knows, such as Australia/Brisbane.'],
+};

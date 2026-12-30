@@ -929,6 +929,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'docs.rename_folder',
   'docs.tree',
   'docs.update_page',
+  'enquiry.list',
   'finance.agent_costs',
   'finance.skill_costs',
   'gate.pending',

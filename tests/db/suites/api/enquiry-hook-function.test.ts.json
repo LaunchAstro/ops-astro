@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "The enquiry route through the hosted function: no route without its settings, a signed message recorded once with them, and only on the environment's own host."
+}

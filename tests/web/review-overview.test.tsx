@@ -109,6 +109,41 @@ it('does not count an expired gate as proposed or offer approval', async () => {
   expect(view.find('.rec__respond button')?.hasAttribute('disabled')).toBe(true);
 });
 
+/** The first task's decision is open, any other's has expired. */
+const openThenExpired: typeof globalThis.fetch = (_url, init) => {
+  const { recordId } = JSON.parse(String(init?.body)) as { recordId: string };
+  const proposals =
+    recordId === TASK_ID ? [open('draft')] : [gated('stale', { state: 'pending', expired: true })];
+  return Promise.resolve(json({ ok: true, task: { ...task({ proposals }), id: recordId } }));
+};
+
+it('counts only the decisions still open in the headline', async () => {
+  const expired = { ...row, id: 'expired-task', key: 'Proj-Expired' };
+  const client = new OperationsClient({
+    origin: '',
+    businessKey: 'alpha',
+    signedIn: true,
+    fetch: openThenExpired,
+  });
+  const show = (rows: readonly ProjectRow[]) => (
+    <ReviewOverview
+      rows={rows}
+      client={client}
+      grantKey="alpha:member"
+      changes={0}
+      snapshot={snapshot}
+      taskPanel={undefined}
+    />
+  );
+  const view = await mount(show([row, expired]));
+  await tick();
+  expect(view.find('.rq__say')?.textContent).toBe('1 waiting on you. 1 proposed.');
+  await view.render(show([expired]));
+  await tick();
+  expect(view.find('.rq__say')?.textContent).toBe('Nothing is waiting for your decision.');
+  expect(view.text()).toContain('no longer has an open decision');
+});
+
 it('withdraws prior details when a new grant refuses the read', async () => {
   const first = reader({
     ok: true,

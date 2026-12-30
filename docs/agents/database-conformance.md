@@ -130,8 +130,8 @@ form catches both wherever they stand. The report prints the number, and the sam
 number repeats the run.
 `tests/ci/db-shards.test.ts` proves every item lands in exactly one shard and
 every case of a split suite in exactly one part.
-`isolation tests` runs the same way in six shards (`isolation tests shard
-<i>`), and `local checks` in six, split by measured time
+`isolation tests` runs the same way in four shards (`isolation tests shard
+<i>`), and `local checks` in three, split by measured time
 (`scripts/ci-shards.ts`, `tests/ci/ci-shard-plan.json`); each required name is
 an aggregate that passes only when every shard succeeded, and
 `tests/ci/ci-shards*.test.ts` prove every suite, step and test file runs in

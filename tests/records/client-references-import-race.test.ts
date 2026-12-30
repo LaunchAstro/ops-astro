@@ -10,7 +10,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
-import { withMediaStore } from '../../packages/core-commands/src/index.ts';
+import { withReferenceStore } from '../../packages/core-commands/src/index.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
 import { MediaStoreDouble } from '../review/media-store-double.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
@@ -41,7 +41,7 @@ class HeldOpen extends MediaStoreDouble {
 
 const prepareOwn = (one: ReferenceExportFile, store: MediaStoreDouble): Promise<CommandResult> => {
   const { world } = harness;
-  return withMediaStore(store, () =>
+  return withReferenceStore(store, () =>
     sendOwn(world.db.appUrl, world.alpha, member(world.ada), {
       command: 'reference.import',
       operationId: randomUUID(),

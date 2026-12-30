@@ -4,7 +4,7 @@
 
 import type { RefObject } from 'react';
 import type { TeamMessage } from '../state/team.ts';
-import type { ChatThreadProps } from './ChatThread.tsx';
+import type { ChatThreadProps } from './chat-thread-props.ts';
 import { useSeen } from './use-seen.ts';
 
 /**

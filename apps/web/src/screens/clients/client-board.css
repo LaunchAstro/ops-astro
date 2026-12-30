@@ -122,3 +122,8 @@
 [data-theme='dark'] .clientboard .cbd__tbl tbody tr:not(.cbd__grp):nth-child(even) {
   background: color-mix(in srgb, var(--ink) 1.2%, var(--paper));
 }
+
+/* An answer copied from a client's old questionnaire (#4203) keeps the lines it was written in. */
+.clbook__old {
+  white-space: pre-wrap;
+}
