@@ -25,7 +25,8 @@
 // Their writes go through this view's operations client, and an applied one
 // reads the record again. Below them, the client's brand voice, read only
 // (`brand-voice-section.tsx`), on its own read: absent for a reader not
-// granted it, with the AI permission folded into one line above it.
+// granted it, with the AI permission folded into one line above it. Last, the
+// client's website answers (`website-section.tsx`), read only, on their own read.
 //
 // An archived client's card reads and offers no pencil. The panel is keyed on
 // the grant (`Clients.tsx`), so after a business or person switch nothing of
@@ -53,6 +54,7 @@ import { BrandVoiceSection } from './brand-voice-section.tsx';
 import { useLoginIds, type LoginIds } from './client-login-acts.ts';
 import { ClientEnquiries } from './client-enquiries.tsx';
 import { ContactLogin, useClientLogin } from './client-login.tsx';
+import { WebsiteSection } from './website-section.tsx';
 
 /** An answer with no record, or no contacts or services list, in it is not drawn as one. */
 function recordOrUnavailable(answer: CallResult<RecordGetResult>): CallResult<RecordGetResult> {
@@ -198,7 +200,7 @@ function Contacts(props: BodyProps): ReactElement {
   );
 }
 
-/** The card with its tags, the activity kinds, the contacts and brand voice. */
+/** The card with its tags, the activity kinds, the contacts, brand voice and website answers. */
 function RecordBody(props: BodyProps): ReactElement {
   const { record, client } = props;
   const editing = props.editing && !record.archived;
@@ -226,6 +228,7 @@ function RecordBody(props: BodyProps): ReactElement {
       <Contacts {...props} />
       <ClientEnquiries client={client} grantKey={props.grantKey} clientId={record.recordId} />
       <BrandVoiceSection client={client} grantKey={props.grantKey} clientId={record.recordId} />
+      <WebsiteSection client={client} grantKey={props.grantKey} clientId={record.recordId} />
     </section>
   );
 }

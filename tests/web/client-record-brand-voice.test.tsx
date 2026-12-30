@@ -6,16 +6,18 @@
 // answers yet, it says so; otherwise the progress by section, the submitted dates and the
 // answers by section in the questionnaire's own words, each answer with its earlier values, who
 // changed it and when. A reader refused `questionnaire.get` sees no Brand voice section at all,
-// and the section never sends a write. A server stand-in answers; every name is made up.
+// and the section never sends a write. The website form below it is refused here; its own cases
+// are in `client-record-website-answers.test.tsx`. A server stand-in answers; every name is made
+// up.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { ClientsScreen } from '../../apps/web/src/screens/Clients.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { VOICE_V5, voiceQuestion } from '../../packages/core-records/src/voice/index.ts';
 import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
+import { CLIENT, questionnaireOf, said, sectionOf } from './client-record-brand-voice-world.ts';
 import { json } from './mp-2-1-support.tsx';
 
-const CLIENT = { clientId: '7a3c1f0e-0000-4000-8000-000000000001', name: 'Harbour Physio' };
 /** A one-line question of the first section and a pick-one question of the second. */
 const LINE = 'q_9b3091711feb';
 const PICK = 'q_218b8b512372';
@@ -24,11 +26,6 @@ const PATIENTS = 'opt_8ae520644a07';
 const SUBMITTED_AT = '2026-12-02T03:30:00.000Z';
 const WHEN = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
 const DAY = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium' });
-const said = (main: string | readonly string[], followup = '', note = '') => ({
-  main,
-  followup,
-  note,
-});
 
 /** One earlier value of a pick-one answer: from, to, by whom and when. */
 const change = (from: string | null, to: string, by: string, at: string | undefined) => ({
@@ -39,7 +36,6 @@ const change = (from: string | null, to: string, by: string, at: string | undefi
   at,
 });
 
-const sectionOf = (code: string): string => voiceQuestion(VOICE_V5, code)?.section ?? '';
 const promptOf = (code: string): string => voiceQuestion(VOICE_V5, code)?.prompt ?? '';
 const recordGet = () => ({
   ok: true,
@@ -55,51 +51,6 @@ const recordGet = () => ({
   services: [],
   brandVoiceRecordId: null,
 });
-
-/** The progress the server sends, by section, as `questionnaire.get` counts it. */
-function progressOf(answered: Readonly<Record<string, number>>) {
-  const sections = VOICE_V5.sections.map((section) => ({
-    section: section.title,
-    answered: answered[section.title] ?? 0,
-    total: section.questionCodes.length,
-  }));
-  const done = sections.reduce((sum, one) => sum + one.answered, 0);
-  return {
-    sections,
-    answered: done,
-    total: VOICE_V5.questions.length,
-    required: 117,
-    remaining: Math.max(0, 117 - done),
-    ready: done >= 117,
-  };
-}
-
-function questionnaireOf(options: {
-  readonly answers?: Readonly<Record<string, ReturnType<typeof said>>>;
-  readonly history?: Readonly<Record<string, readonly unknown[]>>;
-  readonly submissions?: readonly unknown[];
-}) {
-  const answers = options.answers ?? {};
-  const answered: Record<string, number> = {};
-  for (const code of Object.keys(answers)) {
-    answered[sectionOf(code)] = (answered[sectionOf(code)] ?? 0) + 1;
-  }
-  return {
-    ok: true,
-    questionnaire: {
-      clientId: CLIENT.clientId,
-      version: VOICE_V5.version,
-      archived: false,
-      recordId: Object.keys(answers).length === 0 ? null : 'b5d1c2a0-0000-4000-8000-0000000000aa',
-      answers,
-      shows: VOICE_V5.questions.map((question) => question.code),
-      followups: [],
-      progress: progressOf(answered),
-      submissions: options.submissions ?? [],
-      history: options.history ?? {},
-    },
-  };
-}
 
 interface Stand {
   readonly client: OperationsClient;
@@ -128,7 +79,9 @@ function standIn(voice: () => Response): Stand {
               : path.endsWith('/reference/list')
                 ? json({ clientId: CLIENT.clientId, references: [] })
                 : path.endsWith('/questionnaire/get')
-                  ? voice()
+                  ? body['form'] === 'website_onboarding'
+                    ? json({ refused: true, code: 'NOT_FOUND', names: [], fixes: [] }, 404)
+                    : voice()
                   : new Response('{}', { status: 404 });
       return Promise.resolve(answer);
     },
@@ -267,7 +220,10 @@ describe("a client's brand voice on the client record", () => {
     const stand = standIn(() => json(questionnaireOf({ answers: { [LINE]: said('Harbour') } })));
     await opened(stand);
     const asked = stand.sent.filter((each) => each.path.endsWith('/questionnaire/get'));
-    expect(asked.map((each) => each.body)).toEqual([{ clientId: CLIENT.clientId, history: true }]);
+    expect(asked.map((each) => each.body)).toEqual([
+      { clientId: CLIENT.clientId, history: true },
+      { clientId: CLIENT.clientId, form: 'website_onboarding', history: true },
+    ]);
     const permission = stand.sent.filter((each) => each.path.endsWith('/client/ai_permission'));
     expect(permission.map((each) => each.body)).toEqual([{ clientId: CLIENT.clientId }]);
     const reads = [
