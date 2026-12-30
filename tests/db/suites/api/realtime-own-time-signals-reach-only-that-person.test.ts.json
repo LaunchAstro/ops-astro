@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A person's own time signals reach only that person, at commit, once and with no content"
+}

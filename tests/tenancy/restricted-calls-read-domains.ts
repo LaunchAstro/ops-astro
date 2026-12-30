@@ -44,6 +44,16 @@ export const READ_DOMAIN_DEFINERS: readonly {
     path: 'search_path=pg_catalog, public',
   },
   {
+    signature: 'live_people_emit()',
+    reason: 'tells a business its people lists changed, naming no one (#3655)',
+    firedBy: [
+      'public.memberships insert delete update',
+      'public.people update',
+      'public.person_availability insert update',
+    ],
+    path: 'search_path=pg_catalog, public',
+  },
+  {
     signature: 'live_public_legal_emit()',
     reason: 'publishes only an already-public legal publication event, never drafts or approvals',
     firedBy: ['public.legal_document_versions insert update'],
