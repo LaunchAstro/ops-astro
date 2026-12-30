@@ -34,6 +34,7 @@ import {
 import { HARBOUR, MERIDIAN, MIA, NATHAN } from './made-up-access.ts';
 import { HARBOUR_PACK } from './made-up-voice-pack.ts';
 import { CONTACTS } from './made-up-client-contacts.ts';
+import { FORM_READS } from './made-up-forms.ts';
 
 const AT = '2026-09-24T03:00:00.000Z';
 
@@ -207,8 +208,8 @@ export const WRITING_EXAMPLE = {
   desiredChanges: 'Use shorter headings.',
 } as const;
 
-/** The client reads the harness answers. */
-export const CLIENT_READS: {
+/** The client reads the harness answers, those of Clients ▸ Forms among them. */
+export const CLIENT_READS: typeof FORM_READS & {
   readonly 'client.list': ClientListResult;
   readonly 'record.get': RecordGetResult;
   readonly 'onboarding.read': typeof ONBOARDING;
@@ -250,4 +251,5 @@ export const CLIENT_READS: {
   },
   // None sent, so the card draws no section; `client-enquiries.test.tsx` draws them.
   'enquiry.list': { ok: true, clientId: HARBOUR.clientId, enquiries: [] },
+  ...FORM_READS,
 };

@@ -1645,6 +1645,20 @@ Their addresses reach the new lead's contact with the source `website_enquiry`,
 left `observed`, as an address typed by hand is: it signs nobody in, and a client's login
 is offered to a contact only when a person of the team chooses it.
 
+### Forms made in the app
+
+`enquiry_forms` (#4204) holds each form made in the app for a website: its key, its state
+(`draft`, `published`, `closed`) and its draft, one `content` with the questions, the privacy
+notice, the websites, the other contact and the words of thanks. `enquiry_form_versions` holds a
+whole copy for each publish, numbered from 1. The application may insert and read a version, never
+change or remove one, so what a website shows changes only by publishing.
+
+A form's key starts with `embed-` and no key of the signed way may. `enquiries.form_version_id`
+names the version a visitor was shown, and the database refuses a row whose key and version
+disagree; such a row's `delivery_id` starts with `form:`, which no signed message's id can.
+`enquiry_form_callers` (a keyed mark that changes daily, never an address) and
+`enquiry_form_passes` hold the open way's counts, which #4211 fills and sweeps.
+
 ### Client reference files
 
 `client_references` holds each uploaded reference on one business and client, with

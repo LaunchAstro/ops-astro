@@ -2280,7 +2280,8 @@ Enquiries from a form outside the app reach `POST /api/hooks/enquiries/<business
 mount, only with all three settings: `ENQUIRY_HOOK_SECRET` (`whsec_` and a base64
 key of at least 24 bytes), `ENQUIRY_HOOK_BUSINESS` (the business's key) and
 `ENQUIRY_HOOK_FORM` (the form's key). One alone, or a bad one, stops the start,
-naming the setting and never its value. The secret belongs to that one business
+naming the setting and never its value. A form key starting with `embed-` is a bad
+one: it belongs to a form made in the app (#4204). The secret belongs to that one business
 and form: the address and the body name both, and another is refused. The
 signature is Standard Webhooks', checked as above.
 

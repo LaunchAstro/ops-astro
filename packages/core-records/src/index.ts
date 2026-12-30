@@ -43,6 +43,8 @@ export { clientBoard } from './clients/client-board.ts';
 export * from './clients/client-record.ts';
 export * from './clients/client-record-read.ts';
 export * from './clients/enquiries.ts';
+export type * from './clients/enquiry-form-types.ts';
+export * from './clients/enquiry-forms.ts';
 export * from './clients/client-fields.ts';
 export * from './clients/ai-permission.ts';
 export * from './clients/privacy.ts';

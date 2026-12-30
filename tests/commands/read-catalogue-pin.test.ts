@@ -33,6 +33,8 @@ const PINNED_IDENTIFIERS = {
   'enquiry.list': ['clientId'],
   'finance.agent_costs': [],
   'finance.skill_costs': [],
+  'form.get': ['formId'],
+  'form.list': [],
   'gate.pending': [],
   'inbox.count': [],
   'inbox.read': [],
@@ -149,7 +151,6 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'task.mentionable': BODIES.map(([name]) => (name === 'recordId string' ? null : RECORD_ID)),
   // AW-13 readers: the task, as `task.execution` takes it.
   'trace.read': BODIES.map(([name]) => (name === 'recordId string' ? null : RECORD_ID)),
-  // T2c2: the receipt is named by its attempt, which none of these bodies carries.
   'task.receipt': BODIES.map(() => ({
     code: 'FIELD_VALUE_INVALID',
     names: ['attemptId'],
@@ -179,14 +180,12 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'task.unread': BODIES.map(() => null),
   'settings.read': BODIES.map(() => null),
   'automation.registry': BODIES.map(() => null),
-  // An activation's history (#1741), named by the activation, which none of these bodies carries.
   'automation.history': unsent('activationId', 'Send activationId as the activation’s identifier.'),
   'secret.list': BODIES.map(() => null),
   'connection.fleet': BODIES.map(() => null),
   'connection.signal': BODIES.map(() => null),
   'connection.graduation': BODIES.map(() => null),
   'finance.skill_costs': BODIES.map(() => null),
-  // The cost log's period, which none of these bodies carries.
   'finance.agent_costs': BODIES.map(() => ({
     code: 'FIELD_VALUE_INVALID',
     names: ['from'],
@@ -200,7 +199,6 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'conversation.allowance': BODIES.map(() => null),
   // CS-7.30: the same, for the picker's offer.
   'conversation.models': BODIES.map(() => null),
-  // AW-04: the file's digest, which none of these bodies carries.
   'definition.attribution': BODIES.map(() => ({
     code: 'FIELD_VALUE_INVALID',
     names: ['digest'],
@@ -222,6 +220,8 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   // #2642, #2715: a client's id, which none of these bodies carries as one.
   'record.get': unsent('recordId', 'Send recordId as a client’s id from client.list.'),
   'enquiry.list': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
+  'form.list': BODIES.map(() => null),
+  'form.get': unsent('formId', 'Send formId as a form’s id from form.list.'),
   'reference.list': unsent('clientId', 'Send the client identifier.'),
   'reference.sign_read': unsent('referenceId', 'Send the reference identifier.'),
   'questionnaire.handoff': unsent('clientId', 'Send clientId as a client’s id from client.list.'),

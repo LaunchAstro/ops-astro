@@ -9,6 +9,7 @@ import { declare, read } from './surface-builders.ts';
 import { REFERENCE_SURFACE } from './surface-references.ts';
 import { QUESTIONNAIRE_SURFACE } from './surface-questionnaire.ts';
 import { CLIENT_LOGIN_SURFACE } from './surface-client-login.ts';
+import { FORM_SURFACE } from './surface-forms.ts';
 
 const RECORD_WRITE = { collection: 'record', targetsExistingRecord: false } as const;
 
@@ -88,6 +89,8 @@ export const RECORD_SURFACE: readonly CommandDeclaration[] = [
   ...CLIENT_LOGIN_SURFACE,
   // #3342: a client's enquiries, by the reach `record.get` asks, never an agent's.
   read('enquiry.list', 'session', { authority: [] }),
+  // #4204: forms made in the app and shown on a website, under `settings`.
+  ...FORM_SURFACE,
   // #2703: the business's services by name, the list a client's card picks
   // from, asked as `client.list` is (`holds-any-grant`), never an agent's.
   read('service.list', 'session', { authority: [] }),

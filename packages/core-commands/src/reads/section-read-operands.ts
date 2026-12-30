@@ -22,6 +22,8 @@ import type {
   ClientTagListResult,
   CredentialListResult,
   EnquiryListResult,
+  FormGetResult,
+  FormListResult,
   OnboardingReadResult,
   QuestionnaireGetResult,
   QuestionnaireHandoffResult,
@@ -66,6 +68,8 @@ export type SectionReadsResult =
   | QuestionnaireGetResult
   | ClientLoginGetResult
   | EnquiryListResult
+  | FormGetResult
+  | FormListResult
   | OnboardingReadResult
   | WebsiteQuestionnaireGetResult
   | ClientAiPermissionResult

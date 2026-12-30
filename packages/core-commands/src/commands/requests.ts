@@ -257,6 +257,7 @@ export type CommandRequest =
   | import('./reference-requests.ts').ReferenceRequest
   | import('./media-requests.ts').MediaRequest
   | import('./docs-requests.ts').DocsRequest
+  | import('./enquiry-form-requests.ts').FormRequest
   | ({
       readonly command: 'task.heartbeat';
       readonly leaseId: string;

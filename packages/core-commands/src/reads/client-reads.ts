@@ -38,6 +38,7 @@ import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
 import type { ReadRow } from './read-row.ts';
 import { isInternalReader } from './tasks.ts';
 import { QUESTIONNAIRE_READS } from './questionnaire-read.ts';
+import { FORM_READS } from './enquiry-forms-read.ts';
 import {
   referenceCountForReader,
   // The two reference results live beside ClientReadOperands.
@@ -63,6 +64,8 @@ export const CLIENT_READS: {
   readonly 'client.list': ReadRow<'client.list'>;
   readonly 'record.get': ReadRow<'record.get'>;
   readonly 'questionnaire.get': ReadRow<'questionnaire.get'>;
+  readonly 'form.list': ReadRow<'form.list'>;
+  readonly 'form.get': ReadRow<'form.get'>;
   readonly 'client_login.get': ReadRow<'client_login.get'>;
   readonly 'enquiry.list': ReadRow<'enquiry.list'>;
   readonly 'onboarding.read': ReadRow<'onboarding.read'>;
@@ -72,6 +75,7 @@ export const CLIENT_READS: {
 } = {
   // #2715: a client's brand voice questionnaire (`questionnaire-read.ts`).
   ...QUESTIONNAIRE_READS,
+  ...FORM_READS,
   ...REFERENCE_READS,
   // A client's login, under `access:share` at that client (`client-login-read.ts`).
   ...CLIENT_LOGIN_READS,

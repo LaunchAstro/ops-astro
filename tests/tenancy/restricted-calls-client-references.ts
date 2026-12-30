@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
+import {
+  FORM_GROUPS,
+  FORM_PREFIX_SEEDS,
+  FORM_SEEDS,
+  FORM_UPDATES,
+} from './restricted-calls-forms.ts';
 
 /** The migration that has each reference checked before it can be opened (#4004). */
 const FILE_SCANS = '20261229102000';
@@ -18,6 +24,7 @@ export const CLIENT_REFERENCE_GROUPS: readonly (readonly [string, string])[] = [
   ['si', 'client_reference_copies'],
   // #3342: a message from a form outside the app, added and read, never changed.
   ['si', 'enquiries'],
+  ...FORM_GROUPS,
 ];
 
 export const CLIENT_REFERENCE_UPDATES: readonly {
@@ -30,6 +37,7 @@ export const CLIENT_REFERENCE_UPDATES: readonly {
     from: '20261215002538',
     columns: ['reference_id', 'copied_at'],
   },
+  ...FORM_UPDATES,
   {
     table: 'public.client_references',
     from: '20261214070200',
@@ -109,6 +117,7 @@ export const CLIENT_REFERENCE_GRANTS: readonly { readonly from: string; readonly
   ];
 
 export const CLIENT_REFERENCE_SEEDS: Readonly<Record<string, string>> = {
+  ...FORM_SEEDS,
   'public.enquiries': `insert into public.enquiries (business_id,client_id,matched_by,form_key,delivery_id,enquiry_id,sent_at,name,email,email_normal,how_heard,message,source) select $1,id,'new','made-up','d_' || gen_random_uuid(),'e_1','2026-01-01T00:00:00Z'::timestamptz,'Made Up','a@example.invalid','a@example.invalid','Other','Hello.','direct' from public.clients where business_id=$1 order by id limit 1 returning 1`,
   'public.client_reference_copies': `insert into public.client_reference_copies (business_id,voice_source_id,client_id,reference_id,manifest_digest,source_uploaded_at) select $1,gen_random_uuid(),id,gen_random_uuid(),'sha256:' || repeat('0',64),'2026-01-01T00:00:00Z'::timestamptz from public.clients where business_id=$1 order by id limit 1 returning 1`,
   'public.client_references': `with identity as (
@@ -138,6 +147,7 @@ export const CLIENT_REFERENCE_SEEDS: Readonly<Record<string, string>> = {
 export const CLIENT_REFERENCE_PREFIX_SEEDS: Readonly<
   Record<string, Readonly<Record<string, unknown>>>
 > = {
+  ...FORM_PREFIX_SEEDS,
   'public.enquiries': {
     client_id: randomUUID(),
     matched_by: 'new',

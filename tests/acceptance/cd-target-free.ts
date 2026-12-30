@@ -68,6 +68,9 @@ export const TARGET_FREE: readonly (readonly [CommandName, Body])[] = [
   ['tag.create', { name: `tag ${randomUUID().slice(0, 8)}` }],
   ['tag.list', {}],
   ['docs.tree', {}],
+  // #4204: a form made in the app, and the list of them.
+  ['form.create', { name: 'A form' }],
+  ['form.list', {}],
   // The reader's own to-dos (MP-7-1).
   ['task.todos', {}],
   // The reader's own time in one week (#2535): a window, naming no task.

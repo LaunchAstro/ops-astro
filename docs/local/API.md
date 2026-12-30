@@ -4254,6 +4254,16 @@ never an agent's, since a stranger wrote the words. The answers on ABN status
 and yearly turnover go to a holder of `billing:manage` over the whole business;
 anyone else gets those questions in `withheld` and never the answer.
 
+`form.list` and `form.get` (`{ formId }`) read the forms made in the app for a website (#4204),
+under `settings:read` on the business. `form.get` answers the draft, the fields it still lacks in
+`missing`, and every published version, the newest first. The changes are `settings:manage` on the
+whole business, never an agent's: `form.create` (`{ name }`), `form.save_draft` (`{ formId,
+expectedRevision, name, draft }`, the whole draft each time), `form.publish` (`{ formId,
+expectedRevision }`), `form.close` and `form.reopen` (`{ formId }`). A save or a publish at an old
+revision is `VERSION_STALE` and writes nothing. A wrong part of a draft is `FIELD_VALUE_INVALID`,
+named as `draft.questions.0.choices` is. A publish that lacks a privacy notice, another contact, words
+of thanks or a website is `TRANSITION_NOT_PERMITTED`, naming each.
+
 `record.update` takes `{ operationId, recordId, expectedRevision, fields }`
 under `record:write` asked at that client (a grant over the whole business or
 over that client), and answers `{ recordId, type: 'client', version, fields }`

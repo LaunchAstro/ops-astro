@@ -20,6 +20,8 @@ export const PINNED_SHAPE = {
   'client.list': { spine: false, subject: false, authority: 'holds-any-grant' },
   'record.get': { spine: false, subject: false, authority: 'holds-any-grant' },
   'enquiry.list': { spine: false, subject: false, authority: 'holds-any-grant' },
+  'form.get': { spine: false, subject: false, authority: 'declared' },
+  'form.list': { spine: false, subject: false, authority: 'declared' },
   'reference.list': { spine: false, subject: false, authority: 'holds-any-grant' },
   'reference.sign_read': { spine: false, subject: false, authority: 'holds-any-grant' },
   'questionnaire.handoff': { spine: false, subject: false, authority: 'holds-any-grant' },

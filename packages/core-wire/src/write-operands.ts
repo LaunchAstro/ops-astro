@@ -11,6 +11,7 @@ import { LIVE_CORRECTION_OPERANDS } from './surface-live-correction.ts';
 import { REVIEW_OPERANDS } from './write-operands-review.ts';
 import { MEDIA_OPERANDS } from './write-operands-media.ts';
 import { DOCS_OPERANDS } from './write-operands-docs.ts';
+import { FORM_OPERANDS } from './surface-forms-names.ts';
 import { CLIENT_OPERANDS } from './write-operands-clients.ts';
 import { SETUP_OPERANDS } from './surface-setup.ts';
 import { WAYFINDER_OPERANDS } from './surface-wayfinder.ts';
@@ -294,4 +295,5 @@ export const WRITE_OPERANDS: Readonly<Partial<Record<CommandName, OperandSpec>>>
   ...REVIEW_OPERANDS,
   ...MEDIA_OPERANDS,
   ...DOCS_OPERANDS,
+  ...FORM_OPERANDS,
 };

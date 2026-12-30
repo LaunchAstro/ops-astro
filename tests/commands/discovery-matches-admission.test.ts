@@ -3,12 +3,10 @@
 // Discovery and admission are one answer: every read and every command is asked of its real door
 // by callers holding each key it asks about, at each scope, and `reachableBy` must list it to
 // exactly the callers the door admits.
-//
 // The keys are the ones the call asks the database about while it is judged, and the ones its row
 // and its discovery rule name, so a handler that starts asking another key is seen here. A read
 // is served whole (`serveUnaudited`). A write is prepared (`prepareCommand`), and one whose
 // handler asks more than its door is handed to its handler too (`HANDLED`).
-//
 // A target, a lease or a gate is this world's one client or task: the statement that finds which
 // is answered here (`FOUND`), and the grant is then asked of the real database.
 
@@ -52,6 +50,7 @@ const NOT_HELD: ReadonlySet<string> = new Set([
   'automation.history',
   'chat.messages',
   'docs.page',
+  'form.get',
   'live_correction.read',
   'live_correction.receipts',
   'privacy.draft_breach_notices',
@@ -63,6 +62,7 @@ const NOT_HELD: ReadonlySet<string> = new Set([
 const OUTSIDERS_TOO: ReadonlySet<string> = new Set([
   'automation.history',
   'docs.page',
+  'form.get',
   'privacy.draft_breach_notices',
 ]);
 

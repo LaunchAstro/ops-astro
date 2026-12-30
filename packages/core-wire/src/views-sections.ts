@@ -14,6 +14,8 @@ export type * from './time-reads.ts';
 export type * from './views-client-board.ts';
 // The messages a form outside the app sent about a client (#3342).
 export type * from './views-enquiries.ts';
+// Forms made in the app and shown on a website (#4204).
+export type * from './views-forms.ts';
 // One client's record (#2642).
 export type * from './views-client-record.ts';
 // One client's onboarding (#4199).
