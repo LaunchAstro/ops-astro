@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useState, type ReactElement } from 'react';
-import { pathTo } from '../../routes.ts';
+import { matchRoute } from '../../routes.ts';
 import type { ClientBoardResult } from '../../../../../packages/core-wire/src/index.ts';
 import { hubOf } from '../../data/live.ts';
 import { tabRollupFloor } from '../../data/rollup-floor.ts';
@@ -21,10 +21,12 @@ interface ClientPagesProps extends Omit<ClientsBoardProps, 'board' | 'hidden'> {
   readonly address?: string;
 }
 
-/** Leads has its own address; the old `/clients/#leads` still opens it. */
+/** Leads has its own address, with or without its last slash; the old `/clients/#leads` still opens it. */
 const tabIn = (address: string | undefined): 'clients' | 'leads' => {
   const url = new URL(address ?? '', 'http://here');
-  return url.pathname === pathTo('agency:leads') || url.hash === '#leads' ? 'leads' : 'clients';
+  return matchRoute(url.pathname)?.id === 'agency:leads' || url.hash === '#leads'
+    ? 'leads'
+    : 'clients';
 };
 
 export function ClientPages(props: ClientPagesProps): ReactElement {

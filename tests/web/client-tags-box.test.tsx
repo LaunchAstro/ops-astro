@@ -12,6 +12,7 @@
 // control. The server side is tests/records/client-tags-*.test.ts. Every
 // name is made up.
 
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { ClientTags, clientTagRows } from '../../apps/web/src/screens/tags/ClientTags.tsx';
@@ -134,6 +135,32 @@ describe("a client's tags box", () => {
     expect(input?.value).toBe('Hospitality');
     expect(asked).toEqual(['/client_tag/list']);
     expect(sent).toEqual([]);
+  });
+
+  it('opens its menu under its own box, with the manage list open below it', async () => {
+    const sheet = document.createElement('style');
+    sheet.textContent = ['2-select', '5-task', '11-clients']
+      .map((name) => readFileSync(`packages/ui/src/styles/${name}.css`, 'utf8'))
+      .join('\n');
+    document.head.append(sheet);
+    try {
+      const { view, input } = await focused();
+      await view.click('[data-manage-client-tags]');
+      input.focus();
+      await tick();
+      const menu = view.find('#client-tag-menu');
+      expect(getComputedStyle(menu!).position).toBe('absolute');
+      let holder = menu!.parentElement;
+      while (holder !== null && getComputedStyle(holder).position === 'static') {
+        holder = holder.parentElement;
+      }
+      // What the menu is placed against holds the box, and never the manage list.
+      expect(holder?.contains(input)).toBe(true);
+      expect(holder?.querySelector('[aria-label="Manage client tags"]')).toBeNull();
+      expect(view.find('[aria-label="Manage client tags"]')).not.toBeNull();
+    } finally {
+      sheet.remove();
+    }
   });
 
   it('typing filters whatever its case and offers Add only for a name the business does not hold', async () => {
