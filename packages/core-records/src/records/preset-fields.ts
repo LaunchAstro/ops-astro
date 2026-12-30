@@ -16,15 +16,28 @@ interface CheckedField {
 const FIELD_KEY = /^[a-z][a-z0-9_]{0,62}$/u;
 const OPERATION_NAME = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/u;
 
-/**
- * The places in the list of fields whose key is absent or is not text. A
- * request's fields are JSON whose keys no boundary has checked, and a pattern
- * tests `undefined` as the word, so an absent key would read as a valid one.
- */
-export function unkeyedFields(fields: readonly { readonly key?: unknown }[]): readonly string[] {
-  return fields.flatMap(({ key }, at) =>
-    typeof key === 'string' ? [] : [`fields[${String(at)}]`],
+/** Absent, or a list whose every entry is text. `null` is neither. */
+function isNameList(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (Array.isArray(value) && value.every((name: unknown) => typeof name === 'string'))
   );
+}
+
+/**
+ * The fields no later check can read. A request's fields are JSON no boundary
+ * has checked, and a pattern tests `undefined` as the word, so an absent key
+ * would read as a valid one. A field whose key is absent or is not text is
+ * named by its place in the list; one whose owning operations are not a list
+ * of text is named by its key (#3764).
+ */
+export function unreadableFields(
+  fields: readonly { readonly key?: unknown; readonly owningOperations?: unknown }[],
+): readonly string[] {
+  return fields.flatMap(({ key, owningOperations }, at) => {
+    if (typeof key !== 'string') return [`fields[${String(at)}]`];
+    return isNameList(owningOperations) ? [] : [key];
+  });
 }
 
 /**
