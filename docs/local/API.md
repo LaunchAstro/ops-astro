@@ -5707,8 +5707,10 @@ The client is locked, then the pack must match what the client holds:
 handoff, and `VOICE_PACK_SOURCE_CHANGED` 409 when an answer, a file or its
 notes changed after the handoff. The files are read as the handoff reads them,
 so a client with files needs the reference store on (`MEDIA_STORE_OFF`). Round
-0 is the first pack. Any other round is `VOICE_PACK_ROUND_NOT_OPEN` 409, as a
-client cannot ask for one yet. A round already published is
+0 is the first pack. Each later round is the next number, answers the client's
+open request for a refined one (#4209) and keeps the ids of the sixteen samples;
+without a request, or out of its turn, it is `VOICE_PACK_ROUND_NOT_OPEN` 409.
+After the review is finished it is `VOICE_PACK_FINISHED` 409. A round already published is
 `VOICE_PACK_ROUND_TAKEN` 409: a published pack never changes. An archived
 client is `CLIENT_ARCHIVED` 409. A refusal writes no pack.
 
@@ -5730,8 +5732,10 @@ sends the package from a file:
 pnpm cli voice_pack.publish --body-file <package.json>
 ```
 
-`voice_pack.get { clientId }` answers `{ ok: true, clientId, standing, pack, packReview }`.
-`standing` is `not_submitted`, `awaiting_preparation` or `ready_for_review`;
+`voice_pack.get { clientId }` answers `{ ok: true, clientId, standing, refinementsLeft, pack,
+packReview }`. `standing` is `not_submitted`, `awaiting_preparation`, `ready_for_review`,
+`being_refined` (a refined round is asked for) or `finished`; `refinementsLeft` is how
+many more the client may ask for;
 `pack` is null until one is published, then the latest: `{ packId, version,
 round, publishedAt, parts, samples }`, each sample `{ id, job, channel,
 audience, text, why }`. How a pack was made (its fingerprint, submission,
@@ -5763,6 +5767,27 @@ and a sample the pack does not have `FIELD_VALUE_INVALID` 422 naming `sampleId`.
 answer names the client, the pack, the sample and the new `revision`, and neither
 it, a refusal nor the audit carries a grade, a note or feedback. Both are classed
 `client-data`, behind the first-client gate.
+
+`voice_review.request_refinement { operationId, clientId, packId }` asks for a
+refined round once all sixteen samples have a verdict, and
+`voice_review.finish { operationId, clientId, packId }` finishes the review once
+all sixteen are `sounds_like_us` (#4209). Both are the client's own login's
+alone, as its grades are. `voice_pack.mark_ready { operationId, clientId, packId }`
+is the team's finish, under `questionnaire:manage` at that client, never a
+client login's or an agent's. Too few grades is `VOICE_REVIEW_INCOMPLETE` 409,
+which says how many there are. A client may ask three times on one questionnaire
+release; a fourth is `VOICE_REVIEW_NO_ROUNDS_LEFT` 409. Once a refined round is
+asked for, its pack takes no more grades, no second request and no finish by the
+team (`VOICE_REVIEW_CLOSED` 409); the client may still finish instead. While a
+request is open, a later round of our own takes grades but neither another
+request nor the team's finish (`VOICE_REVIEW_REQUESTED` 409). A finished pack
+takes nothing at all (`VOICE_PACK_FINISHED` 409). All three are audited and classed `client-data`.
+
+`voice_pack.feedback { clientId }` answers `{ ok: true, clientId, rounds }`, the
+latest round first, each `{ packId, version, round, publishedAt, asked, requestedAt,
+finished, samples, feedback }`: the client's review as saved, whether the client
+asked for that round, and when it asked for the next. It is `questionnaire:manage` at
+that client, a staff member's only, refused and answered as the handoff is.
 
 ## Media storage read-back
 

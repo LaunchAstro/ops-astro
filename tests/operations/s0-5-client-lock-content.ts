@@ -50,6 +50,9 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   'voice_pack.publish': "a client's voice pack published, not a task",
   'voice_review.verdict': "a client's grade of its voice pack, not a task",
   'voice_review.feedback': "a client's feedback on its voice pack, not a task",
+  'voice_review.request_refinement': "a client's ask for a refined voice pack, not a task",
+  'voice_review.finish': "a client's voice pack finished, not a task",
+  'voice_pack.mark_ready': "a client's voice pack finished by the team, not a task",
   // #2880: first-password renewal writes login rows, never content on a task.
   'invitation.resend': 'a team invitation or first-password link sent again, not a task',
   // A client's login: its invitation names the client, never a task.

@@ -23,4 +23,6 @@ export * from './packs.ts';
 export * from './pack-reading.ts';
 export * from './pack-page-text.ts';
 export * from './reviews.ts';
+export * from './review-rounds.ts';
+export * from './review-feedback.ts';
 export * from './reference-reading.ts';

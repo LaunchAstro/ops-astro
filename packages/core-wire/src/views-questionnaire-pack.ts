@@ -4,7 +4,11 @@
 // latest one published with its thirteen parts and sixteen samples; and, to the client's own
 // login, its review of that pack as saved (#2740).
 
-import type { VoiceReview } from '../../core-records/src/index.ts';
+import type {
+  VoicePackStanding,
+  VoiceReview,
+  VoiceRoundReview,
+} from '../../core-records/src/index.ts';
 
 export interface VoicePackSampleView {
   readonly id: string;
@@ -18,7 +22,7 @@ export interface VoicePackSampleView {
 export interface VoicePackView {
   readonly packId: string;
   readonly version: string;
-  /** 0 for the first pack, 1 to 3 for a refined one. */
+  /** 0 for the first pack, then one more for each that followed. */
   readonly round: number;
   readonly publishedAt: string;
   /** Each part's Markdown by its name (`VOICE_PACK_PARTS`). */
@@ -29,9 +33,18 @@ export interface VoicePackView {
 export interface VoicePackGetResult {
   readonly ok: true;
   readonly clientId: string;
-  readonly standing: 'not_submitted' | 'awaiting_preparation' | 'ready_for_review';
+  readonly standing: VoicePackStanding;
+  /** How many refined rounds the client may still ask for. */
+  readonly refinementsLeft: number;
   /** Null until one is published. */
   readonly pack: VoicePackView | null;
   /** The client's review of `pack`, to its own login alone; null to a teammate or without a pack. */
   readonly packReview: VoiceReview | null;
+}
+
+/** What `voice_pack.feedback` answers (#4209): every round and its review, the latest first. */
+export interface VoicePackFeedbackResult {
+  readonly ok: true;
+  readonly clientId: string;
+  readonly rounds: readonly VoiceRoundReview[];
 }

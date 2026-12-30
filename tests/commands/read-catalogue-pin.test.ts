@@ -83,6 +83,7 @@ const PINNED_IDENTIFIERS = {
   'time.running': [],
   'time.team': [],
   'trace.read': ['recordId'],
+  'voice_pack.feedback': ['clientId'],
   'voice_pack.get': ['clientId'],
 };
 
@@ -196,9 +197,8 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'conversation.read': BODIES.map(() => null),
   'credential.list': BODIES.map(() => null),
   'conversation.list': BODIES.map(() => null),
-  // AW-04: an absent conversation is the empty drawer; the id is checked after the door.
+  // AW-04, CS-7.30: an absent conversation is the empty drawer or offer; its id is checked later.
   'conversation.allowance': BODIES.map(() => null),
-  // CS-7.30: the same, for the picker's offer.
   'conversation.models': BODIES.map(() => null),
   // AW-04: the file's digest, which none of these bodies carries.
   'definition.attribution': BODIES.map(() => ({
@@ -226,6 +226,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'reference.sign_read': unsent('referenceId', 'Send the reference identifier.'),
   'questionnaire.handoff': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'voice_pack.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
+  'voice_pack.feedback': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'questionnaire.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'client_login.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'onboarding.read': unsent('clientId', 'Send clientId as a client’s id from client.list.'),

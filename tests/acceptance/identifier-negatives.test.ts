@@ -37,7 +37,11 @@ import { CASE, TARGET_FREE } from './cd-alternatives.ts';
 import { siteBody } from './role-case-access-bodies.ts';
 import { enrolAgent } from './cast.ts';
 import { PACK_PROBE } from '../records/questionnaire-pack-made-up.ts';
-import { REVIEW_PROBES } from '../records/questionnaire-review-made-up.ts';
+import {
+  MARK_READY_PROBE,
+  REVIEW_PROBES,
+  type ReviewName,
+} from '../records/questionnaire-review-made-up.ts';
 import { foreignConversation } from './foreign-conversation.ts';
 import { teamTimersCaller } from './team-timers-caller.ts';
 import { serverUrl, type AgentIdentity, type Caller } from './world.ts';
@@ -668,13 +672,18 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
           })),
         ],
         // Bravo's client named in an alpha voice pack.
+        ['voice_pack.feedback', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
+        [
+          'voice_pack.mark_ready',
+          pair('clientId', f.clientId, (clientId) => ({ ...MARK_READY_PROBE, clientId })),
+        ],
         ['voice_pack.get', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
         [
           'voice_pack.publish',
           pair('clientId', f.clientId, (clientId) => ({ clientId, ...PACK_PROBE })),
         ],
         // Bravo's client named in an alpha review of a voice pack.
-        ...(['voice_review.verdict', 'voice_review.feedback'] as const).map(
+        ...(Object.keys(REVIEW_PROBES) as ReviewName[]).map(
           (name): [CommandName, ReturnType<typeof pair>] => [
             name,
             pair('clientId', f.clientId, (clientId) => ({ ...REVIEW_PROBES[name], clientId })),

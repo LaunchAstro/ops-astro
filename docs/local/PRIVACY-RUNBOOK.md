@@ -183,7 +183,8 @@ where business_id = <business> and id = <client> for update`), and check
      it, and each pack its page in Docs with every saved version
      (`docs_pages`, `docs_page_versions`, #2934), in whatever folder it lies,
      and the client's review of it (`voice_review_verdicts`,
-     `voice_review_feedback`, #2740). Text a
+     `voice_review_feedback`, `voice_review_requests`, `voice_review_finishes`,
+     #2740, #4209). Text a
      person copied from that page into another is an ordinary Docs page: search
      for it as any copy (step 3). A Xero-held client record is kept, with
      the reason recorded, until C84 (as a record above), and so are its Xero

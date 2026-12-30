@@ -98,7 +98,7 @@ describe.skipIf(serverUrl === undefined)('publishing a voice pack', () => {
     const good = packBody(client.clientId, await handoffFingerprint(client.clientId), PACK);
     const before = await packsStored();
     for (const [field, value] of [
-      ['round', 4],
+      ['round', 1.5],
       ['round', '0'],
       ['fingerprint', PACK],
       ['parts', { guide: PACK }],

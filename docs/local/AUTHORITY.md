@@ -1072,7 +1072,11 @@ client login reaches no Docs, and no agent reaches the page wherever it is
 moved. Reviewing the pack (`voice_review.verdict`, `voice_review.feedback`, #2740)
 is `questionnaire:write` at that client's party scope and its own login's alone: a
 person with a role in the business is refused whatever they hold, and so is an
-agent. Copying the voice app's answers
+agent. Asking for a refined round and finishing (`voice_review.request_refinement`,
+`voice_review.finish`, #4209) are the same. The team's finish
+(`voice_pack.mark_ready`) and its read of the client's review
+(`voice_pack.feedback`) are `questionnaire:manage` at that client's party scope,
+the second a staff member's only. Copying the voice app's answers
 onto clients (`questionnaire.import`) is `questionnaire:manage` asked
 business-wide, the owner's and administrators' on install: a grant of it at one
 client copies nothing, and an agent never copies. Reading the

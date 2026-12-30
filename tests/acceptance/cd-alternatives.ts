@@ -164,6 +164,10 @@ export const IDENTIFIER_BEARING: Readonly<
   'voice_pack.publish': ['clientId', 'control'],
   'voice_review.verdict': ['clientId', 'control'],
   'voice_review.feedback': ['clientId', 'control'],
+  'voice_review.request_refinement': ['clientId', 'control'],
+  'voice_review.finish': ['clientId', 'control'],
+  'voice_pack.mark_ready': ['clientId', 'control'],
+  'voice_pack.feedback': ['clientId', 'control'],
   // A client's login to its questionnaire: invited, resent, revoked and read by the client.
   'client_login.invite': ['clientId', 'control'],
   'client_login.resend': ['clientId', 'control'],
@@ -251,8 +255,8 @@ export function alternativeFor(name: CommandName): string | undefined {
       `and a fabricated ${operand} by status and raw bytes, audited at home (ledger I03)`
     );
   }
-  const reference = referenceRow(name);
-  if (reference !== undefined) return reference;
+  const row = referenceRow(name) ?? AGENT_ENTRY[name];
+  if (row !== undefined) return row;
   const own = OWN_SUITE[name];
   if (own !== undefined) {
     return (
@@ -260,8 +264,6 @@ export function alternativeFor(name: CommandName): string | undefined {
       `${own[0]} by status and raw bytes, audited at home`
     );
   }
-  const agentEntry = AGENT_ENTRY[name];
-  if (agentEntry !== undefined) return agentEntry;
   if (name === 'run.child_handback') {
     // AW-11: the body names nothing; the target is the helper's own child credential.
     return (

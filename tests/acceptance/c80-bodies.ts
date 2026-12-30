@@ -27,6 +27,7 @@ import type { C80Seeds } from './c80-seeds.ts';
 import { bindAboutPage } from '../site/party-site-fixture.ts';
 import { asClientPin } from '../review/client-pin-seed.ts';
 import type { C57Seeds } from './c57-bodies.ts';
+import { gradedPack } from './voice-pack-seed.ts';
 import { PROPOSAL, type BodyContext, type Prepared, type Task } from './role-case-bodies.ts';
 import type { Answer, World } from './world.ts';
 
@@ -173,6 +174,7 @@ export const taskBodyContext = (
         async (tx) => await bindAboutPage(tx, partyId, world.ada.actorId as string),
       ),
     asClientPin: async (commentId) => await asClientPin(world.db.admin, world.alpha, commentId),
+    gradedPack: async () => await gradedPack(world),
     reviseAsAnother: reviseAsAnother(world),
     inReviewStore: async (work) => {
       const admin = {

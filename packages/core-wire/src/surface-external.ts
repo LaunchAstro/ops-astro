@@ -11,7 +11,8 @@ import type { CommandName } from './command-names.ts';
  * own inbox item; and their own preference rows, which every signed-in person writes
  * (`preference:write`, CAPABILITY-SLICES.md; ORCH50's ruling); and a brand voice answer on their
  * own client, their submit, their reference uploads and notes and their review of their voice pack, under the
- * `questionnaire:write` a client login holds there (#2715, #2716, #2735, #2740). `commands/prepare.ts` refuses
+ * `questionnaire:write` a client login holds there (#2715, #2716, #2735, #2740,
+ * #4209). `commands/prepare.ts` refuses
  * every other write to a person without a membership, and `session.capabilities` and
  * discovery read this same list.
  */
@@ -31,6 +32,8 @@ export const EXTERNAL_WRITES: readonly CommandName[] = [
   'client.set_ai_permission',
   'voice_review.verdict',
   'voice_review.feedback',
+  'voice_review.request_refinement',
+  'voice_review.finish',
 ];
 
 /** Whether a person of this standing may send this write: the envelope and discovery ask it. */

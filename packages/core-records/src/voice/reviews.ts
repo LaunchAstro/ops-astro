@@ -30,6 +30,18 @@ const CLOSED = refuseCommand(
   ['A later round of this voice pack is there. Read voice_pack.get and review that one.'],
 );
 
+const ASKED = refuseCommand(
+  'VOICE_REVIEW_CLOSED',
+  ['packId'],
+  ['A refined round has been asked for, so this one takes no more changes.'],
+);
+
+const FINISHED = refuseCommand(
+  'VOICE_PACK_FINISHED',
+  ['packId'],
+  ['This voice pack is finished, and a finished pack never changes.'],
+);
+
 const NOT_IN_PACK = refuseCommand(
   'FIELD_VALUE_INVALID',
   ['sampleId'],
@@ -44,19 +56,29 @@ const STALE = refuseCommand(
 
 export interface OpenPack {
   readonly id: string;
-  readonly round: number;
+  readonly version: string;
   readonly sampleIds: readonly string[];
 }
 
-/** The pack a review may be written on, under the client lock the caller holds, or why not. */
+/**
+ * The pack a review may be written on, under the client lock the caller holds, or why not.
+ * `askedToo` lets a round through that a refined one has been asked for after.
+ */
 export async function openPackOf(
   tx: TenantQuery,
   clientId: string,
   packId: string,
+  askedToo = false,
 ): Promise<{ readonly ok: true; readonly pack: OpenPack } | Refused> {
-  const rows = await tx.query<OpenPack>(
-    `select p.id::text as id, p.round,
-            (select json_agg(s ->> 'id') from jsonb_array_elements(p.samples) s) as "sampleIds"
+  const rows = await tx.query<OpenPack & { readonly asked: boolean; readonly finished: boolean }>(
+    `select p.id::text as id, p.questionnaire_version as version,
+            (select json_agg(s ->> 'id') from jsonb_array_elements(p.samples) s) as "sampleIds",
+            exists (select 1 from public.voice_review_requests r
+                     where r.business_id = $1 and r.client_id = $2::uuid and r.pack_id = p.id)
+              as asked,
+            exists (select 1 from public.voice_review_finishes f
+                     where f.business_id = $1 and f.client_id = $2::uuid and f.pack_id = p.id)
+              as finished
        from public.brand_voice_packs p
       where p.business_id = $1 and p.client_id = $2::uuid
       order by p.published_at desc, p.id desc`,
@@ -64,7 +86,9 @@ export async function openPackOf(
   );
   const pack = rows.find((row) => row.id === packId);
   if (pack === undefined) return refusing(PACK_NOT_FOUND);
-  return pack === rows[0] ? { ok: true, pack } : refusing(CLOSED);
+  if (pack !== rows[0]) return refusing(CLOSED);
+  if (pack.finished) return refusing(FINISHED);
+  return pack.asked && !askedToo ? refusing(ASKED) : { ok: true, pack };
 }
 
 interface Save {

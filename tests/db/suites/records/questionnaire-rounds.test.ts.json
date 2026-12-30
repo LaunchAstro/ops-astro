@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "A refined round is asked for by the client's own login alone, once every sample is graded and three times at most, and is answered by the next round alone; a finish needs sixteen sounds_like_us and nothing follows it; the team's finish and read need manage at that client; a client or pack out of reach is an id naming nothing."
+}

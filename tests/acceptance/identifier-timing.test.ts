@@ -38,7 +38,11 @@ import { TARGET_FREE as TARGET_FREE_BODIES } from './cd-alternatives.ts';
 import { siteBody } from './role-case-access-bodies.ts';
 import { enrolCaller } from './cast.ts';
 import { PACK_PROBE } from '../records/questionnaire-pack-made-up.ts';
-import { REVIEW_PROBES } from '../records/questionnaire-review-made-up.ts';
+import {
+  MARK_READY_PROBE,
+  REVIEW_PROBES,
+  type ReviewName,
+} from '../records/questionnaire-review-made-up.ts';
 import { foreignConversation } from './foreign-conversation.ts';
 import { foreignInvitation } from './foreign-invitation.ts';
 import { foreignLaunch } from './foreign-launch.ts';
@@ -729,13 +733,18 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       toVersion: 'voice-2026-10-22-v5',
     }));
     // Bravo's client named in an alpha voice pack.
+    byAda('voice_pack.feedback', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    byAda('voice_pack.mark_ready', 'clientId', f.clientId, (clientId) => ({
+      ...MARK_READY_PROBE,
+      clientId,
+    }));
     byAda('voice_pack.get', 'clientId', f.clientId, (clientId) => ({ clientId }));
     byAda('voice_pack.publish', 'clientId', f.clientId, (clientId) => ({
       clientId,
       ...PACK_PROBE,
     }));
     // Bravo's client named in an alpha review of a voice pack.
-    for (const name of ['voice_review.verdict', 'voice_review.feedback'] as const)
+    for (const name of Object.keys(REVIEW_PROBES) as ReviewName[])
       byAda(name, 'clientId', f.clientId, (clientId) => ({ ...REVIEW_PROBES[name], clientId }));
     // Bravo's client named in an alpha client login's invite, resend, revoke and read.
     byAda('client_login.invite', 'clientId', f.clientId, (clientId) => ({

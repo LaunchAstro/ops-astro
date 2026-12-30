@@ -205,6 +205,13 @@ export async function onboardingBody(
   // #2740: a client's own review, which the whole cast is refused (`client-own-caller.ts`).
   if (isReviewName(name))
     return { body: { ...REVIEW_PROBES[name], clientId: await newClient(context) } };
+  if (name === 'voice_pack.mark_ready') {
+    const graded = await context.gradedPack?.();
+    return graded === undefined
+      ? { exception: 'this harness grades no voice pack (#4209)' }
+      : { body: { ...graded } };
+  }
+  if (name === 'voice_pack.feedback') return { body: { clientId: await newClient(context) } };
   return await recordBody(name, context, target);
 }
 

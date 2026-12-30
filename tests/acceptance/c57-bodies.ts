@@ -6,10 +6,12 @@ import { randomUUID } from 'node:crypto';
 import type { AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
 import type { Caller } from './cast.ts';
 
-/** C57's seeders for the matrix body context (`BodyContext`). */
+/** C57's seeders for the matrix body context (`BodyContext`), and a graded voice pack (#4209). */
 export interface C57Seeds {
   /** A team pin rewritten as a client's, as client review is off (`asClientPin`). */
   asClientPin?(commentId: string): Promise<void>;
+  /** A new client whose voice pack its login graded whole, for the team's finish. */
+  gradedPack?(): Promise<{ readonly clientId: string; readonly packId: string }>;
 }
 
 /**

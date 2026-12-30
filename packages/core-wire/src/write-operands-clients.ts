@@ -100,6 +100,10 @@ export const CLIENT_OPERANDS = {
     otherNotes: 'any',
     expectedRevision: 'any',
   },
+  // #4209: the pack is checked by the handler.
+  'voice_review.request_refinement': { clientId: 'id', packId: 'any' },
+  'voice_review.finish': { clientId: 'id', packId: 'any' },
+  'voice_pack.mark_ready': { clientId: 'id', packId: 'any' },
   // One space of the voice app's export, its brand voice answers or its other sections; its shape
   // is checked by the handler, the rest by the store.
   'questionnaire.import': {

@@ -14,6 +14,8 @@ import { MADE_UP_READS, madeUpAnswer, MOCKUP_TASK_KEY, TASKS } from './made-up-a
 // Reads without a general fixture answer. Keep them explicit so a new read
 // needs a decision even when a page shows its title without any data.
 const NOT_DRAWN = new Set([
+  // The team's read of a client's review; no screen draws it (#4209).
+  'voice_pack.feedback',
   'questionnaire.handoff',
   'preset.plan',
   'inbox.unattended',

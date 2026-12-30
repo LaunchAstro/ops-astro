@@ -40,6 +40,7 @@ describe('a call the handler permits is listed', () => {
     ['review.list', 'review:read'],
     ['live_correction.list', 'run:write'],
     ['questionnaire.handoff', 'questionnaire:manage'],
+    ['voice_pack.feedback', 'questionnaire:manage'],
     ['client_login.get', 'access:share'],
     ['task.board', 'task:read'],
     ['map.list', 'task:read'],
@@ -111,11 +112,15 @@ describe('a call the handler refuses is not listed', () => {
       'client.set_ai_permission',
       'voice_review.verdict',
       'voice_review.feedback',
+      'voice_review.request_refinement',
+      'voice_review.finish',
     ]) {
       expect(names, command).not.toContain(command);
     }
   });
+});
 
+describe('a call a narrower grant does not reach is not listed', () => {
   it('a finance:read grant on one task reads no costs', () => {
     const names = shown(at('record', 'finance:read'));
     expect(names).not.toContain('finance.skill_costs');

@@ -19,7 +19,11 @@ type QuestionnaireCommandName =
   | 'voice_pack.get'
   | 'voice_pack.publish'
   | 'voice_review.verdict'
-  | 'voice_review.feedback';
+  | 'voice_review.feedback'
+  | 'voice_review.request_refinement'
+  | 'voice_review.finish'
+  | 'voice_pack.mark_ready'
+  | 'voice_pack.feedback';
 
 type ClientLoginCommandName =
   'client_login.invite' | 'client_login.resend' | 'client_login.revoke' | 'client_login.get';

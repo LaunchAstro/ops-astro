@@ -33,6 +33,8 @@ const HANDLER_BODIES: Readonly<Partial<Record<CommandName, Body>>> = {
     otherNotes: '',
     expectedRevision: 0,
   },
+  'voice_review.finish': { packId: 'none' },
+  'voice_review.request_refinement': { packId: 'none' },
   'voice_review.verdict': {
     packId: NO_ROW,
     sampleId: 'a-1',
@@ -94,6 +96,7 @@ export function readBodies(world: World, standing: Standing, name: CommandName):
     'questionnaire.get': [{ clientId: client }],
     'questionnaire.handoff': [{ clientId: client }],
     'voice_pack.get': [{ clientId: client }],
+    'voice_pack.feedback': [{ clientId: client }],
     'record.get': [{ recordId: client }],
     'enquiry.list': [{ clientId: client }],
     'reference.list': [{ clientId: client }],

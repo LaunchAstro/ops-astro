@@ -34,7 +34,8 @@ const NO_GRANT = refuseCommand(
   ['Ask a teammate who can manage this questionnaire.'],
 );
 
-async function authority(
+/** Why the caller may not manage this client's questionnaire, or undefined: a staff member's key. */
+export async function managesQuestionnaire(
   tx: TenantQuery,
   session: Session,
   clientId: string,
@@ -58,11 +59,11 @@ export async function serveQuestionnaireHandoff(
   { clientId, form }: HandoffOperands,
   references: HandoffReferencesReader = readHandoffReferences,
 ): Promise<QuestionnaireHandoffResult | CommandRefusal> {
-  const denied = await authority(tx, session, clientId);
+  const denied = await managesQuestionnaire(tx, session, clientId);
   if (denied !== undefined) return denied;
   await lockAccess(tx, 'shared');
   if (!(await lockHandoffClient(tx, clientId))) return refuseNotFound(['clientId']);
-  const afterWait = await authority(tx, session, clientId);
+  const afterWait = await managesQuestionnaire(tx, session, clientId);
   if (afterWait !== undefined) return afterWait;
   const read =
     form === 'website_onboarding'
@@ -79,7 +80,7 @@ export async function serveQuestionnaireHandoff(
       [],
       ['References could not be verified for this client.'],
     );
-  const afterReferences = await authority(tx, session, clientId);
+  const afterReferences = await managesQuestionnaire(tx, session, clientId);
   if (afterReferences !== undefined) return afterReferences;
   const handoff = { clientId, form, submission, ...manifest };
   if (form !== 'brand_voice') return { ok: true, handoff };

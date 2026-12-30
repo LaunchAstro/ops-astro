@@ -53,6 +53,18 @@ export const CLIENT_KINDS: Readonly<
     carry: 'not carried',
     plant: "a client's grade of its voice pack, not task content",
   },
+  'voice_review.request_refinement': {
+    carry: 'not carried',
+    plant: "a client's ask for a refined voice pack, not task content",
+  },
+  'voice_review.finish': {
+    carry: 'not carried',
+    plant: "a client's voice pack finished, not task content",
+  },
+  'voice_pack.mark_ready': {
+    carry: 'not carried',
+    plant: "a client's voice pack finished by the team, not task content",
+  },
   'voice_review.feedback': {
     carry: 'not carried',
     plant: "a client's feedback on its voice pack, not task content",

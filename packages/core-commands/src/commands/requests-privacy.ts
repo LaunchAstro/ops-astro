@@ -159,6 +159,13 @@ export type PrivacyRequest<E> =
       readonly otherNotes: unknown;
       readonly expectedRevision: unknown;
     } & E)
+  // #4209: a refined round asked for, or the review finished by the client or by the team.
+  | ({
+      readonly command:
+        'voice_review.request_refinement' | 'voice_review.finish' | 'voice_pack.mark_ready';
+      readonly clientId: string;
+      readonly packId: unknown;
+    } & E)
   // One space of the voice app's export copied onto its client, its brand voice answers or its
   // other sections (roadmap, consents), its shape checked by the handler.
   | ({

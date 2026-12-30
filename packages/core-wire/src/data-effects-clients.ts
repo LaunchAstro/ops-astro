@@ -99,6 +99,11 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
   // #2740: the client's grade of one sample, and its feedback, each save a row of its own.
   'voice_review.verdict': writing(client('voice_review_verdicts')),
   'voice_review.feedback': writing(client('voice_review_feedback')),
+  // #4209: a refined round asked for, the review finished, and the team's read of it all.
+  'voice_review.request_refinement': writing(client('voice_review_requests')),
+  'voice_review.finish': writing(client('voice_review_finishes')),
+  'voice_pack.mark_ready': writing(client('voice_review_finishes')),
+  'voice_pack.feedback': READ,
   // A client's login: the invitation, which holds the client's id, and its link admit an
   // outsider (the gate's invitation class); ending it only withdraws access, a stop control
   // the gate never holds.

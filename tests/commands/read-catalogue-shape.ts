@@ -24,6 +24,7 @@ export const PINNED_SHAPE = {
   'reference.sign_read': { spine: false, subject: false, authority: 'holds-any-grant' },
   'questionnaire.handoff': { spine: false, subject: false, authority: 'holds-any-grant' },
   'voice_pack.get': { spine: false, subject: false, authority: 'holds-any-grant' },
+  'voice_pack.feedback': { spine: false, subject: false, authority: 'holds-any-grant' },
   'questionnaire.get': { spine: false, subject: false, authority: 'holds-any-grant' },
   'client_login.get': { spine: false, subject: false, authority: 'holds-any-grant' },
   'service.list': { spine: false, subject: false, authority: 'holds-any-grant' },

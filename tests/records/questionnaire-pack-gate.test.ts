@@ -43,12 +43,16 @@ async function shutGateOnPhoneAlerts(): Promise<void> {
 }
 
 describe.skipIf(serverUrl === undefined)('voice packs behind the first-client gate', () => {
-  it.each(['voice_pack.publish', 'voice_review.verdict', 'voice_review.feedback'] as const)(
-    '%s is classed client-data',
-    (name) => {
-      expect(classOf(COMMAND_EFFECTS[name])).toBe('client-data');
-    },
-  );
+  it.each([
+    'voice_pack.publish',
+    'voice_pack.mark_ready',
+    'voice_review.verdict',
+    'voice_review.feedback',
+    'voice_review.request_refinement',
+    'voice_review.finish',
+  ] as const)('%s is classed client-data', (name) => {
+    expect(classOf(COMMAND_EFFECTS[name])).toBe('client-data');
+  });
 
   it('with the gate shut, the owner’s publish and the client’s review are refused GATE_SHUT and nothing is written', async () => {
     const client = await submittedClient('Gated Pack');

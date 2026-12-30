@@ -43,7 +43,7 @@ import { isCommandRefusal, refuseCommand, refuseNotFound, type CommandRefusal } 
 
 const FIXES = {
   clientId: 'Send clientId as a client’s id from client.list.',
-  round: 'Send round as 0 for the first pack, or 1 to 3 for a refined one.',
+  round: 'Send round as 0 for the first pack, or one more than the latest for a refined one.',
   fingerprint: 'Send fingerprint as questionnaire.handoff gave it with the answers.',
   parts: `Shorten the parts: together they make one Docs page of at most ${DOCS_BODY_LIMIT} characters.`,
 } as const;
@@ -59,8 +59,9 @@ const SOURCE_CHANGED = refuseCommand(
   ],
 );
 
+const MOST_ROUNDS = 1000;
 const isRound = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 3;
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MOST_ROUNDS;
 
 interface PackOperands {
   readonly clientId: string;

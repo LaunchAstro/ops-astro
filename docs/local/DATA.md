@@ -1181,6 +1181,11 @@ rows of `voice_review_verdicts` (one sample's verdict and note) and
 `voice_review_feedback` (the overall feedback). A save is a new row, the next
 `revision` of what it saves, and the latest stands; the application role holds
 `select` and `insert` only. They go with their pack and with the client's record.
+So do a refined round asked for (`voice_review_requests`) and a finish
+(`voice_review_finishes`, by the client or the team), at most one of each a round
+(#4209, migration `20261229110300_voice_review_rounds`). The round that answers a
+request names it (`brand_voice_packs.request_id`); a round that names none was not
+asked for.
 
 A submission copied from the voice app (`questionnaire.import`, migration
 `20261209170303_questionnaire_submission_copied`) is the same row with

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { PACK_PROBE } from '../records/questionnaire-pack-made-up.ts';
-import { REVIEW_PROBES, isReviewName } from '../records/questionnaire-review-made-up.ts';
+import {
+  MARK_READY_PROBE,
+  REVIEW_PROBES,
+  isReviewName,
+} from '../records/questionnaire-review-made-up.ts';
 import { REFERENCE_UPLOAD, referenceImportBody } from './reference-bodies.ts';
 //
 // The positive control's fixed recipes: the declarations whose minimal valid
@@ -138,6 +142,7 @@ const CLIENT_ID_ONLY: ReadonlySet<string> = new Set([
   'questionnaire.get',
   'questionnaire.submit',
   'voice_pack.get',
+  'voice_pack.feedback',
   'client.ai_permission',
   'onboarding.read',
 ]);
@@ -154,6 +159,7 @@ function referenceProbe(name: CommandName): Body {
 /** A voice pack's own acts (#2739) and its client's review of it (#2740), at a made-up id. */
 function voiceProbe(name: CommandName): Body {
   if (isReviewName(name)) return { ...REVIEW_PROBES[name], clientId: randomUUID() };
+  if (name === 'voice_pack.mark_ready') return { ...MARK_READY_PROBE, clientId: randomUUID() };
   return { clientId: randomUUID(), ...PACK_PROBE };
 }
 

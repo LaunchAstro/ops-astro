@@ -73,6 +73,7 @@ import { MENTIONABLE_READS } from './mentionable.ts';
 import { TASK_UNREAD_READS } from './task-unread.ts';
 import { CLIENT_BOARD_READS } from './client-board.ts';
 import { QUESTIONNAIRE_HANDOFF_READS } from './questionnaire-handoff.ts';
+import { QUESTIONNAIRE_FEEDBACK_READS } from './questionnaire-feedback-read.ts';
 import { QUESTIONNAIRE_PACK_READS } from './questionnaire-pack-read.ts';
 import { CLIENT_READS } from './client-reads.ts';
 import { SESSION_PORTAL_READS } from './session-portal.ts';
@@ -942,6 +943,7 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
   ...SESSION_PORTAL_READS,
   ...QUESTIONNAIRE_HANDOFF_READS,
   ...QUESTIONNAIRE_PACK_READS,
+  ...QUESTIONNAIRE_FEEDBACK_READS,
   // The business's definitions, versions and activations (C33): asked like
   // `settings.read`, at the business, since no row carries a client.
   'automation.registry': {
