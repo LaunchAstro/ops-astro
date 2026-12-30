@@ -19,8 +19,10 @@
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ADVISORY, holdOperationDoor, meetAtLock } from '../support/at-once.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { executeRead } from '../../packages/core-commands/src/index.ts';
+import type { Database } from '../../packages/core-records/src/tenancy/database.ts';
 import { effectOperationId } from '../../packages/core-wire/src/index.ts';
 import { enrol, grantTo, type Member } from '../commands/fixture.ts';
 import {
@@ -34,6 +36,7 @@ import {
   openSchedules,
   pickup,
   proposeBody,
+  racer,
   revisionOf,
   rows,
   scalar,
@@ -95,7 +98,7 @@ describe.skipIf(serverUrl === undefined)('T2c2 the effect, its observation and r
       w.credential,
     );
 
-  const effectOf = async (w: Work) =>
+  const effectOf = async (w: Work, database: Database = s.db.app) =>
     await asAgent(
       s,
       {
@@ -106,6 +109,7 @@ describe.skipIf(serverUrl === undefined)('T2c2 the effect, its observation and r
         audience: 'internal',
       },
       w.credential,
+      database,
     );
 
   const observeOf = async (w: Work, change: Readonly<Record<string, unknown>> = {}) =>
@@ -297,7 +301,23 @@ describe.skipIf(serverUrl === undefined)('T2c2 the effect, its observation and r
     const lost = appliedDetail(await dispatchOf(w), 'task.dispatch');
     expect(lost).toStrictEqual(first);
     // Duplicate delivery, at once, and a retry after a lost answer.
-    const [one, two] = await Promise.all([effectOf(w), effectOf(w)]);
+    // Each delivery has a connection of its own, both seen waiting at the effect's one door.
+    const racers = [racer(s), racer(s)];
+    const door = await holdOperationDoor(
+      s.db.appUrl,
+      s.business,
+      s.agentActorId,
+      effectOperationId(w.attemptId),
+    );
+    const [one, two] = await meetAtLock(
+      s.db.admin,
+      [door],
+      ADVISORY,
+      racers.map((database) => async () => await effectOf(w, database)),
+    ).finally(async () => {
+      await Promise.all(racers.map(async (database) => await database.close()));
+    });
+    if (one === undefined || two === undefined) throw new Error('a delivery had no answer');
     const retried = await effectOf(w);
     expect(appliedDetail(two, 'task.comment')).toStrictEqual(appliedDetail(one, 'task.comment'));
     expect(appliedDetail(retried, 'task.comment')).toStrictEqual(

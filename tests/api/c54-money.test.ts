@@ -29,6 +29,7 @@ import {
   plannedTask,
   setBand,
   signed,
+  topUpsMeeting,
   unknownWork,
   type Signed,
   type UnknownWork,
@@ -241,9 +242,9 @@ describe.skipIf(serverUrl === undefined)('C54 run money', { timeout: 60_000 }, (
   it('C54 top-up approver: above the band, the approver and a second holder at once move it at most once', async () => {
     const taskId = await plannedTask(world, ada);
     const body = { recordId: taskId, amountMinor: LARGE, fromMaximumMinor: MAXIMUM };
-    const [first, second] = await Promise.all([
-      send(world, ada, 'budget.top_up', body),
-      send(world, bob, 'budget.top_up', body),
+    const [first, second] = await topUpsMeeting(world, [
+      async (via) => await send(via, ada, 'budget.top_up', body),
+      async (via) => await send(via, bob, 'budget.top_up', body),
     ]);
     expect([first?.code, first?.state]).toStrictEqual(['ok', 'awaiting_second_approver']);
     // Bob's either pairs after ada's first approval commits, or comes first and is refused.
@@ -258,9 +259,9 @@ describe.skipIf(serverUrl === undefined)('C54 run money', { timeout: 60_000 }, (
     const first = await send(world, ada, 'budget.top_up', body);
     expect([first.code, first.state]).toStrictEqual(['ok', 'awaiting_second_approver']);
     expect(await maximumOf(world, taskId)).toBe(MAXIMUM);
-    const seconds = await Promise.all([
-      send(world, bob, 'budget.top_up', body),
-      send(world, cai, 'budget.top_up', body),
+    const seconds = await topUpsMeeting(world, [
+      async (via) => await send(via, bob, 'budget.top_up', body),
+      async (via) => await send(via, cai, 'budget.top_up', body),
     ]);
     expect(seconds.map((sent) => sent.code).toSorted()).toStrictEqual(['VERSION_STALE', 'ok']);
     expect(seconds.find((sent) => sent.code === 'ok')?.state).toBe('applied');
