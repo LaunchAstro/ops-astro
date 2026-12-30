@@ -22,6 +22,7 @@ import { C80_REQUEST, seedLiveCorrection } from './c80-bodies.ts';
 import { LANDING, seedForeignPicture, seedForeignReview } from './c35-bodies.ts';
 import { seedForeignChangeRequest } from './c57-bodies.ts';
 import { seedForeignDocs } from './docs-recipes.ts';
+import { FORM_CELLS, seedForeignForm } from './form-recipes.ts';
 import { seedForeignTag, freshClientTag } from './tag-recipes.ts';
 import { ABOUT, PAGE } from '../site/c80-sites.ts';
 import { reviewRun } from './review-run-recipe.ts';
@@ -600,6 +601,9 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       title: NOBODY,
       stepNames: [],
     }));
+    // #4204: bravo's form made in the app.
+    const form = await seedForeignForm(w.h.world.db.admin, w.h.world.bravo, f.admin);
+    for (const [op, body] of FORM_CELLS) byAda(op, 'formId', form, body);
     byAda('grant.revoke', 'grantId', f.grantId, (grantId) => ({ grantId }));
     byAda('secret.clear', 'secretId', f.secretId, (secretId) => ({ secretId }));
     byAda('agent.rename', 'agentId', f.agentId, (agentId) => ({ agentId, name: 'Away' }));

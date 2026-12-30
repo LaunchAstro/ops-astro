@@ -29,6 +29,8 @@ it.each([
   ['ENQUIRY_HOOK_BUSINESS', 'PLANTED/one'],
   ['ENQUIRY_HOOK_FORM', undefined],
   ['ENQUIRY_HOOK_FORM', 'PLANTED form'],
+  // #4204: a form made in the app is open to anybody, so no secret may be bound to one.
+  ['ENQUIRY_HOOK_FORM', 'embed-made-up-1a2b3c4d'],
 ])('%s as %s stops the start, naming the setting and never its value', (name, value) => {
   let message = '';
   try {

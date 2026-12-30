@@ -84,6 +84,7 @@ export function readBodies(world: World, standing: Standing, name: CommandName):
     'definition.attribution': [{ digest: 'a'.repeat(64) }],
     'docs.page': [{ pageId: NO_ROW }],
     'finance.agent_costs': [ZONED],
+    'form.get': [{ formId: NO_ROW }],
     'live_correction.read': [{ correctionId: NO_ROW }],
     'live_correction.receipts': [{ correctionId: NO_ROW }],
     'map.frontier': [{ recordId: task }],

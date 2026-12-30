@@ -8,9 +8,8 @@
 // `identifier-negatives.test.ts` titles its cases from `CASE` below. A harness, not a suite.
 
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
-
+import { FORM_ALTERNATIVES } from './form-operations.ts';
 import { TARGET_FREE } from './cd-target-free.ts';
-
 export { TARGET_FREE };
 
 /** The executed identifier-negatives cases a matrix row can point at, by title. */
@@ -146,6 +145,7 @@ export const IDENTIFIER_BEARING: Readonly<
   'record.get': ['recordId', 'control'],
   // #3342: a client's enquiries read, by its client.
   'enquiry.list': ['clientId', 'control'],
+  ...FORM_ALTERNATIVES,
   'record.update': ['recordId', 'control'],
   // #2644: a client's contact added, by the client record it names, and its links.
   'record.create': ['clientRecordId', 'control'],

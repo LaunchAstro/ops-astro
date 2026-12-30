@@ -24,6 +24,8 @@ export interface ClientReadOperands {
   };
   readonly 'client_login.get': { readonly clientId: string };
   readonly 'enquiry.list': { readonly clientId: string };
+  readonly 'form.list': Readonly<Record<never, never>>;
+  readonly 'form.get': { readonly formId: string };
   readonly 'onboarding.read': { readonly clientId: string };
   readonly 'client.ai_permission': { readonly clientId: string };
   readonly 'questionnaire.handoff': HandoffOperands;

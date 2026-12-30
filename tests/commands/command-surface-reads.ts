@@ -28,6 +28,8 @@ export const DECLARED_READS: string[] = [
   'enquiry.list',
   'finance.agent_costs',
   'finance.skill_costs',
+  'form.get',
+  'form.list',
   'gate.pending',
   'inbox.count',
   'inbox.read',

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4204: a published version of a form reads as it was after the next one and the database refuses its change or removal; a publish without a notice, contact or website and a stale save each write nothing."
+}

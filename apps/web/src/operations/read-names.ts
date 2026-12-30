@@ -115,6 +115,9 @@ export const READ_NAMES = [
   'client_login.get',
   // The messages a form outside the app sent about a client (#3342).
   'enquiry.list',
+  // Forms made in the app and shown on a website (#4204).
+  'form.list',
+  'form.get',
   // A client's onboarding and its steps (#4201).
   'onboarding.read',
   // The business's services, the list a client's services card picks from (#2703).

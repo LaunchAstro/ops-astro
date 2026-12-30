@@ -13,4 +13,10 @@ export const DOCS_DECLARED: Readonly<
   'docs.update_page': { carry: 'not carried', plant: 'a docs page version, not task content' },
   'docs.rename_folder': { carry: 'not carried', plant: 'a docs folder’s own name' },
   'docs.move_folder': { carry: 'not carried', plant: 'a docs folder’s own place' },
+  // #4204: a form made in the app is the business's own, beside tasks.
+  'form.create': { carry: 'not carried', plant: 'a form for a website, not task content' },
+  'form.save_draft': { carry: 'not carried', plant: 'a form’s draft, not task content' },
+  'form.publish': { carry: 'not carried', plant: 'a form’s version, not task content' },
+  'form.close': { carry: 'not carried', plant: 'a form’s own state' },
+  'form.reopen': { carry: 'not carried', plant: 'a form’s own state' },
 };

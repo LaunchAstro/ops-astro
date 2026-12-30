@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-
+import { FORM_OPERATIONS } from './form-operations.ts';
 import assert from 'node:assert/strict';
 import { VOICE_OPERATIONS } from './operation-inventory-voice.ts';
 
@@ -86,6 +86,7 @@ export const PINNED_OPERATIONS: Readonly<Record<string, 'identifier' | 'target-f
   'enquiry.list': 'identifier',
   'finance.agent_costs': 'target-free',
   'finance.skill_costs': 'target-free',
+  ...FORM_OPERATIONS,
   'gate.pending': 'target-free',
   'graduation.demote': 'identifier',
   'graduation.promote': 'identifier',

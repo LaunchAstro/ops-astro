@@ -7,6 +7,7 @@
 
 import type { ReviewCommandName } from './surface-review-names.ts';
 import type { DocsCommandName } from './surface-docs-names.ts';
+import type { FormCommandName } from './surface-forms-names.ts';
 import type { MediaCommandName } from './surface-media-names.ts';
 
 /** #2209 C: a side-chat thread off the tab row and back, its owner's alone. */
@@ -22,6 +23,7 @@ export type SectionCommandName =
   | ReviewCommandName
   | MediaCommandName
   | DocsCommandName
+  | FormCommandName
   | ConversationArchiveCommandName
   | CredentialListCommandName
   | TaskUnreadCommandName;

@@ -29,7 +29,11 @@ import {
   STANDARD_WEBHOOK_HEADERS,
   verifySignedHook,
 } from '../../packages/core-connectors/src/index.ts';
-import { isBusinessId, type Database } from '../../packages/core-records/src/index.ts';
+import {
+  isBusinessId,
+  OPEN_FORM_PREFIX,
+  type Database,
+} from '../../packages/core-records/src/index.ts';
 import type { SecuritySignal } from './alerts/detect.ts';
 
 export const ENQUIRY_HOOK_PATH = '/api/hooks/enquiries/:business';
@@ -78,6 +82,8 @@ export function enquiryHookSettings(
   }
   if (!BUSINESS_KEY.test(business)) return invalid(`${names.business} is not a business key`);
   if (!FORM_KEY.test(form)) return invalid(`${names.form} is not a form key`);
+  // #4204: a form made in the app is open to anybody, so no signed message may name one.
+  if (form.startsWith(OPEN_FORM_PREFIX)) return invalid(`${names.form} is an open form's key`);
   return { kind: 'configured', secret, business, form };
 }
 

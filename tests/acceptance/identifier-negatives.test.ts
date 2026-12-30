@@ -22,6 +22,7 @@ import { LANDING, seedAskedRevision, seedForeignPicture, seedForeignReview } fro
 import { seedForeignAsset, UPLOAD } from './media-bodies.ts';
 import { seedForeignChangeRequest } from './c57-bodies.ts';
 import { seedForeignDocs } from './docs-recipes.ts';
+import { FORM_CELLS, seedForeignForm } from './form-recipes.ts';
 import { seedForeignTag, freshClientTag } from './tag-recipes.ts';
 import { ABOUT, PAGE } from '../site/c80-sites.ts';
 import { reviewRun } from './review-run-recipe.ts';
@@ -875,7 +876,10 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
           (pageId: string) => ({ pageId, expectedVersion: 1, ...MARK_READY_PROBE }),
         ],
       ] as const;
-      for (const [op, field, foreignId, body] of cells) {
+      // #4204: bravo's form made in the app, read, changed, published, closed and opened again.
+      const form = await seedForeignForm(w.h.world.db.admin, w.h.world.bravo, w.foreign.admin);
+      const formCells = FORM_CELLS.map(([op, body]) => [op, 'formId', form, body] as const);
+      for (const [op, field, foreignId, body] of [...cells, ...formCells]) {
         const { operand, forms } = pair(field, foreignId, body);
         // eslint-disable-next-line no-await-in-loop
         await refuses(op, operand, ada, 'NOT_FOUND', forms);

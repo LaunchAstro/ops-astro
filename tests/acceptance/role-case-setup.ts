@@ -17,6 +17,7 @@ import { C80_NAMES, c80PositiveBody } from './c80-bodies.ts';
 import { C35_NAMES, c35PositiveBody } from './c35-bodies.ts';
 import { MEDIA_NAMES, mediaPositiveBody } from './media-bodies.ts';
 import { docsBody } from './docs-recipes.ts';
+import { formBody } from './form-recipes.ts';
 import type { BodyContext, Prepared } from './role-case-bodies.ts';
 import { invitationBody, isInvitation } from './role-case-invitation-bodies.ts';
 import { archiveBody } from './role-case-access-bodies.ts';
@@ -66,6 +67,9 @@ export async function tableBody(name: CommandName, context: BodyContext): Promis
   // Docs (#2493): the admin's own folder and page.
   const docs = await docsBody(name, context);
   if (docs !== undefined) return docs;
+  // #4204: a form of the admin's own.
+  const form = await formBody(name, context);
+  if (form !== undefined) return form;
   // The connector fleet (MP-14-7a): the admin reads it and starts a repair.
   if (name === 'connection.fleet' || name === 'connection.signal') return { body: {} };
   // The graduation region (MP-14-10a): the admin reads it.

@@ -4,6 +4,7 @@ import type { Handlers } from './handler-types.ts';
 import type { ReviewRequest } from './review-requests.ts';
 import type { MediaRequest } from './media-requests.ts';
 import type { DocsRequest } from './docs-requests.ts';
+import type { FormRequest } from './enquiry-form-requests.ts';
 import { storeReadBack } from './media-store-readback.ts';
 import { mediaDeadline } from './media-deadline.ts';
 import { refusePersonRunReview } from './review-run-verdict.ts';
@@ -16,6 +17,7 @@ import { makeChangeTaskAsPerson } from './review-change-task.ts';
 import { decideReview, recordAstraReview } from './review-decide.ts';
 import { fileDocsFolder, fileDocsPage, reviseDocsPage } from './docs.ts';
 import { moveFolder, renameFolder } from './docs-folders.ts';
+import { closeForm, makeForm, publishDraft, reopenForm, saveDraft } from './enquiry-forms.ts';
 import { archiveConversation, unarchiveConversation } from './conversation-archive.ts';
 import { abandonUpload, completeUpload, startUpload, uploadParts } from './media-commands.ts';
 
@@ -23,6 +25,7 @@ export const SECTION_HANDLERS: Handlers<
   | ReviewRequest['command']
   | MediaRequest['command']
   | DocsRequest['command']
+  | FormRequest['command']
   | 'conversation.archive'
   | 'conversation.unarchive'
 > = {
@@ -50,6 +53,12 @@ export const SECTION_HANDLERS: Handlers<
   'docs.update_page': reviseDocsPage,
   'docs.rename_folder': renameFolder,
   'docs.move_folder': moveFolder,
+
+  'form.create': makeForm,
+  'form.save_draft': saveDraft,
+  'form.publish': publishDraft,
+  'form.close': closeForm,
+  'form.reopen': reopenForm,
 
   'conversation.archive': archiveConversation,
   'conversation.unarchive': unarchiveConversation,

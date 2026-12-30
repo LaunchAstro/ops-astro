@@ -273,6 +273,7 @@ const OPERANDS = {
   // Asked as `access:share` at the client's party scope inside `serve`, once the id parses.
   'client_login.get': { clientId: '00000000-0000-4000-8000-000000000000' },
   'enquiry.list': { clientId: '00000000-0000-4000-8000-000000000000' },
+  'form.get': { formId: '00000000-0000-4000-8000-000000000000' },
   'onboarding.read': { clientId: '00000000-0000-4000-8000-000000000000' },
 };
 
