@@ -4,7 +4,7 @@
 
 import type { CommandName } from './command-names.ts';
 import { business, client, writing, type DataEffects } from './data-effects-types.ts';
-import { TASK } from './data-effects-shapes.ts';
+import { READ, TASK } from './data-effects-shapes.ts';
 
 type OnboardingCommand = Extract<
   CommandName,
@@ -29,4 +29,5 @@ export const ONBOARDING_EFFECTS: { readonly [Name in OnboardingCommand]: DataEff
   'onboarding.step_result': writing(
     client('records', 'onboardings', 'onboarding_steps', 'inbox_items'),
   ),
+  'onboarding.read': READ,
 };

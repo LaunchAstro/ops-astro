@@ -52,6 +52,8 @@ export const RECORD_SURFACE: readonly CommandDeclaration[] = [
     untargetedIdentifiers: ['recordId'],
     agent: 'delegated',
   }),
+  // #4199: a client's onboarding, read under `task.todos`' key as its steps are tasks; never an agent's.
+  read('onboarding.read', 'task'),
   // #2642: a client's facts, `record:write` asked of that client (party
   // scope), so a grant held at one client reaches that client alone. The
   // handler locks the client and its record and compares `expectedRevision`.

@@ -175,6 +175,7 @@ export const IDENTIFIER_BEARING: Readonly<
   // New client onboarding (C41-A): the client a start names, the step task a result names.
   'onboarding.start': ['clientId', 'control'],
   'onboarding.step_result': ['recordId', 'control'],
+  'onboarding.read': ['clientId', 'control'],
   // C52-A: an activation and the version it adopts, and an approval to revoke.
   'activation.adopt': ['activationId and versionId', 'control'],
   'activation.roll_back': ['activationId', 'control'],

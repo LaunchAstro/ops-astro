@@ -120,6 +120,7 @@ export const READ_OPERANDS: Readonly<Partial<Record<CommandName, ReadBody>>> = {
   },
   'client_login.get': { clientId: 'id' },
   'enquiry.list': { clientId: 'id' },
+  'onboarding.read': { clientId: 'id' },
   'service.list': NONE,
   'client_tag.list': NONE,
   'operations.read': NONE,

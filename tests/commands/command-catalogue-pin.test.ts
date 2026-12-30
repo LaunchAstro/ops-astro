@@ -968,6 +968,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'media.upload_start',
   'model.call',
   'notifications.set_channel',
+  'onboarding.read',
   'onboarding.start',
   'onboarding.step_result',
   'operations.change_installation_mode',

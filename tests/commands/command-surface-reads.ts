@@ -39,6 +39,7 @@ export const DECLARED_READS: string[] = [
   'map.frontier',
   'map.list',
   'map.view',
+  'onboarding.read',
   'operations.read',
   'person.list',
   'preference.read',

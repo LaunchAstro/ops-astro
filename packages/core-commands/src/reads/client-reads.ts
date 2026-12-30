@@ -45,6 +45,7 @@ import {
 } from './references-read.ts';
 import { CLIENT_LOGIN_READS } from './client-login-read.ts';
 import { ENQUIRY_READS } from './enquiries-read.ts';
+import { ONBOARDING_READS } from './onboarding-read.ts';
 import {
   // SectionReadsResult takes ClientAiPermissionResult directly from core-wire.
   CLIENT_AI_PERMISSION_READS,
@@ -64,6 +65,7 @@ export const CLIENT_READS: {
   readonly 'questionnaire.get': ReadRow<'questionnaire.get'>;
   readonly 'client_login.get': ReadRow<'client_login.get'>;
   readonly 'enquiry.list': ReadRow<'enquiry.list'>;
+  readonly 'onboarding.read': ReadRow<'onboarding.read'>;
   readonly 'client.ai_permission': ReadRow<'client.ai_permission'>;
   readonly 'service.list': ReadRow<'service.list'>;
   readonly 'client_tag.list': ReadRow<'client_tag.list'>;
@@ -74,6 +76,7 @@ export const CLIENT_READS: {
   // A client's login, under `access:share` at that client (`client-login-read.ts`).
   ...CLIENT_LOGIN_READS,
   ...ENQUIRY_READS,
+  ...ONBOARDING_READS,
   ...CLIENT_AI_PERMISSION_READS,
   'client.list': {
     identifiers: [],

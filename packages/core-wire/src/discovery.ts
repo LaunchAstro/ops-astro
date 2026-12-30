@@ -119,6 +119,7 @@ const EXCEPTIONS: Readonly<Partial<Record<CommandName, Exception>>> = {
   'chat.messages': TEAM_ONLY,
   'map.frontier': TEAM_ONLY,
   'map.view': TEAM_ONLY,
+  'onboarding.read': TEAM_ONLY,
   'task.execution': TEAM_ONLY,
   'task.ledger': TEAM_ONLY,
   'task.mentionable': TEAM_ONLY,

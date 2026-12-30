@@ -49,6 +49,7 @@ export const PINNED_SHAPE = {
   'live_correction.read': { spine: false, subject: false, authority: 'holds-any-grant' },
   'live_correction.receipts': { spine: false, subject: false, authority: 'holds-any-grant' },
   'invitation.list': { spine: false, subject: false, authority: 'declared' },
+  'onboarding.read': { spine: false, subject: false, authority: 'declared' },
   'operations.read': { spine: false, subject: false, authority: 'declared' },
   'person.list': { spine: false, subject: false, authority: 'declared' },
   'preference.read': { spine: false, subject: false, authority: 'self' },

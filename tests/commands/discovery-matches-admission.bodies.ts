@@ -71,6 +71,7 @@ export function readBodies(world: World, standing: Standing, name: CommandName):
     'live_correction.receipts': [{ correctionId: NO_ROW }],
     'map.frontier': [{ recordId: task }],
     'map.view': [{ recordId: task }],
+    'onboarding.read': [{ clientId: client }],
     'preset.plan': [{ recordTypeKey: 'task', presetKey: 'p', fields: [] }],
     'privacy.draft_breach_notices': [
       { incidentId: NO_ROW, oaic: PARTY, people: [PARTY], containment: 'c', steps: 's' },
