@@ -170,8 +170,16 @@ export function ReferencesScreen(props: ReferencesScreenProps): ReactElement {
     run: api.list,
     deps: [props.client, props.clientId],
   });
-  useAskAgain(read, api.list, writes);
   const { state, reload } = read;
+  // A plain refresh would switch controls off, and take the cards away when it fails (#4200).
+  const look = useAskAgain(read, api.list, writes);
+  useLiveRefresh(
+    props.client,
+    props.grantKey,
+    `questionnaire:${props.clientId}`,
+    look,
+    !refusedReader(state),
+  );
   const editable = keys?.has('questionnaire:write') === true;
   return (
     <section className="page stack reference-files" data-screen="brand-voice-references">
@@ -195,8 +203,8 @@ export function ReferencesScreen(props: ReferencesScreenProps): ReactElement {
 }
 
 /**
- * The record keeps its own authorised read and offers no write controls. It reads again with the
- * questionnaire beside it and on the fallback: a file change alone sends no signal yet (#3356).
+ * The record keeps its own authorised read and offers no write controls. It reads again when the
+ * client's files or the questionnaire beside them change (#4198), and on the fallback.
  * Once refused it is not asked again, and an outage stays drawn while it is tried again (#3931).
  */
 export function ReferencesSection(

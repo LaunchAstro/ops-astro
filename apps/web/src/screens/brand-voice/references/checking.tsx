@@ -3,7 +3,7 @@
 // A reference file is checked for viruses after its upload, by a scanner that may be a while. What
 // the page says of a file meanwhile, how it hears that the check is over, and the one line beside
 // a submit, which never waits for it (#4004).
-import { useEffect, useMemo, useRef, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { Banner } from '@launchastro/ui';
 import { useRead, type UseReadLive } from '../../../data/use-read.ts';
 import type { OperationsClient } from '../../../operations/client.ts';
@@ -82,49 +82,108 @@ const says = (answer: Awaited<ReturnType<ReferencesApi['list']>>): boolean =>
   'ok' in answer || ('refused' in answer && answer.code !== 'QUOTA_EXCEEDED');
 
 /**
+ * One ask for the list beside whatever the page is doing, and how many there have been. An answer
+ * is drawn only if nothing was read or written since it was asked for, and an outage leaves the
+ * list as it stands. `ask` answers false when the page was busy, so whoever asked can ask again.
+ */
+function useQuietAsk(
+  read: UseReadLive<ReferenceListResult>,
+  list: ReferencesApi['list'],
+  writes: Writes | null,
+) {
+  const current = useRef({ read, list });
+  current.current = { read, list };
+  const asking = useRef<ReferencesApi['list'] | null>(null);
+  const asked = useRef(0);
+  const ask = useCallback(
+    async (active: () => boolean): Promise<boolean> => {
+      const { now, land } = current.current.read;
+      const run = current.current.list;
+      const before = now().state;
+      // Refused: not asked for again. A busy server has said nothing about the right to it.
+      if (before?.outcome === 'denied' && before.refusal.code !== 'QUOTA_EXCEEDED') return true;
+      const ended = writes?.ended;
+      const quiet = (): boolean => active() && now().state === before && !writes?.open;
+      if (asking.current === run || before?.outcome === 'loading' || !quiet()) return false;
+      asking.current = run;
+      asked.current += 1;
+      const answer = await run().catch(() => null);
+      if (asking.current === run) asking.current = null;
+      if (!quiet() || writes?.ended !== ended) return false;
+      if (answer !== null && says(answer)) land(answer);
+      return true;
+    },
+    [writes],
+  );
+  return { ask, asked };
+}
+
+/** A look the page was too busy for is taken again this soon. */
+const ONCE_MORE = 1000;
+
+/** Asks at once, and a moment later for as long as the page is busy. */
+function useLook(ask: (active: () => boolean) => Promise<boolean>): () => void {
+  const due = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      if (due.current !== null) clearTimeout(due.current);
+      due.current = null;
+    };
+  }, []);
+  return useCallback(() => {
+    const look = async (): Promise<void> => {
+      due.current = null;
+      if ((await ask(() => alive.current)) || !alive.current) return;
+      due.current ??= setTimeout(() => void look(), ONCE_MORE);
+    };
+    // One that is due already asks for this change too.
+    if (due.current === null) void look();
+  }, [ask]);
+}
+
+/**
  * Asks for the list again while a file in it is being checked: every 10 seconds for two minutes,
- * then every minute, and afresh when another file begins to wait. An answer is drawn only if
- * nothing was read or written since it was asked for, and an outage leaves the list as it stands.
+ * then every minute, and afresh when another file begins to wait. What it returns asks at once,
+ * for a page that is told of a change (#4200).
  */
 export function useAskAgain(
   read: UseReadLive<ReferenceListResult>,
   list: ReferencesApi['list'],
   writes: Writes | null = null,
-): void {
+): () => void {
+  const { ask, asked } = useQuietAsk(read, list, writes);
   const { state } = read;
   const drawn = state.outcome === 'loading' ? state.previous : state.value;
   const waiting = (drawn?.references ?? [])
     .filter((row) => row.status === 'waiting')
     .map((row) => row.referenceId)
     .join(' ');
-  const current = useRef({ read, list });
-  current.current = { read, list };
   useEffect(() => {
     if (waiting === '') return;
     let timer: ReturnType<typeof setTimeout>;
     let active = true;
-    let asked = 0;
-    const ask = async (): Promise<void> => {
-      const { now, land } = current.current.read;
-      const before = now().state;
-      const ended = writes?.ended;
-      const quiet = (): boolean => active && now().state === before && !writes?.open;
-      if (document.visibilityState !== 'hidden' && before?.outcome !== 'loading' && quiet()) {
-        const answer = await current.current.list().catch(() => null);
-        if (answer !== null && says(answer) && quiet() && writes?.ended === ended) land(answer);
-      }
+    let times = 0;
+    const tick = async (before: number): Promise<void> => {
+      // Asked meanwhile for a change the page was told of: that was this one too.
+      const hidden = document.visibilityState === 'hidden';
+      if (!hidden && asked.current === before) await ask(() => active);
       if (active) again();
     };
     const again = (): void => {
-      timer = setTimeout(() => void ask(), asked < SOON_TIMES ? SOON : LATER);
-      asked += 1;
+      const before = asked.current;
+      timer = setTimeout(() => void tick(before), times < SOON_TIMES ? SOON : LATER);
+      times += 1;
     };
     again();
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [waiting, writes]);
+  }, [waiting, ask, asked]);
+  return useLook(ask);
 }
 
 /** Beside a submit: how many of the reader's files are still being checked. It holds nothing up. */

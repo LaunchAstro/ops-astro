@@ -257,6 +257,22 @@ describe('Reference note drafts', () => {
     expect(back.text()).toContain('Not saved');
   });
 
+  it('a newer list keeps a failed note, follows the other fields and sends nothing', async () => {
+    vi.useFakeTimers();
+    const { save, options } = file();
+    save.mockResolvedValueOnce(offline);
+    const page = await mount(<Editor {...options} />);
+    await page.type('textarea', 'Mine');
+    await tick(650);
+    const newer = { ...notes, likes: 'From another tab', dislikes: 'Long pages' };
+    await page.render(<Editor {...options} notes={newer} />);
+    await tick(2_000);
+    expect(save).toHaveBeenCalledOnce();
+    const boxes = page.all('textarea') as readonly HTMLTextAreaElement[];
+    expect(boxes.map((box) => box.value)).toEqual(['Mine', 'Long pages', '']);
+    expect(page.text()).toContain('Not saved');
+  });
+
   it('a failed note beside a new edit is not sent by itself', async () => {
     vi.useFakeTimers();
     const { save, options } = file();
