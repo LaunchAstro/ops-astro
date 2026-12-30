@@ -17,7 +17,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { checkVoiceAnswer } from '../../packages/core-records/src/voice/check.ts';
 import { VOICE_V5 } from '../../packages/core-records/src/voice/definition.ts';
 import { voiceReadiness, type VoiceAnswer } from '../../packages/core-records/src/voice/rules.ts';
@@ -58,6 +58,13 @@ function command(
   return { code: run.status, out: `${run.stdout}${run.stderr}` };
 }
 
+/** Node's own flag for a proxy, in the forms Node takes it. */
+const PROXIED: [string, string][] = [
+  ['NODE_OPTIONS', '--use-env-proxy'],
+  ['NODE_OPTIONS', '--max-old-space-size=4096 --use_env_proxy'],
+  ['NODE_OPTIONS', '"--use-env-proxy"'],
+];
+
 describe('the practice run refuses the wrong place before it starts anything', () => {
   it('stops at a hosted database and at real mail, naming the setting and never its value', () => {
     const run = command({
@@ -85,6 +92,7 @@ describe('the practice run refuses the wrong place before it starts anything', (
     ['DOCKER_HOST', 'tcp://elsewhere.example.test:2375'],
     ['DOCKER_HOST', 'tcp://127.0.0.1:2375'],
     ['NODE_USE_ENV_PROXY', '1'],
+    ...PROXIED,
     ['MAIL_DELIVERY', 'on'],
   ])('refuses %s set to %s', (name, value) => {
     const refusals = wrongPlace({ [name]: value });
@@ -101,6 +109,7 @@ describe('the practice run refuses the wrong place before it starts anything', (
         GOTRUE_URL: 'http://127.0.0.1:54391',
         MAIL_DELIVERY: 'mock',
         DOCKER_HOST: 'unix:///var/run/docker.sock',
+        NODE_OPTIONS: '--max-old-space-size=4096 --no-use-env-proxy',
       }),
     ).toStrictEqual([]);
   });
@@ -171,6 +180,39 @@ describe('taking the private copy down', () => {
     await endProcess(child, false, 0.5);
     expect(child.signalCode).toBe('SIGKILL');
   });
+});
+
+describe('taking the private copy down beside a Docker that hangs', () => {
+  it('gives up a Docker call that does not answer, names the part, and still takes the rest down', async () => {
+    const asked = join(scratch, 'asked-to-remove');
+    const docker = join(scratch, 'docker-that-hangs');
+    // Hangs for whatever names the sign-in container; any other name it holds nothing of.
+    writeFileSync(
+      docker,
+      `#!/bin/sh\necho "$*" >> '${asked}'\ncase "$*" in *made-up-auth*) exec sleep 60 ;; esac\n`,
+    );
+    chmodSync(docker, 0o700);
+    vi.resetModules();
+    vi.stubEnv('DOCKER', docker);
+    try {
+      const fresh = await import('./questionnaire-practice-sign-in.ts');
+      const started = new fresh.Started();
+      started.add('database container', () => fresh.removeNamed('container', 'made-up-pg', 5000));
+      started.add('network', () => fresh.removeNamed('network', 'made-up-net', 5000));
+      started.add('sign-in container', () => fresh.removeNamed('container', 'made-up-auth', 500));
+      const began = Date.now();
+      expect(await started.stop()).toStrictEqual([
+        'sign-in container: Error: docker ps: no answer within 0.5 s',
+      ]);
+      expect(Date.now() - began).toBeLessThan(20_000);
+      const calls = readFileSync(asked, 'utf8');
+      expect(calls).toContain('made-up-net');
+      expect(calls).toContain('made-up-pg');
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  }, 30_000);
 });
 
 describe("the made-up client's answers", () => {

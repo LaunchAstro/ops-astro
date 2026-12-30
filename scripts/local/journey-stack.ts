@@ -22,18 +22,31 @@ const DENIED = new Set([
   ...Array.from({ length: 14 }, (_, index) => 54390 + index),
 ]);
 
+/** The longest one Docker call may take. None pulls or builds, so one that takes longer hangs. */
+const DOCKER_WITHIN_MS = 120_000;
+
+/**
+ * One command, waited for. It blocks, so no timer of the caller's can end it: a Docker call is
+ * given up after `within`, and `late` says so. Any other command has the time it needs.
+ */
 export function run(
   command: string,
   commandArgs: readonly string[],
   env: Readonly<Record<string, string>> = {},
-): { ok: boolean; out: string } {
+  within: number | undefined = command === DOCKER ? DOCKER_WITHIN_MS : undefined,
+): { ok: boolean; out: string; late: boolean } {
   const result = spawnSync(command, commandArgs, {
     cwd: ROOT,
     env: { ...process.env, ...env },
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
+    // Killed outright: a Docker that hangs may not listen to being asked.
+    ...(within === undefined ? {} : { timeout: within, killSignal: 'SIGKILL' as const }),
   });
-  return { ok: result.status === 0, out: `${result.stdout ?? ''}${result.stderr ?? ''}` };
+  const late = (result.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT';
+  const said = `${result.stdout ?? ''}${result.stderr ?? ''}`;
+  const out = late ? `${said}\nno answer within ${String((within ?? 0) / 1000)} s` : said;
+  return { ok: result.status === 0 && !late, out, late };
 }
 
 async function answers(port: number): Promise<boolean> {
@@ -106,7 +119,10 @@ export async function startPostgres(options: {
     container,
     ...'pg_isready -q -h 127.0.0.1 -U postgres -d journey'.split(' '),
   ];
-  for (let attempt = 0; attempt < 60 && !run(DOCKER, ready).ok; attempt += 1) {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const asked = run(DOCKER, ready);
+    if (asked.late) return { ok: false, detail: asked.out.trim(), migrateMs: undefined };
+    if (asked.ok) break;
     // eslint-disable-next-line no-await-in-loop -- waiting for one server
     await new Promise((done) => {
       setTimeout(done, 1000);

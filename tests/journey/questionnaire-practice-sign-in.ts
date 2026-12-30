@@ -25,6 +25,9 @@ export interface SignIn {
 /** The longest one part may take to go before the next is tried. */
 const STOP_WITHIN_MS = 45_000;
 
+/** The longest one Docker call may take in the clean-up: it blocks, so no part's limit ends it. */
+const REMOVE_WITHIN_MS = 30_000;
+
 /**
  * What this run makes, taken down newest first. A part that will not go, or not in time, is named
  * and the rest still go. Once the run is stopping nothing more may start: a part added then is
@@ -72,19 +75,21 @@ export class Started {
   }
 }
 
-const docker = (...args: readonly string[]): string => {
-  const done = run(DOCKER, args);
+function dockerWithin(within: number | undefined, args: readonly string[]): string {
+  const done = run(DOCKER, args, {}, within);
   if (!done.ok) throw new Error(`docker ${args[0] ?? ''}: ${done.out.trim()}`);
   return done.out.trim();
-};
+}
+
+const docker = (...args: readonly string[]): string => dockerWithin(undefined, args);
 
 /** The containers or networks of exactly this name, by id. */
-function namedSo(kind: 'container' | 'network', name: string): readonly string[] {
+function namedSo(kind: 'container' | 'network', name: string, within: number): readonly string[] {
   const list =
     kind === 'container'
       ? ['ps', '-aq', '--no-trunc', '--filter', `name=^/${name}$`]
       : ['network', 'ls', '-q', '--no-trunc', '--filter', `name=^${name}$`];
-  return docker(...list)
+  return dockerWithin(within, list)
     .split('\n')
     .filter((id) => id !== '');
 }
@@ -92,13 +97,17 @@ function namedSo(kind: 'container' | 'network', name: string): readonly string[]
 /**
  * Remove what this run made under `name`, one that never started included, and see that it went.
  * The name is this run's alone: it holds a random part, and nothing had it when the run began.
+ * The first Docker call that does not answer `within` its time throws, so the part is named as
+ * not removed and the next one is tried.
  */
-export function removeNamed(kind: 'container' | 'network', name: string): void {
-  for (const id of namedSo(kind, name)) {
-    if (kind === 'container') docker('rm', '-f', '-v', id);
-    else docker('network', 'rm', id);
-  }
-  if (namedSo(kind, name).length > 0) throw new Error(`still there: ${name}`);
+export function removeNamed(
+  kind: 'container' | 'network',
+  name: string,
+  within: number = REMOVE_WITHIN_MS,
+): void {
+  const remove = kind === 'container' ? ['rm', '-f', '-v'] : ['network', 'rm'];
+  for (const id of namedSo(kind, name, within)) dockerWithin(within, [...remove, id]);
+  if (namedSo(kind, name, within).length > 0) throw new Error(`still there: ${name}`);
 }
 
 /** End one process this run started: asked first, then made to. */
@@ -197,7 +206,7 @@ function besideDatabase(name: string, password: string, started: Started): strin
   const network = `${name}-net`;
   // Each is noted before it is made, so one that fails half way is still removed.
   started.add('network', () => {
-    run(DOCKER, ['network', 'disconnect', '-f', network, `${name}-pg`]);
+    run(DOCKER, ['network', 'disconnect', '-f', network, `${name}-pg`], {}, REMOVE_WITHIN_MS);
     removeNamed('network', network);
   });
   docker('network', 'create', network);

@@ -55,6 +55,9 @@ const NEVER_SET = [
   'VERCEL_TOKEN',
 ] as const;
 
+/** Node's flag for the same as `NODE_USE_ENV_PROXY`; Node reads `_` in a flag as `-`. */
+const PROXY_FLAG = /--use[-_]env[-_]proxy/u;
+
 const HERE: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 /** Whether an address is on this machine; one that cannot be read, or names several hosts, is not. */
@@ -82,6 +85,9 @@ export function wrongPlace(
     ...NEVER_SET.filter((name) => value(name) !== '').map(
       (name) => `${name} is set, and only a real service or deployment has it`,
     ),
+    ...(PROXY_FLAG.test(value('NODE_OPTIONS'))
+      ? ['NODE_OPTIONS sends the requests of this run through a proxy']
+      : []),
     ...(['', 'off', 'mock'].includes(mail) ? [] : ['MAIL_DELIVERY is set to send real mail']),
     ...(docker === '' || dockerIsHere(docker)
       ? []
