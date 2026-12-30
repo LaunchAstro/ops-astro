@@ -2,11 +2,13 @@
 import { payloadDigest } from '../../core-digest/src/index.ts';
 import {
   checkDelegatedAuthority,
+  clientFoldersIn,
   delegatingSubjects,
-  readDocsPage,
   readDocsTree,
+  readPageOutsideClientFolders,
   readStands,
   resolveLiveById,
+  treeWithout,
   writeStands,
   type Delegation,
   type TenantQuery,
@@ -97,7 +99,10 @@ async function receiptOf(
   return receipt;
 }
 
-/** A Docs result's bytes, always from the broker's rows and under current authority. */
+/**
+ * A Docs result's bytes, always from the broker's rows and under current authority, within the
+ * same bounds as the agent's own Docs reads (`docs-agent.ts`).
+ */
 export async function docsResult(
   tx: TenantQuery,
   leaseId: string,
@@ -116,10 +121,12 @@ export async function docsResult(
   const receipt = await receiptOf(tx, work, taskId, operationId, call);
   if (receipt === undefined) return undefined;
   switch (call.name) {
-    case 'docs.tree':
-      return JSON.stringify(await readDocsTree(tx));
+    case 'docs.tree': {
+      const tree = await readDocsTree(tx);
+      return JSON.stringify(treeWithout(tree, clientFoldersIn(tree)));
+    }
     case 'docs.page': {
-      const page = await readDocsPage(tx, String(call.args['pageId']));
+      const page = await readPageOutsideClientFolders(tx, String(call.args['pageId']));
       return page === undefined ? undefined : JSON.stringify({ document: page });
     }
     case 'docs.create_folder':
