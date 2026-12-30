@@ -22,6 +22,8 @@ export interface BannerProps {
   readonly children: ReactNode;
   readonly action?: ReactNode;
   readonly onDismiss?: (() => void) | undefined;
+  /** What the cross does, where it is not gone for good. */
+  readonly dismissLabel?: string | undefined;
 }
 
 export function Banner(props: BannerProps): ReactElement {
@@ -37,7 +39,11 @@ export function Banner(props: BannerProps): ReactElement {
       </p>
       {props.action}
       {props.onDismiss === undefined ? null : (
-        <IconButton icon="cross-small" label="Dismiss" onClick={props.onDismiss} />
+        <IconButton
+          icon="cross-small"
+          label={props.dismissLabel ?? 'Dismiss'}
+          onClick={props.onDismiss}
+        />
       )}
     </Box>
   );

@@ -204,6 +204,25 @@ export async function loginHasVerifiedFactor(tx: TenantQuery, subject: string): 
   return (await loginVerifiedFactors(tx, subject)).length > 0;
 }
 
+/**
+ * Whether the login's factor was reset for its holder, by an administrator or
+ * by the owner's way back, and none has been verified since. A factor its
+ * holder removed with a code is no reset.
+ */
+export async function loginResetSince(tx: TenantQuery, subject: string): Promise<boolean> {
+  const [row] = await tx.query<{ readonly reset: boolean }>(
+    `select exists (
+       select 1 from public.factor_resets f
+         join public.logins l on l.business_id = f.business_id and l.id = f.login_id
+        where f.business_id = $1 and l.subject = $2
+          and not exists (select 1 from public.second_factors s
+                where s.business_id = f.business_id and s.person_id = f.person_id
+                  and s.subject_digest = $3 and s.verified_at > f.reset_at)) as reset`,
+    [tx.businessId, subject, factorDigest(subject)],
+  );
+  return row?.reset === true;
+}
+
 /** The person row's copy of "has a verified factor", recomputed from the factor rows. */
 async function mirror(tx: TenantQuery, personId: string): Promise<void> {
   await tx.query(

@@ -19,7 +19,6 @@ import {
   listTags,
   ownAgents,
   heldScopes,
-  readPreferences,
   subjectsOf,
 } from '../../../core-records/src/index.ts';
 import { readAlerts, readOutages, readTaskTrace } from '../../../core-runtime/src/index.ts';
@@ -38,6 +37,7 @@ import { readMapFrontier, readMapList, readMapView } from './maps.ts';
 import { memberView } from './others-working.ts';
 import { boardAdmission, boardOf, liveTask, parseBoardScope } from './board-admission.ts';
 import { listPeople, listTeam, readAccess, readOwnName } from './people.ts';
+import { readOwnPreferences } from './own-preferences.ts';
 import { listCredentials } from './credentials.ts';
 import { readTodos } from './todos.ts';
 import { admitTodoScope, parseTodoScope } from './todo-admission.ts';
@@ -756,7 +756,8 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
       person: { name: await readOwnName(tx, session.personId) },
     }),
   },
-  // The caller's own preferences (MP-2-11a): the query names the caller, so
+  // The caller's own preferences (MP-2-11a), and for staff whether their own
+  // login has a second factor: the query names the caller, so
   // nothing else is reachable. A caller holding no live grant is refused.
   'preference.read': {
     identifiers: [],
@@ -765,9 +766,7 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
     authority: 'self',
     outsiderNotFound: false,
     serve: async (tx, session) =>
-      (await holdsAnyGrant(tx, session))
-        ? { ok: true, preferences: await readPreferences(tx, session.personId) }
-        : NO_GRANT_AT_ALL,
+      (await holdsAnyGrant(tx, session)) ? await readOwnPreferences(tx, session) : NO_GRANT_AT_ALL,
   },
   // The caller's own agents, by name (Assign to AI): no grant, and no one else's.
   'agent.mine': {

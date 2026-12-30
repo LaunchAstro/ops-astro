@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "the two-factor bar's server half (#4032): preference.read tells a team member of their own login's second factor and of nobody else's, and keeps the day the bar was put away"
+}
