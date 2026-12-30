@@ -2285,8 +2285,9 @@ and form: the address and the body name both, and another is refused. The
 signature is Standard Webhooks', checked as above.
 
 One transaction files the message (`enquiry-land.ts`): at a live client known by
-the email address, else by the business name, else at a new lead with its source
-and contact. A client that exists already is not changed. Each message is a row
+the email address, else at the one live client whose contact has the phone number,
+else by the business name, else at a new lead with its source and contact. A number
+two clients share, too short, repeated or counted up, says nothing (#3343). A client that exists already is not changed. Each message is a row
 of `enquiries`, never changed; the same `webhook-id` again answers 200 and writes
 nothing. An answer is a code: 200 recorded; 400, 401, 403 or 413 for a message
 that is malformed, unsigned or stale, for another form, or too large; 429 past 60

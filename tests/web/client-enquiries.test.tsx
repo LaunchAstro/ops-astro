@@ -89,6 +89,13 @@ it('draws every line of two questions with the same words, and of one worded as 
   faults.mockRestore();
 });
 
+it('says of one put there by its phone that nobody checked the number', async () => {
+  const view = await card([{ ...ONE, matchedBy: 'phone' }]);
+  expect(view.find('[data-enquiry]')?.textContent).toContain(
+    'Put here by its phone number, which was typed and not checked.',
+  );
+});
+
 it('draws no section for a client with none', async () => {
   const view = await card([]);
   expect(view.find('section[aria-label="Enquiries"]')).toBeNull();

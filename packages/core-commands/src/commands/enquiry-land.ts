@@ -19,6 +19,7 @@ import {
   BY_FORM,
   checkLines,
   clientByEmail,
+  clientByPhone,
   createClient,
   enquiriesInHour,
   enquiryRecorded,
@@ -122,6 +123,8 @@ async function fileAt(tx: TenantQuery, actorId: string, sent: EnquiryMessage): P
   const mark = digestOf(sent.deliveryId).slice(0, 8);
   const known = await clientByEmail(tx, sent.emailNormal);
   if (known !== undefined) return { clientId: known, by: 'email' };
+  const called = await clientByPhone(tx, sent.phone);
+  if (called !== undefined) return { clientId: called, by: 'phone' };
   for (const tried of [name, `${name} (enquiry ${day})`, `${name} (enquiry ${day}, ${mark})`]) {
     // oxlint-disable-next-line no-await-in-loop -- one name after another, until one is settled
     const filed = await fileUnder(tx, tried, actorId, sent);

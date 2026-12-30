@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#3343: the matched-by-phone migration keeps every enquiry on a filled database, takes the new reason and refuses an unknown one still"
+}

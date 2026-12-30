@@ -6,8 +6,8 @@
 export interface EnquiryView {
   readonly id: string;
   readonly receivedAt: string;
-  /** Why it stands at this client: it made the lead, or its email or business name was known. */
-  readonly matchedBy: 'new' | 'email' | 'name';
+  /** Why it stands at this client: it made the lead, or its email, phone or business name was known. */
+  readonly matchedBy: 'new' | 'email' | 'phone' | 'name';
   readonly name: string;
   readonly email: string;
   readonly phone: string;
