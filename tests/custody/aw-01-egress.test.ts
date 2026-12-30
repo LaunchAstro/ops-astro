@@ -120,6 +120,11 @@ const NETWORK_SITES: Readonly<Record<string, string>> = {
     "hands the browser's fetch to signed multipart reference uploads; it makes no direct call",
   'apps/web/src/screens/brand-voice/references/upload.ts':
     'PUTs reference parts to API-signed object URLs, with credentials omitted, redirects refused, and method and expiry checked',
+  // #4004, the file scanner on the M5:
+  'apps/file-scanner/gate.ts':
+    'asks the auth issuer’s fixed HTTPS media gate for one read, and GETs that one HTTPS link; no redirect',
+  'apps/file-scanner/engine.ts':
+    'runs `docker exec` into the scanning container, which has no network, with a fixed command line',
 };
 
 const MODULES =
