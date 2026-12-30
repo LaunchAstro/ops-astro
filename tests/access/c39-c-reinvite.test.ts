@@ -6,7 +6,8 @@
 // listed, their card corrected, invited. The address the ended login signs in
 // with stays held, here and in every other business, so the new login goes
 // out under another address on their card. A person with a live login is
-// still not listed.
+// still not listed. The client list names the main contact all the way
+// through, as it only shows the name.
 
 import { describe, expect, it } from 'vitest';
 import {
@@ -21,14 +22,44 @@ import {
   readAs,
   useClientLoginWorld,
   w,
+  type Placed,
 } from './c39-c-world.ts';
 import { addressFor } from './c39-t-world.ts';
 import { one } from './enrolment-accept-world.ts';
-import { acceptedAt, cardAddress, contactsOf, revoked } from './c39-c-reinvite-world.ts';
+import {
+  acceptedAt,
+  cardAddress,
+  contactsOf,
+  revoked,
+  teamReaches,
+} from './c39-c-reinvite-world.ts';
 
 useClientLoginWorld();
 
 const listed = contactsOf;
+
+/** The main contact the client list names for the client, as its administrator reads it. */
+const named = async (at: Placed): Promise<string | null | undefined> => {
+  await teamReaches(at);
+  const read = await readAs(c.admin, at.business, 'client.board');
+  expect(codeOf(read), 'client.board').toBe('applied');
+  const { clients } = read as unknown as {
+    readonly clients: readonly { readonly clientId: string; readonly mainContact: string | null }[];
+  };
+  return clients.find((each) => each.clientId === at.clientId)?.mainContact;
+};
+
+/** A client whose one contact is its main contact. */
+const placedAsMain = async (): Promise<Placed> => {
+  const at = await placed();
+  await teamReaches(at);
+  const made = await as(c.admin, 'record.set_main_contact', {
+    recordId: at.clientId,
+    contactRecordId: at.personId,
+  });
+  expect(codeOf(made), 'record.set_main_contact').toBe('applied');
+  return at;
+};
 
 /** The endings each of the person's logins has, by login, in the order they were made. */
 const endingsPerLogin = async (personId: string): Promise<readonly number[]> =>
@@ -51,6 +82,26 @@ describe.skipIf(noDatabase)("a client's login given again to the same person", (
     expect(await listed(at)).not.toContain(at.personId);
     expect(await revoked(at)).toBe('applied');
     expect(await listed(at)).toContain(at.personId);
+  });
+
+  it('names the main contact in the client list before, during and after their login', async () => {
+    const at = await placedAsMain();
+    expect(await named(at)).toBe('Casey Contact');
+    await acceptedAt(at);
+    expect(await named(at), 'with a live login').toBe('Casey Contact');
+    expect(await revoked(at)).toBe('applied');
+    expect(await named(at), 'once the login has ended').toBe('Casey Contact');
+  });
+
+  it('names nobody in the client list with no main contact, or with a teammate marked as one', async () => {
+    expect(await named(await placed())).toBeNull();
+    const at = await placedAsMain();
+    await w.db.admin.execute(
+      `insert into memberships (business_id, id, person_id, role_key, active)
+       values ($1, gen_random_uuid(), $2, 'member', true)`,
+      [at.business, at.personId],
+    );
+    expect(await named(at)).toBeNull();
   });
 
   it('refuses the address the ended login holds, and gives the login again under another', async () => {
