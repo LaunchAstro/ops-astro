@@ -1,10 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { Leads, type LeadRow } from '../../apps/web/src/screens/clients/Leads.tsx';
+import { useNewLead } from '../../apps/web/src/screens/clients/NewLead.tsx';
+import {
+  Leads as LeadsView,
+  type LeadRow,
+  type LeadsProps,
+} from '../../apps/web/src/screens/clients/Leads.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount, settle } from '../surfaces/mount.tsx';
 import { json } from './mp-2-1-support.tsx';
+
+/** Leads as the board mounts it: the new lead held above. */
+function Leads({
+  client,
+  ...rest
+}: Omit<LeadsProps, 'lead'> & { readonly client: OperationsClient }) {
+  return <LeadsView {...rest} lead={useNewLead(client)} />;
+}
 
 const NOW = Date.parse('2026-12-10T10:00:00Z');
 const row = (name: string, days: number, lifecycle: string | null = 'Lead'): LeadRow => ({

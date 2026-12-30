@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useState, type ReactElement } from 'react';
-import type { OperationsClient } from '../../operations/client.ts';
 import { isLead } from './board-model.tsx';
 import { leadAge, LeadRows, type LeadRow } from './lead-rows.tsx';
 import { fromOrigin } from './lead-source.tsx';
+import type { HeldLead } from './NewLead.tsx';
 import { EMPTY_LEAD_FACETS, LeadFilters, leadReading, type LeadFacets } from './lead-filters.tsx';
 
 export type { LeadRow } from './lead-rows.tsx';
 export interface LeadsProps {
   readonly rows: readonly LeadRow[];
-  readonly client: OperationsClient;
+  /** The new lead being typed, held above the read these rows came from. */
+  readonly lead: HeldLead;
   readonly grantKey: string;
   readonly onOpen: (clientId: string) => void;
   readonly onCreated: (clientId: string) => void;
@@ -58,7 +59,7 @@ function LeadsOf(props: LeadsProps): ReactElement {
         value={value}
         change={change}
         filtered={filtered}
-        client={props.client}
+        lead={props.lead}
         onCreated={props.onCreated}
         toolbar={props.toolbar ?? null}
         inline={props.inline ?? true}

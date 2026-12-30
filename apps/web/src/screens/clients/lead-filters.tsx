@@ -2,10 +2,9 @@
 import type { ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@launchastro/ui';
-import type { OperationsClient } from '../../operations/client.ts';
 import type { LeadRow } from './lead-rows.tsx';
 import { LeadOrigins, type LeadOrigin } from './lead-source.tsx';
-import { NewLead, useNewLead } from './NewLead.tsx';
+import { NewLead, type HeldLead } from './NewLead.tsx';
 
 export interface LeadFacets extends LeadOrigin {
   readonly query: string;
@@ -128,7 +127,7 @@ export function LeadFilters(props: {
   readonly value: LeadFacets;
   readonly change: (value: LeadFacets) => void;
   readonly filtered: boolean;
-  readonly client: OperationsClient;
+  readonly lead: HeldLead;
   readonly onCreated: (clientId: string) => void;
   /** The page's title row; null while Leads is not showing there. */
   readonly toolbar: HTMLElement | null;
@@ -136,7 +135,6 @@ export function LeadFilters(props: {
   readonly inline: boolean;
 }): ReactElement {
   const { value, change } = props;
-  const lead = useNewLead(props.client);
   const search = (
     <LeadSearch
       value={value.query}
@@ -147,7 +145,7 @@ export function LeadFilters(props: {
   );
   const action = (
     <div className="leads__action">
-      <NewLead lead={lead} onCreated={props.onCreated} />
+      <NewLead lead={props.lead} onCreated={props.onCreated} />
     </div>
   );
   return (
