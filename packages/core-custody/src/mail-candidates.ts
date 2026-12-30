@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
   INBOX_REASONS,
+  MAILED_REASONS,
   readableNow,
   toldAtOnce,
   type InboxReason,
@@ -11,10 +12,10 @@ import { clientWeekAvailable } from './email-week-available.ts';
 import { INVITATION_SEND_ACTS } from './broker-invitation.ts';
 import type { EmailTiming } from './email-timing.ts';
 
-/** Items that may still be emailed: open, owed, unseen, and no email that may have gone. */
+/** Items that may still be emailed: open, owed, unseen, no reply, and no email that may have gone. */
 const DUE = `select i.id, i.recipient_person_id as recipient, i.reason, i.raised_at::text as raised_at
    from public.inbox_items i
-  where i.business_id = $1 and i.work_state = 'open' and i.owed
+  where i.business_id = $1 and i.work_state = 'open' and i.owed and i.reason = any($13::text[])
     and not exists (select 1 from public.inbox_attention s
                      where s.business_id = i.business_id and s.item_id = i.id)
     and coalesce((select a.state = 'failed' and a.evidence = any($2::text[])
@@ -99,6 +100,7 @@ async function candidatePage(
       after?.id ?? null,
       chosen,
       JSON.stringify(excluded),
+      MAILED_REASONS,
     ],
   );
 }

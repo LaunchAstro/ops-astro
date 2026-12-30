@@ -39,7 +39,7 @@ export interface NotificationsProps {
   readonly onOpenTask: (key: string, how: OpenHow, messageId?: string) => void;
   readonly conversationHref: (conversationId: string, messageId?: string) => string;
   readonly onOpenConversation: (conversationId: string, how: OpenHow, messageId?: string) => void;
-  /** Closes the open mentions named; absent, the control is not drawn. */
+  /** Closes the open mentions and replies named; absent, the control is not drawn. */
   readonly onMarkAllRead?: ((itemIds: readonly string[]) => void) | undefined;
   readonly onOpenClient: (key: string, how: OpenHow) => void;
 }
@@ -53,6 +53,7 @@ const REASON: Readonly<Record<InboxItem['reason'], string>> = {
   incident: 'Incident',
   client_comment: 'Client comment',
   delete_request: 'Asks to delete',
+  reply: 'Replied in your thread',
 };
 
 const TABS: readonly { readonly id: InboxTab; readonly label: string; readonly empty: string }[] = [

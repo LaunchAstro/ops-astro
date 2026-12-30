@@ -43,7 +43,7 @@ export const IS_CONVERSATION = `exists (select 1 from public.record_types ct
      and ct.key = 'team_conversation')`;
 
 /** Whether `person` (SQL) is staff of `r`'s business: shown a task's internal projection. */
-const staff = (person: string): string => `exists (select 1 from public.memberships ms
+export const staff = (person: string): string => `exists (select 1 from public.memberships ms
      where ms.business_id = r.business_id and ms.person_id = ${person} and ms.active
        and ms.role_key in ('owner', 'admin', 'member'))`;
 
@@ -75,7 +75,10 @@ export const inConversation = (person: string, since?: string): string =>
        since === undefined ? '' : ` and cm.joined_at <= ${since}`
      }) and ${chatsNow(person)})`;
 
-/** A chat mention's message and root must remain readable beside its conversation r. */
+/** Item `i` is no reply, or `person` is staff now: only staff are told of one (#4056). */
+export const replyStaff = (person: string): string => `(i.reason <> 'reply' or ${staff(person)})`;
+
+/** A chat mention's or reply's message and root must remain readable beside its conversation r. */
 export const readableChatMessage = (person: string, messageId: string): string => `exists (
   select 1 from public.records c
     join public.record_types ct on ct.business_id = c.business_id and ct.id = c.record_type_id and ct.key = 'task_comment'
@@ -85,7 +88,7 @@ export const readableChatMessage = (person: string, messageId: string): string =
      and c.deleted_at is null and c.ts_1 >= m.joined_at and ${THREAD_ROOT_READABLE})`;
 
 export const chatItemReadable = (person: string): string =>
-  `(i.reason <> 'mention' or i.fact_kind <> 'record' or ${readableChatMessage(person, 'i.fact_id')})`;
+  `(i.reason not in ('mention', 'reply') or i.fact_kind <> 'record' or ${readableChatMessage(person, 'i.fact_id')})`;
 
 /** Whether `person` reads live record `r` now as `taskAccess` does, in the statement acting on it. */
 export const readableNow = (person: string, since: string): string => `(r.deleted_at is null

@@ -30,7 +30,9 @@
 // A message's `mentions` (CS-7.42) take a task comment's path, after that re-read: each person
 // named must be a current member of the conversation, or the message is refused
 // `MENTION_NOT_READABLE` before it saves, and each is raised a `mention` inbox item about the
-// conversation (`raiseMentions`), never the author. Email is the batched mention rule's, not here.
+// conversation (`raiseMentions`), never the author. A reply also tells the members who wrote in
+// its thread, less those it mentions (`raiseReplies`, #4056).
+// Email is the batched mention rule's, not here; a reply is never emailed.
 //
 // `chat.mark_read`: the reader's own marker on a conversation they are in,
 // moved to the newest message they saw and never back. Their own member row
@@ -50,6 +52,7 @@ import {
   moveReadMarker,
   noMembership,
   raiseMentions,
+  raiseReplies,
   readableThreadRoot,
   readConversationMentions,
   readPositionOf,
@@ -149,6 +152,7 @@ export async function writeMessage(
     { taskId: conversationId, commentId, authorActorId, audience },
     mentioned,
   );
+  if (typeof parentId === 'string') await raiseReplies(tx, commentId, mentioned);
   await moveReadMarker(tx, conversationId, context.session.personId, 'now');
   return applied(conversationId, null, { conversationId, commentId });
 }

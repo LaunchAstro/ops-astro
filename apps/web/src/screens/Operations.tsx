@@ -62,6 +62,7 @@ const REASON: Readonly<Record<UnattendedView['reason'], string>> = {
   incident: 'Incident',
   client_comment: 'Client comment',
   delete_request: 'Request to delete a task',
+  reply: 'Reply in a thread',
 };
 
 const UNATTENDED_COLUMNS = [

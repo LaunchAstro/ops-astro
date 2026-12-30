@@ -1114,6 +1114,8 @@
         "packages/core-custody/src/broker-auth-email.ts",
         "tests/**/*inbox*",
         "tests/api/a-comment-that-waited-is-placed-last.test.ts",
+        "tests/api/a-reply-hidden-while-its-seen-waits-is-not-stamped.test.ts",
+        "tests/api/a-reply-tells-its-thread.test.ts",
         "tests/web/messages-seen-on-screen.test.tsx",
         "tests/**/*mention*",
         "tests/**/*notification*",

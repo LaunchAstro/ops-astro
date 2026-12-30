@@ -18,6 +18,7 @@ const MARK: Readonly<Record<InboxItem['reason'], Mark>> = {
   incident: ['bolt', 'client'],
   client_comment: ['comment-alt', 'client'],
   delete_request: ['cross-small', 'team'],
+  reply: ['comment-alt', 'team'],
 };
 
 export function KindMark(props: { readonly reason: InboxItem['reason'] }): ReactElement {
@@ -29,7 +30,7 @@ export function KindMark(props: { readonly reason: InboxItem['reason'] }): React
   );
 }
 
-/** Closes every mention drawn at once; what is owed stays. Nothing to close draws nothing. */
+/** Closes every mention and reply drawn at once; what is owed stays. Nothing to close draws nothing. */
 export function MarkAllRead({
   items,
   onMarkAllRead,
