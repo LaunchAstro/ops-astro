@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { inConversation, IS_CONVERSATION } from '../inbox/access.ts';
+import { chatItemReadable, inConversation, IS_CONVERSATION } from '../inbox/access.ts';
 import { closeMentions } from '../inbox/news.ts';
 import { conversationClock, messageTypeOf } from './conversation-clock.ts';
 import { THREAD_ROOT_READABLE } from './thread-visibility.ts';
@@ -73,6 +73,16 @@ export const MOVE_READ_MARKER: string = `
     from upto
    where m.business_id = $1 and m.conversation_id = $2 and m.person_id = $3 and m.left_at is null
    returning 1`;
+
+/**
+ * How many mentions wait for the reader (`$4`) in conversation `r` (#4057): their open entries,
+ * held as `inbox.read` and `inbox.count` hold them, so the sidebar and the bell cannot differ. The
+ * person is the parameter and never `m.person_id`: the rule has an `m` of its own.
+ */
+export const OPEN_MENTIONS: string = `(select count(*)::int from public.inbox_items i
+   where i.business_id = r.business_id and i.recipient_person_id = $4::uuid
+     and i.subject_record_id = r.id and i.work_state = 'open' and i.owed and i.reason = 'mention'
+     and ${inConversation('$4::uuid', 'i.raised_at')} and ${chatItemReadable('$4::uuid')})`;
 
 /**
  * The reader's own mentions and replies in what they say they were shown (#4055), by the

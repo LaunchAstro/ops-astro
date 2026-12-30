@@ -6,7 +6,13 @@
 // followed inside a panel walks the panel, not the page.
 
 import type { MouseEvent, ReactNode } from 'react';
-import { Empty, type DockPanel, type DockProps, type ShellProps } from '@launchastro/ui';
+import {
+  Empty,
+  type DockPanel,
+  type DockProps,
+  type ShellProps,
+  type Waiting,
+} from '@launchastro/ui';
 import { gateOf, type Gate } from '../route-gate.ts';
 import { matchRoute, pathTo } from '../routes.ts';
 import { PANELS, dockTabs, isPanelId, type PanelId, type PanelRegistry } from '../panels.ts';
@@ -14,7 +20,7 @@ import { drawScreen, type ScreenContext } from '../screen-registry.tsx';
 import { closeAll, close, isOwnAddress, press, ranked, visit } from './open-set.ts';
 import { grantKeyOf, type Session, type StorageLike } from '../session/token.ts';
 import type { OperationsClient } from '../operations/client.ts';
-import { useOwedCount, useTeamUnread } from '../data/dock-counts.ts';
+import { useOwedCount, useTeamWaiting } from '../data/dock-counts.ts';
 import { useLayoutStore, type LayoutStore } from '../shell/layout-store.ts';
 import { railFrom, useRail, type RailModel } from '../shell/use-rail.ts';
 import { useDock, type DockModel } from './use-dock.ts';
@@ -32,8 +38,10 @@ interface DockShell {
   readonly layout: DockLayoutModel;
   /** The task panel (MP-4-8), drawn as the dock's `task` panel; null where there is none. */
   readonly task: TaskDock | null;
-  /** Each tab's count chip: Notifications' owed figure (MP-7-3), Team's unread (C71). */
+  /** Each tab's count chip: Notifications' owed figure (MP-7-3). */
   readonly counts: PanelCounts;
+  /** The Team tab's mark, a number or a dot (#4057); null while unread or refused. */
+  readonly waiting: Waiting | null;
 }
 
 type PanelCounts = { readonly [Id in PanelId]?: number };
@@ -66,12 +74,9 @@ export function useDockShell(
   useTaskDock(dock, task, agency);
   // The bell's and the Team tab's figures with the first frame, on the agency face only.
   const owed = useOwedCount(client, session, agency);
-  const unread = useTeamUnread(client, session, agency);
-  const counts: PanelCounts = {
-    ...(owed === null ? {} : { notifs: owed }),
-    ...(unread === null ? {} : { team: unread }),
-  };
-  return { registry, dock, nav, layout, task, counts, store };
+  const waiting = useTeamWaiting(client, session, agency);
+  const counts: PanelCounts = owed === null ? {} : { notifs: owed };
+  return { registry, dock, nav, layout, task, counts, waiting, store };
 }
 
 type ShellDock = Pick<
@@ -94,12 +99,15 @@ type ShellDock = Pick<
  * or none where `input` is null (signed out, and the client face, R17).
  */
 export const shellDock = (
-  { registry, dock, nav, layout, task, counts }: DockShell,
+  { registry, dock, nav, layout, task, counts, waiting }: DockShell,
   screen: DockInput['screen'] | null,
   agent: ReactNode | null = null,
 ): ShellDock => ({
   onClick: dock.onDoor,
-  dock: screen === null ? null : dockProps({ registry, dock, layout, screen, task, counts, agent }),
+  dock:
+    screen === null
+      ? null
+      : dockProps({ registry, dock, layout, screen, task, counts, waiting, agent }),
   railCollapsed: nav.collapsed,
   railWidth: nav.width,
   ...(nav.owner === grantKeyOf(null)
@@ -121,6 +129,8 @@ interface DockInput {
   readonly screen: Omit<ScreenContext, 'params'>;
   readonly task: TaskDock | null;
   readonly counts?: PanelCounts;
+  /** What waits in the reader's conversations, on the Team tab (#4057); null while unread. */
+  readonly waiting?: Waiting | null;
   /** The Agent drawer (MP-7-11), drawn as the dock's `ai` panel; null where there is none. */
   readonly agent?: ReactNode | null;
 }
@@ -134,6 +144,7 @@ export function dockProps(input: DockInput): DockProps {
         label: tab.label,
         icon: tab.icon,
         count: tab.count,
+        waiting: tab.id === 'team' ? (input.waiting ?? undefined) : undefined,
         open: dock.state.open.includes(tab.id),
       })),
       input.task,
