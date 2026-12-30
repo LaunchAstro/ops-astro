@@ -124,6 +124,35 @@ test('the handoff refuses a reader that returns a file from another client', asy
   expect(JSON.stringify(answer)).not.toContain('CANARY-handoff');
 });
 
+// Red with the hidden file's answer given to a hand-over too: NOT_FOUND, and no hand-over at all.
+test('a file sent back to the scanner while the handoff signs is left out by name, and the rest go', async () => {
+  const file = await submittedFile();
+  const second = await start(file.clientId);
+  send(second.detail);
+  expect((await scannedComplete(second.referenceId)).status).toBe(200);
+  const original = MEDIA_STORE.signRead.bind(MEDIA_STORE);
+  const signing = vi.spyOn(MEDIA_STORE, 'signRead').mockImplementationOnce(async (...call) => {
+    await harness.world.db.admin.execute(
+      `select ops.reopen_file_scan($1, $2, 'put back from a copy')`,
+      [harness.world.alpha, second.referenceId],
+    );
+    return await original(...call);
+  });
+  let answer: Awaited<ReturnType<typeof as>>;
+  try {
+    answer = await as('/questionnaire/handoff', { clientId: file.clientId });
+  } finally {
+    signing.mockRestore();
+  }
+  expect(answer.status).toBe(200);
+  expect(answer.body).toMatchObject({
+    handoff: {
+      references: [{ referenceId: file.referenceId }],
+      leftOut: [{ referenceId: second.referenceId, code: 'REFERENCE_NOT_READY' }],
+    },
+  });
+});
+
 /** An unsettled removal: listed for the uploader and the owner, withheld everywhere else. */
 async function expectWithheldWhileRemoving(
   file: Awaited<ReturnType<typeof submittedFile>>,
