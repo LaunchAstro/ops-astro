@@ -35,8 +35,7 @@ export interface Owner {
 
 /**
  * The local seed's admin grants (`scripts/local-seed-roles.ts`, `GRANTS_BY_ROLE.admin`,
- * in its order; a test holds the two equal), then the operator's one grant
- * (`staging-reset.ts`).
+ * in its order; a test holds the two equal), then the operator's one grant.
  */
 export const OWNER_GRANTS: readonly (readonly [string, Action])[] = [
   ['task', 'read'],

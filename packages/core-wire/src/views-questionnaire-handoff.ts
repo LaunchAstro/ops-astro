@@ -25,6 +25,19 @@ export interface HandoffReference {
   };
 }
 
+/**
+ * A ready file the hand-over gives no link for, by its name and with the reason in words: the store
+ * holds another object than the one that was checked. While one stands here, `references` is not
+ * every ready file. One such file never holds up the answers and the other files. A store that is
+ * off or does not answer refuses the whole hand-over instead.
+ */
+export interface HandoffLeftOut {
+  readonly referenceId: string;
+  readonly originalName: string;
+  readonly code: 'REFERENCE_NOT_READY';
+  readonly reason: string;
+}
+
 export interface QuestionnaireHandoffResult {
   readonly ok: true;
   readonly handoff: {
@@ -38,5 +51,10 @@ export interface QuestionnaireHandoffResult {
       readonly answers: Readonly<Record<string, VoiceAnswerView>>;
     };
     readonly references: readonly HandoffReference[];
+    readonly leftOut: readonly HandoffLeftOut[];
+    /** How many more files are still being checked. Never which: only its uploader sees such a file. */
+    readonly beingChecked: number;
+    /** Of what a brand voice pack is made from; absent for the website form (#2739). */
+    readonly fingerprint?: string;
   };
 }

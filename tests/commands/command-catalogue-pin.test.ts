@@ -109,6 +109,8 @@
 // `submitQuestionnaire` with its request. The twenty-sixth is its move to a later release:
 // `questionnaire.upgrade`, an untargeted, audited write naming the client in `clientId`, which
 // no agent reaches, to `upgradeQuestionnaire` with its request.
+// Beside it, `voice_pack.publish` (#2739), an untargeted, audited write naming the client in
+// `clientId`, which no agent reaches, to `publishPack` with its request.
 // The twenty-seventh is a client's login: three untargeted writes naming the client in
 // `clientId` (the invite its contact in `contactRecordId` too), which no agent reaches, each to
 // `clientLoginAct` with its request, and the `client_login.get` read. One row each where every
@@ -121,6 +123,10 @@
 // The thirtieth is the copy of the voice app's References files: `reference.import`, an
 // untargeted write under `questionnaire:manage` naming the client in `clientId`, which no agent
 // reaches, to `importReferences` with its request.
+// The thirty-first is #4055's reading marks: `inbox.mark_read` with its list, to
+// `markEntriesRead`, and `task.mark_read` naming the task in `recordId`, to `markTaskRead`, two
+// self-scoped, unaudited writes no agent reaches; and `chat.mark_read` hands its optional
+// `threadId` on. One row each in the tables that list every write or every untargeted one.
 //
 // This suite moves the database counter by zero, so it is a unit suite and
 // must not be named in `tests/db/named-suites.json`.
@@ -481,6 +487,10 @@ vi.mock('../../packages/core-commands/src/commands/questionnaire-upgrade.ts', as
   ...(await original<object>()),
   upgradeQuestionnaire: recorder('upgradeQuestionnaire'),
 }));
+vi.mock('../../packages/core-commands/src/commands/questionnaire-pack.ts', async (original) => ({
+  ...(await original<object>()),
+  publishPack: recorder('publishPack'),
+}));
 vi.mock('../../packages/core-commands/src/commands/client-login.ts', async (original) => ({
   ...(await original<object>()),
   clientLoginAct: recorder('clientLoginAct'),
@@ -621,6 +631,11 @@ vi.mock('../../packages/core-commands/src/commands/inbox-seen.ts', async (origin
   ...(await original<object>()),
   stampOwnSeen: recorder('stampOwnSeen'),
 }));
+vi.mock('../../packages/core-commands/src/commands/read-marks.ts', async (original) => ({
+  ...(await original<object>()),
+  markEntriesRead: recorder('markEntriesRead'),
+  markTaskRead: recorder('markTaskRead'),
+}));
 vi.mock('../../packages/core-commands/src/commands/tasks-controls.ts', async (original) => ({
   ...(await original<object>()),
   cancelOnTask: recorder('cancelOnTask'),
@@ -721,6 +736,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'questionnaire.answer': ['clientId'],
   'questionnaire.submit': ['clientId'],
   'questionnaire.upgrade': ['clientId'],
+  'voice_pack.publish': ['clientId'],
   'client_login.invite': ['clientId', 'contactRecordId'],
   'client_login.resend': ['clientId'],
   'client_login.revoke': ['clientId'],
@@ -785,6 +801,8 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'run.revise_state': ['recordId', 'runId'],
   'run.top_up': ['recordId', 'runId'],
   'inbox.seen': ['itemId'],
+  'inbox.mark_read': [],
+  'task.mark_read': ['recordId'],
   'invitation.create': [],
   'invitation.resend': ['invitationId'],
   'invitation.revoke': ['invitationId'],
@@ -918,6 +936,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'docs.rename_folder',
   'docs.tree',
   'docs.update_page',
+  'enquiry.list',
   'finance.agent_costs',
   'finance.skill_costs',
   'gate.pending',
@@ -925,6 +944,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'graduation.promote',
   'grant.revoke',
   'inbox.count',
+  'inbox.mark_read',
   'inbox.read',
   'inbox.seen',
   'inbox.unattended',
@@ -955,6 +975,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'media.upload_start',
   'model.call',
   'notifications.set_channel',
+  'onboarding.read',
   'onboarding.start',
   'onboarding.step_result',
   'operations.change_installation_mode',
@@ -1047,6 +1068,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'task.handback',
   'task.heartbeat',
   'task.ledger',
+  'task.mark_read',
   'task.mentionable',
   'task.observe',
   'task.pickup',
@@ -1060,6 +1082,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'task.search',
   'task.take_launch',
   'task.todos',
+  'task.unread',
   'team.list',
   'time.delete',
   'time.log',
@@ -1070,6 +1093,8 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'time.stop',
   'time.team',
   'trace.read',
+  'voice_pack.get',
+  'voice_pack.publish',
 ];
 
 const PINNED_AGENT_SURFACE = [
@@ -1180,6 +1205,7 @@ const REQUESTS: readonly CommandRequest[] = [
     commentId: 'c-edit',
     body: 'b-edit',
     expectedEditedAt: 'e-edit',
+    mentions: 'm-edit',
   },
   { command: 'task.delete_comment', operationId: 'op', recordId: 'r', commentId: 'c-delete' },
   {
@@ -1349,6 +1375,15 @@ const REQUESTS: readonly CommandRequest[] = [
   },
   { command: 'questionnaire.submit', operationId: 'op', clientId: 'c' },
   { command: 'questionnaire.upgrade', operationId: 'op', clientId: 'c', toVersion: 'v' },
+  {
+    command: 'voice_pack.publish',
+    operationId: 'op',
+    clientId: 'c',
+    round: 0,
+    fingerprint: 'f',
+    parts: {},
+    samples: [],
+  },
   { command: 'client_login.invite', operationId: 'op', clientId: 'c', contactRecordId: 'p' },
   { command: 'client_login.resend', operationId: 'op', clientId: 'c' },
   { command: 'client_login.revoke', operationId: 'op', clientId: 'c' },
@@ -1635,6 +1670,14 @@ const REQUESTS: readonly CommandRequest[] = [
     version: 1,
   },
   { command: 'inbox.seen', operationId: 'op', itemId: 'item' },
+  { command: 'inbox.mark_read', operationId: 'op', itemIds: ['item'] },
+  {
+    command: 'task.mark_read',
+    operationId: 'op',
+    recordId: 'task',
+    upTo: 'then',
+    audience: 'internal',
+  },
   { command: 'chat.send_direct', operationId: 'op', teammateId: 'mate', body: 'hello' },
   { command: 'chat.mark_read', operationId: 'op', conversationId: 'talk', upTo: 'then' },
   { command: 'chat.react', operationId: 'op', messageId: 'message', emoji: '👍', present: true },
@@ -1683,7 +1726,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
     'p-comment',
     'm-comment',
   ],
-  'task.edit_comment': ['editTaskComment', 'c-edit', 'b-edit', 'e-edit'],
+  'task.edit_comment': ['editTaskComment', 'c-edit', 'b-edit', 'e-edit', 'm-edit'],
   'task.delete_comment': ['deleteTaskComment', 'c-delete'],
   'task.propose': ['proposeOnTask', 'request'],
   'task.decide': ['decideOnGate', 'request'],
@@ -1782,6 +1825,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'questionnaire.answer': ['answerQuestionnaire', 'request'],
   'questionnaire.submit': ['submitQuestionnaire', 'request'],
   'questionnaire.upgrade': ['upgradeQuestionnaire', 'request'],
+  'voice_pack.publish': ['publishPack', 'request'],
   'client_login.invite': ['clientLoginAct', 'request'],
   'client_login.resend': ['clientLoginAct', 'request'],
   'client_login.revoke': ['clientLoginAct', 'request'],
@@ -1888,8 +1932,10 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'preference.save': ['saveOwnPreference', 'appearance', 'dark'],
   'preference.dismiss_tip': ['dismissOwnTip', 'request'],
   'inbox.seen': ['stampOwnSeen', 'item'],
+  'inbox.mark_read': ['markEntriesRead', ['item']],
+  'task.mark_read': ['markTaskRead', 'task', 'then', 'internal'],
   'chat.send_direct': ['sendDirect', 'mate', 'hello', undefined, undefined],
-  'chat.mark_read': ['markOwnRead', 'talk', 'then'],
+  'chat.mark_read': ['markOwnRead', 'talk', 'then', undefined],
   'chat.react': ['reactToMessage', 'message', '👍', true],
   'chat.join': ['joinChannel', 'channel'],
   'chat.start_group': ['startGroupConversation', 'crew', ['m1', 'm2'], true],

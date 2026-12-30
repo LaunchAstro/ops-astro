@@ -82,6 +82,7 @@ export const PINNED_OPERATIONS = {
   'docs.rename_folder': 'identifier',
   'docs.tree': 'target-free',
   'docs.update_page': 'identifier',
+  'enquiry.list': 'identifier',
   'finance.agent_costs': 'target-free',
   'finance.skill_costs': 'target-free',
   'gate.pending': 'target-free',
@@ -89,6 +90,7 @@ export const PINNED_OPERATIONS = {
   'graduation.promote': 'identifier',
   'grant.revoke': 'identifier',
   'inbox.count': 'target-free',
+  'inbox.mark_read': 'identifier',
   'inbox.read': 'target-free',
   'inbox.seen': 'identifier',
   'inbox.unattended': 'target-free',
@@ -122,6 +124,7 @@ export const PINNED_OPERATIONS = {
   'media.upload_start': 'identifier',
   'model.call': 'identifier',
   'notifications.set_channel': 'target-free',
+  'onboarding.read': 'identifier',
   'onboarding.start': 'identifier',
   'onboarding.step_result': 'identifier',
   'operations.change_installation_mode': 'target-free',
@@ -225,6 +228,7 @@ export const PINNED_OPERATIONS = {
   'task.heartbeat': 'identifier',
   'task.launch': 'identifier',
   'task.ledger': 'target-free',
+  'task.mark_read': 'identifier',
   'task.mentionable': 'identifier',
   'task.move': 'identifier',
   'task.observe': 'identifier',
@@ -259,6 +263,7 @@ export const PINNED_OPERATIONS = {
   'task.todos': 'target-free',
   'task.trash': 'identifier',
   'task.triage': 'identifier',
+  'task.unread': 'target-free',
   'task.update': 'identifier',
   'team.list': 'target-free',
   'time.delete': 'identifier',
@@ -270,13 +275,17 @@ export const PINNED_OPERATIONS = {
   'time.start': 'identifier',
   'time.stop': 'identifier',
   'trace.read': 'identifier',
+  'voice_pack.get': 'identifier',
+  'voice_pack.publish': 'identifier',
 } as const;
 
 export const PINNED_OPERATION_NAMES: readonly string[] = Object.keys(PINNED_OPERATIONS).toSorted();
-export const PINNED_IDENTIFIER_OPERATIONS: readonly string[] = Object.entries(PINNED_OPERATIONS)
-  .filter(([, kind]) => kind === 'identifier')
-  .map(([name]) => name)
-  .toSorted();
+const namesOf = (wanted: 'identifier' | 'target-free'): readonly string[] =>
+  Object.entries(PINNED_OPERATIONS)
+    .filter(([, kind]) => kind === wanted)
+    .map(([name]) => name)
+    .toSorted();
+export const PINNED_IDENTIFIER_OPERATIONS: readonly string[] = namesOf('identifier');
 
 /** The surface and target-free fixtures must cover exactly the independently recorded names. */
 export function assertOperationInventory(
@@ -284,12 +293,5 @@ export function assertOperationInventory(
   targetFree: readonly string[],
 ): void {
   assert.deepStrictEqual(operations.toSorted(), PINNED_OPERATION_NAMES, 'exported operations');
-  assert.deepStrictEqual(
-    targetFree.toSorted(),
-    Object.entries(PINNED_OPERATIONS)
-      .filter(([, kind]) => kind === 'target-free')
-      .map(([name]) => name)
-      .toSorted(),
-    'target-free operations',
-  );
+  assert.deepStrictEqual(targetFree.toSorted(), namesOf('target-free'), 'target-free operations');
 }

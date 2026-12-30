@@ -161,6 +161,8 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   ['sid', 'task_tags chat_reactions'],
   // 20261006074341: a conversation member's row; a member leaves by a mark, never a delete.
   ['siu', 'team_conversation_members'],
+  // 20261229100000: a reader's own marker on a task moves on and is never deleted.
+  ['siu', 'task_read_marks'],
   // C80: a live correction takes updates (a decision is one); its receipts
   // are append only.
   ['siu', 'live_corrections'],

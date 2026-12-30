@@ -8,6 +8,10 @@ export interface ClientBoardRow {
   readonly lifecycle: string | null;
   readonly type: string | null;
   readonly mainContact: string | null;
+  /** Where the client came from, as its Source field says. */
+  readonly source: string | null;
+  /** The ad campaign of the first enquiry that named one; a stranger's words. */
+  readonly campaign: string | null;
   readonly tags: readonly string[];
   readonly services: readonly string[];
   readonly monthlyValue: number | null;

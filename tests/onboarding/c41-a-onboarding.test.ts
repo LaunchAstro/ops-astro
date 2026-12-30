@@ -44,6 +44,14 @@ const commentBodies = (read: Record<string, unknown>): readonly string[] =>
     >[]
   ).map((one) => String(one['body']));
 
+// What `onboarding.read` answered (#4199): the onboarding, and its steps.
+const onboardingIn = (answer: Answer): Record<string, unknown> | null => {
+  expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+  return answer.body['onboarding'] as Record<string, unknown> | null;
+};
+const readSteps = (answer: Answer): readonly Record<string, unknown>[] =>
+  (onboardingIn(answer)?.['steps'] ?? []) as readonly Record<string, unknown>[];
+
 interface StepView {
   readonly key: string;
   readonly phase: string;
@@ -609,6 +617,185 @@ describe.skipIf(serverUrl === undefined)('C41-A new client onboarding', () => {
       agent: 'delegated',
     });
     expect(pathOf('onboarding.step_result')).toBe('/onboarding/step_result');
+  });
+
+  // #4199: `onboarding.read`. Each case lays out a client of its own.
+  const readBack = async (who: Member, clientId: string, business = 'alpha'): Promise<Answer> =>
+    await post(
+      controls.api,
+      path(business, 'onboarding.read'),
+      { clientId },
+      authorised(await tokenFor(who.presented.subject)),
+    );
+  /** A comment of the admin's own, against the task's revision as it stands, and seen to be stored. */
+  const comment = async (taskId: string, body: string, commentType: string): Promise<void> => {
+    const [task] = await controls.fixture.db.admin.execute<{ readonly revision: string }>(
+      'select revision::text as revision from public.records where id = $1',
+      [taskId],
+    );
+    const sent = await as(admin, 'task.comment', {
+      recordId: taskId,
+      expectedRevision: Number(task?.revision),
+      audience: 'internal',
+      commentType,
+      body,
+    });
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    expect(commentBodies(await readTask(admin, taskId))).toContain(body);
+  };
+
+  it('a client’s onboarding reads back in template order: titles, waits, whose move, and the last result', async () => {
+    const client = await newClient('Made-up Client Read');
+    const none = await readBack(admin, client);
+    expect(onboardingIn(none)).toBeNull();
+    expect(none.body).toMatchObject({ clientId: client, clientName: 'Made-up Client Read' });
+    const started = await start(client);
+    const laid = stepsOf(started);
+    const template = ONBOARDING_TEMPLATES['standard'];
+    const [first, second] = laid;
+    const fresh = await readBack(recordOnly, client);
+    expect(onboardingIn(fresh)).toMatchObject({
+      onboardingId: detail(started)['onboardingId'],
+      templateKey: 'standard',
+      templateVersion: template?.version,
+      state: 'running',
+    });
+    expect(readSteps(fresh)).toStrictEqual(
+      laid.map((one, index) => ({
+        key: one.key,
+        taskId: one.taskId,
+        title: `${one.phase}: ${template?.steps[index]?.title ?? ''}`,
+        phase: one.phase,
+        kind: one.kind,
+        dependsOn: one.dependsOn,
+        state: one.state,
+        ownerPersonId: null,
+        result: null,
+      })),
+    );
+    const taskId = String(first?.taskId);
+    expect((await result(admin, taskId, 'failed', 'No address yet')).status).toBe(200);
+    expect(readSteps(await readBack(admin, client))[0]?.['result']).toBe('No address yet');
+    expect((await result(admin, taskId, 'done', 'Draft written')).status).toBe(200);
+    await comment(taskId, 'Not a result', 'note');
+    const [one, two] = readSteps(await readBack(admin, client));
+    expect(one).toMatchObject({ state: 'done', result: 'Draft written', ownerPersonId: null });
+    // The person step it opened is the starter's move, as its inbox item says.
+    expect(two).toMatchObject({
+      key: second?.key,
+      kind: 'person',
+      state: 'ready',
+      ownerPersonId: admin.personId,
+    });
+  });
+
+  it('a comment sent as a system one is never shown as a step’s result, before one or after', async () => {
+    const client = await newClient('Made-up Client Read Forged');
+    const taskId = await readyAgentStep(await start(client));
+    const shown = async () =>
+      readSteps(await readBack(admin, client)).find((one) => one['taskId'] === taskId)?.['result'];
+    await comment(taskId, 'Forged before', 'system');
+    expect(await shown()).toBeNull();
+    expect((await result(admin, taskId, 'done', 'The true result')).status).toBe(200);
+    await comment(taskId, 'Forged after', 'system');
+    expect(await shown()).toBe('The true result');
+  });
+
+  it('a step that stopped the onboarding shows its own last result, and nobody’s move', async () => {
+    const client = await newClient('Made-up Client Read Stopped');
+    const taskId = await readyAgentStep(await start(client));
+    await result(admin, taskId, 'failed', 'First try');
+    await result(admin, taskId, 'failed', 'Second try');
+    const answer = await readBack(admin, client);
+    expect(onboardingIn(answer)?.['state']).toBe('stopped');
+    const steps = readSteps(answer);
+    expect(steps.find((one) => one['taskId'] === taskId)).toMatchObject({
+      state: 'stopped',
+      result: 'Second try',
+    });
+    expect(steps.every((one) => one['ownerPersonId'] === null)).toBe(true);
+  });
+
+  it('a step whose task is in the trash or moved to another client is left out', async () => {
+    const client = await newClient('Made-up Client Read Gaps');
+    const [trashed, moved, ...kept] = stepsOf(await start(client));
+    await controls.fixture.db.admin.execute(
+      `update public.records set deleted_at = now(), deleted_by_actor_id = $2,
+              trash_batch_id = gen_random_uuid() where id = $1`,
+      [trashed?.taskId, admin.actorId],
+    );
+    await controls.fixture.db.admin.execute(
+      `update public.records set data = jsonb_set(data, '{client}', to_jsonb($2::text))
+        where id = $1`,
+      [moved?.taskId, clientB],
+    );
+    const answer = await readBack(admin, client);
+    // Out of the trash again: a purge counts every trashed task of the business.
+    await controls.fixture.db.admin.execute(
+      `update public.records set deleted_at = null, deleted_by_actor_id = null,
+              trash_batch_id = null where id = $1`,
+      [trashed?.taskId],
+    );
+    expect(readSteps(answer).map((one) => one['key'])).toStrictEqual(kept.map((one) => one.key));
+  });
+
+  it('who may read it: task.todos’ own answer for each caller, and nothing of the client in a refusal', async () => {
+    const todos = async (who: Member, client: string, business = 'alpha') =>
+      await post(
+        controls.api,
+        path(business, 'task.todos'),
+        { client },
+        authorised(await tokenFor(who.presented.subject)),
+      );
+    const both = async (who: Member, client: string, business: string) => {
+      const read = await readBack(who, client, business);
+      return { read, asked: await todos(who, client, business) };
+    };
+    const stranger = await enrol(
+      controls.fixture.db.app,
+      controls.fixture.business,
+      'readstranger',
+    );
+    const refusals = [
+      // A writer held to this very client, and a member holding nothing.
+      { who: clientAWriter, client: clientB, business: 'alpha' },
+      { who: clientAWriter, client: clientA, business: 'alpha' },
+      { who: stranger, client: clientB, business: 'alpha' },
+      // Another business, and an id that names nothing.
+      { who: bravoAdmin, client: clientB, business: 'bravo' },
+      { who: bravoAdmin, client: randomUUID(), business: 'bravo' },
+      { who: admin, client: randomUUID(), business: 'alpha' },
+    ];
+    for (const { who, client, business } of refusals) {
+      // eslint-disable-next-line no-await-in-loop -- one caller at a time
+      const { read, asked } = await both(who, client, business);
+      expect(read.status).toBeGreaterThanOrEqual(400);
+      expect({ status: read.status, code: read.body['code'] }).toStrictEqual({
+        status: asked.status,
+        code: asked.body['code'],
+      });
+      expect(read.body['onboarding']).toBeUndefined();
+      expect(JSON.stringify(read.body)).not.toContain(RECORD_CANARY);
+    }
+    const [foreign, made] = [
+      await readBack(bravoAdmin, clientB, 'bravo'),
+      await readBack(bravoAdmin, randomUUID(), 'bravo'),
+    ];
+    expect(foreign.body).toStrictEqual(made.body);
+  });
+
+  it('the read is audited under its client, and changes nothing', async () => {
+    const before = [await tableRows('onboardings'), await tableRows('onboarding_steps')];
+    await readBack(admin, clientA);
+    const events = await controls.fixture.db.admin.execute<{ readonly outcome: string }>(
+      `select outcome from public.audit_events
+        where actor_id = $1 and command = 'onboarding.read' and subject_record_id = $2`,
+      [admin.actorId, clientA],
+    );
+    expect(events.length).toBeGreaterThan(0);
+    expect([await tableRows('onboardings'), await tableRows('onboarding_steps')]).toStrictEqual(
+      before,
+    );
   });
 
   it('C41-A two starts at once for one client: one lays it out, the other is refused, nothing doubles', async () => {

@@ -15,6 +15,7 @@ import {
   REACH,
   type InboxAccess,
 } from './access.ts';
+import { CHAT_PAGE, COLUMNS, NAMES } from './read-parts.ts';
 import { mapTicketCondition, wayfinderCondition } from '../tasks/wayfinder.ts';
 import type { Disclosed, InboxAlert, InboxItem, InboxItemAxes } from './items.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
@@ -64,6 +65,9 @@ const MAP_TICKET = `(r.uuid_4 = any((select records from reach)::uuid[]) and ${m
 export const HELD: string = `(((select business from reach) or i.subject_record_id = any((select records from reach)::uuid[])
          or r.uuid_7 = any((select parties from reach)::uuid[]) or ${MAP_TICKET}) and ${CLIENT_SAFE})`;
 
+/** A reply on a task is staff's alone (#4056): one no longer staff is shown none. */
+const STAFF_REPLY = `(i.reason <> 'reply' or (select internal from reach))`;
+
 /**
  * `HELD`, but a conversation's item (C71) is held by its current members
  * alone, each from their latest join: an item raised before a re-join is
@@ -72,21 +76,7 @@ export const HELD: string = `(((select business from reach) or i.subject_record_
  */
 const heldOf = (chats: boolean): string => `(case when ${IS_CONVERSATION}
          then ${chats ? `(${inConversation('$2', 'i.raised_at')} and ${chatItemReadable('$2')})` : 'false'}
-         else ${HELD} end)`;
-
-/** An item's own columns, as `shown` carries them before trashed and held. */
-const COLUMNS = `i.id, i.business_id, i.recipient_person_id, i.subject_record_id, i.reason,
-       i.fact_kind, i.fact_id, i.owed, i.work_state, i.raised_at, i.closed_at,
-       i.closed_by_person_id`;
-
-/**
- * The task's name and client, from the row whose access the same statement
- * derives, so no retype or rename committed after the check reaches the answer.
- * A team conversation (C71) is named by its kind and a group's name.
- */
-const NAMES = `r.txt_1 as task_key,
-       case when ${IS_CONVERSATION} then r.txt_2 else r.txt_4 end as task_title,
-       r.uuid_7 as client_id, ${IS_CONVERSATION} as conversation`;
+         else ${HELD} and ${STAFF_REPLY} end)`;
 
 /** Every open item, access derived per row. */
 const openOf = (chats: boolean): string => `select ${COLUMNS}, ${NAMES},
@@ -103,10 +93,13 @@ const openOf = (chats: boolean): string => `select ${COLUMNS}, ${NAMES},
  * its client, gives at most $3 of its newest items on the subject history
  * index (0044), and the newest $3 of those are the page. A closed item about
  * a task the recipient cannot read is never looked at, so it takes no place.
- * A conversation's item (C71, a mention) is never closed on this head; were
- * one, a business-wide reader in it would find it here.
+ * A conversation's closed item (C71, a read mention, #4055) is reached by no
+ * task grant, so a reader without the business-wide read finds it from their own
+ * conversations, held as an open one is; a business-wide reader finds it among
+ * the first. The whole is in brackets: its order and limit are the page's alone,
+ * never those of the open items it is joined to.
  */
-const pageOf = (chats: boolean): string => `select * from (
+const pageOf = (chats: boolean): string => `(select * from (
          (select ${COLUMNS}, ${NAMES}, r.deleted_at is not null as trashed, true as held
             from public.inbox_items i
             join public.records r on r.business_id = i.business_id and r.id = i.subject_record_id
@@ -121,16 +114,18 @@ const pageOf = (chats: boolean): string => `select * from (
               select ${COLUMNS}, ${NAMES}, r.deleted_at is not null as trashed, true as held
                 from public.inbox_items i
                where i.business_id = r.business_id and i.recipient_person_id = $2
-                 and i.subject_record_id = r.id and i.work_state <> 'open'
+                 and i.subject_record_id = r.id and i.work_state <> 'open' and ${STAFF_REPLY}
                order by i.closed_at desc, i.id desc
                limit $3) h
            where not (select business from reach) and r.business_id = $1
              and (r.id = any((select records from reach)::uuid[]) or r.uuid_7 = any((select parties from reach)::uuid[])
                   or ${MAP_TICKET})
-             and ${CLIENT_SAFE}
+             and ${CLIENT_SAFE} and not ${IS_CONVERSATION}
            order by h.closed_at desc, h.id desc
-           limit $3)
-       ) page`;
+           limit $3)${chats ? CHAT_PAGE : ''}
+       ) page
+       order by page.closed_at desc, page.id desc
+       limit $3)`;
 
 /**
  * The withheld history beside the page: closed items about a task the

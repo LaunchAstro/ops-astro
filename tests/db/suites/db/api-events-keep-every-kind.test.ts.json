@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4004: the migration that adds a kind to ops.api_events writes the list again; every kind the detector knows, and the two named ahead of it, is still taken from the application, and one nobody named is refused."
+}

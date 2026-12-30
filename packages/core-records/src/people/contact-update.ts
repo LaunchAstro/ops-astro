@@ -9,9 +9,13 @@
 // Email and phone change by observation (CS-7.10, RC-2): the old address is
 // retired and kept, the new one observed, never an overwrite. Clearing one
 // retires it. The name changes on the `people` row; the role on the link.
+// A save that carries an email or a phone takes the business's identifier lock
+// before any row, so it never deadlocks with a batch resolving the same person
+// (`identity/identifier-locks.ts`).
 
 import type { TenantQuery } from '../tenancy/database.ts';
 import { refuseCommand } from '../register.ts';
+import { lockIdentifiersForSave } from '../identity/identifier-locks.ts';
 import { writeRecordData } from '../records/data-write.ts';
 import {
   IDENTIFIER_LINES,
@@ -21,7 +25,7 @@ import {
 } from './contact-values.ts';
 import { lockContact, type LockedContact } from './contact-locks.ts';
 import {
-  BY_HAND,
+  CARD_SOURCES,
   lockClient,
   noContact,
   observe,
@@ -56,10 +60,10 @@ async function currentAddress(
 ): Promise<string | null> {
   const [row] = await tx.query<{ readonly observed_value: string }>(
     `select observed_value from public.person_identifiers
-      where business_id = $1 and person_id = $2::uuid and kind = $3 and source_system = $4
+      where business_id = $1 and person_id = $2::uuid and kind = $3 and source_system = any($4::text[])
         and retired_at is null
       order by last_observed_at desc, id limit 1`,
-    [tx.businessId, personId, kind, BY_HAND],
+    [tx.businessId, personId, kind, CARD_SOURCES],
   );
   return row?.observed_value ?? null;
 }
@@ -175,6 +179,8 @@ export async function updateContact(
   tx: TenantQuery,
   change: ContactChange,
 ): Promise<ContactChanged> {
+  const addressed = [...change.lines.keys()].some((line) => IDENTIFIER_LINES[line] !== undefined);
+  if (addressed) await lockIdentifiersForSave(tx);
   const locked = await lockClient(tx, change);
   if (locked !== undefined) return locked;
   const contact = await lockContact(tx, change.clientId, change.personId);

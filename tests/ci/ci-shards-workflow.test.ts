@@ -125,10 +125,10 @@ function passes(name: string, shardKey: string, values: [string, string, string,
 }
 
 describe('the workflow', () => {
-  it('local checks and isolation tests each run as three shards, each with its aggregate', () => {
+  it('local checks run as three shards and isolation tests as four, each with its aggregate', () => {
     expect([matrix('check'), matrix('isolation')]).toStrictEqual([
       [1, 2, 3],
-      [1, 2, 3],
+      [1, 2, 3, 4],
     ]);
     expect(jobProblems('check', 'local checks')).toStrictEqual([]);
     expect(jobProblems('isolation', 'isolation tests')).toStrictEqual([]);

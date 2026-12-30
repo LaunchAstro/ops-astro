@@ -186,8 +186,6 @@ const config: ViteUserConfig = defineConfig({
             'tests/review/backup-restore-revocation-proof.test.ts',
             'tests/review/ow066-export-revocation-proof.test.ts',
             'tests/review/revocation-after-part-gate-fetches-no-bytes-proof.test.ts',
-            'tests/review/staging-reset-keeps-session-ended-during-reset-proof.test.ts',
-            'tests/review/staging-reset-proof-copies-before-competing-ending-proof.test.ts',
             // The media custody proofs also open their worlds with no skip;
             // tests/db/suites/review names each, so conformance runs them.
             'tests/review/a-media-store-readback-is-an-audited-business-setting.test.ts',

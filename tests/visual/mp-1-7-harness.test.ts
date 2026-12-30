@@ -199,6 +199,7 @@ const BUILT_PAGES = [
   'portal:brand-voice-roadmap',
   'portal:brand-voice-references',
   'portal:website',
+  'portal:voice-pack',
   'agency:settings',
   'agency:access',
   'agency:telemetry',

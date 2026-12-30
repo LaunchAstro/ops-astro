@@ -1,9 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, type ReactElement } from 'react';
 import { expect, it, vi } from 'vitest';
+import { createApi } from '../../apps/api/app.ts';
+import { FLOOR_MS, hubOf } from '../../apps/web/src/data/live.ts';
+import { tabRollupFloor } from '../../apps/web/src/data/rollup-floor.ts';
+import { useRead } from '../../apps/web/src/data/use-read.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { ClientPages } from '../../apps/web/src/screens/clients/ClientPages.tsx';
+import {
+  PageFreshnessProvider,
+  StripFreshness,
+  useFreshOnPage,
+} from '../../apps/web/src/views/freshness.tsx';
+import { HOSTED_TIMERS } from '../support/hosted-live.ts';
 import { hostedStandIn, realtimeOn } from '../support/hosted-stand-in.ts';
 import { mount } from '../surfaces/mount.tsx';
 import { LEAD_ROWS } from '../visual/made-up-leads.ts';
@@ -100,5 +110,85 @@ it('Clients still rereads just its board on the shared floor without Realtime', 
   } finally {
     await page.unmount();
     realtime.stop();
+  }
+});
+
+const unexpected = () => Promise.reject(new Error('unexpected call'));
+
+async function pass(ms: number): Promise<void> {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+/** The real live route of a deployment with the SSE stream and no Realtime mint. */
+function sseOnlyApi() {
+  return createApi({
+    database: { withBusiness: unexpected } as never,
+    verify: () => Promise.resolve({ provider: 'test', subject: 'ada' }),
+    resolveBusiness: () => Promise.resolve('business-alpha'),
+    executeRead: unexpected as never,
+    executeCommand: unexpected as never,
+    // A join naming only read domains subscribes to nothing and asks about no record.
+    live: { topics: {} as never, admit: unexpected as never },
+  });
+}
+
+/** A page following only `clients`, wired as `ClientPages` is, with the header's marker. */
+function FollowsClients({ client }: { readonly client: OperationsClient }): ReactElement {
+  const hub = hubOf(client);
+  const { state } = useRead<unknown>({
+    grantKey: 'alpha:ada',
+    run: async () => await client.read('client.board', {}),
+    deps: [client],
+    live: { hub, topic: () => 'clients', floor: false },
+    rollup: tabRollupFloor(),
+  });
+  useFreshOnPage(state, hub);
+  return <StripFreshness />;
+}
+
+it('a tab whose every topic the SSE-only route closes never reads Reconnecting and keeps its floor', async () => {
+  vi.useFakeTimers(HOSTED_TIMERS);
+  const api = sseOnlyApi();
+  const streams: Promise<string>[] = [];
+  let reads = 0;
+  const client = new OperationsClient({
+    origin: 'http://api.test',
+    businessKey: 'alpha',
+    signedIn: true,
+    fetch: async (url, init) => {
+      const at = new URL(String(url));
+      if (at.pathname === BOARD) {
+        reads += 1;
+        return Response.json({ ok: true, clients: [] });
+      }
+      // The tab's own abort signal is jsdom's, which Node's Request refuses.
+      const headers = new Headers(init?.headers);
+      const answer = await api.fetch(new Request(at, { headers }));
+      streams.push(answer.clone().text());
+      return answer;
+    },
+  });
+  const page = await mount(
+    <PageFreshnessProvider>
+      <FollowsClients client={client} />
+    </PageFreshnessProvider>,
+  );
+  try {
+    await pass(1_000);
+    expect(await Promise.all(streams)).toEqual(['event: closed\ndata: clients\n\n']);
+    expect(page.text(), 'as the stream ends').toBe('Updated just now');
+    await pass(2_000);
+    expect(page.text(), 'when the hub would rejoin').toBe('Updated just now');
+
+    const before = reads;
+    await pass(FLOOR_MS);
+    expect(reads - before, 'the page rereads on its floor').toBe(1);
+    expect(page.text(), 'after a floor').toBe('Updated just now');
+    expect(streams, 'nothing left to join again').toHaveLength(1);
+  } finally {
+    await page.unmount();
+    vi.useRealTimers();
   }
 });

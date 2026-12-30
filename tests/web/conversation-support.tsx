@@ -39,13 +39,23 @@ export interface Sent {
   readonly body: Readonly<Record<string, unknown>>;
 }
 
+const taskPage = (client: OperationsClient, address: string | undefined) => (
+  <TaskDetailScreen
+    client={client}
+    grantKey="alpha:member"
+    taskKey="Proj-Verity-Pacing"
+    {...(address === undefined ? {} : { address })}
+  />
+);
+
 /**
  * A server whose reads answer the threads queued, one per read (the last
  * repeats), and which records every command it is sent, by its path. A
  * command whose path is in `answers` gets that answer instead of a stored one.
  */
 export function conversing(...threads: readonly (readonly unknown[])[]): {
-  readonly view: () => Promise<Mounted>;
+  /** The page, at an address when the case names one. */
+  readonly view: (address?: string) => Promise<Mounted>;
   readonly sent: Sent[];
   readonly answers: Map<string, () => Promise<Response>>;
 } {
@@ -54,8 +64,11 @@ export function conversing(...threads: readonly (readonly unknown[])[]): {
   let reads = 0;
   const fetch = ((url: string | URL, init?: RequestInit) => {
     const at = String(url);
-    if (at.endsWith('/person/list') || at.endsWith('/task/mentionable'))
-      return Promise.resolve(json({ ok: true, persons: [] }));
+    if (at.endsWith('/person/list')) return Promise.resolve(json({ ok: true, persons: [] }));
+    if (at.endsWith('/task/mentionable'))
+      return (
+        answers.get('/task/mentionable')?.() ?? Promise.resolve(json({ ok: true, persons: [] }))
+      );
     // Main's page also reads the queue (T3e2 outages) and the run (T2a), and
     // joins the task's live channel (T2f); none is a command the thread sent.
     if (at.endsWith('/task/queue')) {
@@ -81,10 +94,8 @@ export function conversing(...threads: readonly (readonly unknown[])[]): {
   return {
     sent,
     answers,
-    view: async () => {
-      const view = await mount(
-        <TaskDetailScreen client={client} grantKey="alpha:member" taskKey="Proj-Verity-Pacing" />,
-      );
+    view: async (address) => {
+      const view = await mount(taskPage(client, address));
       await tick();
       return view;
     },

@@ -2,6 +2,7 @@
 import type {
   ObjectTransfers,
   SignedTransfer,
+  StoredHead,
   StoredPart,
   TransferRefusal,
 } from '../../core-records/src/index.ts';
@@ -9,12 +10,23 @@ import type { ObjectCall } from './custody-object.ts';
 
 const UNAVAILABLE: TransferRefusal = { refused: 'STORE_UNAVAILABLE' };
 const UNKNOWN: TransferRefusal = { refused: 'UPLOAD_UNKNOWN' };
+const CHANGED: TransferRefusal = { refused: 'OBJECT_CHANGED' };
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const KEY = new RegExp(`^${UUID}/${UUID}/${UUID}/${UUID}$`, 'u');
 const only = (answer: Readonly<Record<string, unknown>>, ...keys: string[]): boolean =>
   Object.keys(answer).length === keys.length && keys.every((key) => Object.hasOwn(answer, key));
 const count = (value: unknown): value is number =>
   Number.isSafeInteger(value) && Number(value) >= 0;
+/** A `head` answer read whole: the length and the tag, or undefined for anything else. */
+const headOf = (answer: Readonly<Record<string, unknown>>): StoredHead | undefined => {
+  const { byteCount, tag } = answer;
+  return only(answer, 'byteCount', 'tag') &&
+    count(byteCount) &&
+    typeof tag === 'string' &&
+    /^[A-Za-z0-9-]{1,128}$/u.test(tag)
+    ? { byteCount, tag }
+    : undefined;
+};
 
 type Ask = (
   op: string,
@@ -64,6 +76,7 @@ class MediaStore implements ObjectTransfers {
     deadlineAt?: number,
   ): Promise<SignedTransfer | TransferRefusal> => {
     const answer = await this.#ask(op, operands, deadlineAt);
+    if (only(answer, 'changed') && answer['changed'] === true) return CHANGED;
     return only(answer, 'url', 'expiresAt') &&
       typeof answer['url'] === 'string' &&
       typeof answer['expiresAt'] === 'string'
@@ -95,6 +108,7 @@ class MediaStore implements ObjectTransfers {
     lifeSeconds,
     deadlineAt,
     disposition,
+    expectedTag,
   ) =>
     await this.#signed(
       'sign_read',
@@ -102,9 +116,16 @@ class MediaStore implements ObjectTransfers {
         key,
         lifeSeconds,
         ...(disposition === undefined ? {} : { disposition }),
+        // Read by the hosted gate alone; custody's own process signs untied reads and refuses it.
+        ...(expectedTag === undefined ? {} : { tag: expectedTag }),
       },
       deadlineAt,
     );
+  readonly head: ObjectTransfers['head'] = async (key, deadlineAt) => {
+    const answer = await this.#ask('head', { key }, deadlineAt);
+    if (only(answer, 'absent') && answer['absent'] === true) return { absent: true };
+    return headOf(answer) ?? UNAVAILABLE;
+  };
   readonly listParts: ObjectTransfers['listParts'] = async (key, uploadId, deadlineAt) => {
     const answer = await this.#ask('list', { key, uploadId }, deadlineAt);
     if (only(answer, 'unknown') && answer['unknown'] === true) return UNKNOWN;
@@ -136,10 +157,8 @@ class MediaStore implements ObjectTransfers {
     const answer = await this.#ask('complete', { key, uploadId, parts }, deadlineAt);
     if (only(answer, 'unknown') && answer['unknown'] === true) return UNKNOWN;
     if (!only(answer, 'completed') || answer['completed'] !== true) return UNAVAILABLE;
-    const head = await this.#ask('head', { key }, deadlineAt);
-    return only(head, 'byteCount') && count(head['byteCount'])
-      ? { byteCount: head['byteCount'], digest: null }
-      : UNAVAILABLE;
+    const head = headOf(await this.#ask('head', { key }, deadlineAt));
+    return head === undefined ? UNAVAILABLE : { byteCount: head.byteCount, digest: null };
   };
   readonly abort: ObjectTransfers['abort'] = async (key, uploadId, deadlineAt) => {
     const answer = await this.#ask('abort', { key, uploadId }, deadlineAt);

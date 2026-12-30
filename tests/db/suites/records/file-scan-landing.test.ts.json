@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#4004: the scanner's own login claims one business's oldest due scan and lands one verdict on it, clean only for the declared bytes under the live claim; another business's scan is neither given nor landed."
+}

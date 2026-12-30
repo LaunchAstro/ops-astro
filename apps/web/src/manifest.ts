@@ -18,6 +18,7 @@ export const CLIENT_PAGES = [
   'portal:brand-voice-references',
   'portal:website',
   'portal:brand-voice-roadmap',
+  'portal:voice-pack',
 ] as const satisfies readonly RouteId[];
 
 export interface Page {
@@ -154,6 +155,7 @@ portal | Home
   ~brand-voice-roadmap | Scaling Roadmap | @portal:brand-voice-roadmap | 2731
   ~website | Your website | @portal:website | 2734
   ~brand-voice-references | References | @portal:brand-voice-references | 2737
+  ~voice-pack | Your voice | @portal:voice-pack | 4207
 portal | Reports
   weekly-report | Weekly report | reports/weekly/ | MP-11-3
   monthly-report | Monthly report | reports/monthly/ | MP-11-3

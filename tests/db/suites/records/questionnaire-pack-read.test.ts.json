@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Voice-pack read isolation: the client's own login and a teammate with questionnaire read at that client get its pack whole and nothing of how it was made; another client's or business's pack is neither read nor counted, a client out of reach is answered as an id naming nothing, and a teammate without the key, an agent and a login whose key was taken away read nothing."
+}

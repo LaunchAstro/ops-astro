@@ -26,6 +26,11 @@ export interface ChatConversationView {
   /** Others' messages after the reader's marker. */
   readonly unread: number;
   /**
+   * The reader's open mentions here, as their Notifications count them (#4057), a closed
+   * thread's included; absent from a server older than this.
+   */
+  readonly mentions?: number;
+  /**
    * Whether the reader may rename this group and change its members now: in it, and its
    * creator or a holder of `chat:manage`. Always false on a direct conversation.
    */

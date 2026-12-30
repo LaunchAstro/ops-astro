@@ -32,8 +32,15 @@
 //   business-wide, the owner's and administrators', never an agent's. A client
 //   that already has answers, of another business or archived is refused.
 // - `questionnaire.handoff` reads a client's submitted answers and reference files
-//   for the work that follows. Under `questionnaire:manage` at the client, a
-//   staff member's only.
+//   for the work that follows, and names each file it leaves out, with why.
+//   Under `questionnaire:manage` at the client, a staff member's only.
+// - `voice_pack.publish` puts the voice pack prepared from those answers on the
+//   client, one row a round, never changed after. Under `questionnaire:manage`
+//   at the client, a person's only: never an agent's and never a client
+//   login's. Audited.
+// - `voice_pack.get` reads where that pack stands and the latest one published,
+//   under `questionnaire:read` at the client: the client person on their own
+//   client and teammates where granted. Never an agent's.
 
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';
@@ -60,6 +67,13 @@ export const QUESTIONNAIRE_SURFACE: readonly CommandDeclaration[] = [
     untargetedIdentifiers: ['clientId'],
   }),
   declare('questionnaire.upgrade', 'manage', {
+    collection: QUESTIONNAIRE_COLLECTION,
+    targetsExistingRecord: false,
+    authorisedOn: 'target',
+    untargetedIdentifiers: ['clientId'],
+  }),
+  read('voice_pack.get', QUESTIONNAIRE_COLLECTION, { authorisedOn: 'target' }),
+  declare('voice_pack.publish', 'manage', {
     collection: QUESTIONNAIRE_COLLECTION,
     targetsExistingRecord: false,
     authorisedOn: 'target',

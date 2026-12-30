@@ -27,10 +27,13 @@ export { withMediaReadBack } from './commands/media-readback-context.ts';
 export {
   withCarrier,
   withMediaStore,
+  withReferenceStore,
   withSaveOrder,
   type MediaStoreSource,
 } from './commands/context.ts';
 export { describeFault } from './commands/describe-fault.ts';
+export { ENQUIRY_LIMITS, landEnquiry, type EnquiryOutcome } from './commands/enquiry-land.ts';
+export { FORM_KEY, readEnquiry } from './commands/enquiry-shape.ts';
 export { executeCommand } from './commands/envelope.ts';
 export { runLiveRevert } from './commands/live-correction-revert.ts';
 export {
@@ -191,4 +194,6 @@ export {
   refuseHeldElsewhere,
 } from './commands/login-address.ts';
 
-export { withReferenceScanner, withReferenceAgentProvider } from './commands/reference-runtime.ts';
+export { sweepFiles, type FileSweep } from './commands/file-sweep.ts';
+export { TOLD_STUCK, TOLD_WAITING } from './commands/file-sweep-telling.ts';
+export { withReferenceAgentProvider } from './commands/reference-runtime.ts';

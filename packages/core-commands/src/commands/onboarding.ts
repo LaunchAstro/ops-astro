@@ -14,6 +14,7 @@ import {
   isClientLive,
   isUuid,
   lockStepOfTask,
+  nameStepResult,
   ONBOARDING_TEMPLATES,
   raiseStepMoves,
   stepTaskTitle,
@@ -216,7 +217,8 @@ export async function writeStepResult(
     source: deriveSource(author.actorKind, author.entryPoint),
     onBehalfOfPersonId: author.onBehalfOfPersonId,
   };
-  await writeComment(tx, commentTypeId, { ...comment, body: text });
+  const written = await writeComment(tx, commentTypeId, { ...comment, body: text });
+  await nameStepResult(tx, found.step, written);
   let stopped = false;
   let opened: readonly string[] = [];
   if (outcome === 'done') {
@@ -227,12 +229,7 @@ export async function writeStepResult(
     stopped = await failStep(tx, found.step);
     if (stopped) await writeComment(tx, commentTypeId, { ...comment, body: STOPPED_REPORT });
   }
-  return applied(found.step.taskId, null, {
-    step: found.step.key,
-    outcome,
-    opened,
-    stopped,
-  });
+  return applied(found.step.taskId, null, { step: found.step.key, outcome, opened, stopped });
 }
 
 export async function recordStepResult(

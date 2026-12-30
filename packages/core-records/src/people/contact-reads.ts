@@ -10,7 +10,7 @@
 // shows only whom the card writes can reach (`contact-locks.ts`).
 
 import type { TenantQuery } from '../tenancy/database.ts';
-import { BY_HAND, CONTACT_LINK } from './contacts.ts';
+import { CARD_SOURCES, CONTACT_LINK } from './contacts.ts';
 import { PERSON_FIELDS, PERSON_TYPE_KEY } from './person-type.ts';
 import { NOT_A_MEMBER } from './contact-locks.ts';
 
@@ -49,7 +49,7 @@ const ADDRESS_OF = (
   kind: string,
 ): string => `(select i.observed_value from public.person_identifiers i
         where i.business_id = l.business_id and i.person_id = l.to_record_id and i.kind = '${kind}'
-          and i.source_system = $4 and i.retired_at is null
+          and i.source_system = any($4::text[]) and i.retired_at is null
         order by i.last_observed_at desc, i.id limit 1)`;
 
 /** The core lines in the card's order; a preset's own lines follow, oldest first. */
@@ -88,7 +88,7 @@ export async function listContacts(
       where l.business_id = $1 and l.link_type = $2 and l.from_record_id = $3::uuid
         and ${NOT_A_MEMBER}
       order by l.is_main desc, l.started_at, l.id`,
-    [tx.businessId, CONTACT_LINK, clientId, BY_HAND, PERSON_TYPE_KEY],
+    [tx.businessId, CONTACT_LINK, clientId, CARD_SOURCES, PERSON_TYPE_KEY],
   );
   const lines = await personLines(tx);
   return rows.map((row) => ({

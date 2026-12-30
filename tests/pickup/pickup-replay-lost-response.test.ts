@@ -12,6 +12,8 @@
 import { randomUUID } from 'node:crypto';
 import { readEnvFile } from '../../packages/core-records/src/env-file.ts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { connect } from '../../packages/core-records/src/tenancy/database.ts';
+import { ADVISORY, holdOperationDoor, meetAtLock } from '../support/at-once.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { pathOf } from '../../packages/core-wire/src/surface.ts';
 import { LOCAL_KEY_FILE } from '../../packages/core-records/src/authority/credential-keys.ts';
@@ -124,9 +126,27 @@ describe.skipIf(serverUrl === undefined)('a pickup whose response was lost', () 
   it('answers concurrent identical retries with one credential and no new rows', async () => {
     const picked = await world.pickUp(approver, 'lost_concurrent');
     const before = await world.counts(picked.taskId);
-    const answers = await Promise.all(
-      Array.from({ length: 6 }, async () => await world.asAgent('task.pickup', picked.body)),
+    // Six servers, each with a connection of its own, all seen waiting at the operation's one door.
+    const { fixture } = world;
+    const pools = Array.from({ length: 6 }, () => connect(fixture.db.appUrl));
+    const door = await holdOperationDoor(
+      fixture.db.appUrl,
+      fixture.business,
+      fixture.agentActorId,
+      String(picked.body['operationId']),
     );
+    const answers = await meetAtLock(
+      fixture.db.admin,
+      [door],
+      ADVISORY,
+      pools.map((pool) => {
+        const api = fixture.compose(undefined, undefined, pool);
+        return async () =>
+          await world.asAgent('task.pickup', picked.body, undefined, undefined, api);
+      }),
+    ).finally(async () => {
+      await Promise.all(pools.map(async (pool) => await pool.close()));
+    });
     for (const answer of answers) {
       expect(answer.status, JSON.stringify(answer.body)).toBe(200);
       expect(detailOf(answer)['credential']).toBe(picked.credential);

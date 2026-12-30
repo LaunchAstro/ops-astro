@@ -19,9 +19,11 @@ export const PINNED_SHAPE = {
   'client.board': { spine: false, subject: false, authority: 'holds-any-grant' },
   'client.list': { spine: false, subject: false, authority: 'holds-any-grant' },
   'record.get': { spine: false, subject: false, authority: 'holds-any-grant' },
+  'enquiry.list': { spine: false, subject: false, authority: 'holds-any-grant' },
   'reference.list': { spine: false, subject: false, authority: 'holds-any-grant' },
   'reference.sign_read': { spine: false, subject: false, authority: 'holds-any-grant' },
   'questionnaire.handoff': { spine: false, subject: false, authority: 'holds-any-grant' },
+  'voice_pack.get': { spine: false, subject: false, authority: 'holds-any-grant' },
   'questionnaire.get': { spine: false, subject: false, authority: 'holds-any-grant' },
   'client_login.get': { spine: false, subject: false, authority: 'holds-any-grant' },
   'service.list': { spine: false, subject: false, authority: 'holds-any-grant' },
@@ -48,6 +50,7 @@ export const PINNED_SHAPE = {
   'live_correction.read': { spine: false, subject: false, authority: 'holds-any-grant' },
   'live_correction.receipts': { spine: false, subject: false, authority: 'holds-any-grant' },
   'invitation.list': { spine: false, subject: false, authority: 'declared' },
+  'onboarding.read': { spine: false, subject: false, authority: 'declared' },
   'operations.read': { spine: false, subject: false, authority: 'declared' },
   'person.list': { spine: false, subject: false, authority: 'declared' },
   'preference.read': { spine: false, subject: false, authority: 'self' },
@@ -70,6 +73,7 @@ export const PINNED_SHAPE = {
   'task.read': { spine: true, subject: true, authority: 'declared' },
   'task.receipt': { spine: true, subject: true, authority: 'declared' },
   'task.todos': { spine: true, subject: false, authority: 'declared' },
+  'task.unread': { spine: false, subject: false, authority: 'self' },
   'task.search': { spine: true, subject: false, authority: 'holds-any-grant' },
   'task.ledger': { spine: true, subject: false, authority: 'declared' },
   'team.list': { spine: false, subject: false, authority: 'declared' },
@@ -89,6 +93,7 @@ export const PINNED_OUTSIDER_NOT_FOUND: readonly string[] = [
   'client.ai_permission',
   'client.board',
   'client_tag.list',
+  'enquiry.list',
   'map.frontier',
   'map.list',
   'map.view',
@@ -104,7 +109,16 @@ export const PINNED_OUTSIDER_NOT_FOUND: readonly string[] = [
   'task.mentionable',
   'task.read',
   'task.receipt',
+  'task.unread',
   'team.list',
   'time.team',
   'trace.read',
+  'voice_pack.get',
 ];
+
+/** None of the bodies names a zone, so the ledger refuses each for that first. */
+export const LEDGER_ZONE: Readonly<Record<string, unknown>> = {
+  code: 'FIELD_VALUE_INVALID',
+  names: ['timeZone'],
+  fixes: ['Send timeZone as a zone name the server knows, such as Australia/Brisbane.'],
+};

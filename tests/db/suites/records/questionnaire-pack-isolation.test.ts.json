@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Voice-pack isolation: two businesses, two clients and a same-business wrong client; nobody publishes onto, reads or counts another client's pack, a client out of reach is answered as an id naming nothing, and a client login, a teammate without the key and an agent publish nothing."
+}

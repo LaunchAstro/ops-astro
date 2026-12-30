@@ -19,8 +19,9 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     ),
     ...business('record_types', 'field_defs'),
   ]),
+  // #4004: a finish makes the file's scan row by a trigger, and a removal takes it with the file.
   'reference.import': {
-    ...writing(client('client_references', 'client_reference_copies')),
+    ...writing(client('client_references', 'client_reference_copies', 'file_scans')),
     intake: ['upload'],
     outside: [{ provider: 'media-store', forClient: true }],
   },
@@ -35,14 +36,16 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     outside: [{ provider: 'media-store', forClient: true }],
   },
   'reference.upload_complete': {
-    ...writing(client('client_references', 'client_reference_copies')),
+    ...writing(client('client_references', 'file_scans')),
     intake: ['upload'],
     outside: [{ provider: 'media-store', forClient: true }],
   },
   'reference.list': READ,
+  // Where it finds the store changed it marks the scan once and rings, for the operator (#4004): no
+  // record of the client's, and nothing the first-client gate holds.
   'reference.sign_read': READ,
   'reference.remove': {
-    ...writing(client('client_references', 'client_reference_copies')),
+    ...writing(client('client_references', 'client_reference_copies', 'file_scans')),
     outside: [{ provider: 'media-store', forClient: true }],
   },
   'reference.annotate': writing(client('client_references')),
@@ -87,6 +90,9 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     ...client('records', 'record_links', 'record_field_changes'),
     ...business('record_types', 'field_defs'),
   ]),
+  'voice_pack.get': READ,
+  // #2739: one round of the client's voice pack, never changed.
+  'voice_pack.publish': writing(client('brand_voice_packs')),
   // A client's login: the invitation, which holds the client's id, and its link admit an
   // outsider (the gate's invitation class); ending it only withdraws access, a stop control
   // the gate never holds.
@@ -100,6 +106,7 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     ...business('grants', 'delegations', 'actors', 'access_endings'),
   ]),
   'client_login.get': READ,
+  'enquiry.list': READ,
   // A voice app space copied: the client's record, link, answers with their changes, the copied
   // submission and consent receipts; the preset's type and the unmapped answers' field come with
   // the first.

@@ -51,9 +51,10 @@ export const revoke = async (
   credentialId: unknown,
   token: string = harness.world.ada.token,
   businessKey = 'alpha',
+  api: Harness['world']['api'] = harness.world.api,
 ): Promise<Answer> =>
   await call(
-    harness.world.api,
+    api,
     personPath(businessKey, '/credential/revoke'),
     { operationId: `api2-${randomUUID()}`, credentialId },
     bearer(token),

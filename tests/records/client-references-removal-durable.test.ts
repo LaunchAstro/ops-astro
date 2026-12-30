@@ -233,22 +233,32 @@ test('a pending multipart removal cannot resume or complete, and a cleanup retry
   expect(MEDIA_STORE.send('PUT', String(signed[0]?.url), PDF).status).toBe(404);
 });
 
-test("an owner finds a removal that stopped part way on another person's upload and finishes it", async () => {
-  const clientId = await referenceClient();
-  await grantAtClient(tia, clientId, 'questionnaire', 'read');
-  const upload = await start(clientId);
-  send(upload.detail);
-  expect((await scannedComplete(upload.referenceId)).status).toBe(200);
-  const first = { operationId: randomUUID(), referenceId: upload.referenceId };
+/** The answer to a removal the store fails once, at `stopsAt`. */
+async function stopped(stopsAt: 'remove' | 'abort', request: Readonly<Record<string, unknown>>) {
   const erase = vi
-    .spyOn(MEDIA_STORE, 'remove')
+    .spyOn(MEDIA_STORE, stopsAt)
     .mockImplementationOnce(async () => await Promise.reject(new Error('PRIVATE_REMOVE_CANARY')));
-  let refused: Awaited<ReturnType<typeof as>>;
   try {
-    refused = await as('/reference/remove', first);
+    return await as('/reference/remove', request);
   } finally {
     erase.mockRestore();
   }
+}
+
+// A pending upload stops at the store's `abort`, a ready file at its `remove` (#3981).
+test.each([
+  ['ready', 'remove'],
+  ['pending', 'abort'],
+] as const)("an owner ends another's %s file's removal, stopped at %s", async (state, stopsAt) => {
+  const clientId = await referenceClient();
+  await grantAtClient(tia, clientId, 'questionnaire', 'read');
+  const upload = await start(clientId);
+  if (state === 'ready') {
+    send(upload.detail);
+    expect((await scannedComplete(upload.referenceId)).status).toBe(200);
+  }
+  const first = { operationId: randomUUID(), referenceId: upload.referenceId };
+  const refused = await stopped(stopsAt, first);
   expect(refused.code).toBe('STORE_REFUSED');
   expect(refused.text).not.toContain('PRIVATE_REMOVE_CANARY');
 
@@ -262,10 +272,14 @@ test("an owner finds a removal that stopped part way on another person's upload 
   const outside = await as('/reference/list', { clientId }, teammateToken);
   expect(outside.code).toBe('NOT_FOUND');
   expect(outside.text).not.toContain(upload.referenceId);
+  const signed = () =>
+    as('/reference/sign_read', { referenceId: upload.referenceId }, teammateToken);
+  expect((await signed()).code).toBe('NOT_FOUND');
   await grantAtClient(teammate, clientId, 'questionnaire', 'read');
   const reading = await as('/reference/list', { clientId }, teammateToken);
   expect(reading.status).toBe(200);
   expect(reading.body).toHaveProperty('references', []);
+  expect((await signed()).code).toBe('NOT_FOUND');
   expect((await getRecord(clientId)).body).toHaveProperty('referenceCount', 0);
   expect((await as('/reference/sign_read', { referenceId: upload.referenceId })).code).toBe(
     'REFERENCE_NOT_READY',

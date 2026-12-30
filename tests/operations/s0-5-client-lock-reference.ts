@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect } from 'vitest';
+import { uploadedReference } from '../acceptance/reference-bodies.ts';
 import type { Harness } from '../acceptance/role-case-harness.ts';
 import { changed, fingerprint } from './s0-5-effect-diff.ts';
 
 /**
  * The person-only import names a client, never a task. Reach both reference
- * tables and prove all task rows, revisions and history stay unchanged, so
- * an empty task on that client can still change client.
+ * tables, and by an upload finished at that client the scan its file waits for,
+ * and prove all task rows, revisions and history stay unchanged, so an empty
+ * task on that client can still change client.
  */
 export async function clientImportKinds(
   harness: Harness,
@@ -25,9 +27,13 @@ export async function clientImportKinds(
   );
   const before = await fingerprint(admin);
   expect((await harness.asPerson('reference.import', body)).code).toBe('ok');
+  const referenceId = await uploadedReference(harness, String(body['clientId']));
+  expect((await harness.asPerson('reference.upload_complete', { referenceId })).code).toBe('ok');
   const after = await fingerprint(admin);
   const written = changed(before, after);
-  expect(written).toEqual(expect.arrayContaining(['client_references', 'client_reference_copies']));
+  expect(written).toEqual(
+    expect.arrayContaining(['client_references', 'client_reference_copies', 'file_scans']),
+  );
   // Full row digests include each task's revision and catch creation or deletion too.
   expect(after.get('records')).toBe(before.get('records'));
   const events = await admin.execute(

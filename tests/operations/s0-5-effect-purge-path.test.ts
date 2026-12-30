@@ -107,6 +107,22 @@ async function agedTaskWithInbox(): Promise<string> {
   return taskId;
 }
 
+/** An aged task on which the admin has marked how far they read. */
+async function agedTaskWithReadMark(): Promise<string> {
+  const taskId = await created({ fields: { title: 'a task somebody read' } });
+  await applied('task.comment', {
+    recordId: taskId,
+    expectedRevision: await revisionOf(taskId),
+    body: 'a made-up note',
+    audience: 'internal',
+  });
+  // A minute ahead, so the database's clock doesn't matter: the mark goes to the note itself.
+  const upTo = new Date(Date.now() + 60_000).toISOString();
+  await applied('task.mark_read', { recordId: taskId, upTo });
+  await aged(taskId);
+  return taskId;
+}
+
 /** An aged map with a stored revision of its body. */
 async function agedMapWithBody(): Promise<string> {
   const mapId = await created({ fields: { title: 'a map with a body' }, taskType: 'map' });
@@ -144,6 +160,11 @@ const CASCADES = [
     what: 'the inbox rows its task takes with it',
     drives: ['records', 'inbox_items', 'inbox_attention', 'inbox_delivery_attempts'],
     candidate: agedTaskWithInbox,
+  },
+  {
+    what: 'the read marks its task takes with it',
+    drives: ['records', 'task_read_marks'],
+    candidate: agedTaskWithReadMark,
   },
   {
     what: 'the map body its map takes with it',

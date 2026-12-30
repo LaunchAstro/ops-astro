@@ -47,6 +47,7 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   'questionnaire.answer': "a client's brand voice answer, not a task",
   'questionnaire.submit': "a client's brand voice submission, not a task",
   'questionnaire.upgrade': "a client's brand voice answers moved to a later release, not a task",
+  'voice_pack.publish': "a client's voice pack published, not a task",
   // #2880: first-password renewal writes login rows, never content on a task.
   'invitation.resend': 'a team invitation or first-password link sent again, not a task',
   // A client's login: its invitation names the client, never a task.
@@ -65,6 +66,8 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   'grant.revoke': 'a grant: who may act; the work its loss stops already gave the task content',
   'task.purge': 'removes the task; nothing is left to change the client of',
   'inbox.seen': "the caller's own seen stamp on an item, not the task's content",
+  'inbox.mark_read': "the caller's own inbox entries, not the task's content",
+  'task.mark_read': "the caller's own inbox entries about the task, not its content",
   // SL12 (batch 3a): a conversation is its owner's; citing a task writes nothing on it.
   'conversation.start': "the caller's own conversation, which may cite a task",
   'conversation.message': "a message in the caller's own conversation",

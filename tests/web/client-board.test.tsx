@@ -13,7 +13,7 @@ import { json, open } from './mp-2-1-support.tsx';
 import { hostedStandIn } from '../support/hosted-stand-in.ts';
 import { held } from './work-log-stand-in.tsx';
 
-const clients: readonly ClientBoardRow[] = [
+const rows: readonly Omit<ClientBoardRow, 'source' | 'campaign'>[] = [
   {
     clientId: '10000000-0000-4000-8000-000000000001',
     name: 'Example Dental',
@@ -54,6 +54,7 @@ const clients: readonly ClientBoardRow[] = [
     createdAt: '2026-12-01T00:00:00Z',
   },
 ];
+const clients = rows.map((row) => Object.assign(row, { source: null, campaign: null }));
 
 const createdClient = { ok: true, detail: { clientId: '10000000-0000-4000-8000-000000000004' } };
 const toggle = '.clientboard__tabs button';

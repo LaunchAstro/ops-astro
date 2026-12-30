@@ -1,52 +1,37 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, useRef, type KeyboardEvent, type ReactElement } from 'react';
+import { useEffect, useId, useRef, type ReactElement } from 'react';
+import {
+  MentionInput,
+  MentionSuggestions,
+  useMentionEditor,
+  type MentionPeople,
+  type MentionsProps,
+} from './internal-task-mentions.tsx';
+
 /**
  * The box a row's words are edited in, showing `body` and handing each
  * keystroke up. It hands back the new words, or null when nothing is to be
- * stored: Esc, words the same as the stored ones (`saved`), or an emptied box.
+ * stored: Esc, an emptied box, or words the same as the stored ones (`saved`)
+ * with nobody chosen: somebody chosen is told, though the words end as they were.
+ *
+ * An at-sign suggests people here as it does in the box a new message is
+ * written in (#4061), in a team note. While the list is open, Enter chooses and
+ * Esc closes the list alone; Ctrl or Cmd and Enter stores the words either way.
  *
  * Leaving the box stores the words, until the server has said the message
  * changed elsewhere (`stale`): then the message is shown as it now reads, and
  * only Save over it, or its key, replaces the newer words (#3795).
  */
-export function EditBox(props: {
-  readonly saved: string;
-  readonly body: string;
-  readonly busy: boolean;
-  readonly stale: boolean;
-  readonly onText: (body: string) => void;
-  readonly onDone: (next: string | null) => void;
-}): ReactElement {
+export function EditBox(props: EditBoxProps): ReactElement {
   const end = useEndOnce(props);
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      end(null);
-      return;
-    }
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      end(props.body);
-    }
-  };
+  const box = mentionsOf(props, useId(), end);
+  const editor = useMentionEditor(box);
   return (
     <>
-      <textarea
-        className="input"
-        aria-label="Edit your message"
-        data-comment-edit=""
-        rows={3}
-        readOnly={props.busy}
-        aria-busy={props.busy}
-        // oxlint-disable-next-line jsx-a11y/no-autofocus -- the pencil was pressed to write here
-        autoFocus
-        value={props.body}
-        onKeyDown={onKeyDown}
-        onBlur={() => (props.stale ? undefined : end(props.body))}
-        onChange={(event) => {
-          props.onText(event.target.value);
-        }}
-      />
+      <div className="comment-editor">
+        <MentionInput {...box} editor={editor} />
+        <MentionSuggestions {...box} editor={editor} />
+      </div>
       {props.stale ? (
         <NewerWords
           saved={props.saved}
@@ -59,12 +44,73 @@ export function EditBox(props: {
   );
 }
 
+interface EditBoxProps {
+  readonly saved: string;
+  readonly body: string;
+  /** The people chosen in this edit, and the people there are to choose from. */
+  readonly mentions: readonly string[];
+  readonly people: MentionPeople;
+  /** Whether this message may mention anybody: a team note may. */
+  readonly mentioning: boolean;
+  readonly busy: boolean;
+  readonly stale: boolean;
+  readonly onText: (mentions: readonly string[], body: string) => void;
+  readonly onDone: (next: string | null) => void;
+}
+
+/** What names the box on the page. Spread, as the type of a box's props names no `data-` key. */
+const EDIT_MARK = { 'data-comment-edit': '' };
+
+/** The edit box as the mention editor takes it: its own keys, words and marks. */
+function mentionsOf(
+  props: EditBoxProps,
+  id: string,
+  end: (next: string | null) => void,
+): MentionsProps {
+  return {
+    people: props.people,
+    enabled: props.mentioning && !props.busy,
+    id,
+    textboxId: `${id}-words`,
+    selected: props.mentions,
+    body: props.body,
+    placeholder: '',
+    locked: false,
+    clearLocked: false,
+    onChange: (ids, body = props.body) => props.onText(ids, body),
+    onSend: () => {},
+    ownKeys: (event, menu) => {
+      if (event.key === 'Escape' && !menu.open) {
+        event.preventDefault();
+        end(null);
+        return true;
+      }
+      if (event.key !== 'Enter') return false;
+      if (!event.ctrlKey && !event.metaKey) return !menu.choosing;
+      event.preventDefault();
+      end(props.body);
+      return true;
+    },
+    box: {
+      'aria-label': 'Edit your message',
+      ...EDIT_MARK,
+      rows: 3,
+      required: false,
+      readOnly: props.busy,
+      'aria-busy': props.busy,
+      autoFocus: true,
+      onBlur: () => (props.stale ? undefined : end(props.body)),
+    },
+  };
+}
+
 /**
  * Esc or a commit ends the edit once; the blur that can follow the box leaving
  * the page must not end it a second time. A refusal reopens it.
  */
 function useEndOnce(props: {
   readonly saved: string;
+  readonly mentions: readonly string[];
   readonly busy: boolean;
   readonly onDone: (next: string | null) => void;
 }): (next: string | null) => void {
@@ -75,7 +121,8 @@ function useEndOnce(props: {
   return (next) => {
     if (ended.current || props.busy) return;
     ended.current = true;
-    props.onDone(next === null || next.trim() === '' || next === props.saved ? null : next);
+    const same = next === props.saved && props.mentions.length === 0;
+    props.onDone(next === null || next.trim() === '' || same ? null : next);
   };
 }
 

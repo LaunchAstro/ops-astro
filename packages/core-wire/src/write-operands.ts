@@ -62,7 +62,13 @@ export const WRITE_OPERANDS: Readonly<Partial<Record<CommandName, OperandSpec>>>
     parentId: 'any',
     mentions: 'any',
   },
-  'task.edit_comment': { ...TARGET, commentId: 'any', body: 'any', expectedEditedAt: 'any' },
+  'task.edit_comment': {
+    ...TARGET,
+    commentId: 'any',
+    body: 'any',
+    expectedEditedAt: 'any',
+    mentions: 'any',
+  },
   'task.delete_comment': { ...TARGET, commentId: 'any' },
   'task.propose': {
     ...TARGET,
@@ -249,6 +255,9 @@ export const WRITE_OPERANDS: Readonly<Partial<Record<CommandName, OperandSpec>>>
   'preference.save': { preference: 'text', value: 'any' },
   'preference.dismiss_tip': { page: 'text', tip: 'text', version: 'count' },
   'inbox.seen': { itemId: 'id' },
+  // Checked by value (`read-marks.ts`).
+  'inbox.mark_read': { itemIds: 'any' },
+  'task.mark_read': { recordId: 'any', upTo: 'any?', audience: 'any?' },
   'notifications.set_channel': { channel: 'text', mode: 'text', category: 'text?' },
   ...CHAT_OPERANDS,
   'invitation.create': { name: 'text', email: 'text', role: 'text' },

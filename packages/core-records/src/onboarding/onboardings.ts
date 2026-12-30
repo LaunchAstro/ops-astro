@@ -237,6 +237,19 @@ export async function closeStep(
   return opened;
 }
 
+/** The comment this step's last result was written as, which `readOnboarding` shows (#4199). */
+export async function nameStepResult(
+  tx: TenantQuery,
+  step: OnboardingStepRow,
+  commentId: string,
+): Promise<void> {
+  await tx.query(
+    `update public.onboarding_steps set result_comment_id = $4
+      where business_id = $1 and onboarding_id = $2 and step_key = $3`,
+    [tx.businessId, step.onboardingId, step.key, commentId],
+  );
+}
+
 /** Count one failure; the second stops step and onboarding and withdraws its moves (CS-15.4). Returns whether it stopped. */
 export async function failStep(tx: TenantQuery, step: OnboardingStepRow): Promise<boolean> {
   const stops = step.failures + 1 >= 2;

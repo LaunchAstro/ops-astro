@@ -7,6 +7,7 @@
 export { readInboxItems, countOwedItems, INBOX_HISTORY_PAGE, INBOX_HISTORY_SCAN } from './read.ts';
 export {
   INBOX_REASONS,
+  MAILED_REASONS,
   owes,
   toldAtOnce,
   raiseInboxItem,
@@ -35,12 +36,22 @@ export {
   raiseIncident,
   raiseRunSettled,
 } from './raise.ts';
+export { raiseReplies } from './replies.ts';
 export { raiseMentions, readMentions, seenBy, type Mentioned } from './mentions.ts';
+export { toldByMention, withdrawUnnamed } from './edited-mentions.ts';
 export { clearDecision, withdrawEndedGates } from './clear.ts';
+export {
+  closeListedNews,
+  closeOpenedAssignment,
+  closeTaskMentions,
+  readsTaskNow,
+  withdrawMentions,
+} from './news.ts';
 export {
   clearDeleteRequest,
   LIVE_DELETE_REQUEST,
   raiseDeleteRequest,
   withdrawLapsedDeleteRequests,
 } from './delete-request.ts';
+export { moveTaskMark, readUnreadTasks, type UnreadTask } from './task-unread.ts';
 export { readUnattended, type UnattendedItem } from './unattended.ts';

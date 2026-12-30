@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useMemo, useRef } from 'react';
-import { hubOf, type LiveClient } from './live.ts';
+import { hubOf, type LiveChange, type LiveClient } from './live.ts';
 import { tabRollupFloor } from './rollup-floor.ts';
 
-/** Refresh a mounted read without replacing its form, cursor or pending write. */
+/**
+ * Refresh a mounted read without replacing its form, cursor or pending write. A change to the
+ * reader's own inbox alone, told on the board's topic, is not a change to any read followed here.
+ */
 export function useLiveRefresh(
   client: LiveClient,
   owner: string | undefined,
@@ -20,8 +23,8 @@ export function useLiveRefresh(
     if (!enabled) return;
     let active = true;
     let queued = false;
-    const changed = (): void => {
-      if (queued || !active || current.current !== subscription) return;
+    const changed = (change?: LiveChange): void => {
+      if (change === 'inbox' || queued || !active || current.current !== subscription) return;
       queued = true;
       queueMicrotask(() => {
         queued = false;
@@ -29,7 +32,9 @@ export function useLiveRefresh(
       });
     };
     const off = hubOf(client).follow(topic, changed, { floor: false });
-    const floorOff = tabRollupFloor().follow(changed);
+    const floorOff = tabRollupFloor().follow(() => {
+      changed();
+    });
     return () => {
       active = false;
       off();

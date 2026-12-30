@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4004: the operator is told once a day, by kind alone, of files still owed or not checked and of a scanner that is silent or has old signatures."
+}

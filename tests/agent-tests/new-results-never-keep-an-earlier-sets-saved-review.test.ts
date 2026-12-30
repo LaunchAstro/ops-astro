@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copied from the independent review of #1969 at 6126da6 (finding S1969-3), body unchanged.
+// Copied from the independent review of #1969 at 6126da6 (finding S1969-3); every
+// assertion as it was, the first set and its review made in a hook.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 
 const root = resolve(import.meta.dirname, '../..');
 const scratch = mkdtempSync(join(tmpdir(), 'agent-tests-rerun-'));
@@ -17,16 +18,22 @@ const run = (...args: string[]) =>
     timeout: 60_000,
   });
 
-it("replacing results never keeps the earlier set's saved Astra review", () => {
-  const out = join(scratch, 'reviewed.json');
+const out = join(scratch, 'reviewed.json');
+const saved = join(scratch, 'reviewed.astra-review.md');
+let original = '';
+
+// The earlier set and its saved review, which the case then replaces.
+beforeAll(() => {
   const source = join(scratch, 'astra.md');
-  const saved = join(scratch, 'reviewed.astra-review.md');
   const luna = run('luna', '--out', out);
   expect(luna.status, luna.stderr).toBe(0);
-  const original = readFileSync(out, 'utf8');
+  original = readFileSync(out, 'utf8');
   writeFileSync(source, 'Reviewed the four Luna cases only.\n');
   const review = run('review', out, source);
   expect(review.status, review.stderr).toBe(0);
+});
+
+it("replacing results never keeps the earlier set's saved Astra review", () => {
   expect(readFileSync(saved, 'utf8')).toBe('Reviewed the four Luna cases only.\n');
 
   const rerun = run('sol', '--out', out);

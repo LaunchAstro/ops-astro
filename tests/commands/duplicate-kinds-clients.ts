@@ -43,6 +43,10 @@ export const CLIENT_KINDS: Readonly<
     carry: 'not carried',
     plant: "a client's brand voice answers moved to a later release, not task content",
   },
+  'voice_pack.publish': {
+    carry: 'not carried',
+    plant: "a client's voice pack, not task content",
+  },
   // #3180 and #3078: a CSV import of client rows, and a client tag's name, neither task content.
   'client.import': {
     carry: 'not carried',

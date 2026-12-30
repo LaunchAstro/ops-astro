@@ -1,102 +1,84 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A new client's onboarding, laid out as tasks in phases (C41-A, CS-15.2 and
-// CS-15.4). It draws no mockup surface: it is built from the kit alone, and
-// the top bar names it, as it names every page. Each step says whether an
-// agent runs it, it needs a person or it waits on the client, what it waits
-// for, and what it wrote onto its task. A step parked at a gate names whose
-// move it is.
+// A client's onboarding, laid out as tasks in phases (C41-A, CS-15.2 and
+// CS-15.4), for the client its address names. It draws no mockup surface: it is
+// built from the kit alone, and the top bar names it, as it names every page.
 //
-// There is no onboarding read yet (`onboarding.start` and
-// `onboarding.step_result` are commands), so every value below is made up and
-// sits inside the kit's one mock label (DS-PRIM-32). It is started from the
-// command palette or the CLI until the Clients board and the client workspace
-// place its button, so the page places none.
+// It reads `onboarding.read` and follows the board (#4201): starting an
+// onboarding makes its tasks and each result is a comment on one, and both are
+// told on that topic. One is started from the command palette or the CLI, so
+// the page places no button.
 
 import type { ReactElement } from 'react';
-import { Card, Chip, SourceRegion } from '@launchastro/ui';
+import { Empty } from '@launchastro/ui';
+import type { OnboardingReadResult } from '../../../../packages/core-wire/src/index.ts';
+import { BOARD } from '../data/board-live.ts';
+import { hubOf } from '../data/live.ts';
+import { useRead } from '../data/use-read.ts';
 import type { OperationsClient } from '../operations/client.ts';
-import {
-  MADE_UP_ONBOARDING,
-  type OnboardingStepView,
-  type OnboardingView,
-  type StepKind,
-} from './onboarding/made-up.ts';
+import { RecordState } from '../views/record-state.tsx';
+import { useTeam } from './clients/card-reads.ts';
+import { OnboardingPhases } from './onboarding/steps.tsx';
 
-const KIND: Readonly<Record<StepKind, string>> = {
-  agent: 'Agent runs it',
-  person: 'Needs a person',
-  client: 'Waits on the client',
-};
-
-function stateWords(step: OnboardingStepView): string {
-  if (step.state === 'done') return 'Done';
-  if (step.state === 'stopped') return 'Stopped after two failures';
-  if (step.state === 'blocked') return 'Waiting on an earlier step';
-  return step.owner === null ? 'Ready' : `Parked at its gate: the ${step.owner}'s move`;
+interface OnboardingProps {
+  readonly client: OperationsClient;
+  readonly grantKey: string;
+  /** The client the address names, if any. */
+  readonly clientId: string | undefined;
 }
 
-function Step(props: {
-  readonly step: OnboardingStepView;
-  readonly titleOf: (key: string) => string;
-}): ReactElement {
-  const { step } = props;
+const STATE = {
+  running: 'Under way',
+  stopped: 'Stopped: a person restarts it',
+  done: 'Finished',
+} as const;
+
+function ClientOnboarding(props: OnboardingProps & { readonly clientId: string }): ReactElement {
+  const { client, grantKey, clientId } = props;
+  const team = useTeam(client, grantKey);
+  const { state, reload } = useRead<OnboardingReadResult>({
+    grantKey,
+    run: async () => await client.read<OnboardingReadResult>('onboarding.read', { clientId }),
+    deps: [client, clientId],
+    live: { hub: hubOf(client), topic: () => BOARD },
+  });
   return (
-    <li className="list-row" data-step={step.key}>
-      <p>
-        <strong>{step.title}</strong>{' '}
-        <span data-step-kind>
-          <Chip kind="outline">{KIND[step.kind]}</Chip>
-        </span>
-      </p>
-      <p className="t-2" data-step-state>
-        {stateWords(step)}
-      </p>
-      {step.dependsOn.length === 0 ? null : (
-        <p className="t-2" data-step-after>
-          After {step.dependsOn.map(props.titleOf).join(', ')}
-        </p>
-      )}
-      {step.result === null ? null : <p data-step-result>{step.result}</p>}
-    </li>
+    <RecordState state={state} subject="onboarding" onRetry={reload} keep>
+      {({ clientName, onboarding }) =>
+        onboarding === null ? (
+          <Empty
+            title={`${clientName} has no onboarding yet.`}
+            description="Start one from the command palette or the CLI."
+          />
+        ) : (
+          <>
+            <p data-onboarding-client>
+              <strong>{clientName}</strong>{' '}
+              <span className="t-2" data-onboarding-state>
+                {STATE[onboarding.state]}
+              </span>
+            </p>
+            <OnboardingPhases onboarding={onboarding} team={team} />
+          </>
+        )
+      }
+    </RecordState>
   );
 }
 
-function Phases(props: { readonly onboarding: OnboardingView }): ReactElement {
-  const { onboarding } = props;
-  const phases = [...new Set(onboarding.steps.map((step) => step.phase))];
-  const titleOf = (key: string): string =>
-    onboarding.steps.find((step) => step.key === key)?.title ?? key;
-  return (
-    <>
-      <p data-onboarding-client>
-        <strong>{onboarding.client}</strong>{' '}
-        <span className="t-2">from the template {onboarding.template}</span>
-      </p>
-      {phases.map((phase) => (
-        <div key={phase} data-onboarding-phase={phase}>
-          <Card title={phase} flush>
-            <ul className="stack">
-              {onboarding.steps
-                .filter((step) => step.phase === phase)
-                .map((step) => (
-                  <Step key={step.key} step={step} titleOf={titleOf} />
-                ))}
-            </ul>
-          </Card>
-        </div>
-      ))}
-    </>
-  );
-}
-
-export function OnboardingScreen(_props: { readonly client: OperationsClient }): ReactElement {
+export function OnboardingScreen(props: OnboardingProps): ReactElement {
+  const { clientId } = props;
   return (
     <section className="page" data-screen="onboarding" data-onboarding>
-      <p className="t-2">Start one from the command palette or the CLI.</p>
-      <SourceRegion provenance="mock">
-        <Phases onboarding={MADE_UP_ONBOARDING} />
-      </SourceRegion>
+      {clientId === undefined ? (
+        <Empty
+          title="No client chosen."
+          description="This page shows one client’s onboarding: open it for a client."
+        />
+      ) : (
+        // Another client or another person starts the page over.
+        <ClientOnboarding key={`${props.grantKey}:${clientId}`} {...props} clientId={clientId} />
+      )}
     </section>
   );
 }

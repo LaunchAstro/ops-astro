@@ -21,10 +21,11 @@ export interface QuotaLimits {
   /** A list read's page: its size when none is asked for, and the most one may ask for. */
   readonly pageSize: { readonly standard: number; readonly most: number };
   /**
-   * Media uploads started (#2123), counted from the committed uploads themselves, so every
-   * serving process and a restart see the same count: per calling actor (the credential's), per
-   * person and per business in any window of `windowMs`, and the business's declared bytes in
-   * any 24 hours. Absent: `QUOTAS`'.
+   * Uploads started, review media (#2123) and client references (#3187) in one pool, counted
+   * from the committed uploads themselves (`review/media-quota.ts`), so every serving process
+   * and a restart see the same count: per calling actor (the credential's), per person and per
+   * business in any window of `windowMs`, and the business's declared bytes in any 24 hours.
+   * Absent: `QUOTAS`'.
    */
   readonly mediaUploads?: MediaUploadLimits;
 }

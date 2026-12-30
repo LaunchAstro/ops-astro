@@ -36,6 +36,7 @@ import { ACCEPTED_PLAN, PROPOSAL, childProbe } from './role-case-bodies.ts';
 import { CASE, TARGET_FREE } from './cd-alternatives.ts';
 import { siteBody } from './role-case-access-bodies.ts';
 import { enrolAgent } from './cast.ts';
+import { PACK_PROBE } from '../records/questionnaire-pack-made-up.ts';
 import { foreignConversation } from './foreign-conversation.ts';
 import { teamTimersCaller } from './team-timers-caller.ts';
 import { serverUrl, type AgentIdentity, type Caller } from './world.ts';
@@ -547,6 +548,8 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
       ['client.unarchive', pair('clientId', client, (clientId) => ({ clientId }))],
       // #2642: bravo's client record read, and its facts changed, from alpha.
       ['record.get', pair('recordId', client, (recordId) => ({ recordId }))],
+      // #3342: bravo's client's enquiries read from alpha.
+      ['enquiry.list', pair('clientId', client, (clientId) => ({ clientId }))],
       [
         'record.update',
         pair('recordId', client, (recordId) => ({
@@ -634,6 +637,7 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
         // An onboarding start on bravo's client and a result on bravo's step (C41-A).
         ['onboarding.start', pair('clientId', f.clientId, (id) => START(id))],
         ['onboarding.step_result', pair('recordId', f.stepTaskId, (id) => STEP(id))],
+        ['onboarding.read', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
         // #2715: bravo's client named in an alpha brand voice answer and read.
         [
           'questionnaire.answer',
@@ -660,6 +664,12 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
             clientId,
             toVersion: 'voice-2026-10-22-v5',
           })),
+        ],
+        // Bravo's client named in an alpha voice pack.
+        ['voice_pack.get', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
+        [
+          'voice_pack.publish',
+          pair('clientId', f.clientId, (clientId) => ({ clientId, ...PACK_PROBE })),
         ],
         // Bravo's client named in an alpha client login's invite, resend, revoke and read.
         [

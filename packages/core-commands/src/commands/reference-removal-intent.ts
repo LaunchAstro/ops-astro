@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Session, TenantQuery } from '../../../core-records/src/index.ts';
+import { payloadDigest } from '../../../core-digest/src/index.ts';
 import { auditPayloadDigest } from './audit-digest.ts';
 import { writeAuditEvent } from './audit.ts';
 import type { Applied } from './outcome.ts';
+import { comparablePayload } from './payload.ts';
 import type { CommandHandle } from './register-store.ts';
 
-const PREPARED = 'reference.remove_prepared';
+export const REMOVAL_PREPARED = 'reference.remove_prepared';
+
+/** The register's digest of a request to remove this reference, whoever sends it. */
+export const removalDigest = (referenceId: string): string =>
+  payloadDigest(comparablePayload({ command: 'reference.remove', referenceId }));
 
 async function referenceRemovalDigest(
   tx: TenantQuery,
@@ -16,7 +22,7 @@ async function referenceRemovalDigest(
     `select payload_digest from public.audit_events
       where business_id = $1 and actor_id = $2 and operation_id = $3
         and command = $4`,
-    [tx.businessId, actorId, operationId, PREPARED],
+    [tx.businessId, actorId, operationId, REMOVAL_PREPARED],
   );
   return row?.payload_digest;
 }
@@ -36,7 +42,7 @@ export async function preparedRemovalMatches(
   if (stored === undefined) return undefined;
   const keyed = auditPayloadDigest(tx.businessId, {
     actorId,
-    command: PREPARED,
+    command: REMOVAL_PREPARED,
     payloadDigest: digest,
     outcome: 'applied',
   });
@@ -53,7 +59,7 @@ export async function preparedReferenceRemoval(
   if ((await referenceRemovalDigest(tx, session.actorId, operationId)) === undefined) {
     await writeAuditEvent(tx, {
       actorId: session.actorId,
-      command: PREPARED,
+      command: REMOVAL_PREPARED,
       operationId,
       outcome: 'applied',
       payloadDigest: digest,

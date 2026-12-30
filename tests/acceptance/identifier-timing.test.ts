@@ -30,12 +30,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import { COMMAND_SURFACE } from '../../packages/core-wire/src/surface.ts';
 import { PINNED_IDENTIFIER_OPERATIONS } from './operation-inventory.ts';
+import { raiseInboxItem } from '../../packages/core-records/src/inbox/items.ts';
 import { grantTo, type Member } from '../commands/fixture.ts';
 import { ACCEPTED_PLAN, PROPOSAL, childProbe } from './role-case-bodies.ts';
 import { targetKeyOf } from './role-case-harness.ts';
 import { TARGET_FREE as TARGET_FREE_BODIES } from './cd-alternatives.ts';
 import { siteBody } from './role-case-access-bodies.ts';
 import { enrolCaller } from './cast.ts';
+import { PACK_PROBE } from '../records/questionnaire-pack-made-up.ts';
 import { foreignConversation } from './foreign-conversation.ts';
 import { foreignInvitation } from './foreign-invitation.ts';
 import { foreignLaunch } from './foreign-launch.ts';
@@ -55,6 +57,8 @@ interface Cell {
   readonly operand: string;
   readonly by: Presenter;
   readonly code: string;
+  /** For a command that refuses neither arm: the whole answer wanted, as a fault reads 'ok' too. */
+  readonly detail?: Body;
   readonly foreign: () => Body;
   readonly fabricated: () => Body;
   /** Where the operand is the credential itself (AW-11's handback): one per arm. */
@@ -237,6 +241,8 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     const answer = await send(presented, cell.op, body);
     const took = performance.now() - start;
     expect(answer.code, `${cell.op} ${cell.operand}: ${answer.text}`).toBe(cell.code);
+    if (cell.detail !== undefined)
+      expect([answer.status, answer.body['detail']], answer.text).toStrictEqual([200, cell.detail]);
     return took;
   }
 
@@ -637,6 +643,7 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     byAda('client.unarchive', 'clientId', f.clientId, (clientId) => ({ clientId }));
     // #2642: bravo's client record read, and its facts changed, from alpha.
     byAda('record.get', 'recordId', f.clientId, (recordId) => ({ recordId }));
+    byAda('enquiry.list', 'clientId', f.clientId, (clientId) => ({ clientId }));
     byAda('record.update', 'recordId', f.clientId, (recordId) => ({
       recordId,
       expectedRevision: 1,
@@ -676,6 +683,7 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     byAda('credential.revoke', 'credentialId', f.credentialId, (credentialId) => ({
       credentialId,
     }));
+    byAda('onboarding.read', 'clientId', f.clientId, (clientId) => ({ clientId }));
     byAda('onboarding.start', 'clientId', f.clientId, (clientId) => ({
       clientId,
       templateKey: 'standard',
@@ -718,6 +726,12 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     byAda('questionnaire.upgrade', 'clientId', f.clientId, (clientId) => ({
       clientId,
       toVersion: 'voice-2026-10-22-v5',
+    }));
+    // Bravo's client named in an alpha voice pack.
+    byAda('voice_pack.get', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    byAda('voice_pack.publish', 'clientId', f.clientId, (clientId) => ({
+      clientId,
+      ...PACK_PROBE,
     }));
     // Bravo's client named in an alpha client login's invite, resend, revoke and read.
     byAda('client_login.invite', 'clientId', f.clientId, (clientId) => ({
@@ -831,6 +845,20 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     );
     if (bravoItem === undefined) throw new Error('bravo raised no inbox item to aim at');
     byAda('inbox.seen', 'itemId', bravoItem.id, (itemId) => ({ itemId }));
+    // #4055: a list refuses nothing; an entry that is not the caller's closes nothing, untold.
+    out.push({
+      op: 'inbox.mark_read',
+      operand: 'itemIds',
+      by: ada,
+      code: 'ok',
+      detail: { closed: 0 },
+      foreign: () => ({ itemIds: [bravoItem.id] }),
+      fabricated: () => ({ itemIds: [randomUUID()] }),
+    });
+    byAda('task.mark_read', 'recordId', f.task.id, (recordId) => ({
+      recordId,
+      upTo: new Date().toISOString(),
+    }));
     // C71-D and C71-G: bravo's people and bravo's group, named from alpha.
     const bravoGroup = await bravoConversation();
     const mia = w.h.world.mia.personId;
@@ -1001,6 +1029,35 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     const verdict = compare(foreign, fabricated);
     console.log(line(cell, PAIRS, verdict));
     expect(verdict.within).toBe(true);
+  }, 120_000);
+
+  it('times a colleague’s entry in inbox.mark_read like a fabricated id', async () => {
+    // #4055: the cross-business cell never finds the row. Here it is found, in
+    // the caller's own business, and only its recipient turns it away.
+    const { alpha, ada, mia, db } = w.h.world;
+    const theirs = await db.app.withBusiness(
+      alpha,
+      async (tx) =>
+        await raiseInboxItem(tx, {
+          recipientPersonId: mia.personId as string,
+          subjectRecordId: w.h.alphaTask.id,
+          reason: 'mention',
+          fact: { kind: 'record', id: randomUUID() },
+        }),
+    );
+    const cell: Cell = {
+      op: 'inbox.mark_read',
+      operand: 'itemIds (in tenant, a colleague’s)',
+      by: { kind: 'person', caller: ada },
+      code: 'ok',
+      detail: { closed: 0 },
+      foreign: () => ({ itemIds: [theirs] }),
+      fabricated: () => ({ itemIds: [randomUUID()] }),
+    };
+    const { foreign, fabricated } = await sample(cell);
+    const verdict = compare(foreign, fabricated);
+    console.log(line(cell, PAIRS, verdict));
+    expect(verdict.within, line(cell, PAIRS, verdict)).toBe(true);
   }, 120_000);
 
   it('flags an injected delay, so the comparison is not vacuous', async () => {

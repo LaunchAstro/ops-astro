@@ -9,12 +9,15 @@
 // brand voice and website questionnaires. Every name and address is made up.
 
 import type { ReferenceListResult } from '../../packages/core-commands/src/reads/references-read.ts';
+import { ONBOARDING } from './made-up-onboarding.ts';
 import type {
   ClientListResult,
   ClientTagListResult,
+  EnquiryListResult,
   QuestionnaireGetResult,
   RecordGetResult,
   ServiceListResult,
+  VoicePackGetResult,
   WebsiteQuestionnaireGetResult,
 } from '../../packages/core-wire/src/index.ts';
 import {
@@ -29,6 +32,7 @@ import {
   websiteReadiness,
 } from '../../packages/core-records/src/voice/index.ts';
 import { HARBOUR, MERIDIAN, MIA, NATHAN } from './made-up-access.ts';
+import { HARBOUR_PACK } from './made-up-voice-pack.ts';
 import { CONTACTS } from './made-up-client-contacts.ts';
 
 const AT = '2026-09-24T03:00:00.000Z';
@@ -207,10 +211,13 @@ export const WRITING_EXAMPLE = {
 export const CLIENT_READS: {
   readonly 'client.list': ClientListResult;
   readonly 'record.get': RecordGetResult;
+  readonly 'onboarding.read': typeof ONBOARDING;
   readonly 'service.list': ServiceListResult;
   readonly 'client_tag.list': ClientTagListResult;
   readonly 'questionnaire.get': QuestionnaireGetResult;
   readonly 'reference.list': ReferenceListResult;
+  readonly 'enquiry.list': EnquiryListResult;
+  readonly 'voice_pack.get': VoicePackGetResult;
 } = {
   // A team member's book: each client's industry and its open tasks beside its name.
   'client.list': {
@@ -221,6 +228,7 @@ export const CLIENT_READS: {
     ],
   },
   'record.get': HARBOUR_RECORD,
+  'onboarding.read': ONBOARDING,
   'service.list': { ok: true, services: [SEO, WEBSITES] },
   'client_tag.list': {
     ok: true,
@@ -231,6 +239,7 @@ export const CLIENT_READS: {
     ],
   },
   'questionnaire.get': HARBOUR_VOICE,
+  'voice_pack.get': HARBOUR_PACK,
   'reference.list': {
     ok: true,
     clientId: HARBOUR.clientId,
@@ -239,4 +248,6 @@ export const CLIENT_READS: {
       { ...WRITING_EXAMPLE, clientId: HARBOUR.clientId, digest: `sha256:${'a'.repeat(64)}` },
     ],
   },
+  // None sent, so the card draws no section; `client-enquiries.test.tsx` draws them.
+  'enquiry.list': { ok: true, clientId: HARBOUR.clientId, enquiries: [] },
 };

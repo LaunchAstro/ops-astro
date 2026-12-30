@@ -15,7 +15,9 @@ type QuestionnaireCommandName =
   | 'questionnaire.handoff'
   | 'questionnaire.submit'
   | 'questionnaire.upgrade'
-  | 'questionnaire.import';
+  | 'questionnaire.import'
+  | 'voice_pack.get'
+  | 'voice_pack.publish';
 
 type ClientLoginCommandName =
   'client_login.invite' | 'client_login.resend' | 'client_login.revoke' | 'client_login.get';
@@ -31,6 +33,7 @@ export type ClientCommandName =
   | 'reference.sign_read'
   | QuestionnaireCommandName
   | ClientLoginCommandName
+  | 'enquiry.list'
   | 'client.import'
   | 'client.set_privacy'
   | 'client.set_ai_permission'

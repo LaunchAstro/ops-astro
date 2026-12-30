@@ -19,7 +19,8 @@
 // one migrated to 0025, seeded, and then upgraded: fresh and upgraded behave
 // the same. The seeded rows survive the upgrade byte for byte on the columns
 // they were seeded with, any column a later migration adds stays empty on
-// them (0037 adds reservations.absence_proved_at), and a 0025
+// them (0037 adds reservations.absence_proved_at) but the one named in
+// `FILLED_ON_PURPOSE`, and a 0025
 // database already holding a row a new rule forbids stops before the
 // migration that states the rule, rather than keeping the row silently.
 
@@ -172,6 +173,13 @@ const SEEDED_TABLES = ['businesses', 'reservations', 'person_logins', 'person_me
 type SeededTable = (typeof SEEDED_TABLES)[number];
 type SeededColumns = Readonly<Record<SeededTable, readonly string[]>>;
 
+/**
+ * The columns an upgrade fills on rows already there, each because its migration
+ * says so. `businesses.task_unread_since` (#4058) is the moment a business's task
+ * messages begin to count as unread: empty, every old task would light up.
+ */
+const FILLED_ON_PURPOSE: readonly string[] = ['businesses.task_unread_since'];
+
 const quoted = (name: string): string => `"${name.replaceAll('"', '""')}"`;
 
 /** Each seeded table's columns, in table order, as the owner reads the catalogue. */
@@ -239,6 +247,8 @@ interface Built {
   readonly seeded?: string;
   readonly seededAfter?: string;
   readonly addedFilled?: readonly string[];
+  /** The seeded businesses, how many begin their unread at the upgrade, and at how many moments. */
+  readonly unreadBegins?: readonly object[];
 }
 
 async function fresh(): Promise<Built> {
@@ -262,6 +272,7 @@ async function upgraded(): Promise<Built> {
   const columns = await seededColumns(db);
   // The runner refuses while this database has other sessions; seeding opened one.
   await db.closeSessions();
+  const [before] = await db.admin.execute<{ readonly at: Date }>('select clock_timestamp() as at');
   const migration = await migrate(db.admin, 'migrations');
   return {
     db,
@@ -269,6 +280,13 @@ async function upgraded(): Promise<Built> {
     seeded,
     seededAfter: await seedSnapshot(db, columns),
     addedFilled: await addedColumnsFilled(db, columns),
+    unreadBegins: await db.admin.execute(
+      `select count(*)::int as businesses,
+              count(*) filter (where task_unread_since >= $1::timestamptz)::int as at_upgrade,
+              count(distinct task_unread_since)::int as moments
+         from public.businesses`,
+      [before?.at.toISOString()],
+    ),
   };
 }
 
@@ -314,8 +332,9 @@ describe.skipIf(serverUrl === undefined).each([
       expect(built.seededAfter).toBe(built.seeded);
     });
 
-    it('leaves every column the upgrade added empty on the seeded rows', () => {
-      expect(built.addedFilled).toStrictEqual([]);
+    it('leaves every column the upgrade added empty on the seeded rows, but the one filled on purpose', () => {
+      expect(built.addedFilled).toStrictEqual(FILLED_ON_PURPOSE);
+      expect(built.unreadBegins).toEqual([{ businesses: 2, at_upgrade: 2, moments: 1 }]);
     });
   }
 

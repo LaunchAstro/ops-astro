@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4056: no email selection and no send ever takes an entry about a reply"
+}

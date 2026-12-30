@@ -31,7 +31,9 @@
 
 import { replayReferenceImport } from './reference-import-replay.ts';
 import { referenceImportDatabase } from './reference-import-preview.ts';
-import { keepReferenceReceipt, replayReferenceUpload } from './reference-replay.ts';
+import { boundReferenceLockWaits } from './reference-lock-waits.ts';
+import { keptApart, keptOf } from './kept-answer.ts';
+import { replayReferenceUpload } from './reference-replay.ts';
 import { replayReferenceRemoval } from './reference-remove.ts';
 import { preparedReferenceRemoval, preparedRemovalMatches } from './reference-removal-intent.ts';
 import { createHash } from 'node:crypto';
@@ -397,6 +399,7 @@ async function callOnce(
 ): Promise<CommandResult> {
   const outcome = await withSession(database, businessId, presented, async (tx, session) => {
     admitted.actorId = session.actorId;
+    await boundReferenceLockWaits(tx, request.command);
     const run = async () =>
       await runCommand(
         tx,
@@ -441,6 +444,7 @@ async function recordFailure(
   if (request.command === 'client.import' && request['apply'] !== true) return;
   try {
     const write = async (tx: TenantQuery, actorId: string): Promise<void> => {
+      await boundReferenceLockWaits(tx, request.command);
       await writeAuditEvent(tx, {
         actorId,
         command: request.command,
@@ -583,17 +587,6 @@ function sameRequest(
   if (stored === digest) return true;
   const owner = { businessId: tx.businessId, actorId: caller.actorId };
   return storedDigestMatches(owner, request, delegationCredentialKeys(), stored);
-}
-
-/** A success as the register keeps it: the answer, and beside it what its audit event names. */
-type KeptHandle = CommandHandle & { readonly auditSubjectId?: string };
-
-/** The stored answer, and the record its audit event named (null for a refusal). */
-function keptApart(result: unknown): { stored: CommandResult; subject: string | null } {
-  const kept = result as CommandRefusal | KeptHandle;
-  if (isCommandRefusal(kept)) return { stored: kept, subject: null };
-  const { auditSubjectId, ...stored } = kept;
-  return { stored, subject: auditSubjectId ?? stored.recordId };
 }
 
 /**
@@ -808,13 +801,7 @@ async function answerOf(
     revision: outcome.revision,
     detail: outcome.detail,
   };
-  // A promote's or demote's audit names the mandate (`auditSubjectId`); its replay names it too.
-  const { auditSubjectId } = outcome;
-  const kept: KeptHandle =
-    auditSubjectId === undefined
-      ? withoutSecret(keepReferenceReceipt(request.command, handle))
-      : { ...withoutSecret(keepReferenceReceipt(request.command, handle)), auditSubjectId };
-  await register(tx, session, request, digest, kept, outcome.recordId);
+  await register(tx, session, request, digest, keptOf(handle, outcome), outcome.recordId);
   if (!declaration.audited) return handle;
   await writeAppliedEvents(
     tx,
@@ -911,16 +898,6 @@ async function work(
     prepared.request,
   );
   return { outcome, asked: prepared.asked };
-}
-
-/**
- * The handle as the register keeps it. An agent credential's secret (API-2) is
- * in the first answer alone: the row keeps it null, and the issuer's replay
- * derives it again (`replayIssue`).
- */
-function withoutSecret(handle: CommandHandle): CommandHandle {
-  if (!('credential' in handle.detail)) return handle;
-  return { ...handle, detail: { ...handle.detail, credential: null } };
 }
 
 /** One register row for this request, whatever it came to. */

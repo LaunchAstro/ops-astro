@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { PACK_PROBE } from '../records/questionnaire-pack-made-up.ts';
 import { REFERENCE_UPLOAD, referenceImportBody } from './reference-bodies.ts';
 //
 // The positive control's fixed recipes: the declarations whose minimal valid
@@ -49,6 +50,7 @@ const EMPTY: readonly CommandName[] = [
   'inbox.read',
   'inbox.count',
   'inbox.unattended',
+  'task.unread',
   // C39-T's `invitation.list` asks `access:share`, which the admin holds.
   'invitation.list',
   // Settings > Access's agent credentials (#1837): the admin holds `credential:write`
@@ -128,12 +130,15 @@ const IMPORT_PROBE = {
   referenceCount: 0,
 } as const;
 
-/** #2715 and #2982: reads and acts that take only a well-formed client id. */
+/** #2715, #2982, #3342: reads and acts that take only a well-formed client id. */
 const CLIENT_ID_ONLY: ReadonlySet<string> = new Set([
+  'enquiry.list',
   'questionnaire.handoff',
   'questionnaire.get',
   'questionnaire.submit',
+  'voice_pack.get',
   'client.ai_permission',
+  'onboarding.read',
 ]);
 
 function referenceProbe(name: CommandName): Body {
@@ -163,6 +168,7 @@ export function probeOperands(name: CommandName): Body {
   if (CLIENT_ID_ONLY.has(name)) return { clientId: randomUUID() };
   if (name === 'questionnaire.upgrade')
     return { clientId: randomUUID(), toVersion: 'voice-2026-10-22-v5' };
+  if (name === 'voice_pack.publish') return { clientId: randomUUID(), ...PACK_PROBE };
   if (name.startsWith('client_login.')) return clientLoginOperands(name);
   if (name === 'media.store_read_back') return { hint: 'oc' };
   if (name === 'questionnaire.import') return { clientId: randomUUID(), ...IMPORT_PROBE };

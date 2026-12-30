@@ -2275,6 +2275,26 @@ nothing, and no hook path writes a decision. The hosted function
 (`apps/api/function.ts`) does not mount the hook yet, as it does not wire the
 model broker.
 
+Enquiries from a form outside the app reach `POST /api/hooks/enquiries/<business>`
+(#3342, `apps/api/enquiry-hook.ts`), which `main` and the hosted function both
+mount, only with all three settings: `ENQUIRY_HOOK_SECRET` (`whsec_` and a base64
+key of at least 24 bytes), `ENQUIRY_HOOK_BUSINESS` (the business's key) and
+`ENQUIRY_HOOK_FORM` (the form's key). One alone, or a bad one, stops the start,
+naming the setting and never its value. The secret belongs to that one business
+and form: the address and the body name both, and another is refused. The
+signature is Standard Webhooks', checked as above.
+
+One transaction files the message (`enquiry-land.ts`): at a live client known by
+the email address, else at the one live client whose contact has the phone number,
+else by the business name, else at a new lead with its source and contact. A number
+two clients share, too short, repeated or counted up, says nothing (#3343). A client that exists already is not changed. Each message is a row
+of `enquiries`, never changed; the same `webhook-id` again answers 200 and writes
+nothing. An answer is a code: 200 recorded; 400, 401, 403 or 413 for a message
+that is malformed, unsigned or stale, for another form, or too large; 429 past 60
+an hour for the business or 5 for one address; 503 for a fault, a business with no
+worker, or a shut first-client gate. The sending site mails every enquiry whatever
+the answer. To switch it off, take the settings out of the sending site first.
+
 Two parts are Stage 1 only, held for Sol in `stage1/SOL-OWED.md`:
 
 - **The sender check is a mock.** The sending subdomain's setup check (DKIM,

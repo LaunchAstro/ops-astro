@@ -4,4 +4,5 @@
 
 export { ONBOARDING_TEMPLATES, stepTaskTitle, type OnboardingTemplate } from './template.ts';
 export * from './onboardings.ts';
+export { readOnboarding, type OnboardingRead } from './read.ts';
 export { closeStepMove, parkRestoredSteps, raiseStepMoves, reparkStepMove } from './moves.ts';

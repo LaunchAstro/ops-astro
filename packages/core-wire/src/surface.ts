@@ -42,6 +42,7 @@ import { DOCS_SURFACE } from './surface-docs.ts';
 import { CLIENT_ARCHIVE_SURFACE } from './surface-clients.ts';
 import { RECORD_SURFACE } from './surface-records.ts';
 import { TAG_SURFACE } from './surface-tags.ts';
+import { READ_MARK_SURFACE } from './surface-read-marks.ts';
 import { CONVERSATION_TAB_SURFACE } from './surface-conversation-tabs.ts';
 import { declare, read, TASK_COLLECTION } from './surface-builders.ts';
 
@@ -795,6 +796,7 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
     authorisedOn: 'self',
     untargetedIdentifiers: ['itemId'],
   }),
+  ...READ_MARK_SURFACE,
   // `operations:read`: owner and administrators by default, never an agent
   // (the catalogue's C55 row). It names other people's items, so it is not
   // `self`.

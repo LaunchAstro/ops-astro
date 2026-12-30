@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
-import { withMediaStore } from '../../packages/core-commands/src/index.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { seedForeignReference } from '../acceptance/reference-bodies.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
@@ -20,7 +19,7 @@ import { PDF, referenceClient, scannedComplete, send, start } from './client-ref
 useClientsWorld();
 const test = it.skipIf(serverUrl === undefined);
 const sign = (referenceId: string, token: string, business = 'alpha') =>
-  withMediaStore(MEDIA_STORE, () => as('/reference/sign_read', { referenceId }, token, business));
+  as('/reference/sign_read', { referenceId }, token, business);
 
 async function fileForClient() {
   const clientId = await referenceClient();

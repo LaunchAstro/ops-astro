@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A voice pack is stored whole on its client and audited without its text; a second pack for a round, another round, an older source, a wrong shape and an unsubmitted or archived client are refused by name with nothing written; the application role never changes or removes a pack, and erasing the client's record takes its packs alone."
+}

@@ -4,7 +4,7 @@
 // business's id reaches a refused caller.
 
 import { REVIEW_RENDER_PRESET } from '../../../core-records/src/index.ts';
-import type { MediaRefusal } from '../../../core-records/src/index.ts';
+import type { MediaRefusal, MediaUploadOver } from '../../../core-records/src/index.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 
 type Code = MediaRefusal['code'];
@@ -47,11 +47,14 @@ export const STORE_OFF: CommandRefusal = refuseCommand(
   ['This installation has no media store set up yet, so nothing can be uploaded.'],
 );
 
-export const HOLDER_WORDS: {
-  readonly [H in 'actor' | 'person' | 'business' | 'businessBytes']: string;
-} = {
-  actor: 'credential',
-  person: 'person',
-  business: 'business',
-  businessBytes: 'business (bytes in a day)',
-};
+/** A start past an upload limit. The caller's own limits say when to send again, a business's never. */
+export const uploadLimitRefusal = (over: MediaUploadOver): CommandRefusal =>
+  refuseCommand(
+    'QUOTA_EXCEEDED',
+    ['mediaUploads', over.holder],
+    [
+      'waitSeconds' in over
+        ? `Too many media uploads started for this ${over.holder === 'actor' ? 'credential' : 'person'}; send again in ${String(over.waitSeconds)} seconds.`
+        : 'This business has reached its upload limit for now; start a new upload later.',
+    ],
+  );

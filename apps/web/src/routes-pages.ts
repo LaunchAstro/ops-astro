@@ -55,9 +55,8 @@ export const PAGE_ROUTES = {
     surface: 'none',
     authenticated: true,
   },
-  // A new client's onboarding in phases, drawn from made-up data under the
-  // mock label until an onboarding read exists; no manifest page, so no rail
-  // entry.
+  // One client's onboarding in phases (#4201), the client in the address's
+  // query; no manifest page, so no rail entry.
   'agency:onboarding': {
     namespace: 'agency',
     path: '/onboarding/',
@@ -127,6 +126,14 @@ export const PAGE_ROUTES = {
     namespace: 'portal',
     path: '/portal/:client/website/',
     title: 'Your website',
+    surface: 'none',
+    authenticated: true,
+  },
+  // The client's published voice pack, read only (#4207).
+  'portal:voice-pack': {
+    namespace: 'portal',
+    path: '/portal/:client/voice/',
+    title: 'Your voice',
     surface: 'none',
     authenticated: true,
   },

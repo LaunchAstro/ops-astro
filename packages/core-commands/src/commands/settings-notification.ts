@@ -2,7 +2,7 @@
 //
 // The existing notification setting handler, extracted whole for the settings writer cap.
 
-import { INBOX_REASONS, toldAtOnce } from '../../../core-records/src/index.ts';
+import { MAILED_REASONS, toldAtOnce } from '../../../core-records/src/index.ts';
 import type { InboxReason, TenantQuery } from '../../../core-records/src/index.ts';
 import type { CommandContext } from './context.ts';
 import { refuseCommand } from './refusal.ts';
@@ -14,6 +14,7 @@ import { applied, refused, type HandlerOutcome } from './outcome.ts';
 // email channel and its per-category choice (instant, daily batch, off) is
 // MP-2-11's setting (CS-2.17), which the email send reads (AW-07b,
 // `email-timing.ts`). Until it lands here, email is declared and not landed.
+// A reply is never emailed (#4056), so it is no category here.
 // Nobody switches off or batches a decision or an incident on any channel,
 // and that rule is checked before the channel's own, so it holds the day
 // email lands. No setting reaches an item, a gate or an approval.
@@ -23,12 +24,12 @@ const CHANNEL_MODES: Readonly<Record<string, readonly string[]>> = {
   email: ['instant', 'daily_batch', 'off'],
 };
 
-const CATEGORIES: ReadonlySet<string> = new Set(INBOX_REASONS);
+const CATEGORIES: ReadonlySet<string> = new Set(MAILED_REASONS);
 
 const CHANNEL_FIXES: readonly string[] = ['Send channel as in_app or email.'];
 const IN_APP_FIXES: readonly string[] = ['In-app is always on. Send mode as on.'];
 const CATEGORY_FIXES: readonly string[] = [
-  'Send category as one of the inbox reasons, or leave it out for the whole channel.',
+  'Send category as an inbox reason that is emailed, or leave it out for the whole channel.',
 ];
 const NEVER_QUIETED_FIXES: readonly string[] = [
   'Nobody can switch off or batch notifications about a decision or an incident.',

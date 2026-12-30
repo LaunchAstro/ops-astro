@@ -70,8 +70,10 @@ import { BIN_READS } from './bin.ts';
 import { TIME_READS } from './time-running.ts';
 import { DOCS_READS } from './docs.ts';
 import { MENTIONABLE_READS } from './mentionable.ts';
+import { TASK_UNREAD_READS } from './task-unread.ts';
 import { CLIENT_BOARD_READS } from './client-board.ts';
 import { QUESTIONNAIRE_HANDOFF_READS } from './questionnaire-handoff.ts';
+import { QUESTIONNAIRE_PACK_READS } from './questionnaire-pack-read.ts';
 import { CLIENT_READS } from './client-reads.ts';
 import { SESSION_PORTAL_READS } from './session-portal.ts';
 import {
@@ -934,10 +936,12 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
   ...DOCS_READS,
   // #1245: the staff an internal comment on this task may name.
   ...MENTIONABLE_READS,
+  ...TASK_UNREAD_READS,
   ...CLIENT_READS,
   ...CLIENT_BOARD_READS,
   ...SESSION_PORTAL_READS,
   ...QUESTIONNAIRE_HANDOFF_READS,
+  ...QUESTIONNAIRE_PACK_READS,
   // The business's definitions, versions and activations (C33): asked like
   // `settings.read`, at the business, since no row carries a client.
   'automation.registry': {

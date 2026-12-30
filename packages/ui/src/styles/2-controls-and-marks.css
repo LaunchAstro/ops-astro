@@ -831,6 +831,14 @@
   letter-spacing: var(--type-badge-tracking);
   text-transform: var(--type-badge-case);
 }
+/* Something new, and nobody named you: a dot, beside a number's place (#4057). */
+.newdot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
 .cbadge--plain {
   background: none;
   color: inherit;

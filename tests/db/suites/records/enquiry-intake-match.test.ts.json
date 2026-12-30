@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#3342: an archived client, a retired address and a rejected one take no enquiry, each shown to match first"
+}

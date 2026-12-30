@@ -14,6 +14,7 @@ const paths = [
   `/portal/${CLIENT}/brand-voice/references/`,
   `/portal/${CLIENT}/website/`,
   `/portal/${CLIENT}/brand-voice/roadmap/`,
+  `/portal/${CLIENT}/voice/`,
 ];
 const seed = {
   'ops-astro.session': JSON.stringify({
@@ -23,7 +24,7 @@ const seed = {
   }),
 };
 
-it('offers exactly the four own-client pages and marks the current page after following each link', async () => {
+it('offers exactly the five own-client pages and marks the current page after following each link', async () => {
   const page = await open(paths[0]!, { businessKey: null, seed, fetch: silent });
   const links = () => page.view.all('nav[aria-label="Your pages"] a');
   expect(links().map((link) => link.getAttribute('href'))).toEqual(paths);
@@ -86,7 +87,7 @@ const ANY_ID = 'c4a8e2f1-5b7d-4e93-a061-3f2d8b9c6e45';
 const at = (path: string, client: string): string =>
   path.replace(':client', client).replaceAll(/:[a-zA-Z]+/gu, ANY_ID);
 
-it('refuses every address in the registry and the manifest but its four own pages and the public pages', () => {
+it('refuses every address in the registry and the manifest but its five own pages and the public pages', () => {
   const routes = Object.entries(ROUTES) as [RouteId, (typeof ROUTES)[RouteId]][];
   expect(routes.length).toBeGreaterThan(20);
   const opened: RouteId[] = [];

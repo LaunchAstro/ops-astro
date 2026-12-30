@@ -180,7 +180,7 @@ const REOPEN = `update public.inbox_items set work_state = 'open', closed_at = n
 /**
  * An assignment written. Whoever held the open assignment item and is no
  * longer the assignee has it withdrawn; the new assignee is raised one,
- * unless they assigned themselves. Four eyes: the open decision items on the
+ * unless they assigned themselves or it was theirs already. Four eyes: the open decision items on the
  * task of those it now refuses every gate (`assignedPeople`) withdraw, and
  * everyone else who decides a pending gate on it now (as `raiseDecision` and
  * `raiseEscalation` ask) holds an open one, a former assignee's withdrawn
@@ -189,7 +189,13 @@ const REOPEN = `update public.inbox_items set work_state = 'open', closed_at = n
  */
 export async function raiseAssignment(
   tx: TenantQuery,
-  change: { readonly taskId: string; readonly assignee: string | null; readonly by: string },
+  change: {
+    readonly taskId: string;
+    readonly assignee: string | null;
+    /** The assignee stored before this write: naming the same person again tells them nothing (#4070). */
+    readonly before: unknown;
+    readonly by: string;
+  },
 ): Promise<void> {
   const assigned = await assignedPeople(tx, change.taskId);
   await tx.query(
@@ -220,6 +226,7 @@ export async function raiseAssignment(
     }
   }
   if (change.assignee === null || change.assignee === change.by) return;
+  if (change.assignee === change.before) return;
   await raiseInboxItem(tx, {
     recipientPersonId: change.assignee,
     subjectRecordId: change.taskId,

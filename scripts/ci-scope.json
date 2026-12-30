@@ -30,6 +30,7 @@
     "tests/docs/c82-design-system-copy.test.ts",
     "tests/reads/repository-catalogue-and-migration-counts.test.ts",
     "tests/reads/catalogue-inventory-guards.test.ts",
+    "tests/records/questionnaire-pack-content.test.ts",
     "tests/ci/structural-checks.test.ts",
     "tests/ci/pin-and-count-tests-run-on-every-pull-request.test.ts",
     "tests/db/named-suite-manifest.test.ts",

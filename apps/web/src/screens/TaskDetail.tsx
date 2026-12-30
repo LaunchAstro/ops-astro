@@ -108,7 +108,7 @@ import type {
   TaskReadResult,
 } from '../../../../packages/core-wire/src/index.ts';
 import { useLiveRefresh } from '../data/live-refresh.ts';
-import { useRead, type UseReadResult } from '../data/use-read.ts';
+import { useRead, type UseReadLive, type UseReadResult } from '../data/use-read.ts';
 import type { ReadState } from '../data/authorised-read.ts';
 import { hubOf } from '../data/live.ts';
 import { taskDependencyAdmission, useTaskDependencies } from '../data/board-live.ts';
@@ -153,11 +153,13 @@ import { DescriptionSection } from './task/Writing.tsx';
 import { History } from './task/History.tsx';
 import { Outages } from './task/Outages.tsx';
 import { DeleteTask } from './task/DeleteTask.tsx';
+import { useLinkedMessage } from './task/linked-message.ts';
 import { DeleteRequest } from './task/DeleteRequest.tsx';
 import { PageWrites } from '../records/page-writes.ts';
 import { Lifecycle, type LifecycleCommand } from './task/Lifecycle.tsx';
 import { PageStatus } from './task/StatusField.tsx';
 import { ScoreFields } from './task/ScoreFields.tsx';
+import { useTaskOpened } from './task/task-opened.ts';
 
 import type { Draft, DraftBase, LoadedProps } from './task/loaded-props.ts';
 export type { LoadedProps } from './task/loaded-props.ts';
@@ -166,6 +168,8 @@ export interface TaskDetailProps extends SplitPageOptions {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly taskKey: string;
+  /** The page's address; what follows its `#` names the message to open at (#4055). */
+  readonly address?: string;
   /** The dock task panel's opener, where edits happen (MP-4-8). Absent, a door cannot be pressed. */
   readonly onOpenPanel?: PanelOpener;
   readonly onOpenTask?: ((key: string, origin?: HTMLElement) => void) | undefined;
@@ -201,20 +205,12 @@ function TaskPage(props: TaskDetailProps): ReactElement {
       topic: (read) => ('task' in read ? `task:${read.task.id}` : undefined),
     },
   });
-  useLiveRefresh(
-    client,
-    props.grantKey,
-    'account',
-    refresh,
-    taskDependencyAdmission(state, own) === 'admitted',
+  const timerRefresh = useTaskRereads(
+    props,
+    { state, reload, refresh, own },
+    timerRead.changed,
+    assignments.state.changed,
   );
-  // A change made in the dock is this task read again, so an open edit here stays drawn (#3438).
-  useRereadOn(props.changes ?? 0, reload);
-  const timerRefresh = useTimerRefresh(timerRead.changed, state.outcome, reload);
-  useTaskDependencies(client, props.grantKey, refresh, taskDependencyAdmission(state, own));
-  useRereadOn(assignments.state.changed, refresh);
-  useUnansweredReread(state, refresh);
-  useFreshOnPage(state, hub);
   // Drafts outlive ordinary rereads; live and timer rereads also preserve mounted
   // inputs. A different task, grant or denied read still drops the prior authority.
   const identity = `${props.grantKey}\u0000${props.taskKey}`;
@@ -241,6 +237,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const [proposeDraft, setProposeDraft] = useHeld<ProposeDraft>(identity, denied);
   const [topUpNote, setTopUpNote] = useHeld<TopUpNote>(identity, denied);
   const read = state.outcome === 'ready' && 'task' in state.value ? state.value.task : undefined;
+  useTaskOpened(client, props.grantKey, read);
   const failed = useFailedTaskReads(client.businessKey, [props.taskKey, read?.id, read?.key]);
   const say = usePaneSay(useHeld<HeldWords>(identity, denied), failed);
   const [perspective, setPerspective] = useHeld<Perspective>(identity, denied);
@@ -251,6 +248,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   // An open time note keeps the page drawn through its save's reread.
   const editing = useKeepTaskRead();
   const view: TaskReadViewProps = {
+    linked: useLinkedMessage(props.address),
     split,
     duplicate: usePageDuplicate(client, denied),
     bin,
@@ -331,6 +329,36 @@ function TaskPage(props: TaskDetailProps): ReactElement {
     </div>
   );
   return <KeepTaskRead value={editing.take}>{page}</KeepTaskRead>;
+}
+
+/**
+ * What has the page read its task again: its live topics, a change made in the
+ * dock, the timer, an assignment, and an answer that never came. The answer is
+ * the timer's, which keeps the page drawn through its own reread.
+ */
+function useTaskRereads(
+  props: TaskDetailProps,
+  read: Pick<UseReadLive<TaskReadResult>, 'state' | 'reload' | 'refresh' | 'own'>,
+  timerChanged: ReturnType<typeof useTimerRead>['changed'],
+  assignmentsChanged: ReturnType<typeof useAssignments>['state']['changed'],
+): ReturnType<typeof useTimerRefresh> {
+  const { client } = props;
+  const { state, reload, refresh, own } = read;
+  useLiveRefresh(
+    client,
+    props.grantKey,
+    'account',
+    refresh,
+    taskDependencyAdmission(state, own) === 'admitted',
+  );
+  // A change made in the dock is this task read again, so an open edit here stays drawn (#3438).
+  useRereadOn(props.changes ?? 0, reload);
+  const timerRefresh = useTimerRefresh(timerChanged, state.outcome, reload);
+  useTaskDependencies(client, props.grantKey, refresh, taskDependencyAdmission(state, own));
+  useRereadOn(assignmentsChanged, refresh);
+  useUnansweredReread(state, refresh);
+  useFreshOnPage(state, hubOf(client));
+  return timerRefresh;
 }
 
 /** A missing task shows its deletion receipt only while this page still owns it. */
@@ -896,6 +924,7 @@ function TeamComments(props: LoadedProps): ReactElement {
       grantKey={props.grantKey}
       client={client}
       comments={task.comments}
+      linked={props.linked}
       recordId={task.id}
       revision={task.revision}
       refusal={props.commentRefusal}

@@ -632,7 +632,9 @@ administrators read only their own. A member reads nothing written before they
 joined or after they left. The same query asks again that the reader is staff
 holding `chat:comment`, so a revocation committed after the door serves nothing
 written or renamed since. The read marker (`chat.mark_read`) is the reader's
-own member row, self-scoped like `inbox.seen`, and not audited (CS-7.25). The
+own member row, self-scoped like `inbox.seen`, and not audited (CS-7.25). It and
+`task.mark_read` and `inbox.mark_read` (#4055) close the caller's own mentions, and the
+last two their assignments (#4070), they may read now, and nobody else's; an agent closes none. The
 client projection refuses a `direct` comment, as it refuses an internal note.
 `tests/api/c71-d-direct-messages.test.ts`, `tests/api/c71-d-isolation.test.ts` and
 `tests/api/c71-c-chat-messages-after-revocation.test.ts` hold it.
@@ -1059,7 +1061,9 @@ client's party scope, and an agent never submits. Moving them to a later
 questionnaire release (`questionnaire.upgrade`) is `questionnaire:manage` asked
 at that client's party scope: the owner's and administrators' on install, or a
 teammate's granted it at that client or business-wide; a client login's writes
-do not list it and an agent never moves them. Copying the voice app's answers
+do not list it and an agent never moves them. Publishing a client's voice pack
+(`voice_pack.publish`, #2739) asks the same key at the same scope, and neither a
+client login nor an agent publishes one. Copying the voice app's answers
 onto clients (`questionnaire.import`) is `questionnaire:manage` asked
 business-wide, the owner's and administrators' on install: a grant of it at one
 client copies nothing, and an agent never copies. Reading the

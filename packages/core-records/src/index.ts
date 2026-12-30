@@ -42,6 +42,7 @@ export * from './clients/clients.ts';
 export { clientBoard } from './clients/client-board.ts';
 export * from './clients/client-record.ts';
 export * from './clients/client-record-read.ts';
+export * from './clients/enquiries.ts';
 export * from './clients/client-fields.ts';
 export * from './clients/ai-permission.ts';
 export * from './clients/privacy.ts';
@@ -246,6 +247,7 @@ export {
   type TenantQuery,
   type TransactionQuery,
 } from './tenancy/database.ts';
+export { tryAdvisoryLock } from './tenancy/try-advisory-lock.ts';
 export { isUuid } from './tenancy/ids.ts';
 export * from './onboarding/index.ts';
 export { hasRoom, type DurableLimit } from './tenancy/limit.ts';

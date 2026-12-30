@@ -8,19 +8,7 @@
 // is a calendar date with no time in it, so the arithmetic below is done at
 // UTC midnight, where no daylight change can move it.
 
-/** The clock the task screens date by. */
-export const BUSINESS_CLOCK = 'Australia/Brisbane';
-
-/** The business's day at `now`. */
-export function todayOn(now: Date): string {
-  // en-CA writes a date as YYYY-MM-DD.
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: BUSINESS_CLOCK,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
-}
+export { BUSINESS_CLOCK, todayOn } from '../../../../../packages/core-wire/src/index.ts';
 
 const atMidnight = (day: string): Date => new Date(`${day}T00:00:00Z`);
 

@@ -92,6 +92,11 @@ const NETWORK_SITES: Readonly<Record<string, string>> = {
     'recorded jobs to the auth issuer’s fixed HTTPS Edge Function, no redirect',
   'apps/auth-admin/password.ts':
     'one claimed password dispatch to the provider’s fixed admin user path, no redirect',
+  // #4003:
+  'apps/api/media-gate-client.ts':
+    'store calls to the auth issuer’s fixed HTTPS media gate, no redirect and no second try',
+  'apps/media-gate/send.ts':
+    "the hosted media gate's signed store requests to the one HTTPS origin its settings name, no redirect",
   'apps/api/auth/logins.ts': "the sign-in provider's admin calls for an ended login (C58)",
   'apps/api/auth/provider-logins.ts':
     "names the `https` issuer C58's admin key is for; it calls nothing (a comment's word)",
@@ -115,6 +120,11 @@ const NETWORK_SITES: Readonly<Record<string, string>> = {
     "hands the browser's fetch to signed multipart reference uploads; it makes no direct call",
   'apps/web/src/screens/brand-voice/references/upload.ts':
     'PUTs reference parts to API-signed object URLs, with credentials omitted, redirects refused, and method and expiry checked',
+  // #4004, the file scanner on the M5:
+  'apps/file-scanner/gate.ts':
+    'asks the auth issuer’s fixed HTTPS media gate for one read, and GETs that one HTTPS link; no redirect',
+  'apps/file-scanner/engine.ts':
+    'runs `docker exec` into the scanning container, which has no network, with a fixed command line',
 };
 
 const MODULES =

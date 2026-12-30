@@ -166,6 +166,16 @@ export function readReceipt(thread: TeamConversation, me: string): string | null
   return thread.canMarkRead === false || unreadOf(thread, me) === 0 ? null : newestAt(thread);
 }
 
+/**
+ * What seeing this conversation's newest message marks (#4055), whether or not
+ * anything is unread: a send moves the marker past a mention its sender never
+ * saw, so the marker alone does not say what was shown. Null while it cannot be
+ * marked, or where nothing has been said.
+ */
+export function shownReceipt(thread: TeamConversation): string | null {
+  return thread.canMarkRead === false ? null : newestAt(thread);
+}
+
 /** The conversation the panel opens on: the first with anything unread (R36). */
 export function openingThread(threads: readonly DirectThread[], me: string): string | null {
   return threads.find((thread) => unreadOf(thread, me) > 0)?.with ?? null;

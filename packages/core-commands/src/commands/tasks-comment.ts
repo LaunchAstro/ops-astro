@@ -41,10 +41,12 @@
 // only ever shown the id of a client message. A reply to a client message
 // from the other side answers it (`comment answered`): the signal is derived
 // at read (`commentSignals`), and the reply's audit event is the record of it.
+// The staff who wrote in its thread are told of it (`raiseReplies`, #4056).
 
 import {
   audienceNotPermitted,
   raiseMentions,
+  raiseReplies,
   readMentions,
   writeComment,
 } from '../../../core-records/src/index.ts';
@@ -263,6 +265,7 @@ export async function writeTaskComment(
     ...(on.anchor === undefined ? {} : { anchor: on.anchor }),
   });
   await raiseMentions(tx, { ...task, commentId, authorActorId: on.authorActorId }, mentioned);
+  if (parent !== null) await raiseReplies(tx, commentId, mentioned);
 
   return applied(on.target.id, on.target.revision, { commentId });
 }

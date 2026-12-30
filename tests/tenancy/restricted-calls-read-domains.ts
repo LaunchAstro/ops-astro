@@ -38,9 +38,25 @@ export const READ_DOMAIN_DEFINERS: readonly {
     path: 'search_path=pg_catalog, public',
   },
   {
+    signature: 'live_client_references_emit()',
+    reason: 'tells a client’s questionnaire readers its reference files changed, with no content',
+    firedBy: ['public.client_references insert delete update'],
+    path: 'search_path=pg_catalog, public',
+  },
+  {
     signature: 'live_docs_emit()',
     reason: 'tells a business its Docs changed, in the writing transaction, with no content',
     firedBy: ['public.docs_folders insert delete update', 'public.docs_pages insert delete update'],
+    path: 'search_path=pg_catalog, public',
+  },
+  {
+    signature: 'live_people_emit()',
+    reason: 'tells a business its people lists changed, naming no one (#3655)',
+    firedBy: [
+      'public.memberships insert delete update',
+      'public.people update',
+      'public.person_availability insert update',
+    ],
     path: 'search_path=pg_catalog, public',
   },
   {

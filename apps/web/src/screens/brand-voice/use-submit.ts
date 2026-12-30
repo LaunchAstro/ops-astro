@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Submitting the brand voice questionnaire (#3814): only what is on the page goes in, so a
-// submit waits for every answer to be saved and stops, saying which, when one is not.
+// submit waits for every answer to be saved and stops, saying which, when one is not. A question
+// where the person has still to choose between two answers stops it too, by name (#3986).
 
 import { useRef, useState } from 'react';
 import { VOICE_V5 } from '../../../../../packages/core-records/src/voice/definition.ts';
@@ -12,6 +13,7 @@ import {
 import type { OperationsClient } from '../../operations/client.ts';
 import { settle, type Settlement } from '../../records/use-command.ts';
 import { holding, type Held } from '../task/held-operations.ts';
+import { chooseWords } from '../website-onboarding/newer-answers.ts';
 import { sectionTitle } from './labels.ts';
 import type { VoiceSaves } from './use-voice-saves.ts';
 
@@ -44,10 +46,20 @@ export function useSubmitHold(owner: string): Held {
 }
 
 /**
- * What an answer does to the held ids. One that landed lets go of every id held when it was sent
- * (`earlier`), so answers changed back since are a new submission; an id minted after it stays.
- * "Too busy" is said before the server looks the id up, so it says nothing of an earlier press
- * and keeps the id. Any other refusal ends its own.
+ * Lets go of the ids held beside `own` when it was sent (`earlier`). Once a submit is stored, or
+ * may be, an older one is no longer the newest on record, so its answers sent again are a new
+ * submission, never a replay of the old one (#3919). An id minted since stays.
+ */
+export function letOlderGo(held: Held, earlier: Held, own: string): void {
+  for (const [key, id] of Object.entries(earlier))
+    if (id !== own && held[key] === id) held[key] = undefined;
+}
+
+/**
+ * What an answer does to the held ids. One that landed lets go of its own and of every older one;
+ * a lost one may have landed, so it keeps its own and lets the older ones go. "Too busy" is said
+ * before the server looks the id up, so it says nothing of an earlier press and keeps them all.
+ * Any other refusal ends its own alone.
  */
 function settleHeld(
   held: Held,
@@ -55,11 +67,8 @@ function settleHeld(
   own: ReturnType<typeof holding>,
   sent: Settlement,
 ): void {
-  if (sent.kind === 'ok') {
-    for (const [key, id] of Object.entries(earlier)) if (held[key] === id) held[key] = undefined;
-    return;
-  }
-  if (sent.kind !== 'unknown' && sent.refusal.code === 'QUOTA_EXCEEDED') return;
+  if (sent.kind === 'ok' || sent.kind === 'unknown') letOlderGo(held, earlier, own.id);
+  else if (sent.refusal.code === 'QUOTA_EXCEEDED') return;
   own.settle(sent.kind);
 }
 
@@ -77,17 +86,22 @@ export function useSubmit(
   },
   answers: VoiceAnswers,
   saveAll: VoiceSaves['saveAll'],
+  undecided: VoiceSaves['undecided'] = () => [],
 ): Submitting {
   const { client, clientId, reload, submitHold } = form;
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // The last press stopped at an open choice: said until the last one is made.
+  const [stopped, setStopped] = useState(false);
   const run = async (): Promise<void> => {
     setBusy(true);
     setFailure(null);
+    setStopped(false);
     const unsaved = await saveAll();
     if (unsaved === null || unsaved.length > 0) {
       setBusy(false);
-      setFailure(unsaved === null ? null : unsavedWords(unsaved));
+      if (unsaved !== null && undecided().length > 0) setStopped(true);
+      else setFailure(unsaved === null ? null : unsavedWords(unsaved));
       return;
     }
     const words = Object.entries(answers)
@@ -105,5 +119,6 @@ export function useSubmit(
     setFailure(sent.kind === 'ok' ? null : sent.because);
     if (sent.kind === 'ok') reload();
   };
-  return { busy, failure, submit: () => void run() };
+  const choose = stopped ? chooseWords(VOICE_V5, undecided(), sectionTitle) : null;
+  return { busy, failure: failure ?? choose, submit: () => void run() };
 }

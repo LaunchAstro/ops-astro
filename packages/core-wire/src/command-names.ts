@@ -124,16 +124,16 @@ export type CommandName =
   // `installation mode changed`.
   | 'operations.record_gate_item'
   | 'operations.change_installation_mode'
-  // The support controls the contract ledger requires through owning
-  // production interfaces: revocation of an existing grant or delegation,
-  // cancellation of a run's lineage, an authorised restart as a new lineage,
-  // and the lease owner's heartbeat. None is a new actor power; each asks for
-  // authority the caller already holds (see each row below).
+  // The support controls the contract ledger requires through owning production
+  // interfaces: revocation of an existing grant or delegation, cancellation of a run's
+  // lineage, an authorised restart as a new lineage, and the lease owner's heartbeat. None is
+  // a new actor power; each asks for authority the caller already holds (see each row below).
   | 'client.create'
-  // New client onboarding (C41-A): record.create, onboarding.start and onboarding.step_result.
+  // New client onboarding (C41-A): record.create, onboarding.start and onboarding.step_result, and the read.
   | 'record.create'
   | 'onboarding.start'
   | 'onboarding.step_result'
+  | 'onboarding.read'
   // C60's privacy settings, #2316's site, #2209's archive.
   | ClientCommandName
   | 'access.grant'
@@ -246,13 +246,13 @@ export type CommandName =
   | 'time.team'
   | 'preference.save'
   | 'preference.dismiss_tip'
-  // The inbox inside Tasks (INB-1d): the caller's own items and owed count,
-  // and `seen` stamped on the caller's own attention row.
+  // The inbox (INB-1d): the caller's own items, owed count and `seen` stamp, and #4055's marks.
   | 'inbox.read'
   | 'inbox.count'
   | 'inbox.seen'
-  // Items no path reaches, for the operations view (INB-1e), and the caller's
-  // own notification setting on one channel.
+  | 'inbox.mark_read'
+  | 'task.mark_read'
+  // Items no path reaches (INB-1e), and the caller's own notification setting on one channel.
   | 'inbox.unattended'
   | 'notifications.set_channel'
   // Team conversation discovery, membership and messages.

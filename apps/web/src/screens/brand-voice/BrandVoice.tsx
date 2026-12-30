@@ -5,6 +5,8 @@
 // types, through the same rules module the server checks with, so a follow-up appears the
 // moment its answer does. Answers save on their own (`use-voice-saves.ts`); every waiting save
 // is sent before a section changes. A submit goes out only once every answer on the page is saved.
+// Where a colleague's different answer meets one still waiting, both are shown and the person
+// chooses, with the website form's own card (#3986).
 //
 // Only the client person holds `questionnaire:write`, so only they answer. Anyone else who may
 // open the address, a teammate, sees the same questionnaire as a preview: labelled, every
@@ -26,12 +28,14 @@ import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
+import { changedWords } from '../website-onboarding/newer-answers.ts';
 import { sectionMinutes, sectionTitle } from './labels.ts';
 import { Overview } from './overview.tsx';
+import { FilesStillChecked } from './references/checking.tsx';
 import { ReferencesDoor } from './references/Screen.tsx';
 import { AiPermission } from './AiPermission.tsx';
 import { RoadmapDoor, roadmapOf } from './RoadmapResults.tsx';
-import { QuestionCard } from './question-card.tsx';
+import { QuestionToAnswer } from './question-to-answer.tsx';
 import { useSubmit, useSubmitHold } from './use-submit.ts';
 import type { Held as SubmitHold } from '../task/held-operations.ts';
 import { moment, useVoiceSaves, type VoiceSaves } from './use-voice-saves.ts';
@@ -96,24 +100,22 @@ interface SectionPageProps {
 function SectionPage(props: SectionPageProps): ReactElement {
   const { index, saves } = props;
   const title = sectionTitle(VOICE_V5.sections[index]?.title ?? '');
+  // A question with a choice still to make stays, though its own show rule no longer holds.
+  const drawn = (VOICE_V5.sections[index]?.questionCodes ?? [])
+    .filter((code) => saves.choices.has(code) || questionShows(VOICE_V5, props.answers, code))
+    .flatMap((code) => voiceQuestion(VOICE_V5, code) ?? []);
   return (
     <div className="stack" data-voice-open-section={VOICE_V5.sections[index]?.title}>
       <SectionHead index={sectionIndex(index + 1)} title={title} />
       <div className="stack">
-        {shownIn(props.answers, index).map((question) => (
-          <QuestionCard
+        {drawn.map((question) => (
+          <QuestionToAnswer
             key={question.code}
             definition={VOICE_V5}
             question={question}
             answers={props.answers}
             disabled={props.held}
-            failure={saves.failed.get(question.code)}
-            onChange={(answer) => {
-              saves.edit(question.code, answer);
-            }}
-            onRetry={() => {
-              saves.retry(question.code);
-            }}
+            saves={saves}
           />
         ))}
       </div>
@@ -133,12 +135,15 @@ function SectionPage(props: SectionPageProps): ReactElement {
   );
 }
 
-const linesOf = (answers: VoiceAnswers) =>
+const linesOf = (answers: VoiceAnswers, choices: VoiceSaves['choices']) =>
   voiceProgress(VOICE_V5, answers).sections.map((line, index) => ({
     title: line.section,
     answered: line.answered,
     total: line.total,
     minutes: sectionMinutes(shownIn(answers, index)),
+    changed: changedWords(
+      (VOICE_V5.sections[index]?.questionCodes ?? []).filter((code) => choices.has(code)).length,
+    ),
   }));
 
 /**
@@ -172,23 +177,37 @@ const HeldBanner = (props: { readonly held: Held | null }): ReactElement | null 
     </Banner>
   );
 
-function Answering(
-  props: BrandVoiceProps & {
-    readonly questionnaire: Questionnaire;
-    /** When this read was asked for, on the tab's own count. */
-    readonly asked: number;
-    readonly writes: boolean | null;
-    readonly reload: () => void;
-    readonly submitHold: SubmitHold;
-  },
-): ReactElement {
-  const { questionnaire, client, clientId, storage } = props;
+interface AnsweringProps extends BrandVoiceProps {
+  readonly questionnaire: Questionnaire;
+  /** When this read was asked for, on the tab's own count. */
+  readonly asked: number;
+  readonly writes: boolean | null;
+  readonly reload: () => void;
+  readonly submitHold: SubmitHold;
+}
+
+/** The saves of this read's answers; answers on another version are not compared with. */
+function useSavesOf(props: AnsweringProps, enabled: boolean): VoiceSaves {
+  const { client, clientId, storage, asked } = props;
+  const { version, answers } = props.questionnaire;
+  return useVoiceSaves({
+    client,
+    clientId,
+    version,
+    storage,
+    enabled,
+    read: version === VOICE_V5.version ? { answers, asked } : null,
+    definition: VOICE_V5,
+  });
+}
+
+function Answering(props: AnsweringProps): ReactElement {
+  const { questionnaire, client, clientId } = props;
   const held = heldBecause(questionnaire, props.writes);
-  const { version } = questionnaire;
-  const saves = useVoiceSaves({ client, clientId, version, storage, enabled: held === null });
+  const saves = useSavesOf(props, held === null);
   const answers = drawnAnswers(questionnaire, props.asked, saves);
   const [open, setOpen] = useState<number | null>(null);
-  const sending = useSubmit(props, answers, saves.saveAll);
+  const sending = useSubmit(props, answers, saves.saveAll, saves.undecided);
   const go = (index: number | null): void => {
     void saves.flush().then(() => setOpen(index));
   };
@@ -202,12 +221,17 @@ function Answering(
       {open === null ? <RoadmapEntry questionnaire={questionnaire} answers={answers} /> : null}
       {open === null ? (
         <Overview
-          sections={linesOf(answers)}
+          sections={linesOf(answers, saves.choices)}
           readiness={voiceReadiness(VOICE_V5, answers)}
           submittedAt={questionnaire.submissions[0]?.submittedAt ?? null}
           writes={held === null}
           submitting={sending.busy}
           submitFailure={sending.failure}
+          files={
+            held === null ? (
+              <FilesStillChecked client={client} clientId={clientId} grantKey={props.grantKey} />
+            ) : null
+          }
           onOpen={go}
           onSubmit={sending.submit}
         />

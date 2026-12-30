@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4058: the migration that adds the markers starts a filled database's unread at its own moment"
+}

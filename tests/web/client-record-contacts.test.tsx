@@ -215,13 +215,13 @@ async function newerPhoneArrives(): Promise<void> {
   }
 }
 
-async function withdrawnLive(taken: ReturnType<typeof recordWith>): Promise<void> {
+async function withdrawnLive(taken: ReturnType<typeof recordWith>, after?: string): Promise<void> {
   const at = await editingLive();
   try {
     await at.elsewhere(taken);
     expect(at.typed()).toBeUndefined();
     await at.elsewhere(recordWith([contact(RUTH, 'Ruth Park', true)]));
-    expect(at.typed()).toBeUndefined();
+    expect(at.typed()).toBe(after);
     expect(at.updates()).toEqual([]);
   } finally {
     await at.end();
@@ -261,8 +261,9 @@ describe("a client record's contacts on the Clients panel", () => {
     'a newer phone number arriving keeps the typed email, sends nothing, and Done saves only the email at the revision opened on',
     newerPhoneArrives,
   );
-  it('the client archived elsewhere closes the boxes for good', async () => {
-    await withdrawnLive(recordWith([contact(RUTH, 'Ruth Park', true)], true));
+  it('the client archived elsewhere puts the boxes away until it is restored', async () => {
+    const archived = recordWith([contact(RUTH, 'Ruth Park', true)], true);
+    await withdrawnLive(archived, 'ruth@example.test');
   });
   it('the contact unlinked elsewhere closes the boxes for good', async () => {
     await withdrawnLive(recordWith([contact(LEE, 'Lee Wong')]));

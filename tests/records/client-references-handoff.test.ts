@@ -2,7 +2,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { withSession } from '../../packages/core-records/src/index.ts';
-import { withMediaStore } from '../../packages/core-commands/src/index.ts';
 import { serveQuestionnaireHandoff } from '../../packages/core-commands/src/reads/questionnaire-handoff.ts';
 import type { HandoffReference } from '../../packages/core-wire/src/index.ts';
 import { serverUrl } from '../acceptance/world.ts';
@@ -11,7 +10,14 @@ import { as, harness, tia, tiaToken, useClientsWorld } from '../authority/c32-cl
 import { clientPerson, grantAtClient } from './brand-voice-world.ts';
 import { READY_AT, fill, submit } from './brand-voice-submit-world.ts';
 import { getRecord } from './client-record-world.ts';
-import { PDF, referenceClient, scannedComplete, send, start } from './client-references-world.ts';
+import {
+  PDF,
+  complete,
+  referenceClient,
+  scannedComplete,
+  send,
+  start,
+} from './client-references-world.ts';
 
 useClientsWorld();
 const test = it.skipIf(serverUrl === undefined);
@@ -28,10 +34,9 @@ async function submittedFile() {
 
 test('a submitted handoff carries only its own ready files with short-lived attachment URLs', async () => {
   const file = await submittedFile();
-  const answer = await withMediaStore(MEDIA_STORE, () =>
-    as('/questionnaire/handoff', { clientId: file.clientId }),
-  );
+  const answer = await as('/questionnaire/handoff', { clientId: file.clientId });
   expect(answer.status).toBe(200);
+  expect(answer.body).toHaveProperty('handoff.leftOut', []);
   const handoff = answer.body['handoff'] as {
     submission: Record<string, unknown>;
     references: readonly HandoffReference[];
@@ -62,6 +67,29 @@ test('a submitted handoff carries only its own ready files with short-lived atta
   expect(answer.text).not.toContain('object_key');
 });
 
+test('the handoff counts the files still being checked, and names none of them', async () => {
+  const file = await submittedFile();
+  const handOver = () => as('/questionnaire/handoff', { clientId: file.clientId });
+  expect((await handOver()).body).toHaveProperty('handoff.beingChecked', 0);
+  // One more file, uploaded whole by somebody else and waiting for its check.
+  const waiting = await start(file.clientId);
+  send(waiting.detail);
+  expect((await complete(waiting.referenceId)).status).toBe(200);
+  const answer = await handOver();
+  expect(answer.body).toMatchObject({
+    handoff: { references: [{ referenceId: file.referenceId }], leftOut: [], beingChecked: 1 },
+  });
+  expect(answer.text).not.toContain(waiting.referenceId);
+  // A changed file put back to be checked again is counted too, and no longer named.
+  await harness.world.db.admin.execute(`select ops.reopen_file_scan($1, $2, 'put back')`, [
+    harness.world.alpha,
+    file.referenceId,
+  ]);
+  const again = await handOver();
+  expect(again.body).toMatchObject({ handoff: { references: [], leftOut: [], beingChecked: 2 } });
+  expect(again.text).not.toContain(file.referenceId);
+});
+
 test('the handoff refuses a reader that returns a file from another client', async () => {
   const file = await submittedFile();
   const hostile: HandoffReference = {
@@ -88,12 +116,41 @@ test('the handoff refuses a reader that returns a file from another client', asy
   const { world } = harness;
   const answer = await withSession(world.db.app, world.alpha, world.ada.presented, (tx, session) =>
     serveQuestionnaireHandoff(tx, session, { clientId: file.clientId, form: 'brand_voice' }, () =>
-      Promise.resolve([hostile]),
+      Promise.resolve({ references: [hostile], leftOut: [], beingChecked: 0 }),
     ),
   );
   expect(answer).toHaveProperty('refused', true);
   expect(JSON.stringify(answer)).not.toContain('CROSS_CLIENT_CANARY');
   expect(JSON.stringify(answer)).not.toContain('CANARY-handoff');
+});
+
+// Red with the hidden file's answer given to a hand-over too: NOT_FOUND, and no hand-over at all.
+test('a file sent back to the scanner while the handoff signs is left out by name, and the rest go', async () => {
+  const file = await submittedFile();
+  const second = await start(file.clientId);
+  send(second.detail);
+  expect((await scannedComplete(second.referenceId)).status).toBe(200);
+  const original = MEDIA_STORE.signRead.bind(MEDIA_STORE);
+  const signing = vi.spyOn(MEDIA_STORE, 'signRead').mockImplementationOnce(async (...call) => {
+    await harness.world.db.admin.execute(
+      `select ops.reopen_file_scan($1, $2, 'put back from a copy')`,
+      [harness.world.alpha, second.referenceId],
+    );
+    return await original(...call);
+  });
+  let answer: Awaited<ReturnType<typeof as>>;
+  try {
+    answer = await as('/questionnaire/handoff', { clientId: file.clientId });
+  } finally {
+    signing.mockRestore();
+  }
+  expect(answer.status).toBe(200);
+  expect(answer.body).toMatchObject({
+    handoff: {
+      references: [{ referenceId: file.referenceId }],
+      leftOut: [{ referenceId: second.referenceId, code: 'REFERENCE_NOT_READY' }],
+    },
+  });
 });
 
 /** An unsettled removal: listed for the uploader and the owner, withheld everywhere else. */

@@ -27,6 +27,7 @@
 // moves the item (`recordDeliveryAttempt`).
 
 import {
+  MAILED_REASONS,
   readableNow,
   recordDeliveryAttempt,
   type BusinessId,
@@ -77,6 +78,7 @@ export type EmailRefusal =
   | 'ITEM_NOT_OPEN'
   | 'ITEM_WITHHELD'
   | 'ITEM_SEEN'
+  | 'NOT_EMAILED'
   | 'NO_ADDRESS'
   | 'EMAIL_MAY_HAVE_GONE'
   | 'CLIENT_CAP_SPENT'
@@ -125,6 +127,7 @@ export async function checkItem(
     [tx.businessId, itemId],
   );
   if (item === undefined) return 'ITEM_NOT_OPEN';
+  if (!MAILED_REASONS.includes(item.reason)) return 'NOT_EMAILED';
   const address = await addressIfReadable(tx, item);
   if (address === undefined) return 'ITEM_WITHHELD';
   if (item.seen) return 'ITEM_SEEN';

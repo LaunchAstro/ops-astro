@@ -32,7 +32,7 @@ import {
 } from './fields.ts';
 import { isRecordsRefusal } from './refusals.ts';
 import { refuseCommand, type CommandRefusal } from '../register.ts';
-import { invalidFields, unkeyedFields } from './preset-fields.ts';
+import { invalidFields, unreadableFields } from './preset-fields.ts';
 import { readSlotTable, type Slot } from './slots.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 
@@ -225,11 +225,12 @@ export async function planPresetSync(
     );
   }
 
-  // First, because every refusal below names its fields by key.
-  const unkeyed = unkeyedFields(request.fields);
-  if (unkeyed.length > 0) {
-    const fix = 'Give each field a lowercase key, as text. Nothing of this plan was applied.';
-    return refuse('PRESET_FIELD_INVALID', unkeyed, [fix]);
+  // First: every check below names its fields by key and reads their operations as a list.
+  const unreadable = unreadableFields(request.fields);
+  if (unreadable.length > 0) {
+    const fix =
+      'Give each field a lowercase key, as text, and any owning operations as a list of names. Nothing of this plan was applied.';
+    return refuse('PRESET_FIELD_INVALID', unreadable, [fix]);
   }
 
   // Before any action is built, and before the model is read: two entries

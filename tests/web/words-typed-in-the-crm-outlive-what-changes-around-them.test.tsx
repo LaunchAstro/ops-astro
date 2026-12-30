@@ -146,6 +146,7 @@ async function leads() {
   const title = titleRow();
   const row = (showing: boolean) => (
     <LeadFilters
+      rows={[]}
       value={EMPTY_LEAD_FACETS}
       change={() => {}}
       filtered={false}

@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
-import { withMediaStore } from '../../packages/core-commands/src/index.ts';
+import { withReferenceStore } from '../../packages/core-commands/src/index.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { annotateReference } from '../../packages/core-records/src/voice/references.ts';
 import { serverUrl } from '../acceptance/world.ts';
@@ -32,7 +32,7 @@ async function ready() {
 }
 
 const removeOwn = (referenceId: string) =>
-  withMediaStore(MEDIA_STORE, () =>
+  withReferenceStore(MEDIA_STORE, () =>
     sendOwn(harness.world.db.appUrl, harness.world.alpha, member(harness.world.ada), {
       command: 'reference.remove',
       operationId: randomUUID(),
@@ -44,7 +44,7 @@ async function signOwn(referenceId: string) {
   const { world } = harness;
   const db = connect(world.db.appUrl, { source: 'reference-read-racer' });
   try {
-    return await withMediaStore(MEDIA_STORE, () =>
+    return await withReferenceStore(MEDIA_STORE, () =>
       executeRead(db, world.alpha, world.ada.presented, {
         read: 'reference.sign_read',
         referenceId,
@@ -148,7 +148,7 @@ test('a grant revoked while signing waits on the client prevents any store call'
   await grantAtClient(tia, file.clientId, 'questionnaire', 'read');
   const held = await holdClient(harness.world.db.appUrl, harness.world.alpha, file.clientId);
   const before = MEDIA_STORE.calls.length;
-  const signing = withMediaStore(MEDIA_STORE, () =>
+  const signing = withReferenceStore(MEDIA_STORE, () =>
     as('/reference/sign_read', { referenceId: file.referenceId }, tiaToken),
   );
   try {

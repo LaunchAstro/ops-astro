@@ -94,14 +94,18 @@ describe('CQ-8 runtime structure', () => {
     }
   });
 
-  it('CQ-8 one lock path: pg_advisory_xact_lock appears once in product code, in the one helper', () => {
+  it('CQ-8 one lock path: each advisory lock appears once in product code, in its one helper', () => {
     const product = [join(ROOT, 'packages'), join(ROOT, 'apps')].flatMap(sourceFiles);
     const takers = product.flatMap((file) => {
       const text = readFileSync(file, 'utf8');
       const hits = text.match(/pg_(?:try_)?advisory(?:_xact)?_lock(?:_shared)?\b/gu) ?? [];
-      return hits.map(() => relative(ROOT, file));
+      return hits.map((hit) => `${relative(ROOT, file)} ${hit}`);
     });
-    expect(takers).toEqual(['packages/core-records/src/tenancy/database.ts']);
+    // `advisoryLock`, which waits, and `tryAdvisoryLock` (#4004), which asks once.
+    expect(takers.toSorted()).toEqual([
+      'packages/core-records/src/tenancy/database.ts pg_advisory_xact_lock',
+      'packages/core-records/src/tenancy/try-advisory-lock.ts pg_try_advisory_xact_lock',
+    ]);
   });
 });
 
@@ -138,8 +142,13 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // #2412: replay holds the audit key after access and the credential row,
   // before session-ending keys and the current scope and expiry checks.
   'packages/core-commands/src/commands/credential-write.ts',
+  // #3342: one key per business for a form's enquiries, taken before the look for an earlier
+  // delivery, the hour's count and the match, so two at once cannot both find nobody.
+  'packages/core-commands/src/commands/enquiry-land.ts',
   // #932: the operation identity's key, first in every identified call.
   'packages/core-commands/src/commands/envelope.ts',
+  // #4004: one key per business and signal told, asked for once, before the audit chain.
+  'packages/core-commands/src/commands/file-sweep-telling.ts',
   // C80 (#1002 F3-F6): a correction write takes the audit chain's key after
   // its row locks, so its authority re-read comes
   // after every wait.
@@ -156,6 +165,8 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // standing are asked again, as availability's does, so a sign-out still to
   // commit waits for the write and one committed since refuses it.
   'packages/core-commands/src/commands/profiles.ts',
+  // #4004: the operation identity's key first, as the envelope does, but asked for once.
+  'packages/core-commands/src/commands/reference-removal-finish.ts',
   // C35-X (#2165): a review capture's claim, land and pin carry judge their lease again
   // after the audit chain's key, so the lease is checked after the envelope's last wait.
   'packages/core-commands/src/commands/review-captures.ts',
@@ -182,11 +193,11 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // C52-A (PRV-oa-984-R2.1): the session-ending keys, exclusive for an ending,
   // in one order: the audit chain, the login's subject, each session sorted.
   'packages/core-records/src/identity/ending-keys.ts',
-  // #770, #901: a business's one first-sighting lock, taken by
-  // `resolveIdentifier` only when its lookup finds nobody or the person found
-  // has no link of their own, so two first observations make one person and two
-  // batches of them queue.
-  'packages/core-records/src/identity/identifier-resolution.ts',
+  // #770, #901: a business's one first-sighting lock, taken by `resolveIdentifier` only when it
+  // finds nobody or a person with no link of their own, so two first observations make one person
+  // and two batches of them queue. #3964: and its identifier lock, shared by every resolution and
+  // taken alone, before any row, by a change to a contact's card that carries an email or a phone.
+  'packages/core-records/src/identity/identifier-locks.ts',
   // A renewable session's one renewal key (`session-renewal:<session>`), with
   // a five-second lock timeout, held only inside a transaction that calls no
   // provider; taken after the login's resolution and before the session's
@@ -228,18 +239,18 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   'packages/core-records/src/team/conversations.ts',
   'packages/core-records/src/tenancy/database.ts',
   'packages/core-records/src/tenancy/limit.ts',
+  'packages/core-records/src/tenancy/try-advisory-lock.ts',
+  // #3187: the audit chain's own key (the business id), after the client's row, as a reference
+  // start's judge takes it: held here to commit, so a start is counted under it whoever judged.
+  'packages/core-records/src/voice/reference-quota.ts',
   'packages/core-runtime/src/locks.ts',
 ];
 
-/**
- * The product files that call `advisoryLock`, sorted. A lock taken outside
- * `acquire` or `advisoryLock` fails the scan above; this names the callers, so
- * a new one is a decision rather than a drift.
- */
+/** Who calls `advisoryLock` or `tryAdvisoryLock`, sorted: a new one is a decision, not a drift. */
 function advisoryLockCallers(): readonly string[] {
   const product = [join(ROOT, 'packages'), join(ROOT, 'apps')].flatMap(sourceFiles);
   return product
-    .filter((file) => /\badvisoryLock\(/u.test(readFileSync(file, 'utf8')))
+    .filter((file) => /\b(?:advisoryLock|tryAdvisoryLock)\(/u.test(readFileSync(file, 'utf8')))
     .map((file) => relative(ROOT, file))
     .toSorted();
 }

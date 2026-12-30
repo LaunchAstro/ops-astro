@@ -105,8 +105,14 @@ export const READ_NAMES = [
   'reference.list',
   'reference.sign_read',
   'questionnaire.handoff',
+  // Where a client's voice pack stands, and the latest one (#4205).
+  'voice_pack.get',
   // A client's login state, under `access:share` at that client on the server.
   'client_login.get',
+  // The messages a form outside the app sent about a client (#3342).
+  'enquiry.list',
+  // A client's onboarding and its steps (#4201).
+  'onboarding.read',
   // The business's services, the list a client's services card picks from (#2703).
   'service.list',
   // The business's client tags, the list a client's tag box offers.
@@ -122,6 +128,8 @@ export const READ_NAMES = [
   // the command line serve; the working minimum draws them in INB-1g.
   'inbox.read',
   'inbox.count',
+  // The caller's own tasks where a message waits (#4058), drawn in the sidebar.
+  'task.unread',
   // The caller's team conversations and one conversation's messages (C71-D),
   // membership-filtered on the server; the Team panel draws them in C71's web piece.
   'chat.channels',

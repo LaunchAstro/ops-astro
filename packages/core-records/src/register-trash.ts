@@ -17,6 +17,25 @@ export const TRASH_ROWS = [
     meaning: 'The live questionnaire differs from its submitted snapshot',
     source: '#2744',
   },
+  // #2739: a voice pack published onto its client.
+  {
+    code: 'VOICE_PACK_SOURCE_CHANGED',
+    status: 409,
+    meaning: 'The answers or reference files changed after the voice pack was prepared',
+    source: '#2739',
+  },
+  {
+    code: 'VOICE_PACK_ROUND_NOT_OPEN',
+    status: 409,
+    meaning: 'The client has not asked for that round of the voice pack',
+    source: '#2739',
+  },
+  {
+    code: 'VOICE_PACK_ROUND_TAKEN',
+    status: 409,
+    meaning: 'That round of the client’s voice pack is already published',
+    source: '#2739',
+  },
   {
     code: 'REFERENCE_READ_UNAVAILABLE',
     status: 501,

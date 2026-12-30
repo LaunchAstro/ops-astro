@@ -135,6 +135,46 @@ describe.skipIf(serverUrl === undefined)('preset.plan', () => {
       },
     ],
     [
+      'owning operations sent as a string',
+      {
+        key: 'owned_by_string',
+        label: 'Owned',
+        valueType: 'json',
+        writeMode: 'operation',
+        owningOperations: 'task.update',
+      },
+    ],
+    [
+      'owning operations sent as an object',
+      {
+        key: 'owned_by_object',
+        label: 'Owned',
+        valueType: 'json',
+        writeMode: 'operation',
+        owningOperations: { name: 'task.update' },
+      },
+    ],
+    [
+      'owning operations sent as null',
+      {
+        key: 'owned_by_null',
+        label: 'Owned',
+        valueType: 'json',
+        writeMode: 'generic',
+        owningOperations: null,
+      },
+    ],
+    [
+      'an owning operation that is a number',
+      {
+        key: 'owned_by_number',
+        label: 'Owned',
+        valueType: 'json',
+        writeMode: 'generic',
+        owningOperations: [7],
+      },
+    ],
+    [
       'a blank label',
       { key: 'blank_label', label: '   ', valueType: 'json', writeMode: 'generic' },
     ],

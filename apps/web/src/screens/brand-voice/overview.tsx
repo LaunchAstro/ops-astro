@@ -5,7 +5,7 @@
 // the questions answered; until then it says how many more, and the button waits. Submitting
 // locks nothing: the client can change an answer and submit again.
 
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Banner, Button, Card, Meter } from '@launchastro/ui';
 import type { VoiceReadiness } from '../../../../../packages/core-records/src/voice/rules.ts';
 import { COLLECTION_STATEMENT, sectionNote, sectionTitle, submittedOn } from './labels.ts';
@@ -15,6 +15,8 @@ export interface SectionLine {
   readonly answered: number;
   readonly total: number;
   readonly minutes: number;
+  /** Said when somebody else changed answers here before this person's were saved. */
+  readonly changed: string | null;
 }
 
 export interface OverviewProps {
@@ -26,6 +28,8 @@ export interface OverviewProps {
   readonly writes: boolean;
   readonly submitting: boolean;
   readonly submitFailure: string | null;
+  /** What is still being checked of the client's files: said beside the submit, never in its way. */
+  readonly files?: ReactNode;
   readonly onOpen: (index: number) => void;
   readonly onSubmit: () => void;
 }
@@ -48,6 +52,7 @@ function Submit(props: OverviewProps): ReactElement {
             ? `${String(readiness.answered)} of ${String(readiness.total)} answered: ready to submit.`
             : `Answer ${String(readiness.remaining)} more ${questions(readiness.remaining)} to submit: ${String(readiness.required)} of the ${String(readiness.total)} are needed.`}
         </p>
+        {props.files}
         {props.submitFailure === null ? null : (
           <Banner tone="bad" lead="Not submitted.">
             {props.submitFailure}
@@ -102,6 +107,7 @@ export function Overview(props: OverviewProps): ReactElement {
               <p data-voice-progress>
                 {section.answered} of {section.total} answered
               </p>
+              {section.changed === null ? null : <p data-voice-undecided>{section.changed}</p>}
             </Card>
           </li>
         ))}
