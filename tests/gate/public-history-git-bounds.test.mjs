@@ -46,37 +46,59 @@ function leftRunning(pids) {
   }
 }
 
+// The stand-in for git has to start and write its number inside the reader's deadline
+// (#4053), so it is a shell script, which starts in moments, and writes that before it
+// starts anything. What stalls is a `sleep` far longer than any run, its number written
+// too. `fault` starts it once before any clock runs: macOS looks a new program over at
+// its first start, which took up to 1.4 of the 1.5 seconds here, and not again.
+const STALL = 'sleep 100000';
+
+/** Which read the stand-in takes for itself, as a shell condition; the rest go to Git. */
+function takes(mode, baseline) {
+  if (mode === 'legacy-baseline') return `has 'refs/remotes/origin/main^{commit}' "$@"`;
+  if (mode.startsWith('baseline'))
+    return `has cat-file "$@" && has -t "$@" && [ "$last" = '${baseline}' ]`;
+  return 'has --is-shallow-repository "$@"';
+}
+
+/** What it does then, its own number written; `said` is the file its output is kept in. */
+function does(mode, pidFile, said) {
+  if (mode === 'baseline-failed') return `cat '${said}' >&2\n  exit 1`;
+  if (mode === 'pipes') return `${STALL} &\n  echo $! >> '${pidFile}'\n  exit 0`;
+  if (mode === 'size') return `cat '${said}'\n  exec ${STALL}`;
+  if (mode === 'slow') return 'sleep 0.08\n  echo false\n  exit 0';
+  // The sizes stay behind their output too: the reader stops one still running.
+  return `cat '${said}' >&2\n  exec ${STALL}`;
+}
+
+const SAID = { size: 'x'.repeat(8192), 'stderr-size': sentinel.repeat(8192) };
+
 function fault(t, root, mode, baseline) {
   const bin = join(root, 'fault-bin');
   mkdirSync(bin);
   const pidFile = join(root, 'owned-pids');
+  const said = join(root, 'said');
+  writeFileSync(said, SAID[mode] ?? sentinel);
   writeFileSync(
     join(bin, 'git'),
-    `#!${process.execPath}
-import { spawn } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
-const args = process.argv.slice(2);
-if (args[0] === '--no-replace-objects' && (${JSON.stringify(mode)} === 'legacy-baseline' ? args.includes('refs/remotes/origin/main^{commit}') : ${JSON.stringify(mode)}.startsWith('baseline') ? args.includes('cat-file') && args.includes('-t') && args.at(-1) === ${JSON.stringify(baseline ?? null)} : args.includes('--is-shallow-repository'))) {
-  appendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n');
-  if (${JSON.stringify(mode)} === 'baseline-failed') { process.stderr.write(${JSON.stringify(sentinel)}); process.exit(1); }
-  if (${JSON.stringify(mode)} === 'pipes') {
-    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: ['ignore', 1, 2] });
-    appendFileSync(${JSON.stringify(pidFile)}, child.pid + '\\n');
-    child.unref();
-    process.exit(0);
-  }
-  if (${JSON.stringify(mode)} === 'size') { process.stdout.write('x'.repeat(8192)); }
-  else if (${JSON.stringify(mode)} === 'stderr-size') { process.stderr.write(${JSON.stringify(sentinel)}.repeat(8192)); }
-  else if (${JSON.stringify(mode)} === 'slow') {
-    setTimeout(() => { process.stdout.write('false\\n'); }, 80);
-  } else { process.stderr.write(${JSON.stringify(sentinel)}); setInterval(() => {}, 1000); }
-} else {
-  const child = spawn(${JSON.stringify(realGit)}, args, { stdio: 'inherit' });
-  child.on('exit', (code) => process.exit(code ?? 1));
+    `#!/bin/sh
+has() {
+  wanted=$1
+  shift
+  for arg in "$@"; do [ "$arg" = "$wanted" ] && return 0; done
+  return 1
 }
+for last in "$@"; do :; done
+if [ "$1" = --no-replace-objects ] && ${takes(mode, baseline)}; then
+  echo $$ >> '${pidFile}'
+  ${does(mode, pidFile, said)}
+fi
+exec '${realGit}' "$@"
 `,
   );
   chmodSync(join(bin, 'git'), 0o755);
+  // Asked for its version it goes on to Git, and writes no number.
+  execFileSync(join(bin, 'git'), ['--version']);
   // Git prepends its exec directory before running hooks. Restore this fixture's
   // fault PATH inside Node so the public checker, rather than the hook, stalls.
   writeFileSync(
