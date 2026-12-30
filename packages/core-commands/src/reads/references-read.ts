@@ -10,6 +10,7 @@ import {
   refuseCommand,
   uploadsState,
   type ObjectTransfers,
+  type ReadableReference,
   type Session,
   type TenantQuery,
   type CommandRefusal,
@@ -39,15 +40,31 @@ export async function serveReferenceList(
     (await referenceStillAllowed(tx, session, clientId, action));
   if (denied !== undefined) return denied;
   // A person who may remove references here sees a removal that stopped part way, to retry it.
-  const remover = await referenceAccess(tx, session, 'manage');
-  const removing =
-    !('refused' in remover) && (remover.allClients || remover.clients.includes(clientId));
+  const removing = await mayRemove(tx, session, clientId);
   return {
     ok: true,
     clientId,
     uploads: deploymentReferenceStore(tx.businessId) === undefined ? 'off' : await uploadsState(tx),
     references: await listReferences(tx, clientId, reader, removing),
   };
+}
+
+async function mayRemove(tx: TenantQuery, session: Session, clientId: string): Promise<boolean> {
+  const remover = await referenceAccess(tx, session, 'manage');
+  return !('refused' in remover) && (remover.allClients || remover.clients.includes(clientId));
+}
+
+/** Whether this reader's own list shows the file, whatever state it is in (`listReferences`). */
+async function shownInList(
+  tx: TenantQuery,
+  session: Session,
+  row: ReadableReference,
+): Promise<boolean> {
+  return (
+    row.status === 'ready' ||
+    row.uploaded_by_person_id === session.personId ||
+    (row.status === 'removing' && (await mayRemove(tx, session, row.client_id)))
+  );
 }
 
 export async function signReferenceDownload(
@@ -62,6 +79,9 @@ export async function signReferenceDownload(
   if ('refused' in row) return row;
   const denied = await referenceStillAllowed(tx, session, row.client_id, action);
   if (denied !== undefined) return denied;
+  // A file the reader's list withholds is answered as one that does not exist (#3312). A hand-over
+  // asks as `manage`, for files it listed as ready itself, and has to hear that one no longer is.
+  if (action === 'read' && !(await shownInList(tx, session, row))) return referenceMissing();
   if (
     row.status !== 'ready' ||
     row.scan_engine === null ||

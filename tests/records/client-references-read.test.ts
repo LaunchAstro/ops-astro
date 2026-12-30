@@ -102,18 +102,20 @@ test('teammate downloads are signed attachments for one minute and one object on
 });
 
 test.each(['virus', 'unreadable', 'mismatch'] as const)(
-  'a pending file, a waiting one and one refused as %s give no download, to its uploader neither',
+  'a pending file, a waiting one and one refused as %s give no download, and a teammate is told of none',
   async (reason) => {
     const clientId = await referenceClient();
     await grantAtClient(tia, clientId, 'questionnaire', 'read');
     const upload = await start(clientId);
     const spy = vi.spyOn(MEDIA_STORE, 'signRead');
+    // A teammate's list shows none of these files, so an id alone says no more than a made-up one.
+    const invented = await sign(randomUUID(), harness.world.ada.token);
+    expect(outcome(invented)).toEqual({ status: 404, code: 'NOT_FOUND' });
     const withheld = async (status: string) => {
       expect((await rows(clientId))[0]?.status).toBe(status);
       expect((await sign(upload.referenceId)).code).toBe('REFERENCE_NOT_READY');
-      expect((await sign(upload.referenceId, harness.world.ada.token)).code).toBe(
-        'REFERENCE_NOT_READY',
-      );
+      const teammate = await sign(upload.referenceId, harness.world.ada.token);
+      expect([teammate.status, teammate.body]).toEqual([invented.status, invented.body]);
       expect(spy).not.toHaveBeenCalled();
     };
     try {

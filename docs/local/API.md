@@ -5549,6 +5549,8 @@ or zero when the caller does not hold questionnaire read authority.
 `reference.sign_read { referenceId }` returns `{ ok: true, referenceId, url,
 method: "GET", expiresAt }` for a ready, scanned reference. The link is an
 attachment download valid for 60 seconds, for exactly the object that was checked.
+A file the caller's own list does not show, such as another person's unfinished upload,
+returns `NOT_FOUND`, as an invented identifier does.
 Every other file returns `REFERENCE_NOT_READY`, and so does a ready one whose object
 at the store is another than the one checked, or gone; the operator is told of that
 once (`stored-file-changed`). Storage which cannot provide a signed attachment

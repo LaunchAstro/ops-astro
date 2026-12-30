@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A removal and an upload's finish take turns on the client's row, in either order, and a right that ends between a removal's two transactions leaves the bytes alone."
+}
