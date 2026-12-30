@@ -37,15 +37,18 @@
 // first-sight the same identifiers in opposite order queue instead of each
 // holding what the other needs, and wait for each other until commit.
 //
-// It is also the only lock a resolution waits for. An attach leaves a link row
+// Among resolutions it is also the only lock one waits for. An attach leaves a link row
 // another transaction holds, and its bookkeeping, to that transaction. The
 // first link of a survivor reached through a merge is inserted under the same
 // lock, after looking again. Calls sharing one transaction share its locks as
 // well, so the create also refuses once a live link has appeared since its
 // lookup, and the call resolves again.
+//
+// The second lock, against a change to a contact's card, is in `identifier-locks.ts` (#3964).
 
 import { randomUUID } from 'node:crypto';
-import { advisoryLock, type TenantQuery } from '../tenancy/database.ts';
+import type { TenantQuery } from '../tenancy/database.ts';
+import { lockFirstSightings, lockIdentifiersForResolving } from './identifier-locks.ts';
 
 export type IdentifierKind = 'email' | 'phone';
 
@@ -150,8 +153,7 @@ const OBSERVE_AGAIN = `
    where person_id = $1 and kind = $2 and value = $3 and review_state <> 'rejected'`;
 
 // The first link of a survivor reached through a merge. The conflict arm is for
-// one typed on the person's card (`people/contacts.ts`, which does not take the
-// first-sighting lock) since OBSERVE_AGAIN looked.
+// a link rejected since the match, which must stay as it is.
 const ATTACH = `
   insert into public.person_identifiers
     (person_id, kind, value, observed_value, source_system, source_id, confidence, business_id, id)
@@ -164,10 +166,6 @@ const ATTACH = `
          confidence       = greatest(person_identifiers.confidence, excluded.confidence)
    where person_identifiers.review_state <> 'rejected'
   returning id`;
-
-async function lockFirstSightings(tx: TenantQuery): Promise<void> {
-  await advisoryLock(tx, `person-first-sighting:${tx.businessId.toLowerCase()}`);
-}
 
 async function attach(
   tx: TenantQuery,
@@ -281,6 +279,7 @@ export async function resolveIdentifier(
   observation: Observation,
 ): Promise<IdentifierResolution> {
   const value = normaliseIdentifier(observation.kind, observation.value);
+  await lockIdentifiersForResolving(tx);
   const unlocked = await match(tx, observation.kind, value);
   const found =
     unlocked.survivors.length > 0 ? unlocked : await matchLocked(tx, observation.kind, value);
