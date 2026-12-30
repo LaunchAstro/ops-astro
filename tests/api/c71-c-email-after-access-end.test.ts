@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 import { catalogue, EMAIL_SEND, emailAdapter } from '../../packages/core-connectors/src/index.ts';
 import { sendInboxEmail, type Broker } from '../../packages/core-custody/src/index.ts';
+import { inboxAddress } from '../../packages/core-custody/src/inbox-address.ts';
 import { connect, type Database } from '../../packages/core-records/src/index.ts';
 import { createGroupWorld, detailOf } from './c71-g-world.ts';
 import { MAIL } from '../broker/email-world.ts';
@@ -71,7 +72,7 @@ it.skipIf(databaseUrlFromEnvironment() === undefined)(
               statement: string,
               parameters?: readonly unknown[],
             ): Promise<readonly Row[]> {
-              if (statement.includes('select value from public.person_identifiers')) {
+              if (statement.includes(inboxAddress('$2'))) {
                 reached.release();
                 await resume.promise;
               }

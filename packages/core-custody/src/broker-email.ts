@@ -39,6 +39,7 @@ import type { SenderReport } from '../../core-connectors/src/index.ts';
 import { sendOnce, reserveFresh, sendRoute } from './broker-email-route.ts';
 import type { Broker } from './broker-types.ts';
 import { holdItem } from './email-item-lock.ts';
+import { inboxAddress } from './inbox-address.ts';
 import {
   classOf,
   type CheckedItem,
@@ -146,7 +147,7 @@ export async function checkItem(
 }
 
 /**
- * The recipient's confirmed address (null for none), or undefined when they cannot read the
+ * The recipient's confirmed address in use (null for none), or undefined when they cannot read the
  * item's task now: access and the address in one statement, so access ended before it sends nothing.
  */
 async function addressIfReadable(
@@ -154,10 +155,7 @@ async function addressIfReadable(
   item: { readonly recipient: string; readonly subject: string; readonly raisedAt: string },
 ): Promise<{ readonly value: string | null } | undefined> {
   const [address] = await tx.query<{ readonly value: string | null }>(
-    `select (select value from public.person_identifiers
-              where business_id = $1 and person_id = $2 and kind = 'email'
-                and review_state = 'confirmed'
-              order by last_observed_at desc, id limit 1) as value
+    `select ${inboxAddress('$2')} as value
        from public.records r
       where r.business_id = $1 and r.id = $3 and ${readableNow('$2::uuid', '$4::timestamptz')}`,
     [tx.businessId, item.recipient, item.subject, item.raisedAt],
