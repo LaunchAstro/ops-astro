@@ -57,6 +57,7 @@ useClientsWorld();
 afterEach(removeExports);
 
 const OK = { status: 200, code: 'ok' };
+const oneReceipt = (change: object) => ({ consents: [{ ...receipt(1), ...change }] });
 
 describe.skipIf(serverUrl === undefined)(
   "copying the voice app's other sections onto clients",
@@ -257,13 +258,10 @@ describe.skipIf(serverUrl === undefined)(
       const before = await sectionsStored();
       for (const [sections, field] of [
         [{ roadmap: { version: 'roadmap-2026-01-01-v9', answers: {} } }, 'roadmap'],
-        [
-          { roadmap: roadmapOf('Odd'), consents: [{ ...receipt(1), userId: randomUUID() }] },
-          'consents',
-        ],
-        [{ consents: [receipt(1), receipt(1)] }, 'consents'],
-        [{ consents: [receipt(1, { privacySourceSha256: 'not-a-digest' })] }, 'consents'],
-        [{ consents: [receipt(1, { acceptedAt: '2999-01-01T00:00:00.000Z' })] }, 'consents'],
+        [{ roadmap: roadmapOf('Odd'), ...oneReceipt({ userId: randomUUID() }) }, 'consents'],
+        [{ consents: [receipt(1), receipt(1)] }, 'consents.revision'],
+        [oneReceipt({ privacySourceSha256: 'not-a-digest' }), 'consents.privacySourceSha256'],
+        [oneReceipt({ acceptedAt: '2999-01-01T00:00:00.000Z' }), 'consents.acceptedAt'],
         [{ consents: [receipt(1)], answers: { [LINE]: said('Both') } }, 'answers'],
       ] as const) {
         // oxlint-disable-next-line no-await-in-loop -- one malformed call after another

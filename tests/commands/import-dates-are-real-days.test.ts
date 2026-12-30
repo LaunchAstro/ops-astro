@@ -89,8 +89,9 @@ describe('a date in a voice app copy', () => {
   });
 
   it.each(DATES)('%s is refused on a consent, dry run and apply alike', async (_name, at) => {
-    const refusal = { code: 'FIELD_VALUE_INVALID', names: ['consents'] };
-    for (const consents of [[receipt(1, { acceptedAt: at })], [receipt(1, { recordedAt: at })]]) {
+    for (const field of ['acceptedAt', 'recordedAt'] as const) {
+      const consents = [receipt(1, { [field]: at })];
+      const refusal = { code: 'FIELD_VALUE_INVALID', names: [`consents.${field}`] };
       // oxlint-disable-next-line no-await-in-loop -- one receipt's two dates, one after the other
       expect(await judged(() => imported({ consents }))).toStrictEqual(refusal);
       // oxlint-disable-next-line no-await-in-loop -- the same receipt, applied
@@ -130,7 +131,7 @@ describe('a consent list with one bad date', () => {
     ['last', [good, bad]],
     ['first', [bad, good]],
   ])('is refused whole when the bad receipt is %s', async (_where, consents) => {
-    const refusal = { code: 'FIELD_VALUE_INVALID', names: ['consents'] };
+    const refusal = { code: 'FIELD_VALUE_INVALID', names: ['consents.acceptedAt'] };
     expect(await judged(() => imported({ consents }))).toStrictEqual(refusal);
     expect(await judged(() => imported({ consents, apply: true }))).toStrictEqual(refusal);
     expect(await judged(() => imported({ consents: [good] }))).toBe(REACHED);

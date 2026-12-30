@@ -19,6 +19,8 @@ export interface SkippedSpace {
   readonly clientId: string | null;
   readonly spaceCode: string | null;
   readonly code: string;
+  /** The fields the server's refusal names; none when it did not refuse. */
+  readonly names: readonly string[];
   readonly why: readonly string[];
 }
 
@@ -45,6 +47,9 @@ export const fieldsOf = (
 export const count = (value: unknown): number =>
   typeof value === 'number' && Number.isInteger(value) ? value : 0;
 
+const listed = (value: unknown): readonly string[] =>
+  Array.isArray(value) ? value.map(String) : [];
+
 /** One call sent once under a fresh operation: its applied detail, or why it was skipped. */
 export async function sendOnce(
   run: Run,
@@ -59,7 +64,7 @@ export async function sendOnce(
     answer = await run('questionnaire.import', { ...payload, operationId: randomUUID() });
   } catch {
     return {
-      skipped: { ...named, code: 'NO_ANSWER', why: ['The server did not answer.'] },
+      skipped: { ...named, code: 'NO_ANSWER', names: [], why: ['The server did not answer.'] },
       exit: 3,
     };
   }
@@ -68,12 +73,14 @@ export async function sendOnce(
     return { detail: (said['detail'] ?? {}) as Record<string, unknown> };
   }
   const refused = said['refused'] === true && typeof said['code'] === 'string';
-  const fixes = Array.isArray(said['fixes']) ? said['fixes'].map(String) : [];
   return {
     skipped: {
       ...named,
       code: refused ? String(said['code']) : `HTTP_${answer.status}`,
-      why: refused ? fixes : ['The server failed this space; send the file again to retry it.'],
+      names: refused ? listed(said['names']) : [],
+      why: refused
+        ? listed(said['fixes'])
+        : ['The server failed this space; send the file again to retry it.'],
     },
     exit: refused ? 1 : 4,
   };
@@ -234,6 +241,7 @@ export async function sendSections(
     tally.skipped({
       ...named,
       code: 'BRAND_VOICE_NOT_COPIED',
+      names: [],
       why: [
         'This space’s brand voice answers were not copied, so its other sections were not sent.',
         'Fix what the brand voice refusal names, then send the file again.',
