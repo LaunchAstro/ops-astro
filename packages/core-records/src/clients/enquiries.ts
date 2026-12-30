@@ -62,29 +62,28 @@ export async function enquiriesInHour(tx: TenantQuery, emailNormal?: string): Pr
 }
 
 /**
- * The newest live client an address is known at: a current address of one of its contacts, or an
- * earlier enquiry filed there. A retired or rejected address matches nothing.
+ * The one live client whose contact has this address now. An earlier enquiry from it is no answer
+ * by itself: the team may have retired or rejected the address since, or taken the contact away. A
+ * lead made by an enquiry has its address on its contact, so the next one finds it. An address two
+ * clients have is no answer, as with a phone.
  */
 export async function clientByEmail(
   tx: TenantQuery,
   emailNormal: string,
 ): Promise<string | undefined> {
-  const [row] = await tx.query<{ readonly id: string }>(
+  const rows = await tx.query<{ readonly id: string }>(
     `select c.id from public.clients c
       where c.business_id = $1 and c.archived_at is null
-        and (exists (select 1 from public.enquiries e
-                      where e.business_id = c.business_id and e.client_id = c.id
-                        and e.email_normal = $2)
-          or exists (select 1 from public.live_record_links l
-                       join public.person_identifiers i
-                         on i.business_id = l.business_id and i.person_id = l.to_record_id
-                      where l.business_id = c.business_id and l.from_record_id = c.id
-                        and l.link_type = $3 and i.kind = 'email' and i.value = $2
-                        and i.retired_at is null and i.review_state <> 'rejected'))
-      order by c.created_at desc, c.id limit 1`,
+        and exists (select 1 from public.live_record_links l
+                      join public.person_identifiers i
+                        on i.business_id = l.business_id and i.person_id = l.to_record_id
+                     where l.business_id = c.business_id and l.from_record_id = c.id
+                       and l.link_type = $3 and i.kind = 'email' and i.value = $2
+                       and i.retired_at is null and i.review_state <> 'rejected')
+      limit 2`,
     [tx.businessId, emailNormal, CONTACT_LINK],
   );
-  return row?.id;
+  return rows.length === 1 ? rows[0]?.id : undefined;
 }
 
 /** Digits a number needs before it can say whose it is; the last ones are the subscriber's own. */
