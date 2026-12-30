@@ -17,7 +17,9 @@ type QuestionnaireCommandName =
   | 'questionnaire.upgrade'
   | 'questionnaire.import'
   | 'voice_pack.get'
-  | 'voice_pack.publish';
+  | 'voice_pack.publish'
+  | 'voice_review.verdict'
+  | 'voice_review.feedback';
 
 type ClientLoginCommandName =
   'client_login.invite' | 'client_login.resend' | 'client_login.revoke' | 'client_login.get';

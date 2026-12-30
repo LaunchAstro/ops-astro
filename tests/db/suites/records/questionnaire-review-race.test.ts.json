@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Two tabs saving one sample or the feedback at once leave one save, the other refused by name; two samples saved at once both stand."
+}

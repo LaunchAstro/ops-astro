@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 // Independent of the exported surface. Add one named row when introducing an operation;
 // audit and timing coverage share these names instead of separately maintained totals.
-export const PINNED_OPERATIONS = {
+export const PINNED_OPERATIONS: Readonly<Record<string, 'identifier' | 'target-free'>> = {
   'access.end': 'identifier',
   'access.grant': 'identifier',
   'access.grant_preset': 'identifier',
@@ -278,6 +278,8 @@ export const PINNED_OPERATIONS = {
   'trace.read': 'identifier',
   'voice_pack.get': 'identifier',
   'voice_pack.publish': 'identifier',
+  'voice_review.feedback': 'identifier',
+  'voice_review.verdict': 'identifier',
 } as const;
 
 export const PINNED_OPERATION_NAMES: readonly string[] = Object.keys(PINNED_OPERATIONS).toSorted();

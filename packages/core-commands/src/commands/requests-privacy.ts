@@ -140,6 +140,25 @@ export type PrivacyRequest<E> =
       readonly parts: unknown;
       readonly samples: unknown;
     } & E)
+  // #2740: the client's own review of its voice pack, every field checked by the handler.
+  | ({
+      readonly command: 'voice_review.verdict';
+      readonly clientId: string;
+      readonly packId: unknown;
+      readonly sampleId: unknown;
+      readonly verdict: unknown;
+      readonly note: unknown;
+      readonly expectedRevision: unknown;
+    } & E)
+  | ({
+      readonly command: 'voice_review.feedback';
+      readonly clientId: string;
+      readonly packId: unknown;
+      readonly whatWorks: unknown;
+      readonly whatToChange: unknown;
+      readonly otherNotes: unknown;
+      readonly expectedRevision: unknown;
+    } & E)
   // One space of the voice app's export copied onto its client, its brand voice answers or its
   // other sections (roadmap, consents), its shape checked by the handler.
   | ({

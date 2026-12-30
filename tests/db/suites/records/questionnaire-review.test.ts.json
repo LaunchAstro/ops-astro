@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A client's review of its voice pack is kept by revision and read back; a stale save, a sample not in the pack, an earlier round and an archived client are refused by name with nothing written; no word of it reaches an answer, a refusal or the audit chain; the application never changes or removes a save, and erasing the client's record takes them."
+}

@@ -96,6 +96,9 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
   'voice_pack.publish': writing(
     client('brand_voice_packs', 'docs_folders', 'docs_pages', 'docs_page_versions'),
   ),
+  // #2740: the client's grade of one sample, and its feedback, each save a row of its own.
+  'voice_review.verdict': writing(client('voice_review_verdicts')),
+  'voice_review.feedback': writing(client('voice_review_feedback')),
   // A client's login: the invitation, which holds the client's id, and its link admit an
   // outsider (the gate's invitation class); ending it only withdraws access, a stop control
   // the gate never holds.

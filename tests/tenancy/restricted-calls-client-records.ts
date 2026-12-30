@@ -18,6 +18,9 @@ export const CLIENT_RECORD_GROUPS: readonly (readonly [string, string])[] = [
   ['si', 'questionnaire_submissions'],
   // A published voice pack is never changed or removed (20261229105000).
   ['si', 'brand_voice_packs'],
+  // A client's review of its pack: each save is a row, never changed or removed (20261229110200).
+  ['si', 'voice_review_verdicts'],
+  ['si', 'voice_review_feedback'],
   // A consent receipt copied from the voice app is never changed or removed (20261210051710).
   ['si', 'client_voice_consents'],
   // A choice option is retired, never deleted (20261210164800).
@@ -120,6 +123,19 @@ export const SUBMISSION_SEEDS: Readonly<Record<string, string>> = {
             '{}'::jsonb, (select jsonb_agg(n) from generate_series(1, 16) n),
             s.submitted_by_actor_id, 'restricted-calls-seed'
        from submission s returning 1`,
+  // One grade and one feedback on that pack; no journey reviews one.
+  'public.voice_review_verdicts': `insert into public.voice_review_verdicts
+       (business_id, client_id, pack_id, sample_id, revision, verdict, note, saved_by_actor_id,
+        operation_id)
+     select p.business_id, p.client_id, p.id, 'website-page-1', 1, 'close', '',
+            p.published_by_actor_id, 'restricted-calls-seed'
+       from public.brand_voice_packs p where p.business_id = $1 order by p.id limit 1 returning 1`,
+  'public.voice_review_feedback': `insert into public.voice_review_feedback
+       (business_id, client_id, pack_id, revision, what_works, what_to_change, other_notes,
+        saved_by_actor_id, operation_id)
+     select p.business_id, p.client_id, p.id, 1, '', '', '', p.published_by_actor_id,
+            'restricted-calls-seed'
+       from public.brand_voice_packs p where p.business_id = $1 order by p.id limit 1 returning 1`,
   // A consent receipt copied from the voice app onto the suite's seed client (the one with no
   // record); no journey copies one.
   'public.client_voice_consents': `insert into public.client_voice_consents
@@ -167,6 +183,25 @@ export const CLIENT_RECORD_PREFIX_SEEDS: Readonly<
     parts: {},
     samples: Array.from({ length: 16 }, (_, place) => place),
     published_by_actor_id: randomUUID(),
+    operation_id: 'restricted-calls-seed',
+  },
+  'public.voice_review_verdicts': {
+    client_id: randomUUID(),
+    pack_id: randomUUID(),
+    sample_id: 'website-page-1',
+    revision: 1,
+    note: '',
+    saved_by_actor_id: randomUUID(),
+    operation_id: 'restricted-calls-seed',
+  },
+  'public.voice_review_feedback': {
+    client_id: randomUUID(),
+    pack_id: randomUUID(),
+    revision: 1,
+    what_works: '',
+    what_to_change: '',
+    other_notes: '',
+    saved_by_actor_id: randomUUID(),
     operation_id: 'restricted-calls-seed',
   },
   'public.client_voice_consents': {

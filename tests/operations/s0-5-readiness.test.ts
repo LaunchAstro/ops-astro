@@ -25,7 +25,7 @@ import { GATE_ITEMS } from '../../packages/core-commands/src/index.ts';
 import { STOP_CONTROLS } from '../../packages/core-commands/src/commands/first-client-gate.ts';
 import { gateRecordBody } from '../acceptance/role-case-gate-bodies.ts';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
-import { clientAiCaller } from '../acceptance/client-ai-caller.ts';
+import { clientOwnCall, isClientOwn } from '../acceptance/client-own-caller.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { grantTo } from '../commands/fixture.ts';
 import { AGENT_ONLY } from './s0-5-agent-only.ts';
@@ -99,10 +99,11 @@ async function notShut(
 async function bodyFor(declaration: CommandDeclaration): Promise<Record<string, unknown>> {
   // A client's AI choice is its own login's. Turning it off passes a shut gate as a stop
   // control does; turning it on is client data, so that is what the gate is asked.
-  if (declaration.name === 'client.set_ai_permission') {
-    const { caller, clientId } = await clientAiCaller(harness.world);
+  // Its review of its voice pack is its own login's too.
+  if (isClientOwn(declaration.name)) {
+    const { caller, body } = await clientOwnCall(harness.world, declaration.name);
     callers.set(declaration.name, caller);
-    return { clientId, enabled: true };
+    return 'enabled' in body ? { ...body, enabled: true } : { ...body };
   }
   if (declaration.name === 'grant.revoke') {
     const grantId = await harness.world.db.app.withBusiness(harness.world.alpha, async (tx) => {

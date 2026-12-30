@@ -110,7 +110,9 @@
 // `questionnaire.upgrade`, an untargeted, audited write naming the client in `clientId`, which
 // no agent reaches, to `upgradeQuestionnaire` with its request.
 // Beside it, `voice_pack.publish` (#2739), an untargeted, audited write naming the client in
-// `clientId`, which no agent reaches, to `publishPack` with its request.
+// `clientId`, which no agent reaches, to `publishPack` with its request; and the client's own
+// review of it (#2740), `voice_review.verdict` and `voice_review.feedback`, the same shape, to
+// `reviewSample` and `reviewFeedback`.
 // The twenty-seventh is a client's login: three untargeted writes naming the client in
 // `clientId` (the invite its contact in `contactRecordId` too), which no agent reaches, each to
 // `clientLoginAct` with its request, and the `client_login.get` read. One row each where every
@@ -494,6 +496,11 @@ vi.mock('../../packages/core-commands/src/commands/questionnaire-pack.ts', async
   ...(await original<object>()),
   publishPack: recorder('publishPack'),
 }));
+vi.mock('../../packages/core-commands/src/commands/questionnaire-review.ts', async (original) => ({
+  ...(await original<object>()),
+  reviewSample: recorder('reviewSample'),
+  reviewFeedback: recorder('reviewFeedback'),
+}));
 vi.mock('../../packages/core-commands/src/commands/client-login.ts', async (original) => ({
   ...(await original<object>()),
   clientLoginAct: recorder('clientLoginAct'),
@@ -741,6 +748,8 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'questionnaire.submit': ['clientId'],
   'questionnaire.upgrade': ['clientId'],
   'voice_pack.publish': ['clientId'],
+  'voice_review.verdict': ['clientId'],
+  'voice_review.feedback': ['clientId'],
   'client_login.invite': ['clientId', 'contactRecordId'],
   'client_login.resend': ['clientId'],
   'client_login.revoke': ['clientId'],
@@ -1100,6 +1109,8 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'trace.read',
   'voice_pack.get',
   'voice_pack.publish',
+  'voice_review.feedback',
+  'voice_review.verdict',
 ];
 
 const PINNED_AGENT_SURFACE = [
@@ -1389,6 +1400,26 @@ const REQUESTS: readonly CommandRequest[] = [
     fingerprint: 'f',
     parts: {},
     samples: [],
+  },
+  {
+    command: 'voice_review.verdict',
+    operationId: 'op',
+    clientId: 'c',
+    packId: 'p',
+    sampleId: 's',
+    verdict: null,
+    note: '',
+    expectedRevision: 0,
+  },
+  {
+    command: 'voice_review.feedback',
+    operationId: 'op',
+    clientId: 'c',
+    packId: 'p',
+    whatWorks: '',
+    whatToChange: '',
+    otherNotes: '',
+    expectedRevision: 0,
   },
   { command: 'client_login.invite', operationId: 'op', clientId: 'c', contactRecordId: 'p' },
   { command: 'client_login.resend', operationId: 'op', clientId: 'c' },
@@ -1833,6 +1864,8 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'questionnaire.submit': ['submitQuestionnaire', 'request'],
   'questionnaire.upgrade': ['upgradeQuestionnaire', 'request'],
   'voice_pack.publish': ['publishPack', 'request'],
+  'voice_review.verdict': ['reviewSample', 'request'],
+  'voice_review.feedback': ['reviewFeedback', 'request'],
   'client_login.invite': ['clientLoginAct', 'request'],
   'client_login.resend': ['clientLoginAct', 'request'],
   'client_login.revoke': ['clientLoginAct', 'request'],

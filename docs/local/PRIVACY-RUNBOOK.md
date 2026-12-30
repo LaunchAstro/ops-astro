@@ -181,12 +181,14 @@ where business_id = <business> and id = <client> for update`), and check
      submissions of either form (`questionnaire_submissions`, each a snapshot
      of the answers, #2842) and its voice packs (`brand_voice_packs`, #2739) with
      it, and each pack its page in Docs with every saved version
-     (`docs_pages`, `docs_page_versions`, #2934), in whatever folder it lies. Text a
+     (`docs_pages`, `docs_page_versions`, #2934), in whatever folder it lies,
+     and the client's review of it (`voice_review_verdicts`,
+     `voice_review_feedback`, #2740). Text a
      person copied from that page into another is an ordinary Docs page: search
      for it as any copy (step 3). A Xero-held client record is kept, with
      the reason recorded, until C84 (as a record above), and so are its Xero
      rows; its submissions go by the owner's statement below, and the voice packs
-     made from them go with them, and the packs' pages in Docs.
+     made from them go with them, and the packs' pages in Docs and reviews.
    - submissions no client-record delete takes: those of a client record kept
      for its Xero contact, and any an erasure under the earlier runbook left
      behind in this business (a submission whose client record is gone). The

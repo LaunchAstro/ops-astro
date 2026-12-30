@@ -8,16 +8,21 @@
 // client only. A caller holding the key at no client is SCOPE_NOT_GRANTED whatever id it sends;
 // one holding it elsewhere is answered NOT_FOUND for a client its grants do not reach, a client
 // of another business and an id naming nothing alike. An agent has no row for it.
+//
+// The client's own login also gets its review of that pack as saved (#2740), which it goes on
+// from. A teammate is told there is none here.
 
 import {
   checkAuthority,
   heldScopes,
   isUuid,
   readClientVoicePack,
+  readVoiceReview,
   subjectsOf,
 } from '../../../core-records/src/index.ts';
 import { invalid } from '../commands/operands.ts';
 import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
+import { isClientLogin } from '../commands/questionnaire-review.ts';
 import type { ReadRow } from './read-row.ts';
 
 const KEY = { collection: 'questionnaire', action: 'read' } as const;
@@ -55,7 +60,13 @@ export const QUESTIONNAIRE_PACK_READS: {
         return elsewhere.length === 0 ? NO_KEY_ANYWHERE : refuseNotFound(['clientId']);
       }
       const read = await readClientVoicePack(tx, clientId);
-      return read === undefined ? refuseNotFound(['clientId']) : { ok: true, clientId, ...read };
+      if (read === undefined) return refuseNotFound(['clientId']);
+      const { pack } = read;
+      const packReview =
+        pack === null || !isClientLogin(session)
+          ? null
+          : await readVoiceReview(tx, clientId, pack.packId);
+      return { ok: true, clientId, ...read, packReview };
     },
   },
 };

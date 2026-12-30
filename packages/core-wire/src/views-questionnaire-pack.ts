@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // What `voice_pack.get` answers (#4205): where a client's brand voice pack stands, and the
-// latest one published with its thirteen parts and sixteen samples.
+// latest one published with its thirteen parts and sixteen samples; and, to the client's own
+// login, its review of that pack as saved (#2740).
+
+import type { VoiceReview } from '../../core-records/src/index.ts';
 
 export interface VoicePackSampleView {
   readonly id: string;
@@ -29,4 +32,6 @@ export interface VoicePackGetResult {
   readonly standing: 'not_submitted' | 'awaiting_preparation' | 'ready_for_review';
   /** Null until one is published. */
   readonly pack: VoicePackView | null;
+  /** The client's review of `pack`, to its own login alone; null to a teammate or without a pack. */
+  readonly packReview: VoiceReview | null;
 }

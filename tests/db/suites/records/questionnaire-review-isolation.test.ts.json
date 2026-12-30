@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Voice-review isolation: two businesses, two clients and a same-business wrong client; a client's own login reviews its own pack alone, a teammate holding the key and an agent write nothing, and no review shows to anyone else."
+}

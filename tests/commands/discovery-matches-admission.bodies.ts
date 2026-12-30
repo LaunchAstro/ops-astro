@@ -25,6 +25,21 @@ const HANDLER_BODIES: Readonly<Partial<Record<CommandName, Body>>> = {
   'task.duplicate': { title: 'A copy', stepNames: [] },
   'task.propose': PROPOSAL,
   'time.log': { duration: '30m' },
+  // A wrong word is refused once the caller is judged, so this world needs no voice pack.
+  'voice_review.feedback': {
+    packId: NO_ROW,
+    whatWorks: 1,
+    whatToChange: '',
+    otherNotes: '',
+    expectedRevision: 0,
+  },
+  'voice_review.verdict': {
+    packId: NO_ROW,
+    sampleId: 'a-1',
+    verdict: 'no',
+    note: '',
+    expectedRevision: 0,
+  },
 };
 
 /** The body of a write: each identifier its row takes, naming this world's rows where it has one. */

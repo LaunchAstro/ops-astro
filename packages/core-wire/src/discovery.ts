@@ -159,6 +159,9 @@ const EXCEPTIONS: Readonly<Partial<Record<CommandName, Exception>>> = {
 
   // A client's own login makes this choice, never the team.
   'client.set_ai_permission': { member: NOBODY },
+  // Nor a client's review of its own voice pack (#2740).
+  'voice_review.verdict': { member: NOBODY },
+  'voice_review.feedback': { member: NOBODY },
 
   // A run's worker makes these on the agent prefix; a person is refused.
   'model.call': AGENTS_ONLY,

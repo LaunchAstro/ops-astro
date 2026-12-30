@@ -63,3 +63,14 @@ export async function atClientLock(
   }
   return await Promise.all(sent);
 }
+
+/** The same for two requests, their answers as a pair. */
+export async function twoAtClientLock(
+  clientId: string,
+  first: (api: World['api']) => Promise<Answer>,
+  second: (api: World['api']) => Promise<Answer>,
+): Promise<readonly [Answer, Answer]> {
+  const [one, other] = await atClientLock(clientId, [first, second]);
+  if (one === undefined || other === undefined) throw new Error('two requests, two answers');
+  return [one, other];
+}

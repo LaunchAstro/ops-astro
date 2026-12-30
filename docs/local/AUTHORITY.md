@@ -1069,7 +1069,10 @@ client's Docs folder (#2934), so it asks the publisher's business-wide
 answers:** everyone with `docs:read` reads it and everyone with `docs:write`
 changes it, for every client, also a teammate without `questionnaire:read`. A
 client login reaches no Docs, and no agent reaches the page wherever it is
-moved. Copying the voice app's answers
+moved. Reviewing the pack (`voice_review.verdict`, `voice_review.feedback`, #2740)
+is `questionnaire:write` at that client's party scope and its own login's alone: a
+person with a role in the business is refused whatever they hold, and so is an
+agent. Copying the voice app's answers
 onto clients (`questionnaire.import`) is `questionnaire:manage` asked
 business-wide, the owner's and administrators' on install: a grant of it at one
 client copies nothing, and an agent never copies. Reading the

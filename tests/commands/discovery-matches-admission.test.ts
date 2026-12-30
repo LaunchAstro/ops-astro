@@ -84,6 +84,8 @@ const HANDLED: ReadonlySet<string> = new Set([
   'task.take_launch',
   'time.log',
   'time.start',
+  'voice_review.feedback',
+  'voice_review.verdict',
 ]);
 
 type Refusable = { readonly refusal?: { readonly code: string } } | { readonly code?: string };

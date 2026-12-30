@@ -36,7 +36,7 @@ if (serverUrl === undefined) {
 }
 /** Every path is a collection and an operation; the collections are named in the case below. */
 const PATH_SHAPE =
-  /^\/(?:agent|task|team|person|preset|settings|session|grant|delegation|budget|time|tag|gate|conversation|model|run|definition|enquiry|voice_pack|trace|harness|chat|preference|access|operations|privacy|legal|credential|client|client_login|client_tag|inbox|notifications|secret|map|connection|connector|automation|activation|approval|invitation|record|onboarding|mandate|graduation|live_correction|finance|review|media|docs|questionnaire|reference|service)\/[a-z_]+$/u;
+  /^\/(?:agent|task|team|person|preset|settings|session|grant|delegation|budget|time|tag|gate|conversation|model|run|definition|enquiry|voice_pack|voice_review|trace|harness|chat|preference|access|operations|privacy|legal|credential|client|client_login|client_tag|inbox|notifications|secret|map|connection|connector|automation|activation|approval|invitation|record|onboarding|mandate|graduation|live_correction|finance|review|media|docs|questionnaire|reference|service)\/[a-z_]+$/u;
 
 describe('the surface as a table', () => {
   it('carries the contract’s nine, named', () => {
@@ -83,8 +83,8 @@ describe('the surface as a table', () => {
     // C39-T; `map` WF-1; `automation`, `activation` C33; `approval` C52-A; `record`, `onboarding`
     // C41-A; `live_correction` C80; `finance` MP-14-9, MP-14-6; `review` C35; `agent`, own agents;
     // `docs`, the Docs thin slice (#2493); `questionnaire`, a client's brand voice answers (#2715);
-    // `media`, a review's media uploads; `client_login`, a client's own login; `client_tag`, the
-    // business's client tags; `reference`, client files; `enquiry`, #3342; `voice_pack`, #2739.
+    // `media`, review uploads; `client_login`, a client's own login; `client_tag`, the business's
+    // tags; `reference`, client files; `enquiry`, #3342; `voice_pack`, #2739; `voice_review`, #2740.
     expect(paths.every((path) => PATH_SHAPE.test(path))).toBe(true);
   });
 });

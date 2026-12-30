@@ -22,7 +22,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { COMMAND_SURFACE, type CommandDeclaration } from '../../packages/core-wire/src/surface.ts';
 import { createStatementLog } from '../../packages/core-records/src/tenancy/statements.ts';
-import { clientAiCall } from '../acceptance/client-ai-caller.ts';
+import { clientOwnCapture, isClientOwn } from '../acceptance/client-own-caller.ts';
 import { teamTimersCall } from '../acceptance/team-timers-caller.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
@@ -51,8 +51,9 @@ async function positiveCall(
   // AW-05's answers need a run the agent picked up and the broker stopped, and
   // the agent holds one live delegation at a time: the captured pickup's ends first.
   if (declaration.name.startsWith('run.')) await endLive(harness);
-  // A client's AI choice is the client's own: only its accepted login may make it.
-  if (declaration.name === 'client.set_ai_permission') return await clientAiCall(harness.world);
+  // A client's AI choice and its review of its voice pack are its own login's alone.
+  const { name } = declaration;
+  if (isClientOwn(name)) return await clientOwnCapture(harness.world, name);
   if (declaration.name === 'time.team') return await teamTimersCall(harness.world);
   const prepared = await harness.positiveBody(declaration);
   if ('body' in prepared) return { name: declaration.name, prefix: 'person', body: prepared.body };

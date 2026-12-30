@@ -23,6 +23,7 @@ import { laterBody } from './role-case-automations.ts';
 import type { Target } from './role-case-wayfinder.ts';
 import type { Answer } from './world.ts';
 import { madeUpParts, madeUpSamples } from '../records/questionnaire-pack-made-up.ts';
+import { REVIEW_PROBES, isReviewName } from '../records/questionnaire-review-made-up.ts';
 import { laterVoiceRelease } from '../records/brand-voice-upgrade-releases.ts';
 
 const detailOf = (answer: Answer): Readonly<Record<string, unknown>> =>
@@ -197,6 +198,17 @@ const FRESH_CLIENT_READS: ReadonlySet<string> = new Set(['enquiry.list', 'onboar
 
 /** The recipe for an onboarding operation; any other name has no recipe. */
 export async function onboardingBody(
+  name: CommandName,
+  context: BodyContext,
+  target: Target,
+): Promise<Prepared> {
+  // #2740: a client's own review, which the whole cast is refused (`client-own-caller.ts`).
+  if (isReviewName(name))
+    return { body: { ...REVIEW_PROBES[name], clientId: await newClient(context) } };
+  return await recordBody(name, context, target);
+}
+
+async function recordBody(
   name: CommandName,
   context: BodyContext,
   target: Target,
