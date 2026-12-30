@@ -11,7 +11,7 @@ import {
   useReferenceNotes,
   type NoteOptions,
 } from '../../apps/web/src/screens/brand-voice/references/use-notes.ts';
-import { mount } from '../surfaces/mount.tsx';
+import { mount, type Mounted } from '../surfaces/mount.tsx';
 
 const notes: ReferenceNotes = {
   kind: '',
@@ -38,6 +38,9 @@ const tick = async (ms: number) => {
     await vi.advanceTimersByTimeAsync(ms);
   });
 };
+/** Types into "What you dislike", the second text box. */
+const dislike = async (page: Mounted, value: string) =>
+  await page.type(`[id="${page.all('textarea')[1]!.id}"]`, value);
 afterEach(() => {
   vi.useRealTimers();
   sessionStorage.clear();
@@ -176,5 +179,97 @@ describe('Reference note drafts', () => {
     expect(save.mock.calls.map((args) => args[1])).toEqual(['First']);
     await tick(1);
     expect(save.mock.calls.map((args) => args[1])).toEqual(['First', 'Half a sen']);
+  });
+
+  /** The editor over one file, its saves landing unless told otherwise, each edit with its own id. */
+  const file = () => {
+    const save = vi.fn<NoteOptions['save']>().mockResolvedValue({ ok: true, value: {} });
+    let ids = 0;
+    const options: NoteOptions = {
+      referenceId: 'ref-a',
+      ownerKey: 'person-a',
+      storage: sessionStorage,
+      storageKey: 'reference-test-owner',
+      notes,
+      enabled: true,
+      newOperationId: () => `intent-${++ids}`,
+      save,
+    };
+    return { save, options };
+  };
+  const offline = { unavailable: true, because: 'offline' } as const;
+
+  it('a wait that ends while notes are off is saved once they are on again', async () => {
+    vi.useFakeTimers();
+    const { save, options } = file();
+    const page = await mount(<Editor {...options} />);
+    await page.type('textarea', 'Keep the examples');
+    await page.render(<Editor {...options} enabled={false} />);
+    await tick(650);
+    expect(save).not.toHaveBeenCalled();
+    await page.render(<Editor {...options} />);
+    await tick(0);
+    expect(save.mock.calls).toEqual([['likes', 'Keep the examples', 'intent-1']]);
+    expect(page.text()).toContain('Saved');
+  });
+
+  it('notes on again inside the wait leave the wait as it was', async () => {
+    vi.useFakeTimers();
+    const { save, options } = file();
+    const page = await mount(<Editor {...options} />);
+    await page.type('textarea', 'Half a sen');
+    await page.render(<Editor {...options} enabled={false} />);
+    await page.render(<Editor {...options} />);
+    await tick(649);
+    expect(save).not.toHaveBeenCalled();
+    await tick(1);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('two fields edited one after the other are both saved, each once', async () => {
+    vi.useFakeTimers();
+    const { save, options } = file();
+    const page = await mount(<Editor {...options} />);
+    await page.type('textarea', 'Plain words');
+    await tick(300);
+    await dislike(page, 'Long pages');
+    await tick(650);
+    expect(save.mock.calls).toEqual([
+      ['likes', 'Plain words', 'intent-1'],
+      ['dislikes', 'Long pages', 'intent-2'],
+    ]);
+    await tick(2_000);
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaving inside the wait sends nothing, and the note is "Not saved" on return', async () => {
+    vi.useFakeTimers();
+    const { save, options } = file();
+    const page = await mount(<Editor {...options} />);
+    await page.type('textarea', 'Typed and left');
+    await tick(300);
+    await page.unmount();
+    await tick(2_000);
+    const back = await mount(<Editor {...options} />);
+    await tick(2_000);
+    expect(save).not.toHaveBeenCalled();
+    expect((back.find('textarea') as HTMLTextAreaElement).value).toBe('Typed and left');
+    expect(back.text()).toContain('Not saved');
+  });
+
+  it('a failed note beside a new edit is not sent by itself', async () => {
+    vi.useFakeTimers();
+    const { save, options } = file();
+    save.mockResolvedValueOnce(offline);
+    const page = await mount(<Editor {...options} />);
+    await page.type('textarea', 'Failed');
+    await tick(650);
+    await dislike(page, 'New');
+    await tick(2_000);
+    expect(save.mock.calls).toEqual([
+      ['likes', 'Failed', 'intent-1'],
+      ['dislikes', 'New', 'intent-2'],
+    ]);
+    expect(page.text()).toContain('Not saved');
   });
 });
