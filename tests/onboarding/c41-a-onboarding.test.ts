@@ -1003,6 +1003,198 @@ describe.skipIf(serverUrl === undefined)('C41-A new client onboarding', () => {
     expect(await restartsSaid(taskId)).toBe(1);
   });
 
+  // #4240: a done result and its task's completion are one act.
+  const taskNow = async (taskId: string) => {
+    const [row] = await controls.fixture.db.admin.execute<{
+      readonly category: string | null;
+      readonly stamped: boolean;
+      readonly revision: string;
+    }>(
+      `select s.data ->> 'machine_category' as category, r.data ? 'completed_at' as stamped,
+              r.revision::text as revision
+         from public.records r
+         left join public.records s on s.business_id = r.business_id and s.id = r.uuid_1
+        where r.id = $1`,
+      [taskId],
+    );
+    return { done: row?.category === 'completed' && row.stamped, revision: Number(row?.revision) };
+  };
+  const completions = async (taskId: string): Promise<number> =>
+    await controls.count(
+      `select count(*) as n from public.audit_events
+        where subject_record_id = $1 and command = 'task.complete' and outcome = 'applied'`,
+      [taskId],
+    );
+  const stepState = async (client: string, taskId: string): Promise<unknown> =>
+    readSteps(await readBack(admin, client)).find((one) => one['taskId'] === taskId)?.['state'];
+
+  it('a done result closes the step and completes its task once, and the history says who; a failed one completes nothing', async () => {
+    const client = await newClient('Made-up Client Completed');
+    const taskId = await readyAgentStep(await start(client));
+    expect((await result(admin, taskId, 'failed', 'Not yet')).status).toBe(200);
+    expect(await taskNow(taskId)).toMatchObject({ done: false });
+    const answer = await result(admin, taskId, 'done', 'Drafted');
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    expect(await taskNow(taskId)).toMatchObject({ done: true });
+    expect(await stepState(client, taskId)).toBe('done');
+    expect(await completions(taskId)).toBe(1);
+    const read = (await readTask(admin, taskId))['task'] as Record<string, unknown>;
+    const history = read['history'] as readonly Record<string, unknown>[];
+    expect(history.filter((one) => one['operation'] === 'task.complete')).toHaveLength(1);
+    const bodies = commentBodies(await readTask(admin, taskId));
+    expect(bodies.filter((one) => one === 'Drafted')).toEqual(['Drafted']);
+  });
+
+  it('an open approval on the task refuses a done result, and the step and the task stay unfinished', async () => {
+    const client = await newClient('Made-up Client Approval Open');
+    const taskId = await readyAgentStep(await start(client));
+    const { revision } = await taskNow(taskId);
+    const proposal = await controls.propose(taskId, revision, 'onboarding_gate_open');
+    const before = await taskNow(taskId);
+    const held = await result(admin, taskId, 'done', 'Too soon');
+    expect([held.status, held.body['code']]).toStrictEqual([409, 'GATE_PENDING']);
+    expect(await taskNow(taskId)).toStrictEqual(before);
+    expect(await stepState(client, taskId)).toBe('ready');
+    expect(commentBodies(await readTask(admin, taskId))).not.toContain('Too soon');
+    // Once it is decided the same result is taken.
+    await controls.approve(proposal);
+    const taken = await result(admin, taskId, 'done', 'Now');
+    expect(taken.status, JSON.stringify(taken.body)).toBe(200);
+    expect(await taskNow(taskId)).toMatchObject({ done: true });
+  });
+
+  it('a task completed already is not completed again, and its step still takes its result', async () => {
+    const client = await newClient('Made-up Client Completed First');
+    const taskId = await readyAgentStep(await start(client));
+    const { revision } = await taskNow(taskId);
+    const first = await as(admin, 'task.complete', {
+      recordId: taskId,
+      expectedRevision: revision,
+    });
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    const before = await taskNow(taskId);
+    expect((await result(admin, taskId, 'done', 'Written after')).status).toBe(200);
+    expect(await taskNow(taskId)).toStrictEqual(before);
+    expect(await completions(taskId)).toBe(1);
+    expect(await stepState(client, taskId)).toBe('done');
+  });
+
+  it('a started task that an agent holds is completed by a person’s done result, not sent to review', async () => {
+    const client = await newClient('Made-up Client Agent Held');
+    const taskId = await readyAgentStep(await start(client));
+    const { agentActorId } = controls.fixture;
+    await controls.fixture.db.admin.execute(
+      `update public.records set data = jsonb_set(data, '{agent}', to_jsonb($2::text)) where id = $1`,
+      [taskId, agentActorId],
+    );
+    const { revision } = await taskNow(taskId);
+    const begun = await as(admin, 'task.start', { recordId: taskId, expectedRevision: revision });
+    expect(begun.status, JSON.stringify(begun.body)).toBe(200);
+    expect(await taskNow(taskId)).toMatchObject({ done: false });
+    const answer = await result(admin, taskId, 'done', 'Read and confirmed');
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    expect(await taskNow(taskId)).toMatchObject({ done: true });
+    expect(await stepState(client, taskId)).toBe('done');
+    expect(await completions(taskId)).toBe(1);
+    // The task still says which agent did the work.
+    const [kept] = await controls.fixture.db.admin.execute<{ readonly agent: string | null }>(
+      `select data ->> 'agent' as agent from public.records where id = $1`,
+      [taskId],
+    );
+    expect(kept?.agent).toBe(agentActorId);
+  });
+
+  it('two done results at once complete the task once, and the other is refused', async () => {
+    const taskId = await readyAgentStep(await start(await newClient('Made-up Client Done Twice')));
+    const both = await meetAtOnboarding(taskId, 'onboarding.step_result', [
+      { outcome: 'done', result: 'One' },
+      { outcome: 'done', result: 'Two' },
+    ]);
+    expect(both.map((one) => one.status).toSorted((a, b) => a - b)).toStrictEqual([200, 409]);
+    expect(await completions(taskId)).toBe(1);
+  });
+
+  it('done result isolation: another client’s holder and another business complete nothing, and an agent’s done result leaves its task to a person', async () => {
+    const taskId = await readyAgentStep(await start(await newClient('Made-up Client Done By')));
+    const before = await taskNow(taskId);
+    expect((await result(clientAWriter, taskId, 'done', 'Crossing')).status).toBe(403);
+    const foreign = await as(
+      bravoWriter,
+      'onboarding.step_result',
+      { recordId: taskId, outcome: 'done', result: 'Crossing' },
+      'bravo',
+    );
+    expect(foreign.status).toBe(404);
+    expect(await taskNow(taskId)).toStrictEqual(before);
+    const credential = await delegateOn(taskId, 'onboarding_done_by_agent');
+    const agent = await asAgentWith(credential, 'onboarding.step_result', {
+      recordId: taskId,
+      outcome: 'done',
+      result: 'Drafted by the agent',
+    });
+    expect(agent.status, JSON.stringify(agent.body)).toBe(200);
+    expect(await taskNow(taskId)).toMatchObject({ done: false });
+    expect(await completions(taskId)).toBe(0);
+  });
+
+  // A member whose task:write covers one client, and no task by its own id.
+  const writerAt = async (client: string): Promise<Member> => {
+    const { db, business } = controls.fixture;
+    const member = await enrol(db.app, business, 'oneclientwriter');
+    await db.app.withBusiness(business, async (tx) => {
+      await grantTo(tx, member, 'write', { kind: 'party', id: client });
+    });
+    return member;
+  };
+
+  it('done result isolation: a writer of one client alone completes its step and its task, and never another client’s', async () => {
+    const [mine, theirs] = [
+      await newClient('Made-up Client Done Mine'),
+      await newClient('Made-up Client Done Theirs'),
+    ];
+    const writer = await writerAt(mine);
+    const crossed = await readyAgentStep(await start(theirs));
+    const before = await taskNow(crossed);
+    const refused = await result(writer, crossed, 'done', 'Crossing');
+    expect([refused.status, refused.body['code']]).toStrictEqual([403, 'SCOPE_NOT_GRANTED']);
+    expect(await taskNow(crossed)).toStrictEqual(before);
+    expect(await stepState(theirs, crossed)).toBe('ready');
+    expect(commentBodies(await readTask(admin, crossed))).not.toContain('Crossing');
+    const taskId = await readyAgentStep(await start(mine));
+    const answer = await result(writer, taskId, 'done', 'Mine');
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    expect(await taskNow(taskId)).toMatchObject({ done: true });
+    expect(await stepState(mine, taskId)).toBe('done');
+    expect(await completions(taskId)).toBe(1);
+  });
+
+  it('an unfinished subtask out of the writer’s reach refuses a done result, and the step and the task stay unfinished', async () => {
+    const client = await newClient('Made-up Client Done Subtask');
+    const writer = await writerAt(client);
+    const taskId = await readyAgentStep(await start(client));
+    const made = await as(admin, 'task.create', {
+      fields: { title: 'Made-up subtask' },
+      parentId: taskId,
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(200);
+    const subtask = String(made.body['recordId']);
+    const before = [await taskNow(taskId), await taskNow(subtask)];
+    const refused = await result(writer, taskId, 'done', 'Out of reach');
+    expect([refused.status, refused.body['code']]).toStrictEqual([403, 'SCOPE_NOT_GRANTED']);
+    expect([await taskNow(taskId), await taskNow(subtask)]).toStrictEqual(before);
+    expect(await stepState(client, taskId)).toBe('ready');
+    expect(commentBodies(await readTask(admin, taskId))).not.toContain('Out of reach');
+    // Once the subtask is theirs to write as well, the same result is taken.
+    const { db, business } = controls.fixture;
+    await db.app.withBusiness(business, async (tx) => {
+      await grantTo(tx, writer, 'write', { kind: 'record', id: subtask });
+    });
+    const taken = await result(writer, taskId, 'done', 'In reach');
+    expect(taken.status, JSON.stringify(taken.body)).toBe(200);
+    expect(await taskNow(taskId)).toMatchObject({ done: true });
+    expect(await stepState(client, taskId)).toBe('done');
+  });
+
   it('the read is audited under its client, and changes nothing', async () => {
     const before = [await tableRows('onboardings'), await tableRows('onboarding_steps')];
     await readBack(admin, clientA);

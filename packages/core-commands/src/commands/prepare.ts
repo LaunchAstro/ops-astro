@@ -637,6 +637,7 @@ async function decidesAcrossTheClient(
 /**
  * A command on this task asks its write grant again under the locks its
  * handler has taken since `prepareCommand` asked (#443): the refusal, or nothing.
+ * Asked on the task itself, or at `askedAt` where the context names one.
  */
 export async function askedAgain(
   tx: TenantQuery,
@@ -648,7 +649,7 @@ export async function askedAgain(
   const still = await askCovered(tx, context.session, request, declaration, {
     collection: declaration.collection,
     action: declaration.action,
-    scope: { kind: 'record', id: recordId },
+    scope: context.askedAt ?? { kind: 'record', id: recordId },
   });
   return 'refusal' in still ? still : undefined;
 }

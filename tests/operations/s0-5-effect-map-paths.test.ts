@@ -56,6 +56,7 @@ const ON_A_TICKET: readonly CommandName[] = [
   'task.delete',
   'task.confirm_delete',
   'review.make_change_task',
+  'onboarding.step_result',
 ];
 
 /**
@@ -199,6 +200,33 @@ async function changeTaskOnAMap(): Promise<() => Promise<string>> {
   return async () => (await harness.asPerson('review.make_change_task', body)).code;
 }
 
+/**
+ * A done step completes its task (#4240), and a step's task keeps its client, so it is filed as a
+ * ticket on a map scoped to that client, beside an open one the frontier keeps.
+ */
+async function stepOnAMap(): Promise<() => Promise<string>> {
+  const { clientId: client } = await ok('client.create', { name: `s0-5 step ${randomUUID()}` });
+  const started = await ok('onboarding.start', { clientId: client, templateKey: 'standard' });
+  const steps = started['steps'] as readonly { readonly taskId: string; readonly state: string }[];
+  const recordId = steps.find((one) => one.state === 'ready')?.taskId;
+  const fields = { title: 'a map for one client' };
+  const { body: map } = await harness.asPerson('task.create', { fields, taskType: 'map' });
+  const parentId = map['recordId'];
+  await ok('map.scope', { recordId: parentId, expectedRevision: map['revision'], client });
+  await ok('task.create', { fields: { title: 'an open ticket' }, parentId });
+  const read = await harness.asPerson('task.read', { recordId });
+  const expectedRevision = (read.body['task'] as { readonly revision: number }).revision;
+  await ok('task.reparent', { recordId, expectedRevision, parentId });
+  const body = { recordId, outcome: 'done', result: 'the step is done' };
+  return async () => (await harness.asPerson('onboarding.step_result', body)).code;
+}
+
+/** The commands whose task becomes a ticket on a path of their own, not by their recipe. */
+const OWN_PATH: Partial<Record<CommandName, () => Promise<() => Promise<string>>>> = {
+  'review.make_change_task': changeTaskOnAMap,
+  'onboarding.step_result': stepOnAMap,
+};
+
 /** The command's positive recipe aimed at a fresh map holding one open ticket. */
 async function onTheMap(name: CommandName): Promise<() => Promise<string>> {
   const prepared = await harness.positiveBody(declared(name));
@@ -233,8 +261,7 @@ describe.skipIf(serverUrl === undefined)(
     it.each(ON_A_TICKET)(
       '%s on a ticket declares the map summary and frontier it refreshes',
       async (name) => {
-        const prepare = () =>
-          name === 'review.make_change_task' ? changeTaskOnAMap() : onATicket(name);
+        const prepare = () => OWN_PATH[name]?.() ?? onATicket(name);
         const path = { name, code: 'ok', drives: MAP_READ_MODEL, prepare };
         expect(await pathFaults(harness.world.db.admin, path)).toStrictEqual([]);
       },

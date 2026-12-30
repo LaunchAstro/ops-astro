@@ -136,7 +136,9 @@ export async function writeAppliedEvents(
   for (const other of outcome.carried ?? []) {
     // eslint-disable-next-line no-await-in-loop -- the chain takes one event at a time
     await writeAuditEvent(tx, {
-      ...applied,
+      ...event,
+      command: other.as ?? event.command,
+      outcome: 'applied',
       subjectRecordId: other.recordId,
       fieldChanges: other.fieldChanges ?? null,
     });
