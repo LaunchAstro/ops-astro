@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4004: what a stored file still owes is paid once: each scan verdict and reopening gets its audit entry, and a refused file loses its object unless it is only missing; a sweep waits for no lock and touches one business."
+}

@@ -1701,6 +1701,31 @@ files were restored from a copy: a `ready` file, or one refused as `missing`, is
 checked again. A file refused for any other reason is uploaded anew. Each
 reopening leaves the verdict that stood before in `ops.file_scan_reopenings`.
 
+`sweepFiles` is one pass over one business's files, as the business's worker. A
+file, client or removal somebody else holds is left for a later pass, never waited
+for. Each step is a transaction of its own. One that fails holds back no other; the
+pass fails once all have had their turn:
+
+- It writes the audit entry of each verdict and each reopening, and stamps
+  `audited_at`. The scanner reaches no table, so it can't write them itself.
+- It removes the stored object of one refused file and stamps `object_removed_at`.
+  A file refused as `missing` is left alone: its owner may just have put it back.
+- It finishes one removal that has stood in `removing` for five minutes, for the
+  person who asked. The start still counts against the upload limits. The chain says
+  `reference.remove_finished`, by the worker, under the operation the person asked
+  with. If the store refuses, nothing is filed and a later pass tries again.
+- It counts the refused files' objects and the removals still owed after 24 hours,
+  and writes one `stored-file-stuck` signal in 24 hours for the business. The worker's
+  audit entry `reference.clean_up_stuck` stands beside it and marks that it was told.
+- It counts the files not checked an hour after `waiting_since`, however often the
+  scanner put them off, and writes one `stored-file-waiting` signal in 24 hours for the
+  business, marked by `reference.check_overdue`. Neither signal silences the other.
+- It writes `file-scanner-silent` when the scanner was last seen over 15 minutes ago,
+  and `file-scanner-signatures-old` when its signatures are over 24 hours old: once as
+  it begins and once in 24 hours while it lasts, for the whole installation. The marks
+  are `silence_told_at` and `signatures_told_at` in `ops.file_scanner`; a recovery
+  empties them. A scanner never seen is silent only while uploads are on.
+
 The object key is exactly four UUIDs: business/client/reference/object. The database
 checks that shape against its row IDs. Original names and note values stay in this
 table; command receipts and audit events contain neither. Signed part URLs are

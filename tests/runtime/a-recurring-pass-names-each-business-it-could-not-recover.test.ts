@@ -104,6 +104,58 @@ it('a provider phase that throws ends that business alone, and one silent set se
   ]);
 });
 
+it('stored files come last, and a fault there is said by its kind and fails no business', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { database, opened } = standIn();
+  const swept: { businessId: string; opened: number }[] = [];
+  const outcome = await passDeployment(
+    database,
+    keyed({ alpha: A, bravo: B }),
+    ['alpha', 'bravo'],
+    registerEffectLookup,
+    undefined,
+    async (_database, businessId) => {
+      swept.push({ businessId, opened: opened.length });
+      if (businessId === A) throw new Error('reference-7 of a client');
+      return await Promise.resolve({
+        audited: 0,
+        objectsRemoved: 0,
+        removalsFinished: 0,
+        stuck: 0,
+        waiting: 0,
+      });
+    },
+  );
+  expect(outcome).toMatchObject({ ok: true, businesses: [{ key: 'alpha' }, { key: 'bravo' }] });
+  // Every other phase of both businesses was over before the first file.
+  expect(swept).toStrictEqual([
+    { businessId: A, opened: opened.length },
+    { businessId: B, opened: opened.length },
+  ]);
+  const said = errors.mock.calls.flat().join(' ');
+  expect(said).toContain('files: alpha rolled back');
+  expect(said).not.toContain('reference-7');
+});
+
+it('a business that failed earlier in the pass has no turn for its files', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { database } = standIn((id) => id === A);
+  const swept: string[] = [];
+  const outcome = await passDeployment(
+    database,
+    keyed({ alpha: A, bravo: B }),
+    ['alpha', 'bravo'],
+    registerEffectLookup,
+    undefined,
+    async (_database, businessId) => {
+      swept.push(businessId);
+      return await Promise.reject(new Error('no store'));
+    },
+  );
+  expect(outcome).toMatchObject({ ok: false, failures: [{ key: 'alpha' }] });
+  expect(swept).toStrictEqual([B]);
+});
+
 it('two keys naming one business give it one turn', async () => {
   const { database, opened } = standIn();
   const outcome = await passDeployment(

@@ -247,6 +247,7 @@ export {
   type TenantQuery,
   type TransactionQuery,
 } from './tenancy/database.ts';
+export { tryAdvisoryLock } from './tenancy/try-advisory-lock.ts';
 export { isUuid } from './tenancy/ids.ts';
 export * from './onboarding/index.ts';
 export { hasRoom, type DurableLimit } from './tenancy/limit.ts';
