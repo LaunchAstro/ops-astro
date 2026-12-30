@@ -13,7 +13,7 @@
 import type { ReactElement } from 'react';
 import { Avatar, DoorMark } from '../kit/marks.tsx';
 import type { Teammate } from '../state/team.ts';
-import { useStaffProfiles } from '../state/staff-profiles.tsx';
+import { connectionLabel, useStaffProfiles } from '../state/staff-profiles.tsx';
 import { TeamProfile } from './TeamProfile.tsx';
 import { follow, type OpenHow } from './gesture.ts';
 
@@ -29,9 +29,14 @@ const awayWords = (person: Teammate): string => {
   return person.away.reason === null ? ', away' : `, away: ${person.away.reason}`;
 };
 
-/** The face says who it is and, when they set it, why they are away; with conversations, whom it messages. */
-const faceLabel = (person: Teammate, messages: boolean): string =>
-  `${messages ? `Message ${person.name}` : person.name}${awayWords(person)}`;
+/**
+ * The face says who it is, when they set it why they are away, and their connection where it is
+ * known; with conversations, whom it messages. It says all of it: the avatar inside is decoration.
+ */
+const faceLabel = (person: Teammate, connection: string | null, messages: boolean): string =>
+  `${messages ? `Message ${person.name}` : person.name}${awayWords(person)}${
+    connection === null ? '' : `, ${connection}`
+  }`;
 
 function Face(props: {
   readonly person: Teammate;
@@ -40,18 +45,27 @@ function Face(props: {
 }): ReactElement {
   const { person } = props;
   const presence = props.on ? 'on' : person.away === null ? undefined : 'away';
+  const profile = useStaffProfiles().people.get(person.personId);
+  // Somebody who says they are away is not called away twice.
+  const known = profile !== undefined && !(person.away !== null && profile.presence === 'away');
+  const connection = known ? connectionLabel(profile) : null;
+  const label = faceLabel(person, connection, props.onSelect !== null);
   const face = (
-    <Avatar name={person.name} personId={person.personId} kind="person-large" presence={presence} />
+    <Avatar
+      name={person.name}
+      personId={person.personId}
+      kind="person-large"
+      presence={presence}
+      decorative
+    />
   );
   if (props.onSelect === null) {
-    const label = faceLabel(person, false);
     return (
       <span className="tmc__face" role="img" aria-label={label} title={label}>
         {face}
       </span>
     );
   }
-  const label = faceLabel(person, true);
   return (
     <button
       type="button"
