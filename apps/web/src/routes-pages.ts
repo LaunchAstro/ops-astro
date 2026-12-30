@@ -55,9 +55,8 @@ export const PAGE_ROUTES = {
     surface: 'none',
     authenticated: true,
   },
-  // A new client's onboarding in phases, drawn from made-up data under the
-  // mock label until an onboarding read exists; no manifest page, so no rail
-  // entry.
+  // One client's onboarding in phases (#4201), the client in the address's
+  // query; no manifest page, so no rail entry.
   'agency:onboarding': {
     namespace: 'agency',
     path: '/onboarding/',
