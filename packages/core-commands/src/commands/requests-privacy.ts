@@ -131,6 +131,15 @@ export type PrivacyRequest<E> =
       readonly clientId: string;
       readonly toVersion: unknown;
     } & E)
+  // #2739: a client's voice pack, every field checked by the handler.
+  | ({
+      readonly command: 'voice_pack.publish';
+      readonly clientId: string;
+      readonly round: unknown;
+      readonly fingerprint: unknown;
+      readonly parts: unknown;
+      readonly samples: unknown;
+    } & E)
   // One space of the voice app's export copied onto its client, its brand voice answers or its
   // other sections (roadmap, consents), its shape checked by the handler.
   | ({

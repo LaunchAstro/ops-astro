@@ -109,6 +109,8 @@
 // `submitQuestionnaire` with its request. The twenty-sixth is its move to a later release:
 // `questionnaire.upgrade`, an untargeted, audited write naming the client in `clientId`, which
 // no agent reaches, to `upgradeQuestionnaire` with its request.
+// Beside it, `voice_pack.publish` (#2739), an untargeted, audited write naming the client in
+// `clientId`, which no agent reaches, to `publishPack` with its request.
 // The twenty-seventh is a client's login: three untargeted writes naming the client in
 // `clientId` (the invite its contact in `contactRecordId` too), which no agent reaches, each to
 // `clientLoginAct` with its request, and the `client_login.get` read. One row each where every
@@ -485,6 +487,10 @@ vi.mock('../../packages/core-commands/src/commands/questionnaire-upgrade.ts', as
   ...(await original<object>()),
   upgradeQuestionnaire: recorder('upgradeQuestionnaire'),
 }));
+vi.mock('../../packages/core-commands/src/commands/questionnaire-pack.ts', async (original) => ({
+  ...(await original<object>()),
+  publishPack: recorder('publishPack'),
+}));
 vi.mock('../../packages/core-commands/src/commands/client-login.ts', async (original) => ({
   ...(await original<object>()),
   clientLoginAct: recorder('clientLoginAct'),
@@ -730,6 +736,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'questionnaire.answer': ['clientId'],
   'questionnaire.submit': ['clientId'],
   'questionnaire.upgrade': ['clientId'],
+  'voice_pack.publish': ['clientId'],
   'client_login.invite': ['clientId', 'contactRecordId'],
   'client_login.resend': ['clientId'],
   'client_login.revoke': ['clientId'],
@@ -1086,6 +1093,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'time.stop',
   'time.team',
   'trace.read',
+  'voice_pack.publish',
 ];
 
 const PINNED_AGENT_SURFACE = [
@@ -1366,6 +1374,15 @@ const REQUESTS: readonly CommandRequest[] = [
   },
   { command: 'questionnaire.submit', operationId: 'op', clientId: 'c' },
   { command: 'questionnaire.upgrade', operationId: 'op', clientId: 'c', toVersion: 'v' },
+  {
+    command: 'voice_pack.publish',
+    operationId: 'op',
+    clientId: 'c',
+    round: 0,
+    fingerprint: 'f',
+    parts: {},
+    samples: [],
+  },
   { command: 'client_login.invite', operationId: 'op', clientId: 'c', contactRecordId: 'p' },
   { command: 'client_login.resend', operationId: 'op', clientId: 'c' },
   { command: 'client_login.revoke', operationId: 'op', clientId: 'c' },
@@ -1807,6 +1824,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'questionnaire.answer': ['answerQuestionnaire', 'request'],
   'questionnaire.submit': ['submitQuestionnaire', 'request'],
   'questionnaire.upgrade': ['upgradeQuestionnaire', 'request'],
+  'voice_pack.publish': ['publishPack', 'request'],
   'client_login.invite': ['clientLoginAct', 'request'],
   'client_login.resend': ['clientLoginAct', 'request'],
   'client_login.revoke': ['clientLoginAct', 'request'],

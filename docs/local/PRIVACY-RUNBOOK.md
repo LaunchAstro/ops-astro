@@ -179,9 +179,11 @@ where business_id = <business> and id = <client> for update`), and check
      (`record_field_changes`) with it. Then, with no Xero contact, erase the
      client record as a record above: its delete takes the client's
      submissions of either form (`questionnaire_submissions`, each a snapshot
-     of the answers, #2842) with it. A Xero-held client record is kept, with
+     of the answers, #2842) and its voice packs (`brand_voice_packs`, #2739) with
+     it. A Xero-held client record is kept, with
      the reason recorded, until C84 (as a record above), and so are its Xero
-     rows; its submissions go by the owner's statement below.
+     rows; its submissions go by the owner's statement below, and the voice packs
+     made from them go with them.
    - submissions no client-record delete takes: those of a client record kept
      for its Xero contact, and any an erasure under the earlier runbook left
      behind in this business (a submission whose client record is gone). The

@@ -75,6 +75,14 @@ export const CLIENT_OPERANDS = {
   'questionnaire.submit': { clientId: 'id', form: 'any?' },
   // The client's answers moved to a later release, named by its version.
   'questionnaire.upgrade': { clientId: 'id', toVersion: 'any' },
+  // #2739: one round of a client's voice pack; every field is checked by the handler.
+  'voice_pack.publish': {
+    clientId: 'id',
+    round: 'any',
+    fingerprint: 'any',
+    parts: 'any',
+    samples: 'any',
+  },
   // One space of the voice app's export, its brand voice answers or its other sections; its shape
   // is checked by the handler, the rest by the store.
   'questionnaire.import': {

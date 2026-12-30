@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A voice pack published while an answer or an archive is held open waits on the client lock and is refused; two publishes of one round, both seen waiting at that lock, leave one pack."
+}

@@ -160,6 +160,7 @@ export const IDENTIFIER_BEARING: Readonly<
   'questionnaire.handoff': ['clientId', 'control'],
   'questionnaire.submit': ['clientId', 'control'],
   'questionnaire.upgrade': ['clientId', 'control'],
+  'voice_pack.publish': ['clientId', 'control'],
   // A client's login to its questionnaire: invited, resent, revoked and read by the client.
   'client_login.invite': ['clientId', 'control'],
   'client_login.resend': ['clientId', 'control'],

@@ -34,6 +34,10 @@
 // - `questionnaire.handoff` reads a client's submitted answers and reference files
 //   for the work that follows, and names each file it leaves out, with why.
 //   Under `questionnaire:manage` at the client, a staff member's only.
+// - `voice_pack.publish` puts the voice pack prepared from those answers on the
+//   client, one row a round, never changed after. Under `questionnaire:manage`
+//   at the client, a person's only: never an agent's and never a client
+//   login's. Audited.
 
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';
@@ -60,6 +64,12 @@ export const QUESTIONNAIRE_SURFACE: readonly CommandDeclaration[] = [
     untargetedIdentifiers: ['clientId'],
   }),
   declare('questionnaire.upgrade', 'manage', {
+    collection: QUESTIONNAIRE_COLLECTION,
+    targetsExistingRecord: false,
+    authorisedOn: 'target',
+    untargetedIdentifiers: ['clientId'],
+  }),
+  declare('voice_pack.publish', 'manage', {
     collection: QUESTIONNAIRE_COLLECTION,
     targetsExistingRecord: false,
     authorisedOn: 'target',

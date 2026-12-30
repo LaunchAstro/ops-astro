@@ -16,6 +16,8 @@ export const CLIENT_RECORD_GROUPS: readonly (readonly [string, string])[] = [
   ['si', 'record_field_changes'],
   // A brand voice submission is written once and never changed or removed (20261209002000).
   ['si', 'questionnaire_submissions'],
+  // A published voice pack is never changed or removed (20261229105000).
+  ['si', 'brand_voice_packs'],
   // A consent receipt copied from the voice app is never changed or removed (20261210051710).
   ['si', 'client_voice_consents'],
   // A choice option is retired, never deleted (20261210164800).
@@ -90,6 +92,34 @@ export const SUBMISSION_SEEDS: Readonly<Record<string, string>> = {
      select business_id, gen_random_uuid(), id, 'voice-2026-10-22-v5', '{}'::jsonb, 1,
             created_by_actor_id, 'restricted-calls-seed'
        from client returning 1`,
+  // A voice pack on a client, record and submission of its own; no journey publishes one.
+  'public.brand_voice_packs': `with client as (
+       insert into public.clients (business_id, id, name, created_by_actor_id)
+       select business_id, gen_random_uuid(), 'restricted calls voice pack client',
+              created_by_actor_id
+         from public.clients where business_id = $1 order by id limit 1
+       returning business_id, id, created_by_actor_id
+     ), made as (
+       insert into public.records (business_id, id, record_type_id, data)
+       select c.business_id, c.id, public.client_record_type(c.business_id), '{}'::jsonb
+         from client c
+       returning 1
+     ), submission as (
+       insert into public.questionnaire_submissions
+         (business_id, id, client_id, version, answers, record_revision, submitted_by_actor_id,
+          operation_id)
+       select business_id, gen_random_uuid(), id, 'voice-2026-10-22-v5', '{}'::jsonb, 1,
+              created_by_actor_id, 'restricted-calls-pack-seed'
+         from client
+       returning business_id, id, client_id, submitted_by_actor_id
+     )
+     insert into public.brand_voice_packs
+       (business_id, client_id, questionnaire_version, round, submission_id, fingerprint, parts,
+        samples, published_by_actor_id, operation_id)
+     select s.business_id, s.client_id, 'voice-2026-10-22-v5', 0, s.id, repeat('0', 64),
+            '{}'::jsonb, (select jsonb_agg(n) from generate_series(1, 16) n),
+            s.submitted_by_actor_id, 'restricted-calls-seed'
+       from submission s returning 1`,
   // A consent receipt copied from the voice app onto the suite's seed client (the one with no
   // record); no journey copies one.
   'public.client_voice_consents': `insert into public.client_voice_consents
@@ -126,6 +156,17 @@ export const CLIENT_RECORD_PREFIX_SEEDS: Readonly<
     answers: {},
     record_revision: 1,
     submitted_by_actor_id: randomUUID(),
+    operation_id: 'restricted-calls-seed',
+  },
+  'public.brand_voice_packs': {
+    client_id: randomUUID(),
+    questionnaire_version: 'voice-2026-10-22-v5',
+    round: 0,
+    submission_id: randomUUID(),
+    fingerprint: '0'.repeat(64),
+    parts: {},
+    samples: Array.from({ length: 16 }, (_, place) => place),
+    published_by_actor_id: randomUUID(),
     operation_id: 'restricted-calls-seed',
   },
   'public.client_voice_consents': {

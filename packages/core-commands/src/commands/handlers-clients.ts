@@ -25,6 +25,7 @@ import { submitQuestionnaire } from './questionnaire-submit.ts';
 import { upgradeQuestionnaire } from './questionnaire-upgrade.ts';
 import { clientLoginAct } from './client-login.ts';
 import { importQuestionnaire } from './questionnaire-import.ts';
+import { publishPack } from './questionnaire-pack.ts';
 import { importClient } from './client-import.ts';
 
 export const CLIENT_HANDLERS: Handlers<
@@ -49,6 +50,7 @@ export const CLIENT_HANDLERS: Handlers<
   | 'client_login.resend'
   | 'client_login.revoke'
   | 'questionnaire.import'
+  | 'voice_pack.publish'
 > = {
   'client.import': importClient,
   'reference.import': importReferences,
@@ -76,4 +78,5 @@ export const CLIENT_HANDLERS: Handlers<
   'client_login.resend': clientLoginAct,
   'client_login.revoke': clientLoginAct,
   'questionnaire.import': importQuestionnaire,
+  'voice_pack.publish': publishPack,
 };

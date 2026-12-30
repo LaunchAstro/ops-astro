@@ -21,6 +21,7 @@ import type { BodyContext, Prepared } from './role-case-bodies.ts';
 import { laterBody } from './role-case-automations.ts';
 import type { Target } from './role-case-wayfinder.ts';
 import type { Answer } from './world.ts';
+import { madeUpParts, madeUpSamples } from '../records/questionnaire-pack-made-up.ts';
 import { laterVoiceRelease } from '../records/brand-voice-upgrade-releases.ts';
 
 const detailOf = (answer: Answer): Readonly<Record<string, unknown>> =>
@@ -77,6 +78,21 @@ async function voiceReadyClient(context: BodyContext): Promise<string> {
   return clientId;
 }
 
+/** #2739: the first pack of a client who has submitted, made from what the handoff gives. */
+async function voicePackBody(context: BodyContext): Promise<Record<string, unknown>> {
+  const clientId = await voiceReadyClient(context);
+  await context.asPerson('questionnaire.submit', { clientId });
+  const read = await context.asPerson('questionnaire.handoff', { clientId });
+  const handoff = (read.body['handoff'] ?? {}) as Readonly<Record<string, unknown>>;
+  return {
+    clientId,
+    round: 0,
+    fingerprint: handoff['fingerprint'] ?? '0'.repeat(64),
+    parts: madeUpParts('The matrix'),
+    samples: madeUpSamples('The matrix'),
+  };
+}
+
 /**
  * #2715: a fresh client's brand voice questionnaire, read, and one answer saved on it; a fresh
  * client answered far enough to submit, then submitted; and one moved to a made-up later
@@ -89,7 +105,8 @@ async function questionnaireBody(
     | 'questionnaire.answer'
     | 'questionnaire.submit'
     | 'questionnaire.upgrade'
-    | 'questionnaire.import',
+    | 'questionnaire.import'
+    | 'voice_pack.publish',
   context: BodyContext,
 ): Promise<Record<string, unknown>> {
   if (name === 'questionnaire.handoff') {
@@ -97,6 +114,7 @@ async function questionnaireBody(
     await context.asPerson('questionnaire.submit', { clientId });
     return { clientId };
   }
+  if (name === 'voice_pack.publish') return await voicePackBody(context);
   if (name === 'questionnaire.submit') return { clientId: await voiceReadyClient(context) };
   if (name === 'questionnaire.upgrade')
     return { clientId: await voiceReadyClient(context), toVersion: laterVoiceRelease() };
@@ -215,6 +233,7 @@ export async function onboardingBody(
     case 'questionnaire.submit':
     case 'questionnaire.upgrade':
     case 'questionnaire.import':
+    case 'voice_pack.publish':
       return { body: await questionnaireBody(name, context) };
     case 'onboarding.step_result':
       return { body: await stepResultBody(context) };

@@ -15,7 +15,8 @@ type QuestionnaireCommandName =
   | 'questionnaire.handoff'
   | 'questionnaire.submit'
   | 'questionnaire.upgrade'
-  | 'questionnaire.import';
+  | 'questionnaire.import'
+  | 'voice_pack.publish';
 
 type ClientLoginCommandName =
   'client_login.invite' | 'client_login.resend' | 'client_login.revoke' | 'client_login.get';

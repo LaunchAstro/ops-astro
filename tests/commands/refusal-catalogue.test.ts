@@ -251,6 +251,10 @@ const CATALOGUE: readonly (readonly [string, number, 'caller' | 'audit'])[] = [
   ['POOL_REVIEW_ALREADY_RECORDED', 409, 'caller'],
   ['VOICE_NOT_SUBMITTED', 409, 'caller'],
   ['VOICE_ANSWERS_CHANGED', 409, 'caller'],
+  // #2739: a voice pack made from older answers, a round not asked for, a round already there.
+  ['VOICE_PACK_SOURCE_CHANGED', 409, 'caller'],
+  ['VOICE_PACK_ROUND_NOT_OPEN', 409, 'caller'],
+  ['VOICE_PACK_ROUND_TAKEN', 409, 'caller'],
   ['REFERENCE_READ_UNAVAILABLE', 501, 'caller'],
   ['PARENT_TRASHED', 409, 'caller'],
   ['ALREADY_TRASHED', 409, 'caller'],

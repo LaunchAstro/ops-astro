@@ -275,13 +275,16 @@ export const PINNED_OPERATIONS = {
   'time.start': 'identifier',
   'time.stop': 'identifier',
   'trace.read': 'identifier',
+  'voice_pack.publish': 'identifier',
 } as const;
 
 export const PINNED_OPERATION_NAMES: readonly string[] = Object.keys(PINNED_OPERATIONS).toSorted();
-export const PINNED_IDENTIFIER_OPERATIONS: readonly string[] = Object.entries(PINNED_OPERATIONS)
-  .filter(([, kind]) => kind === 'identifier')
-  .map(([name]) => name)
-  .toSorted();
+const namesOf = (wanted: 'identifier' | 'target-free'): readonly string[] =>
+  Object.entries(PINNED_OPERATIONS)
+    .filter(([, kind]) => kind === wanted)
+    .map(([name]) => name)
+    .toSorted();
+export const PINNED_IDENTIFIER_OPERATIONS: readonly string[] = namesOf('identifier');
 
 /** The surface and target-free fixtures must cover exactly the independently recorded names. */
 export function assertOperationInventory(
@@ -289,12 +292,5 @@ export function assertOperationInventory(
   targetFree: readonly string[],
 ): void {
   assert.deepStrictEqual(operations.toSorted(), PINNED_OPERATION_NAMES, 'exported operations');
-  assert.deepStrictEqual(
-    targetFree.toSorted(),
-    Object.entries(PINNED_OPERATIONS)
-      .filter(([, kind]) => kind === 'target-free')
-      .map(([name]) => name)
-      .toSorted(),
-    'target-free operations',
-  );
+  assert.deepStrictEqual(targetFree.toSorted(), namesOf('target-free'), 'target-free operations');
 }
