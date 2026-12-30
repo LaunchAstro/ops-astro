@@ -35,18 +35,24 @@ export async function giveLogin(page: Page, copy: PrivateCopy): Promise<string> 
   return "the contact's card says they have been invited";
 }
 
-/** The teammate reads the brand voice answers on the client's card. */
+/** The teammate reads one form's answers on the client's card, all as the client typed them. */
 export async function readOnCard(page: Page, copy: PrivateCopy, form: Form): Promise<string> {
   const { answers } = await readBy(page, form, async () => await openCard(page, copy));
   const missing = lostAnswers(form.plan, answers);
   must(missing.length === 0, `not on the client's card: ${missing.join(', ')}`);
-  const section = page.locator('[data-brand-voice]');
-  const progress = await section.locator('[data-brand-voice-progress]').innerText();
+  const { mark } = form.onCard;
+  const section = page.locator(form.onCard.section);
+  const progress = await section.locator(`[data-${mark}-progress]`).innerText();
   const count = String(form.plan.length);
   must(progress.startsWith(`${count} of `), `the card says "${progress}", not ${count} answered`);
-  const dates = await section.locator('[data-brand-voice-submissions]').innerText();
+  const dates = await section.locator(`[data-${mark}-submissions]`).innerText();
   must(dates.startsWith('Submitted '), `the card says "${dates}"`);
-  const typed = form.plan.find(({ question }) => question.kind === 'short');
+  // One line of plain words, so the page draws it just as it was typed.
+  const typed = form.plan.find(
+    ({ question }) =>
+      question.control.kind === 'default' &&
+      (question.kind === 'short' || question.kind === 'line'),
+  );
   if (typed === undefined) throw new Error('no typed answer to read');
   const title = form.definition.sections[typed.section]?.title ?? '';
   await section.locator(`[data-voice-answers="${title}"] > summary`).click();

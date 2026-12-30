@@ -22,13 +22,18 @@ import { checkVoiceAnswer } from '../../packages/core-records/src/voice/check.ts
 import { VOICE_V5 } from '../../packages/core-records/src/voice/definition.ts';
 import { voiceReadiness, type VoiceAnswer } from '../../packages/core-records/src/voice/rules.ts';
 import { WEBSITE_V1 } from '../../packages/core-records/src/voice/website-definition.ts';
-import { websiteReadiness } from '../../packages/core-records/src/voice/website-rules.ts';
+import {
+  websiteProgress,
+  websiteReadiness,
+} from '../../packages/core-records/src/voice/website-rules.ts';
 import {
   answersOf,
   brandVoicePlan,
   lostAnswers,
   websitePlan,
 } from './questionnaire-made-up-answers.ts';
+import { formsOf, sectionToLose } from './questionnaire-practice-form.ts';
+import { toRefuse } from './questionnaire-practice-recovery.ts';
 import { wrongPlace } from './questionnaire-practice-refusals.ts';
 import { endProcess, Started } from './questionnaire-practice-sign-in.ts';
 import { pageOf, passed, type Step } from './questionnaire-practice-report.ts';
@@ -188,10 +193,23 @@ describe("the made-up client's answers", () => {
     const plan = websitePlan();
     const answers = answersOf(plan);
     expect(websiteReadiness(WEBSITE_V1, answers)).toMatchObject({ ready: true, missingLinks: [] });
+    // The card's count, which the run compares with the answers typed.
+    expect(websiteProgress(WEBSITE_V1, answers).answered).toBe(plan.length);
     const refused = plan.filter(
       ({ question, answer }) => !checkVoiceAnswer(WEBSITE_V1, answers, question.code, answer).ok,
     );
     expect(refused.map(({ question }) => question.code)).toStrictEqual([]);
+  });
+
+  it('hold one to refuse in each form, whose other words the server takes', () => {
+    for (const form of Object.values(formsOf('made-up-client'))) {
+      const { asked, words } = toRefuse(form, sectionToLose(form));
+      expect(words).not.toBe(asked.answer.main);
+      const typed = { ...asked.answer, main: words };
+      expect(
+        checkVoiceAnswer(form.definition, answersOf(form.plan), asked.question.code, typed),
+      ).toMatchObject({ ok: true });
+    }
   });
 
   it('are compared word for word with what was kept, so a missing or changed one is named', () => {
