@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#3342: an enquiry never changes whom a client's login is offered to at a client that exists already"
+}

@@ -23,6 +23,7 @@ export interface ClientReadOperands {
     readonly history: boolean;
   };
   readonly 'client_login.get': { readonly clientId: string };
+  readonly 'enquiry.list': { readonly clientId: string };
   readonly 'client.ai_permission': { readonly clientId: string };
   readonly 'questionnaire.handoff': HandoffOperands;
 }

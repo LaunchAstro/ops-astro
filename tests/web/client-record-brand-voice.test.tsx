@@ -240,10 +240,9 @@ describe("a client's brand voice on the client record", () => {
         ),
       ),
     );
-    const changes = [
-      ...(section(page)?.querySelectorAll(`[data-question="${PICK}"] [data-answer-history] li`) ??
-        []),
-    ].map((item) => item.textContent);
+    const changes = page
+      .all(`[data-brand-voice] [data-question="${PICK}"] [data-answer-history] li`)
+      .map((item) => item.textContent);
     expect(changes).toEqual([
       `Clients to Patients, by Kim Lee, ${WHEN.format(new Date(at[0] ?? ''))}`,
       `Customers to Clients, by Sam Roe, ${WHEN.format(new Date(at[1] ?? ''))}`,
@@ -279,6 +278,7 @@ describe("a client's brand voice on the client record", () => {
       '/questionnaire/get',
       '/reference/list',
       '/client_login/get',
+      '/enquiry/list',
       '/live',
       '/live/realtime',
       '/task/todos',

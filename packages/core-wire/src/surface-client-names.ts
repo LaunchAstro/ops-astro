@@ -31,6 +31,7 @@ export type ClientCommandName =
   | 'reference.sign_read'
   | QuestionnaireCommandName
   | ClientLoginCommandName
+  | 'enquiry.list'
   | 'client.import'
   | 'client.set_privacy'
   | 'client.set_ai_permission'

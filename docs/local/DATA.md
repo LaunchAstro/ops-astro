@@ -1605,6 +1605,19 @@ the revision's digest; a digest other than the latest revision's is refused
 (`VERSION_STALE`). Both tables are insert and select only, tenancy-keyed with
 the restrictive policy.
 
+### Enquiries
+
+`enquiries` (#3342) holds each message a form outside the app sent, one row a
+message, on one business and the client it was filed at. Unique on
+`(business_id, delivery_id)`, the signed message's own id, so the same message is
+one row whichever copy of the app took it. The application may insert and read a
+row, never change or remove one: a second message, or an edited one, stands beside
+the first. `enquiry_id` comes from the sender's page and is looked up by nothing.
+The rows hold what a visitor typed about themselves, so they are personal data.
+Their addresses reach the new lead's contact with the source `website_enquiry`,
+left `observed`, as an address typed by hand is: it signs nobody in, and a client's login
+is offered to a contact only when a person of the team chooses it.
+
 ### Client reference files
 
 `client_references` holds each uploaded reference on one business and client, with

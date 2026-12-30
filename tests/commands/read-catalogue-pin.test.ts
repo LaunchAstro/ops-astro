@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { READS } from '../../packages/core-wire/src/surface.ts';
 import { READ_CATALOGUE, type ReadName } from '../../packages/core-commands/src/reads/catalogue.ts';
-import { PINNED_OUTSIDER_NOT_FOUND, PINNED_SHAPE } from './read-catalogue-shape.ts';
+import { LEDGER_ZONE, PINNED_OUTSIDER_NOT_FOUND, PINNED_SHAPE } from './read-catalogue-shape.ts';
 const rows = Object.entries(READ_CATALOGUE) as [ReadName, (typeof READ_CATALOGUE)[ReadName]][];
 const READ_IDENTIFIERS = Object.fromEntries(rows.map(([name, row]) => [name, row.identifiers]));
 const OUTSIDER_NOT_FOUND = rows.filter(([, row]) => row.outsiderNotFound).map(([name]) => name);
@@ -30,6 +30,7 @@ const PINNED_IDENTIFIERS = {
   'definition.attribution': [],
   'docs.page': ['pageId'],
   'docs.tree': [],
+  'enquiry.list': ['clientId'],
   'finance.agent_costs': [],
   'finance.skill_costs': [],
   'gate.pending': [],
@@ -130,13 +131,6 @@ const PLAN_FIELDS = {
   names: ['fields'],
   fixes: ['Send fields as an array of field objects, which may be empty.'],
 };
-/** None of the bodies names a zone, so the ledger refuses each for that first. */
-const LEDGER_ZONE = {
-  code: 'FIELD_VALUE_INVALID',
-  names: ['timeZone'],
-  fixes: ['Send timeZone as a zone name the server knows, such as Australia/Brisbane.'],
-};
-
 /** The one refusal every body gets for an operand none of them carries. */
 const unsent = (name: string, fix: string) =>
   BODIES.map(() => ({ code: 'FIELD_VALUE_INVALID', names: [name], fixes: [fix] }));
@@ -224,6 +218,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'client.list': BODIES.map(() => null),
   // #2642, #2715: a client's id, which none of these bodies carries as one.
   'record.get': unsent('recordId', 'Send recordId as a client’s id from client.list.'),
+  'enquiry.list': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'reference.list': unsent('clientId', 'Send the client identifier.'),
   'reference.sign_read': unsent('referenceId', 'Send the reference identifier.'),
   'questionnaire.handoff': unsent('clientId', 'Send clientId as a client’s id from client.list.'),

@@ -642,6 +642,7 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     byAda('client.unarchive', 'clientId', f.clientId, (clientId) => ({ clientId }));
     // #2642: bravo's client record read, and its facts changed, from alpha.
     byAda('record.get', 'recordId', f.clientId, (recordId) => ({ recordId }));
+    byAda('enquiry.list', 'clientId', f.clientId, (clientId) => ({ clientId }));
     byAda('record.update', 'recordId', f.clientId, (recordId) => ({
       recordId,
       expectedRevision: 1,

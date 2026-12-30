@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 export const CLIENT_REFERENCE_GROUPS: readonly (readonly [string, string])[] = [
   ['sid', 'client_references'],
   ['si', 'client_reference_copies'],
+  // #3342: a message from a form outside the app, added and read, never changed.
+  ['si', 'enquiries'],
 ];
 
 export const CLIENT_REFERENCE_UPDATES = [
@@ -32,6 +34,7 @@ export const CLIENT_REFERENCE_UPDATES = [
 ] as const;
 
 export const CLIENT_REFERENCE_SEEDS: Readonly<Record<string, string>> = {
+  'public.enquiries': `insert into public.enquiries (business_id,client_id,matched_by,form_key,delivery_id,enquiry_id,sent_at,name,email,email_normal,how_heard,message,source) select $1,id,'new','made-up','d_' || gen_random_uuid(),'e_1','2026-01-01T00:00:00Z'::timestamptz,'Made Up','a@example.invalid','a@example.invalid','Other','Hello.','direct' from public.clients where business_id=$1 order by id limit 1 returning 1`,
   'public.client_reference_copies': `insert into public.client_reference_copies (business_id,voice_source_id,client_id,reference_id,manifest_digest,source_uploaded_at) select $1,gen_random_uuid(),id,gen_random_uuid(),'sha256:' || repeat('0',64),'2026-01-01T00:00:00Z'::timestamptz from public.clients where business_id=$1 order by id limit 1 returning 1`,
   'public.client_references': `with identity as (
        select gen_random_uuid() as id, gen_random_uuid() as object_id),
@@ -52,6 +55,20 @@ export const CLIENT_REFERENCE_SEEDS: Readonly<Record<string, string>> = {
 export const CLIENT_REFERENCE_PREFIX_SEEDS: Readonly<
   Record<string, Readonly<Record<string, unknown>>>
 > = {
+  'public.enquiries': {
+    client_id: randomUUID(),
+    matched_by: 'new',
+    form_key: 'made-up',
+    delivery_id: `d_${randomUUID()}`,
+    enquiry_id: 'e_1',
+    sent_at: '2026-01-01T00:00:00Z',
+    name: 'Made Up',
+    email: 'a@example.invalid',
+    email_normal: 'a@example.invalid',
+    how_heard: 'Other',
+    message: 'Hello.',
+    source: 'direct',
+  },
   'public.client_reference_copies': {
     voice_source_id: randomUUID(),
     client_id: randomUUID(),

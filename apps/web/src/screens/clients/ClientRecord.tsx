@@ -51,6 +51,7 @@ import { ClientContacts } from '../contacts/ClientContacts.tsx';
 import { ClientTags } from '../tags/ClientTags.tsx';
 import { BrandVoiceSection } from './brand-voice-section.tsx';
 import { useLoginIds, type LoginIds } from './client-login-acts.ts';
+import { ClientEnquiries } from './client-enquiries.tsx';
 import { ContactLogin, useClientLogin } from './client-login.tsx';
 
 /** An answer with no record, or no contacts or services list, in it is not drawn as one. */
@@ -223,6 +224,7 @@ function RecordBody(props: BodyProps): ReactElement {
       />
       <ActivityKinds />
       <Contacts {...props} />
+      <ClientEnquiries client={client} grantKey={props.grantKey} clientId={record.recordId} />
       <BrandVoiceSection client={client} grantKey={props.grantKey} clientId={record.recordId} />
     </section>
   );
