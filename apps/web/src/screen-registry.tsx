@@ -8,13 +8,12 @@
 // instead of falling through to whichever screen a bare `else` happened to
 // draw.
 
-import { Fragment, type ReactElement, type ReactNode } from 'react';
+import { Fragment, type ReactElement } from 'react';
 import { Gallery } from '@launchastro/ui';
-import { type AuthenticatedRouteId, type ParamsOf, type RouteMatch } from './routes.ts';
-import type { PanelId } from './panels.ts';
+import type { AuthenticatedRouteId, RouteMatch } from './routes.ts';
+import type { ScreenContext } from './screen-context.ts';
 export { drawOpenScreen, type OpenContext } from './open-screens.tsx';
 import { tabRollupFloor } from './data/rollup-floor.ts';
-import type { OperationsClient } from './operations/client.ts';
 // The command catalogue follows each named page import to its own screen.
 import { ClientsPage } from './client-views/ClientsPage.tsx';
 import { BrandVoicePage } from './client-views/BrandVoicePage.tsx';
@@ -37,7 +36,6 @@ import { Projects } from './screens/Projects.tsx';
 import { SettingsGeneralScreen } from './screens/SettingsGeneral.tsx';
 import { AuthenticatorSetup } from './screens/settings/authenticator.tsx';
 import { OwnSessions } from './screens/settings/sessions.tsx';
-import type { LayoutStore } from './shell/layout-store.ts';
 import { TaskDetailScreen } from './screens/TaskDetail.tsx';
 import { TaskUnnamed } from './screens/task/Absent.tsx';
 import { TodosScreen } from './screens/todos/Todos.tsx';
@@ -45,38 +43,9 @@ import { ChatScreen } from './screens/Chat.tsx';
 import { TeamScreen } from './screens/Team.tsx';
 import { TelemetryScreen } from './screens/Telemetry.tsx';
 import type { ConversationTab, PanelDoor } from './screens/task/Perspectives.tsx';
-import type { TaskPanelHost } from './screens/task/panel-host.ts';
-import type { PageContext } from './screens/task/task-prefill.ts';
-import type { SplitPageOptions } from './screens/task/SplitTaskPage.tsx';
 
-export type { TaskPanelHost };
-
-/** What the application hands whichever screen the address resolves to. */
-export interface ScreenContext<Id extends AuthenticatedRouteId = AuthenticatedRouteId> {
-  readonly client: OperationsClient;
-  readonly grantKey: string;
-  /** The route's parameters, decoded. */
-  readonly params: ParamsOf<Id>;
-  /** Why the board was reached instead of the address that was held. */
-  readonly notice: ReactNode;
-  readonly storage: Storage | null;
-  readonly layoutStore?: LayoutStore;
-  readonly dockHistory?: SplitPageOptions['dockHistory'];
-  /** Absent where no panel can open, and then a door cannot be pressed. */
-  readonly taskPanel?: TaskPanelHost;
-  readonly fileTask?: ((page: PageContext) => void) | null;
-  /** Goes to an address inside the application. */
-  readonly navigate: (path: string) => void;
-  /** The whole address the screen is drawn at, query included: the page's, or a panel's place. */
-  readonly address?: string;
-  /** True where the screen is drawn in a dock panel: the page's address is then not its to write. */
-  readonly inPanel?: boolean;
-  /**
-   * Opens a dock panel at a place by the gesture law (MP-3-4): false where
-   * that panel has no tab, and absent where there is no dock.
-   */
-  readonly openPanel?: (id: PanelId, beside: boolean, place: string) => boolean;
-}
+export type { ScreenContext };
+export type { TaskPanelHost } from './screens/task/panel-host.ts';
 
 /** What a client's own portal page is handed: the client in its address and the tab's storage. */
 function ownClientProps(context: ScreenContext<OwnClientPage>) {
