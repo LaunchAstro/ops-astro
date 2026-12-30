@@ -110,18 +110,26 @@ export class NewerAnswers {
   }
 }
 
-/** The questions to choose at, by their words and section; null when there are none. */
-export function chooseWords(
+/** Each question by its words and the section it is in. */
+export const questionWords = (
   definition: VoiceDefinition,
   codes: readonly string[],
   sectionTitle: (title: string) => string = (title) => title,
-): string | null {
-  if (codes.length === 0) return null;
-  const named = codes.map((code) => {
+): readonly string[] =>
+  codes.map((code) => {
     const prompt = voiceQuestion(definition, code)?.prompt ?? code;
     const section = definition.sections.find((each) => each.questionCodes.includes(code));
     return `“${prompt}”${section === undefined ? '' : ` in ${sectionTitle(section.title)}`}`;
   });
+
+/** The questions to choose at, by their words and section; null when there are none. */
+export function chooseWords(
+  definition: VoiceDefinition,
+  codes: readonly string[],
+  sectionTitle?: (title: string) => string,
+): string | null {
+  if (codes.length === 0) return null;
+  const named = questionWords(definition, codes, sectionTitle);
   return `Choose which answer to keep for ${named.join('; ')}. Then try again.`;
 }
 

@@ -1782,6 +1782,7 @@
         "tests/web/a-waiting-website-answer-never-goes-over-a-newer-one-unasked.test.tsx",
         "tests/web/a-website-question-shows-what-others-answered.test.tsx",
         "tests/web/a-website-submit-goes-in-once-through-a-failed-read.test.tsx",
+        "tests/web/signing-out-with-a-choice-open-says-so-first.test.tsx",
         "tests/web/the-website-form-saves-a-refused-answer-on-try-again-and-at-sign-out.test.tsx",
         "tests/web/website-answer-choice-harness.test.tsx",
         "tests/web/website-form-support.tsx",

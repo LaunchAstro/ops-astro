@@ -10,7 +10,8 @@
 // form is back, or at sign-out.
 //
 // A waiting answer never goes by itself over a different one a read has brought since
-// (`newer-answers.ts`): it is held, sign-out included, until the person chooses. Keeping theirs
+// (`newer-answers.ts`): it is held, sign-out included, until the person chooses. Signing out
+// names its question first, as its words would go (`leaving.tsx`, #3988). Keeping theirs
 // sends it under a new id, as an earlier send under the old one may have landed before the other
 // answer did, and the server would only repeat what it said then. Taking the other sends nothing.
 
@@ -30,7 +31,7 @@ import { registerPendingWrites } from '../../session/pending-writes.ts';
 import { sessionGeneration, tabOwnerGeneration } from '../../session/token.ts';
 import { moment } from '../brand-voice/use-voice-saves.ts';
 import { websiteDrafts, type PendingAnswer } from './drafts.ts';
-import { NewerAnswers, type Landed, type SavedRead } from './newer-answers.ts';
+import { NewerAnswers, questionWords, type Landed, type SavedRead } from './newer-answers.ts';
 
 export interface WebsiteSaveOptions {
   readonly client: OperationsClient;
@@ -168,6 +169,15 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
     },
     [client, queue, newer, refresh, unfailed],
   );
+  const send = useCallback(
+    async (code: string, { answer, operationId }: PendingAnswer) =>
+      await client.mutate(
+        'questionnaire.answer',
+        { clientId, version, form: 'website_onboarding', questionCode: code, value: answer },
+        { operationId },
+      ),
+    [client, clientId, version],
+  );
   const flush = useCallback(async (): Promise<boolean> => {
     clearTimeout(timer.current);
     if (!due()) return false;
@@ -186,11 +196,7 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
         queue.set(code, newer.sent(code, held));
         newer.out.add(code);
         // oxlint-disable-next-line no-await-in-loop -- one save at a time, newest edits last
-        const result = await client.mutate(
-          'questionnaire.answer',
-          { clientId, version, form: 'website_onboarding', questionCode: code, value: held.answer },
-          { operationId: held.operationId },
-        );
+        const result = await send(code, held);
         newer.out.delete(code);
         if (!mine() || epoch.current !== generation) return false;
         const fresh = heard(code, held, result);
@@ -205,7 +211,14 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
     } finally {
       if (flight.current === running) flight.current = null;
     }
-  }, [client, clientId, version, queue, newer, heard, mine, current, due]);
+  }, [queue, newer, send, heard, mine, current, due]);
+  const { definition } = options;
+  /** The questions whose waiting answer sign-out would leave unsent. */
+  const heldBack = useCallback((): readonly string[] => {
+    if (!mine() || !allowed.current) return [];
+    const codes = [...queue.keys()].filter((code) => newer.standing(code) !== undefined);
+    return definition === undefined ? codes : questionWords(definition, codes);
+  }, [mine, queue, newer, definition]);
   const asked = read?.asked;
   useEffect(() => {
     if (!sending || !owed.current) return;
@@ -214,27 +227,27 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
   }, [sending, asked, flush]);
   useEffect(
     () =>
-      registerPendingWrites(client, () => {
-        if (!mine() || !allowed.current) return;
-        const held = [...queue].filter(([code]) => newer.standing(code) === undefined);
-        if (held.length === 0) return;
-        const before = flight.current;
-        clearTimeout(timer.current);
-        epoch.current += 1;
-        return async (signal) => {
-          await before?.catch(() => false);
-          for (const [code, { answer, operationId }] of held) {
-            if (signal.aborted) return;
-            // oxlint-disable-next-line no-await-in-loop -- one save at a time, in the queue's order
-            await client.mutate(
-              'questionnaire.answer',
-              { clientId, version, form: 'website_onboarding', questionCode: code, value: answer },
-              { operationId },
-            );
-          }
-        };
-      }),
-    [client, clientId, version, queue, newer, mine],
+      registerPendingWrites(
+        client,
+        () => {
+          if (!mine() || !allowed.current) return;
+          const held = [...queue].filter(([code]) => newer.standing(code) === undefined);
+          if (held.length === 0) return;
+          const before = flight.current;
+          clearTimeout(timer.current);
+          epoch.current += 1;
+          return async (signal) => {
+            await before?.catch(() => false);
+            for (const [code, waits] of held) {
+              if (signal.aborted) return;
+              // oxlint-disable-next-line no-await-in-loop -- one save at a time, in queue order
+              await send(code, waits);
+            }
+          };
+        },
+        heldBack,
+      ),
+    [client, queue, newer, send, mine, heldBack],
   );
   const edit = useCallback(
     (code: string, answer: VoiceAnswer): void => {
