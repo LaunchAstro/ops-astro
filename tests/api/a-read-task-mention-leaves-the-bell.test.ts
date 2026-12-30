@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sendInboxEmail } from '../../packages/core-custody/src/index.ts';
 import type { Caller } from '../acceptance/cast.ts';
+import { enrolExternal } from '../acceptance/world.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { MAIL } from '../broker/email-world.ts';
 import { mailProbe } from './c71-mail-probe.ts';
@@ -69,11 +70,13 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('A read mention on a
       ]);
     }
     // Another business's task and a made-up one, to the byte.
-    const [foreign, fabricated] = [
+    const [foreign, fabricated, malformed] = [
       await mark(ada, g.chat.harness.bravoRecordId),
       await mark(ada, randomUUID()),
+      await mark(ada, 'no-identifier'),
     ];
     expect([foreign.status, foreign.text]).toEqual([fabricated.status, fabricated.text]);
+    expect([malformed.status, malformed.text]).toEqual([fabricated.status, fabricated.text]);
     expect(foreign.code).toBe('NOT_FOUND');
     expect((await g.asAgent('task.mark_read', { recordId: id, upTo })).body['refused']).toBe(true);
     // Another reader's own mark moves only their own.
@@ -87,6 +90,30 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('A read mention on a
         'FIELD_VALUE_INVALID',
       );
     }
+  });
+
+  it('task.mark_read that names no task is told which field is missing', async () => {
+    const { g, ada } = w;
+    const { world } = g.chat.harness;
+    const { id } = await g.chat.harness.freshTask('left out');
+    const upTo = new Date().toISOString();
+    for (const body of [{ upTo }, { upTo, recordId: null }, { upTo, recordId: 7 }]) {
+      // oxlint-disable-next-line no-await-in-loop -- one refusal at a time
+      const unnamed = await g.as(ada, 'task.mark_read', body);
+      expect([unnamed.status, unnamed.code, unnamed.body['names']]).toEqual([
+        422,
+        'FIELD_VALUE_INVALID',
+        ['recordId'],
+      ]);
+    }
+    // Somebody outside the staff is answered the same, whatever the body names.
+    const outside = await enrolExternal(world);
+    const [named, nameless] = [
+      await g.as(outside, 'task.mark_read', { recordId: id, upTo }),
+      await g.as(outside, 'task.mark_read', { upTo }),
+    ];
+    expect(named.body['refused']).toBe(true);
+    expect([nameless.status, nameless.text]).toEqual([named.status, named.text]);
   });
 
   it('deleting a message withdraws the mentions it raised', async () => {

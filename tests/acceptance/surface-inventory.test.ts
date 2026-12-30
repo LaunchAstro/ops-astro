@@ -17,10 +17,9 @@
 //   4. `apps/web/src/operations/client.ts` the mounted app's client
 //
 // **Reachable means routed, not permitted.** A declaration is reachable when
-// the request arrives at the operation that owns the rule — anything but a 404
-// that is not the product's own typed `NOT_FOUND` (`reached` below), the CLI's
-// `COMMAND_UNKNOWN` included. Whether the operation then says yes or no is
-// authority, and authority is `role-case-matrix.test.ts`.
+// the request arrives at the operation that owns the rule — anything but a 404,
+// and on the CLI anything but its own `COMMAND_UNKNOWN`. Whether the operation
+// then says yes or no is authority, and authority is `role-case-matrix.test.ts`.
 // Collapsing the two would let a route that refuses everyone count as proof
 // that the surface is served.
 
@@ -83,22 +82,6 @@ function minimalEnvelope(): Readonly<Record<string, unknown>> {
   return { operationId: randomUUID() };
 }
 
-/**
- * Did the request arrive at an operation?
- *
- * A 404 is two answers. The product's own is a refusal, `refused: true` with the
- * code `NOT_FOUND`, and only a mounted route gives it: `task.mark_read` asks no
- * grant, so a body naming no task is told that and nothing more. A route nobody
- * mounted answers plain text with no code, and the command line's own answer is
- * `COMMAND_UNKNOWN`. Only the first is reached. The code is read from the parsed
- * body and whole, so a 404 that is not JSON, or only mentions the words, is not.
- */
-function reached(answer: { readonly status: number; readonly body: unknown }): boolean {
-  if (answer.status !== 404) return true;
-  const body = answer.body as Readonly<Record<string, unknown>> | null | undefined;
-  return body?.['refused'] === true && body['code'] === 'NOT_FOUND';
-}
-
 describe.skipIf(serverUrl === undefined)('the exported surface, enumerated from itself', () => {
   let world: World;
 
@@ -135,7 +118,7 @@ describe.skipIf(serverUrl === undefined)('the exported surface, enumerated from 
         minimalEnvelope(),
         bearer(world.ada.token),
       );
-      if (!reached(answer)) unreachable.push(declaration.name);
+      if (answer.status === 404) unreachable.push(declaration.name);
     }
     report('person-prefix reach', [
       `${String(COMMAND_SURFACE.length)} of ${String(COMMAND_SURFACE.length)} routed`,
@@ -157,7 +140,7 @@ describe.skipIf(serverUrl === undefined)('the exported surface, enumerated from 
         minimalEnvelope(),
         bearer(world.agent.token),
       );
-      if (!reached(answer)) unreachable.push(declaration.name);
+      if (answer.status === 404) unreachable.push(declaration.name);
     }
     report('agent-prefix reach', [
       `${String(COMMAND_SURFACE.length - unreachable.length)} of ${String(COMMAND_SURFACE.length)} routed`,
@@ -170,8 +153,6 @@ describe.skipIf(serverUrl === undefined)('the exported surface, enumerated from 
       // eslint-disable-next-line no-await-in-loop
       const answer = await call(world.api, path, minimalEnvelope(), bearer(world.ada.token));
       expect(answer.status, path).toBe(404);
-      // The judgement the cases above make, on a route that is not there.
-      expect(reached(answer), path).toBe(false);
     }
   });
 
@@ -203,16 +184,16 @@ describe.skipIf(serverUrl === undefined)('the exported surface, enumerated from 
       // keeps this case measuring what it claims to measure. That the command
       // line cannot report a fault at all is reported as a defect
       // (`apps/cli/client.ts` `createCli`), not repaired here.
-      let answer: Parameters<typeof reached>[0];
+      let status: number;
       try {
         // eslint-disable-next-line no-await-in-loop
-        answer = await cli.run(declaration.name, minimalEnvelope());
+        status = (await cli.run(declaration.name, minimalEnvelope())).status;
       } catch {
-        answer = { status: 500, body: undefined };
+        status = 500;
       }
-      // Not reached is either the CLI's own `COMMAND_UNKNOWN` or the API's missing
+      // 404 here is either the CLI's own `COMMAND_UNKNOWN` or the API's missing
       // route, and both mean the same thing for this claim: not reachable.
-      if (!reached(answer)) notRouted.push(declaration.name);
+      if (status === 404) notRouted.push(declaration.name);
     }
     report('cli reach', [
       `${String(COMMAND_SURFACE.length - notRouted.length)} of ${String(COMMAND_SURFACE.length)} routed`,
@@ -228,7 +209,6 @@ describe.skipIf(serverUrl === undefined)('the exported surface, enumerated from 
     const invented = await cli.run('task.invent', minimalEnvelope());
     expect(invented.status).toBe(404);
     expect((invented.body as Record<string, unknown>)['code']).toBe('COMMAND_UNKNOWN');
-    expect(reached(invented)).toBe(false);
   }, 30_000);
 
   it('has the web client post every declaration to the route the server mounts', async () => {

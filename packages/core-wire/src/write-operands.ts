@@ -257,7 +257,7 @@ export const WRITE_OPERANDS: Readonly<Partial<Record<CommandName, OperandSpec>>>
   'inbox.seen': { itemId: 'id' },
   // Checked by value (`read-marks.ts`).
   'inbox.mark_read': { itemIds: 'any' },
-  'task.mark_read': { recordId: 'id', upTo: 'any?', audience: 'any?' },
+  'task.mark_read': { recordId: 'any', upTo: 'any?', audience: 'any?' },
   'notifications.set_channel': { channel: 'text', mode: 'text', category: 'text?' },
   ...CHAT_OPERANDS,
   'invitation.create': { name: 'text', email: 'text', role: 'text' },
