@@ -93,7 +93,8 @@ live('an enquiry from a known phone', () => {
 live('a phone that is no answer', () => {
   it('one typed only to pass the form joins nobody', async () => {
     const sent = [];
-    for (const phone of ['07 0000 0000', '07 0000 0000', '+61 7 0000 0000', '+61 7 0000 0000']) {
+    // The country's form first: were it let through, the second would meet one client, not two.
+    for (const phone of ['+61 7 0000 0000', '+61 7 0000 0000', '07 0000 0000', '07 0000 0000']) {
       // oxlint-disable-next-line no-await-in-loop -- one after another, each could meet the last
       sent.push(await send({ phone }));
     }
