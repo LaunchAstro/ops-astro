@@ -18,6 +18,7 @@
 
 import type { ReactElement } from 'react';
 import type { WebsiteQuestionnaireGetResult } from '../../../../../packages/core-wire/src/index.ts';
+import { useKeptOutage } from '../../data/kept-outage.ts';
 import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
@@ -62,11 +63,12 @@ export function WebsiteSection(props: {
   });
   const asks = !refusedReader(state);
   useLiveRefresh(client, props.grantKey, `questionnaire:${clientId}`, refresh, asks);
-  if (drawsNothing(state)) return null;
+  const drawn = useKeptOutage(state);
+  if (drawsNothing(drawn)) return null;
   return (
     <section className="clbook__voice" aria-label="Website answers" data-website-answers>
       <h3 className="card__title">Website answers</h3>
-      <RecordState state={state} subject="website answers" onRetry={reload} keep>
+      <RecordState state={drawn} subject="website answers" onRetry={reload} keep>
         {({ questionnaire }) => (
           <QuestionnaireBody
             form="website"

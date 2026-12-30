@@ -21,6 +21,7 @@ import type {
   ClientLoginGetResult,
   ClientLoginView,
 } from '../../../../../packages/core-wire/src/index.ts';
+import { useKeptOutage } from '../../data/kept-outage.ts';
 import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
@@ -183,14 +184,15 @@ export function useClientLogin(props: {
   const asks = !refusedReader(state);
   useLiveRefresh(client, props.grantKey, `client-login:${clientId}`, refresh, asks);
   const { because, ...acts } = useLoginActs(client, clientId, props.ids, reload);
-  if (state.outcome === 'denied') return null;
-  if (state.outcome === 'loading' && state.previous === null) return null;
+  const drawn = useKeptOutage(state);
+  if (drawn.outcome === 'denied') return null;
+  if (drawn.outcome === 'loading' && drawn.previous === null) return null;
   // The state drawn: the answer, or while it is read again the one kept on screen.
   const shown =
-    state.outcome === 'ready' ? state.value : state.outcome === 'loading' ? state.previous : null;
+    drawn.outcome === 'ready' ? drawn.value : drawn.outcome === 'loading' ? drawn.previous : null;
   const problem =
     shown === null ? (
-      <RecordState state={state} subject="client login" onRetry={reload}>
+      <RecordState state={drawn} subject="client login" onRetry={reload}>
         {() => null}
       </RecordState>
     ) : null;
