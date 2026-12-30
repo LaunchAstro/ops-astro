@@ -1063,7 +1063,13 @@ at that client's party scope: the owner's and administrators' on install, or a
 teammate's granted it at that client or business-wide; a client login's writes
 do not list it and an agent never moves them. Publishing a client's voice pack
 (`voice_pack.publish`, #2739) asks the same key at the same scope, and neither a
-client login nor an agent publishes one. Copying the voice app's answers
+client login nor an agent publishes one. It also files the pack as a page in the
+client's Docs folder (#2934), so it asks the publisher's business-wide
+`docs:write` too. **That page is read and changed more widely than the client's
+answers:** everyone with `docs:read` reads it and everyone with `docs:write`
+changes it, for every client, also a teammate without `questionnaire:read`. A
+client login reaches no Docs, and no agent reaches the page wherever it is
+moved. Copying the voice app's answers
 onto clients (`questionnaire.import`) is `questionnaire:manage` asked
 business-wide, the owner's and administrators' on install: a grant of it at one
 client copies nothing, and an agent never copies. Reading the

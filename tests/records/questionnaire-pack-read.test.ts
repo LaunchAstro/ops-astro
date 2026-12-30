@@ -26,6 +26,7 @@ import { freshClient } from './client-record-world.ts';
 import { madeUpParts, madeUpSamples } from './questionnaire-pack-made-up.ts';
 import {
   OK,
+  grantDocs,
   handoffFingerprint,
   packBody,
   publish,
@@ -141,6 +142,7 @@ describe.skipIf(serverUrl === undefined)('voice-pack read isolation', () => {
   beforeAll(async () => {
     if (serverUrl === undefined) return;
     await grantManageAtClient(harness.world.bea, undefined, 'bravo');
+    await grantDocs(harness.world.bea, 'bravo');
     a = await packed('Pack Read Iso One');
     a2 = await packed('Pack Read Iso Two');
     b = await packed('Pack Read Iso Bravo', 'bravo');

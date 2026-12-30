@@ -418,6 +418,10 @@ The application deletes no Docs row, but a client removed by hand on the
 owner's connection (an erasure request) takes its folder, every folder under
 it, their pages and their versions in the same statement: each Docs key
 cascades.
+Since 20261229110100 (#2934) a page may be a voice pack's: `client_id` and
+`voice_pack_id`, both or neither, set at the insert and never changed. It names
+its client wherever it is moved, no agent reaches it, and it goes with its pack
+or its client, every version with it.
 
 A new task ranks after the last of its siblings: the tasks under its parent,
 or for a top-level task the tasks on its board with no parent. Trashed siblings
@@ -1170,6 +1174,7 @@ who published it and when. The submission's key carries the client, so a pack
 cannot name another client's. The application role holds `select` and `insert`
 only. Erasing the client's record removes its packs in the same statement, and
 removing a submission on the owner's connection removes the packs made from it.
+A pack takes its Docs page with it (`docs_pages_voice_pack_fkey`, #2934).
 
 A submission copied from the voice app (`questionnaire.import`, migration
 `20261209170303_questionnaire_submission_copied`) is the same row with

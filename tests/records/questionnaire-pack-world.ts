@@ -8,7 +8,8 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import type { Answer } from '../acceptance/world.ts';
-import { as, harness, outcome } from '../authority/c32-clients-world.ts';
+import { as, harness, member, outcome } from '../authority/c32-clients-world.ts';
+import { grantTo, WHOLE_BUSINESS } from '../commands/fixture.ts';
 import { clientPerson, type ClientPerson } from './brand-voice-world.ts';
 import { READY_AT, fill, submit } from './brand-voice-submit-world.ts';
 import { freshClient } from './client-record-world.ts';
@@ -19,6 +20,18 @@ export const OK = { status: 200, code: 'ok' };
 
 const ownerToken = (key: Key): string =>
   key === 'alpha' ? harness.world.ada.token : harness.world.bea.token;
+
+/** `docs:write` across the business, which a publish asks beside its own key to file its page. */
+export async function grantDocs(
+  who: unknown,
+  key: Key = 'alpha',
+  action: 'read' | 'write' = 'write',
+): Promise<void> {
+  const businessId = key === 'alpha' ? harness.world.alpha : harness.world.bravo;
+  await harness.world.db.app.withBusiness(businessId, async (tx) => {
+    await grantTo(tx, member(who), action, WHOLE_BUSINESS, false, 'docs');
+  });
+}
 
 export interface SubmittedClient {
   readonly clientId: string;

@@ -22,6 +22,7 @@ import { cliAs, cliCode, grantAtClient } from './brand-voice-world.ts';
 import { grantManageAtClient } from './brand-voice-upgrade-world.ts';
 import {
   OK,
+  grantDocs,
   handoffFingerprint,
   packBody,
   packCount,
@@ -55,10 +56,12 @@ describe.skipIf(serverUrl === undefined)('voice-pack isolation', () => {
     a2 = await submittedClient('Pack Iso Alpha Two');
     b = await submittedClient('Pack Iso Bravo', 'bravo');
     await grantManageAtClient(harness.world.bea, undefined, 'bravo');
+    await grantDocs(harness.world.bea, 'bravo');
     for (const { clientId, key } of [a, a2, b])
       // oxlint-disable-next-line no-await-in-loop -- one client after another
       fingerprints.set(clientId, await handoffFingerprint(clientId, key));
     await grantManageAtClient(tia, a.clientId);
+    await grantDocs(tia);
     await grantAtClient(harness.world.mia, a.clientId, 'questionnaire', 'read');
     teammate = { name: 'alpha teammate', token: tiaToken, key: 'alpha' };
     bravoOwner = { name: 'bravo owner', token: harness.world.bea.token, key: 'bravo' };

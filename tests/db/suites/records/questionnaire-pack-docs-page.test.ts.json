@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "A voice pack's Docs page is filed with its pack or neither is; an edit never reaches the pack or the client; it keeps its client by a key the application cannot change, another business and a client login never read it, and erasing the client's record takes the page and every version from any folder, and no other client's."
+}

@@ -14,6 +14,9 @@
 // folder sits at the top of the tree; its stored name is the client's, cut to a folder name's
 // shape, and the tree reads the client's own name in its place (`readDocsTree`).
 //
+// A voice pack's page (#2934) is its client's by its own key, wherever a person moves it, so an
+// agent is refused it by that key as it is a page in a client's folder.
+//
 // An agent reaches none of it yet: `held` names every client's folder and every folder under one,
 // which the agent's Docs reads and writes leave out (`docs-agent.ts`), so a client's material filed
 // there never reaches an agent before its reach honours that client's privacy. Each agent read
@@ -90,25 +93,38 @@ const HELD = `with recursive held as (
      )`;
 
 /**
- * The folders that are a client's own or sit under one, and the folder `pageId` sits in, read in
- * one statement: what an agent's Docs writes leave out, judged on one snapshot.
+ * The folders that are a client's own or sit under one, the folder `pageId` sits in and whether
+ * that page is a client's by its own key, read in one statement: what an agent's Docs writes leave
+ * out, judged on one snapshot.
  */
 export async function clientFolderView(
   tx: TenantQuery,
   pageId: string | undefined,
-): Promise<{ readonly held: ReadonlySet<string>; readonly pageFolderId: string | undefined }> {
+): Promise<{
+  readonly held: ReadonlySet<string>;
+  readonly pageFolderId: string | undefined;
+  readonly pageIsClients: boolean;
+}> {
   const page = pageId !== undefined && isUuid(pageId) ? pageId.toLowerCase() : null;
   const [row] = await tx.query<{
     readonly held: readonly string[];
     readonly pageFolderId: string | null;
+    readonly pageIsClients: boolean;
   }>(
     `${HELD}
      select coalesce((select json_agg(id::text) from held), '[]'::json) as held,
             (select folder_id::text from public.docs_pages
-              where business_id = $1 and id = $2::uuid) as "pageFolderId"`,
+              where business_id = $1 and id = $2::uuid) as "pageFolderId",
+            exists (select 1 from public.docs_pages
+                     where business_id = $1 and id = $2::uuid
+                       and client_id is not null) as "pageIsClients"`,
     [tx.businessId, page],
   );
-  return { held: new Set(row?.held ?? []), pageFolderId: row?.pageFolderId ?? undefined };
+  return {
+    held: new Set(row?.held ?? []),
+    pageFolderId: row?.pageFolderId ?? undefined,
+    pageIsClients: row?.pageIsClients ?? false,
+  };
 }
 
 /** The page a write names, held `for update` so no person moves it while the write is judged. */
@@ -127,7 +143,7 @@ export async function holdDocsPage(
   return row?.folderId;
 }
 
-/** One page outside every client's folder, judged with the folders in one statement, or none. */
+/** One page of no client, by its key or its folder, judged with the folders in one statement, or none. */
 export async function readPageOutsideClientFolders(
   tx: TenantQuery,
   pageId: string,
@@ -138,7 +154,7 @@ export async function readPageOutsideClientFolders(
      select p.id::text as "id", p.folder_id::text as "folderId", p.title, p.body, p.version,
             p.updated_at as "updatedAt"
        from public.docs_pages p
-      where p.business_id = $1 and p.id = $2
+      where p.business_id = $1 and p.id = $2 and p.client_id is null
         and not exists (select 1 from held h where h.id = p.folder_id)`,
     [tx.businessId, pageId.toLowerCase()],
   );
@@ -170,7 +186,7 @@ export function clientFoldersIn(tree: {
   return held;
 }
 
-/** A tree with the folders in `held`, and the pages in them, left out. */
+/** A tree with the folders in `held`, the pages in them and every client's own page left out. */
 export function treeWithout<
   T extends {
     readonly folders: readonly DocsFolderRow[];
@@ -180,6 +196,6 @@ export function treeWithout<
   return {
     ...tree,
     folders: tree.folders.filter((folder) => !held.has(folder.id)),
-    pages: tree.pages.filter((page) => !held.has(page.folderId)),
+    pages: tree.pages.filter((page) => page.clientId === undefined && !held.has(page.folderId)),
   };
 }

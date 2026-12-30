@@ -3156,6 +3156,10 @@ its ticked keys, as before: it opens no client's folder (`COMMAND_BODY_INVALID`
 naming `clientId`), and its write naming a client's folder or a page in one, or
 moving a page out of one, is `NOT_FOUND` naming that field.
 
+A voice pack's page (`voice_pack.publish`, #2934) carries its client by a key of
+its own: `docs.tree` gives it a `clientId`. An agent or a standing credential is
+refused it as above wherever a person moves it, also outside the client's folder.
+
 `docs.rename_folder` (`folderId`, `name`) and `docs.move_folder` (`folderId`,
 `parentId?`; none moves it to the top) take `docs:write` the same way (#2514),
 and `docs.update_page` takes a `folderId?` that moves the page, as a save that
@@ -5708,7 +5712,16 @@ client cannot ask for one yet. A round already published is
 `VOICE_PACK_ROUND_TAKEN` 409: a published pack never changes. An archived
 client is `CLIENT_ARCHIVED` 409. A refusal writes no pack.
 
-It answers `{ clientId, packId, round, version }`, never any of the pack. It is
+The pack is also filed as an ordinary Docs page in the client's own folder, in
+the same transaction (#2934): titled by its round, a `##` section for each part
+and every heading inside a part a `###`, the deepest the Docs editor saves. It is a new page every time, so
+a page already there is never written over. The team edits it with
+`docs.update_page`; an edit changes neither the pack nor what the client reads.
+Filing it asks the publisher's `docs:write` too, so a publisher without it is
+`SCOPE_NOT_GRANTED` 403, and parts too long for one page together are
+`FIELD_VALUE_INVALID` 422 naming `parts`: either way no pack is written.
+
+It answers `{ clientId, packId, pageId, round, version }`, never any of the pack. It is
 audited and classed `client-data`, so the first-client gate stands in front of
 it. A resend of one `operationId` answers as the first did. The command line
 sends the package from a file:

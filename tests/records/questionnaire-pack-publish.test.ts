@@ -28,6 +28,7 @@ import {
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
 import {
   OK,
+  grantDocs,
   handoffFingerprint,
   packBody,
   packCount,
@@ -261,6 +262,7 @@ describe.skipIf(serverUrl === undefined)('a published voice pack', () => {
     const kept = await submittedClient('Pack Not Erased');
     const bravos = await submittedClient('Pack Bravo Not Erased', 'bravo');
     await grantManageAtClient(harness.world.bea, undefined, 'bravo');
+    await grantDocs(harness.world.bea, 'bravo');
     for (const { clientId, key } of [erased, kept, bravos]) {
       const token = key === 'alpha' ? harness.world.ada.token : harness.world.bea.token;
       // oxlint-disable-next-line no-await-in-loop -- one client after another

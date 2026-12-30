@@ -150,7 +150,8 @@ type DocsWrite<R> = (tx: TenantQuery, writer: DocsWriter, request: R) => Promise
 /**
  * The field of a write that names a folder under a client's, or undefined for none: the folders
  * and the page's folder read in one statement, and `left`, the folder the page sat in when it was
- * held, judged too, so a write never takes a page out of a client's folder.
+ * held, judged too, so a write never takes a page out of a client's folder. A page that is a
+ * client's by its own key (#2934) is one wherever it lies.
  */
 async function namesClientFolder(
   tx: TenantQuery,
@@ -158,7 +159,7 @@ async function namesClientFolder(
   left?: string,
 ): Promise<{ readonly field: string; readonly what: string } | undefined> {
   const pageId = request['pageId'];
-  const { held, pageFolderId } = await clientFolderView(
+  const { held, pageFolderId, pageIsClients } = await clientFolderView(
     tx,
     typeof pageId === 'string' ? pageId : undefined,
   );
@@ -167,7 +168,8 @@ async function namesClientFolder(
     if (typeof named === 'string' && held.has(named.toLowerCase()))
       return { field, what: 'folder' };
   }
-  return [left, pageFolderId].some((folder) => folder !== undefined && held.has(folder))
+  return pageIsClients ||
+    [left, pageFolderId].some((folder) => folder !== undefined && held.has(folder))
     ? { field: 'pageId', what: 'page' }
     : undefined;
 }

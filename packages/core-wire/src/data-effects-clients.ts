@@ -91,8 +91,11 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     ...business('record_types', 'field_defs'),
   ]),
   'voice_pack.get': READ,
-  // #2739: one round of the client's voice pack, never changed.
-  'voice_pack.publish': writing(client('brand_voice_packs')),
+  // #2739: one round of the client's voice pack, never changed; #2934: and its page in Docs, the
+  // client's folder made with the first.
+  'voice_pack.publish': writing(
+    client('brand_voice_packs', 'docs_folders', 'docs_pages', 'docs_page_versions'),
+  ),
   // A client's login: the invitation, which holds the client's id, and its link admit an
   // outsider (the gate's invitation class); ending it only withdraws access, a stop control
   // the gate never holds.
