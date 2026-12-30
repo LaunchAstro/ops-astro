@@ -9,66 +9,18 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import type { OnboardingReadResult } from '../../packages/core-wire/src/index.ts';
-import { OnboardingScreen } from '../../apps/web/src/screens/Onboarding.tsx';
-import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { matchRoute } from '../../apps/web/src/routes.ts';
-import { hostedStandIn, realtimeOn } from '../support/hosted-stand-in.ts';
 import { HARBOUR, NATHAN } from '../visual/made-up-access.ts';
 import { ONBOARDING } from '../visual/made-up-onboarding.ts';
-import { mount, settle, type Mounted } from './mount.tsx';
+import { settle } from './mount.tsx';
+import { callHeld, closePages, open, text } from './onboarding-page.tsx';
 
-const READ = '/onboarding/read';
 const STEPS = ONBOARDING.onboarding.steps;
-const opened: { readonly page: Mounted; readonly stop: () => void }[] = [];
 
 const refusal = (): Response =>
   Response.json({ refused: true, code: 'NOT_FOUND', names: [], fixes: [] }, { status: 404 });
 
-/** The page over a hosted tab's live channel; `answer` is what each onboarding read gets. */
-async function open(answer: () => unknown = () => ONBOARDING) {
-  const realtime = realtimeOn();
-  const sent: { readonly path: string; readonly body: Record<string, unknown> }[] = [];
-  const hosted = hostedStandIn((url, init) => {
-    const path = new URL(String(url)).pathname;
-    sent.push({ path, body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
-    if (path.endsWith('/team/list')) {
-      const people = [{ personId: NATHAN.personId, name: NATHAN.name }];
-      return Promise.resolve(Response.json({ ok: true, you: NATHAN.personId, people }));
-    }
-    const said = answer();
-    return Promise.resolve(said instanceof Response ? said : Response.json(said));
-  }, realtime.fake);
-  const client = new OperationsClient({
-    origin: 'http://api.test',
-    businessKey: 'alpha',
-    signedIn: true,
-    fetch: hosted.fetch,
-  });
-  const screen = (id?: string, grantKey = 'alpha:nathan') => (
-    <OnboardingScreen client={client} grantKey={grantKey} clientId={id} />
-  );
-  const page = await mount(screen(HARBOUR.clientId));
-  opened.push({ page, stop: () => realtime.stop() });
-  await settle();
-  await hosted.joined();
-  await settle();
-  const reads = () => sent.filter((each) => each.path.endsWith(READ));
-  const changed = async () => {
-    await hosted.changed('board');
-    await settle();
-  };
-  return { page, sent, reads, changed, screen };
-}
-
-afterEach(async () => {
-  for (const { page, stop } of opened.splice(0)) {
-    // eslint-disable-next-line no-await-in-loop -- one page at a time
-    if (page.host.isConnected) await page.unmount();
-    stop();
-  }
-});
-
-const text = (page: Mounted, selector: string): string => page.all(selector)[0]?.textContent ?? '';
+afterEach(closePages);
 
 /** An element's data attributes, read through the DOM's own map. */
 const data = (element: Element | null | undefined): DOMStringMap =>
@@ -76,19 +28,6 @@ const data = (element: Element | null | undefined): DOMStringMap =>
 
 /** What the read answers while nothing is wrong. */
 const standing = (): unknown => ONBOARDING;
-
-/** The made-up onboarding with its call held: the next step opens. */
-const callHeld = (): OnboardingReadResult => ({
-  ...ONBOARDING,
-  onboarding: {
-    ...ONBOARDING.onboarding,
-    steps: STEPS.map((step) =>
-      step.key === 'kickoff-call'
-        ? { ...step, state: 'done', ownerPersonId: null, result: 'Call held' }
-        : step,
-    ),
-  },
-});
 
 describe('the onboarding page: what it draws', () => {
   it('phases and dependencies: each step in its phase, marked agent-run, needs a person or waits on the client, with what it waits for', async () => {
@@ -153,8 +92,10 @@ describe('the onboarding page: what it reads', () => {
   });
 
   it('with no client in its address it reads nothing; a client without an onboarding is said to have none', async () => {
-    const none = await open(() => ({ ...ONBOARDING, onboarding: null }));
+    const none = await open(() => ({ ...ONBOARDING, onboarding: null, templates: [] }));
     expect(none.page.text()).toContain(`${HARBOUR.name} has no onboarding yet.`);
+    // The read offered this person no template, so there is nothing to press.
+    expect(none.page.find('[data-onboarding-start]')).toBeNull();
     await none.page.render(none.screen());
     const before = none.sent.length;
     await none.changed();

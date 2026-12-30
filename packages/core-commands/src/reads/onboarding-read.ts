@@ -4,11 +4,36 @@
 // through `client-reads.ts`. Its steps are tasks, so it asks what `task.todos` asks for a client
 // and nothing of its own: `task:read` over the business at the door, then `admitTodoScope`. A
 // caller that check turns away gets the same answer here.
+//
+// `templates` is what this caller may start one from (#4236): none for a client that has an
+// onboarding or is archived, and none for a caller without the two keys `onboarding.start` asks.
+// It only saves a press that would be refused; the start asks for both keys itself.
 
-import { isUuid, readOnboarding } from '../../../core-records/src/index.ts';
+import {
+  checkAuthority,
+  isUuid,
+  offeredTemplates,
+  readOnboarding,
+  subjectsOf,
+  type Session,
+  type TenantQuery,
+} from '../../../core-records/src/index.ts';
 import { invalid } from '../commands/operands.ts';
 import type { ReadRow } from './read-row.ts';
 import { admitTodoScope } from './todo-admission.ts';
+
+/** Whether this caller holds what `onboarding.start` asks for: both keys, across the business. */
+async function mayStart(tx: TenantQuery, session: Session): Promise<boolean> {
+  const scope = { kind: 'business', id: null } as const;
+  const subjects = subjectsOf(session);
+  const record = await checkAuthority(tx, subjects, {
+    collection: 'record',
+    action: 'write',
+    scope,
+  });
+  if (!record.ok) return false;
+  return (await checkAuthority(tx, subjects, { collection: 'task', action: 'write', scope })).ok;
+}
 
 export const ONBOARDING_READS: { readonly 'onboarding.read': ReadRow<'onboarding.read'> } = {
   'onboarding.read': {
@@ -27,8 +52,10 @@ export const ONBOARDING_READS: { readonly 'onboarding.read': ReadRow<'onboarding
     async serve(tx, session, { clientId }) {
       const admitted = await admitTodoScope(tx, session, { client: clientId });
       if ('refusal' in admitted) return admitted.refusal;
-      const read = await readOnboarding(tx, clientId);
-      return { ok: true, clientId, ...read };
+      const { clientName, archived, onboarding } = await readOnboarding(tx, clientId);
+      const startable = onboarding === null && !archived && (await mayStart(tx, session));
+      const templates = startable ? offeredTemplates() : [];
+      return { ok: true, clientId, clientName, onboarding, templates };
     },
   },
 };

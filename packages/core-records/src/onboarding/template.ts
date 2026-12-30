@@ -69,6 +69,25 @@ export const ONBOARDING_TEMPLATES: Readonly<Record<string, OnboardingTemplate>> 
   standard: STANDARD,
 };
 
+/** What a person choosing a template is shown of it, before anything is laid out. */
+export interface OfferedTemplate {
+  readonly key: string;
+  readonly version: number;
+  readonly title: string;
+  readonly phases: readonly string[];
+  /** How many tasks a start makes. */
+  readonly tasks: number;
+}
+
+export const offeredTemplates = (): readonly OfferedTemplate[] =>
+  Object.values(ONBOARDING_TEMPLATES).map(({ key, version, title, steps }) => ({
+    key,
+    version,
+    title,
+    phases: [...new Set(steps.map((step) => step.phase))],
+    tasks: steps.length,
+  }));
+
 /** A step's task title: its phase first, so the board reads in phases. */
 export function stepTaskTitle(step: TemplateStep): string {
   return `${step.phase}: ${step.title}`;

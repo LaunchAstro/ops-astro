@@ -784,6 +784,61 @@ describe.skipIf(serverUrl === undefined)('C41-A new client onboarding', () => {
     expect(foreign.body).toStrictEqual(made.body);
   });
 
+  // #4236: the templates the read offers are the ones a press of Start would be let through with.
+  it('a client without an onboarding offers its templates to a person who may start one, and none after', async () => {
+    const client = await newClient('Made-up Client Offered');
+    const offered = await readBack(admin, client);
+    expect(onboardingIn(offered)).toBeNull();
+    expect(offered.body['templates']).toStrictEqual(
+      Object.values(ONBOARDING_TEMPLATES).map((template) => ({
+        key: template.key,
+        version: template.version,
+        title: template.title,
+        phases: [...new Set(template.steps.map((step) => step.phase))],
+        tasks: template.steps.length,
+      })),
+    );
+    const [first] = offered.body['templates'] as readonly { readonly key: string }[];
+    const begun = await as(admin, 'onboarding.start', {
+      clientId: client,
+      templateKey: first?.key,
+    });
+    expect(begun.status).toBe(200);
+    const after = await readBack(admin, client);
+    expect(onboardingIn(after)).toMatchObject({ state: 'running' });
+    expect(after.body['templates']).toStrictEqual([]);
+  });
+
+  it('no template is offered to a reader without both keys, nor for an archived client', async () => {
+    const { app } = controls.fixture.db;
+    const whole = { kind: 'business', id: null } as const;
+    const noRecords = await enrol(app, controls.fixture.business, 'offernorecords');
+    const oneClient = await enrol(app, controls.fixture.business, 'offeroneclient');
+    const archiver = await enrol(app, controls.fixture.business, 'offerarchiver');
+    const client = await newClient('Made-up Client Not Offered');
+    await app.withBusiness(controls.fixture.business, async (tx) => {
+      await grantTo(tx, archiver, 'manage', whole, false, 'record');
+      await grantTo(tx, noRecords, 'read', whole, false, 'task');
+      await grantTo(tx, noRecords, 'write', whole, false, 'task');
+      // Both keys, the task one held to this client alone: the start asks it across the business.
+      await grantTo(tx, oneClient, 'read', whole, false, 'task');
+      await grantTo(tx, oneClient, 'write', whole, false, 'record');
+      await grantTo(tx, oneClient, 'write', { kind: 'party', id: client }, false, 'task');
+    });
+    for (const who of [recordOnly, noRecords, oneClient]) {
+      // eslint-disable-next-line no-await-in-loop -- one caller at a time
+      const [seen, pressed] = [await readBack(who, client), await start(client, who)];
+      expect(onboardingIn(seen)).toBeNull();
+      expect(seen.body['templates']).toStrictEqual([]);
+      expect(pressed.status).toBe(403);
+    }
+    const archived = await as(archiver, 'client.archive', { clientId: client });
+    expect(archived.status, JSON.stringify(archived.body)).toBe(200);
+    const [read, begun] = [await readBack(admin, client), await start(client)];
+    expect(read.body['templates']).toStrictEqual([]);
+    expect(begun.status).toBe(404);
+  });
+
   it('the read is audited under its client, and changes nothing', async () => {
     const before = [await tableRows('onboardings'), await tableRows('onboarding_steps')];
     await readBack(admin, clientA);
