@@ -9,6 +9,7 @@ import type { SiteCommandName } from './surface-site-names.ts';
 import type { SectionCommandName } from './surface-section-names.ts';
 import type { BinCommandName } from './surface-bin-names.ts';
 import type { ClientCommandName } from './surface-client-names.ts';
+import type { OnboardingCommandName } from './surface-onboarding-names.ts';
 
 export type CommandName =
   // The contract's nine.
@@ -129,11 +130,9 @@ export type CommandName =
   // lineage, an authorised restart as a new lineage, and the lease owner's heartbeat. None is
   // a new actor power; each asks for authority the caller already holds (see each row below).
   | 'client.create'
-  // New client onboarding (C41-A): record.create, onboarding.start and onboarding.step_result, and the read.
+  // New client onboarding (C41-A): record.create, and its own four.
   | 'record.create'
-  | 'onboarding.start'
-  | 'onboarding.step_result'
-  | 'onboarding.read'
+  | OnboardingCommandName
   // C60's privacy settings, #2316's site, #2209's archive.
   | ClientCommandName
   | 'access.grant'

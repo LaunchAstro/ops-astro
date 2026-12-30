@@ -57,6 +57,7 @@ import { refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts
 import { refused, type Refused } from './outcome.ts';
 import { REVIEW_TARGET_LOOKUPS } from './review-lookups.ts';
 import { MEDIA_TARGET_LOOKUPS } from './media-lookups.ts';
+import { ONBOARDING_TARGET_LOOKUPS } from './onboarding-lookups.ts';
 import { REFERENCE_TARGET_LOOKUPS, referenceScope } from './reference-lookups.ts';
 import { CLIENT_FIRST_LOOKUPS, CLIENT_TARGET_LOOKUPS } from './client-lookups.ts';
 import { revokesAsManager } from './credential-door.ts';
@@ -481,20 +482,7 @@ const TARGET_LOOKUPS: Readonly<Record<string, ScopeLookup>> = {
     'client',
     (_tx, id) => Promise.resolve({ kind: 'party', id: id.toLowerCase() }),
   ],
-  // C41-A: a step result is asked at its task's client while that is the onboarding's client, else the business.
-  'onboarding.step_result': [
-    'recordId',
-    (tx, id) =>
-      firstRow(
-        tx,
-        `select 'party' as kind, r.uuid_7 as id
-           from public.onboarding_steps s
-           join public.onboardings o on o.business_id = s.business_id and o.id = s.onboarding_id
-           join public.records r on r.business_id = s.business_id and r.id = s.task_id
-          where s.business_id = $1 and s.task_id = $2 and r.uuid_7 = o.client_id`,
-        id,
-      ),
-  ],
+  ...ONBOARDING_TARGET_LOOKUPS,
   ...CLIENT_TARGET_LOOKUPS,
   ...REFERENCE_TARGET_LOOKUPS,
   'delegation.revoke': [

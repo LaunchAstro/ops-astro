@@ -20,4 +20,5 @@ export type OnboardingRequest<Envelope> =
       readonly recordId: string;
       readonly outcome?: unknown;
       readonly result?: unknown;
-    } & Envelope);
+    } & Envelope)
+  | ({ readonly command: 'onboarding.restart'; readonly recordId: string } & Envelope);

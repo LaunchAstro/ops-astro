@@ -45,6 +45,7 @@ export const NOT_STARTED: OnboardingReadResult = {
     { key: 'site-only', version: 2, title: 'Site only', phases: ['Site'], tasks: 1 },
   ],
   mayRecord: false,
+  mayRestart: false,
 };
 
 export const ONBOARDING: OnboardingReadResult & { readonly onboarding: OnboardingView } = {
@@ -76,4 +77,5 @@ export const ONBOARDING: OnboardingReadResult & { readonly onboarding: Onboardin
   },
   templates: [],
   mayRecord: false,
+  mayRestart: false,
 };

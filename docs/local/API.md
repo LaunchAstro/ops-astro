@@ -2148,6 +2148,7 @@ says what an agent reaches and `AGENT_OPERATIONS` says how each is served.
 | `questionnaire.answer`                     | `answerQuestionnaire` (`commands/questionnaire-answer.ts`)                                | refused `DELEGATION_EXCLUDES_OPERATION`: a client person's only, never an agent's                                                                                                      |
 | `questionnaire.import`                     | `importQuestionnaire` (`commands/questionnaire-import.ts`)                                | refused `DELEGATION_EXCLUDES_OPERATION`: a person's under `questionnaire:manage`, never an agent's                                                                                     |
 | `onboarding.start`                         | `startOnboarding` (`commands/onboarding.ts`)                                              | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
+| `onboarding.restart`                       | `restartOnboarding` (`commands/onboarding-restart.ts`)                                    | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `onboarding.step_result`                   | `recordStepResult` (`commands/onboarding.ts`)                                             | served under a live delegation on the step's task (the row's `serve`, `writeStepResult`)                                                                                               |
 | `task.reparent`                            | `reparentTask` (`commands/tasks-place.ts`)                                                | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `task.move`                                | `moveTask` (`commands/tasks-place.ts`)                                                    | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
@@ -4057,7 +4058,7 @@ business's or a made-up one is `NOT_FOUND` 404 naming `client`.
 
 ### New client onboarding (C41-A)
 
-Three writes, none of them a send, a run or a spend. `record.create` is the one
+Four writes, none of them a send, a run or a spend. `record.create` is the one
 record-create command (RC-13): it takes `{ operationId, type: 'client', fields:
 { name } }` under `record:write`, never an agent's, makes the client as
 `client.create` does (0055's `clients`, the same name rule and
@@ -4102,7 +4103,8 @@ answers a trashed task; a step of a stopped or finished onboarding is
 step still waiting, already closed or stopped is that 409 naming its own state.
 
 `onboarding.read` takes `{ clientId }` and answers `{ ok: true, clientId,
-clientName, onboarding, templates, mayRecord }` (#4199), `onboarding` null for a client whose onboarding was never started,
+clientName, onboarding, templates, mayRecord,
+mayRestart }` (#4199), `onboarding` null for a client whose onboarding was never started,
 else `{ onboardingId, templateKey, templateVersion, state, steps }`, the steps
 in template order, each `{ key, taskId, title, phase, kind, dependsOn, state,
 failures, ownerPersonId, result }`. `ownerPersonId` is whose move a ready person or client
@@ -4114,7 +4116,19 @@ what the caller may start one from (#4236), each `{ key, version, title, phases,
 tasks }`: empty once the client has an onboarding, for an archived client, and
 for a caller without `record:write` and `task:write` across the business.
 `mayRecord` is whether the caller may record a step's result (#4238): `task:write`
-at that client, and only while the onboarding is running.
+at that client, and only while the onboarding is running. `mayRestart` is the same
+key once it has stopped (#4239).
+
+`onboarding.restart` takes `{ operationId, recordId }`, the task of the step that
+stopped the onboarding (#4239), and answers `{ step, ready }`. The step is ready
+again with no failures against it, the onboarding runs, and each ready person or
+client-wait step is parked with its owner again. It says so on the task as an
+internal system comment, which is never a step's result. It asks `task:write` as
+`onboarding.step_result` does, under the same locks, and is a person's act, never an
+agent's. One that runs or is finished, or a step that did not stop it, is
+`TRANSITION_NOT_PERMITTED` 409; a task that is no step here, in the trash or on
+another client is `NOT_FOUND` 404.
+
 A result is content on its task (S0-5): it locks the onboarding, then its
 steps, then every step's task in id order (`lockStepTasks`), then reads its own
 task again under that lock and asks whether it is still on the onboarding's
@@ -4146,7 +4160,7 @@ stopped step still on the onboarding's client (`withdrawStepMoves`), since no
 step of a stopped onboarding takes a result. The agent step's run and its gate, and the
 client email's draft and its one send path, are not built here;
 `tests/onboarding/c41-a-held.test.ts` holds each by name. S0-5's first-client
-gate runs on all three commands, each classed `client-data`: after authority on
+gate runs on all four commands, each classed `client-data`: after authority on
 the person path (`envelope.ts`) and after the delegation's answers on the agent
 path (`agent-envelope.ts`), before any write. Its named `C41-A gate refusal`
 case is held there too.

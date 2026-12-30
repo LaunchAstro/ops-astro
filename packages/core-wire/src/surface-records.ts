@@ -52,6 +52,12 @@ export const RECORD_SURFACE: readonly CommandDeclaration[] = [
     untargetedIdentifiers: ['recordId'],
     agent: 'delegated',
   }),
+  // #4239: restarting one that stopped, asked as a step's result is; a person's act, never an agent's.
+  declare('onboarding.restart', 'write', {
+    targetsExistingRecord: false,
+    authorisedOn: 'target',
+    untargetedIdentifiers: ['recordId'],
+  }),
   // #4199: a client's onboarding, read under `task.todos`' key as its steps are tasks; never an agent's.
   read('onboarding.read', 'task'),
   // #2642: a client's facts, `record:write` asked of that client (party

@@ -178,6 +178,7 @@ export const WRITE_OPERANDS: Readonly<Partial<Record<CommandName, OperandSpec>>>
   'record.create': { type: 'any', clientRecordId: 'id?', main: 'any?', fields: 'map' },
   'onboarding.start': { clientId: 'id', templateKey: 'any' },
   'onboarding.step_result': { recordId: 'any', outcome: 'any', result: 'any' },
+  'onboarding.restart': { recordId: 'any' },
   'access.grant': { holderId: 'id', collection: 'any', action: 'any', clientId: 'id?|null' },
   'access.grant_preset': { holderId: 'id', preset: 'any' },
   'access.revoke': { grantId: 'id' },

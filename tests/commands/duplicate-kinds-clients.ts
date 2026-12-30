@@ -6,6 +6,8 @@
 export const CLIENT_KINDS: Readonly<
   Record<string, { readonly carry: 'not carried'; readonly plant: string }>
 > = {
+  // #4239: a client's onboarding set going again.
+  'onboarding.restart': { carry: 'not carried', plant: 'needs a stopped onboarding step task' },
   'reference.upload_start': { carry: 'not carried', plant: 'a private client reference' },
   'reference.upload_parts': { carry: 'not carried', plant: 'a private client reference' },
   'reference.upload_complete': { carry: 'not carried', plant: 'a private client reference' },
