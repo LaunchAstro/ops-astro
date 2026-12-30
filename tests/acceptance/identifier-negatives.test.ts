@@ -666,6 +666,7 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
           })),
         ],
         // Bravo's client named in an alpha voice pack.
+        ['voice_pack.get', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
         [
           'voice_pack.publish',
           pair('clientId', f.clientId, (clientId) => ({ clientId, ...PACK_PROBE })),

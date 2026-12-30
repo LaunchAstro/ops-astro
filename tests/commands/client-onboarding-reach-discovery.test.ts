@@ -41,6 +41,7 @@ it('discovery for the two party-scoped questionnaire grants lists the exact clie
   );
   expect(writes.map((row) => row.name).toSorted()).toEqual([...CLIENT_WRITES].toSorted());
   expect(available).toContain('questionnaire.get');
+  expect(available).toContain('voice_pack.get');
   expect(available.filter((name) => name.startsWith('reference.')).toSorted()).toEqual([
     'reference.annotate',
     'reference.list',

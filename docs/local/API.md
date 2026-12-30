@@ -5676,6 +5676,18 @@ sends the package from a file:
 pnpm cli voice_pack.publish --body-file <package.json>
 ```
 
+`voice_pack.get { clientId }` answers `{ ok: true, clientId, standing, pack }`.
+`standing` is `not_submitted`, `awaiting_preparation` or `ready_for_review`;
+`pack` is null until one is published, then the latest: `{ packId, version,
+round, publishedAt, parts, samples }`, each sample `{ id, job, channel,
+audience, text, why }`. How a pack was made (its fingerprint, submission,
+publisher, a sample's sources and the settings block at a part's top) is not in it. It is `questionnaire:read`
+asked at that client's party scope: the client's own login, and a teammate who
+may read the client's answers. A caller holding that key nowhere is
+`SCOPE_NOT_GRANTED` 403, and a client the caller's grants do not reach is
+answered as an id naming nothing. An agent is refused
+(`DELEGATION_EXCLUDES_OPERATION`) until #4216.
+
 ## Media storage read-back
 
 The operator command `media.store_read_back` records the configured bucket's

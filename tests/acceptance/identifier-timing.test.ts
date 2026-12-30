@@ -728,6 +728,7 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       toVersion: 'voice-2026-10-22-v5',
     }));
     // Bravo's client named in an alpha voice pack.
+    byAda('voice_pack.get', 'clientId', f.clientId, (clientId) => ({ clientId }));
     byAda('voice_pack.publish', 'clientId', f.clientId, (clientId) => ({
       clientId,
       ...PACK_PROBE,

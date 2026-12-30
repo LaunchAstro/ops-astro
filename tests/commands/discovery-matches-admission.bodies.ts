@@ -78,6 +78,7 @@ export function readBodies(world: World, standing: Standing, name: CommandName):
     ],
     'questionnaire.get': [{ clientId: client }],
     'questionnaire.handoff': [{ clientId: client }],
+    'voice_pack.get': [{ clientId: client }],
     'record.get': [{ recordId: client }],
     'enquiry.list': [{ clientId: client }],
     'reference.list': [{ clientId: client }],

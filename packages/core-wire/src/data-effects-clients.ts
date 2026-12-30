@@ -90,6 +90,7 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     ...client('records', 'record_links', 'record_field_changes'),
     ...business('record_types', 'field_defs'),
   ]),
+  'voice_pack.get': READ,
   // #2739: one round of the client's voice pack, never changed.
   'voice_pack.publish': writing(client('brand_voice_packs')),
   // A client's login: the invitation, which holds the client's id, and its link admit an

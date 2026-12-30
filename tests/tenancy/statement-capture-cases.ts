@@ -3,12 +3,11 @@
 // What `statement-capture-full.test.ts` needs to drive every exported
 // operation through an observed connection, and to read what it sent.
 //
-// It is a harness and not a suite, like `tests/acceptance/role-case-*.ts`: the
-// cases are the matrix's own positive bodies (`role-case-positive-body.ts`, by
-// import), and what this file adds is the three things the matrix does not
-// have — a second application over a logged connection, the five bodies the
-// matrix records as exceptions because they need an agent's pickup, and a
-// reading of one operation's statements into the shape T04 and M03 ask about.
+// It is a harness and not a suite, like `tests/acceptance/role-case-*.ts`: the cases are the
+// matrix's own positive bodies (`role-case-positive-body.ts`, by import), and what this file adds is
+// the three things the matrix does not have — a second application over a logged connection, the
+// five bodies the matrix records as exceptions because they need an agent's pickup, and a reading of
+// one operation's statements into the shape T04 and M03 ask about.
 //
 // **Why a second application.** The matrix's world serves every call on
 // `db.app`, including the setup a positive body needs first: the task a
@@ -237,6 +236,7 @@ const SNAPSHOT_READS: ReadonlySet<string> = new Set([
   'task.read',
   'session.portal',
   'questionnaire.get',
+  'voice_pack.get',
 ]);
 
 type CaptureOutcome = 'applied' | 'refused' | 'unresolved';

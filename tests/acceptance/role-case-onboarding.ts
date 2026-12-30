@@ -106,6 +106,7 @@ async function questionnaireBody(
     | 'questionnaire.submit'
     | 'questionnaire.upgrade'
     | 'questionnaire.import'
+    | 'voice_pack.get'
     | 'voice_pack.publish',
   context: BodyContext,
 ): Promise<Record<string, unknown>> {
@@ -119,7 +120,7 @@ async function questionnaireBody(
   if (name === 'questionnaire.upgrade')
     return { clientId: await voiceReadyClient(context), toVersion: laterVoiceRelease() };
   const clientId = await newClient(context);
-  if (name === 'questionnaire.get') return { clientId };
+  if (name === 'questionnaire.get' || name === 'voice_pack.get') return { clientId };
   // A fresh client's voice app space copied onto it.
   if (name === 'questionnaire.import') {
     return {
@@ -233,6 +234,7 @@ export async function onboardingBody(
     case 'questionnaire.submit':
     case 'questionnaire.upgrade':
     case 'questionnaire.import':
+    case 'voice_pack.get':
     case 'voice_pack.publish':
       return { body: await questionnaireBody(name, context) };
     case 'onboarding.step_result':

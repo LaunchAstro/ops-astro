@@ -136,6 +136,7 @@ const CLIENT_ID_ONLY: ReadonlySet<string> = new Set([
   'questionnaire.handoff',
   'questionnaire.get',
   'questionnaire.submit',
+  'voice_pack.get',
   'client.ai_permission',
   'onboarding.read',
 ]);

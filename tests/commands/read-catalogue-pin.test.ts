@@ -83,6 +83,7 @@ const PINNED_IDENTIFIERS = {
   'time.running': [],
   'time.team': [],
   'trace.read': ['recordId'],
+  'voice_pack.get': ['clientId'],
 };
 
 const BODIES: readonly (readonly [string, Readonly<Record<string, unknown>>])[] = [
@@ -224,6 +225,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'reference.list': unsent('clientId', 'Send the client identifier.'),
   'reference.sign_read': unsent('referenceId', 'Send the reference identifier.'),
   'questionnaire.handoff': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
+  'voice_pack.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'questionnaire.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'client_login.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'onboarding.read': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
