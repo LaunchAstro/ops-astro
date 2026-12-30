@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A website enquiry makes one lead with its source, contact and answers; the same message twice or five at once is one row; a second enquiry stands beside the first and changes no client, contact or address; and a forged, stale, malformed or faulted one writes nothing."
+}

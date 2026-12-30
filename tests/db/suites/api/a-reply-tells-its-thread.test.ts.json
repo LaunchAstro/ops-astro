@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#4056: a reply tells only the staff who wrote in its thread and can read it now; never an agent, a client's person, one who left or one who lost the task"
+}

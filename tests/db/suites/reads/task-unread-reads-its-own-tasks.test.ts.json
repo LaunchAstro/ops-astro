@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4058: the unread read's plan on 5,000 tasks and 50,000 messages scans neither whole; a statement made slower would pass every other suite"
+}

@@ -120,8 +120,7 @@ it.each(['parts', 'start'] as const)(
 it.each([
   ['Ready', 'success'],
   ['Uploads are not available yet.', 'MEDIA_STORE_OFF'],
-  ['Uploads are not available yet.', 'REFERENCE_SCAN_UNAVAILABLE'],
-  ['Remove this pending file and upload a new copy.', 'REFERENCE_SCAN_FAILED'],
+  ['Remove this pending file and upload a new copy.', 'UPLOAD_MISMATCH'],
 ] as const)(
   'keeps "%s" after %s when the lost start identifies the file',
   async (message, code) => {
@@ -147,7 +146,7 @@ it.each([
 
 it('continues a lost start when a refused card with the same name has a different ID', async () => {
   const { api, page } = await newlyListed('start');
-  vi.mocked(api.complete).mockResolvedValueOnce({ ...refusal, code: 'REFERENCE_SCAN_UNAVAILABLE' });
+  vi.mocked(api.complete).mockResolvedValueOnce({ ...refusal, code: 'MEDIA_STORE_OFF' });
   await press(page, 'Finish');
   vi.mocked(api.start).mockResolvedValueOnce(started('new'));
   vi.mocked(api.list).mockResolvedValue(list(pending, { ...reference, referenceId: 'new' }));
@@ -155,7 +154,7 @@ it('continues a lost start when a refused card with the same name has a differen
   expect(api.parts).toHaveBeenCalledExactlyOnceWith('new');
   expect(api.complete).toHaveBeenLastCalledWith('new', expect.any(String));
   expect(page.find('[data-reference="new"]')?.textContent).toContain('Ready');
-  expect(page.text()).toContain('Upload unavailable');
+  expect(page.text()).toContain('Uploads are off');
 });
 
 it.each(['before', 'during'])(
@@ -236,7 +235,7 @@ it.each(['Retry original upload', 'Use selected file'])(
     const replace = choice === 'Use selected file';
     if (replace) {
       await press(page, choice);
-      expect(page.find('[data-reference]')?.textContent).toContain('Pending');
+      expect(page.find('[data-reference]')?.textContent).toContain('Upload not finished');
       expect(api.start).toHaveBeenCalledOnce();
       vi.mocked(api.start).mockResolvedValue(started('new'));
     }
@@ -269,7 +268,7 @@ it('replaces an earlier interruption with the Finish refusal until the pending f
 });
 
 it.each(['Finish', 'Resume', 'New'])(
-  'explains a refused %s and lets the client retry when the list still shows Pending',
+  'explains a refused %s and lets the client retry when the list still shows it unfinished',
   async (action) => {
     const { api, props } = world(true, 'pending');
     if (action === 'New') vi.mocked(api.list).mockResolvedValueOnce(list());

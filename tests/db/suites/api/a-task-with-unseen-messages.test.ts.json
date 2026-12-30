@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#4058: a task's unseen messages are listed for its own staff alone, by their live grants, and only their own marker takes one away"
+}

@@ -8,6 +8,7 @@ import { useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import type { WireRefusal } from '../../operations/client.ts';
 import type { InternalTaskDetail as Task } from '../../../../../packages/core-wire/src/index.ts';
 import { useCommand } from '../../records/use-command.ts';
+import { useFieldId } from './field-ids.ts';
 import {
   CARRIED_TEXT_NAMES_CLIENT,
   type ClientChoice,
@@ -155,13 +156,14 @@ function ClientPick(props: {
   readonly choices: readonly ClientChoice[];
   readonly form: Duplicate;
 }): ReactElement {
+  const id = useFieldId()('duplicate-client');
   return (
     <>
-      <label className="tf__k" htmlFor="duplicate-client">
+      <label className="tf__k" htmlFor={id}>
         Client
       </label>
       <StyledSelect
-        id="duplicate-client"
+        id={id}
         className="input"
         value={props.form.client}
         onChange={(event) => props.form.setClient(event.target.value)}
@@ -180,10 +182,11 @@ function ClientPick(props: {
 /** The title and each subtask's name, carried and editable. */
 function CarriedShell(props: { readonly form: Duplicate }): ReactElement {
   const { shell, warned, edit } = props.form;
+  const fieldId = useFieldId();
   return (
     <>
       <CarriedField
-        id="duplicate-title"
+        id={fieldId('duplicate-title')}
         field="title"
         label="Title"
         value={shell.title}
@@ -195,7 +198,7 @@ function CarriedShell(props: { readonly form: Duplicate }): ReactElement {
         return (
           <CarriedField
             key={field}
-            id={`duplicate-step-${index}`}
+            id={fieldId(`duplicate-step-${index}`)}
             field={field}
             label={`Subtask ${index + 1}`}
             value={name}
@@ -213,13 +216,14 @@ function CarriedShell(props: { readonly form: Duplicate }): ReactElement {
 /** The confirmation while a warning shows, with the server's words; or any other refusal, quoted. */
 function Answer(props: { readonly form: Duplicate }): ReactElement | null {
   const { warned, confirm, setConfirm, command } = props.form;
+  const id = useFieldId()('duplicate-confirm');
   const failure = command.failure;
   const refusal = failure === null || failure.kind === 'unknown' ? null : failure.refusal;
   if (refusal !== null && carriedWarning(refusal)) {
     return warned.size === 0 || confirm === 'unasked' ? null : (
-      <label className="field__hint" htmlFor="duplicate-confirm">
+      <label className="field__hint" htmlFor={id}>
         <input
-          id="duplicate-confirm"
+          id={id}
           type="checkbox"
           checked={confirm === 'given'}
           onChange={(event) => setConfirm(event.target.checked ? 'given' : 'asked')}

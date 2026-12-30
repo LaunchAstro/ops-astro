@@ -24,11 +24,13 @@ const bare = (root: string) =>
   });
 
 describe('restore-drill entry point', () => {
-  it('runs (usage, exit 2) from a path with a space or through a link, never a silent exit 0', () => {
+  it('control: the direct path prints its usage and exits 2', () => {
     const direct = bare(ROOT);
     expect(direct.status, 'control: the direct path prints its usage and exits 2').toBe(2);
     expect(direct.stderr).toMatch(/usage/u);
+  });
 
+  it('runs (usage, exit 2) from a path with a space or through a link, never a silent exit 0', () => {
     const dir = mkdtempSync(join(tmpdir(), 'p11-1-'));
     try {
       const spaced = join(dir, 'ops astro');

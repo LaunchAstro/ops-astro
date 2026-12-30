@@ -9,7 +9,7 @@
 // one. A refusal that says nothing of the attempt, such as too many requests,
 // is no answer to it and keeps its id (`records/undecided.ts`).
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type MutableRefObject } from 'react';
 import {
   isRefusal,
   isUnavailable,
@@ -52,29 +52,39 @@ export interface ContactWrite {
   ) => void;
 }
 
-export function useContactWrite(send: ContactSend, newOperationId: () => string): ContactWrite {
+/** Each unanswered attempt's operation id, by what it sent, and whether an answer to it was lost. */
+export type Unanswered = MutableRefObject<
+  Map<string, { readonly id: string; readonly lost: boolean }>
+>;
+
+/** `held`: the unanswered attempts, for a caller that keeps them longer than it is drawn. */
+export function useContactWrite(
+  send: ContactSend,
+  newOperationId: () => string,
+  held?: Unanswered,
+): ContactWrite {
   const [busy, setBusy] = useState(false);
   const [because, setBecause] = useState<string | null>(null);
-  // Each unanswered attempt's operation id, by what it sent, and whether an answer to it was lost.
-  const unanswered = useRef(new Map<string, { readonly id: string; readonly lost: boolean }>());
+  const own: Unanswered = useRef(new Map());
+  const unanswered = held ?? own;
   const write: ContactWrite['send'] = (name, body, done, expectedRevision, refused) => {
     const sent = JSON.stringify([name, body, expectedRevision ?? null]);
-    const held = unanswered.current.get(sent) ?? { id: newOperationId(), lost: false };
-    const operationId = held.id;
-    unanswered.current.set(sent, held);
+    const attempt = unanswered.current.get(sent) ?? { id: newOperationId(), lost: false };
+    const operationId = attempt.id;
+    unanswered.current.set(sent, attempt);
     setBusy(true);
     setBecause(null);
     const settle = (answer: CallResult<unknown>): void => {
       setBusy(false);
       if (isUnavailable(answer)) {
-        unanswered.current.set(sent, { ...held, lost: true });
+        unanswered.current.set(sent, { ...attempt, lost: true });
         setBecause(answer.because);
         return;
       }
       const undecided = isRefusal(answer) && isUndecided(answer);
       if (!undecided) unanswered.current.delete(sent);
       if (isRefusal(answer)) {
-        const doubt = undecided && held.lost && name === 'record.create';
+        const doubt = undecided && attempt.lost && name === 'record.create';
         setBecause(`${describeRefusal(answer)}${doubt ? ` ${MAY_BE_THERE}` : ''}`);
         refused?.(answer);
         return;

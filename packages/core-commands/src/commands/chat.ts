@@ -30,21 +30,29 @@
 // A message's `mentions` (CS-7.42) take a task comment's path, after that re-read: each person
 // named must be a current member of the conversation, or the message is refused
 // `MENTION_NOT_READABLE` before it saves, and each is raised a `mention` inbox item about the
-// conversation (`raiseMentions`), never the author. Email is the batched mention rule's, not here.
+// conversation (`raiseMentions`), never the author. A reply also tells the members who wrote in
+// its thread, less those it mentions (`raiseReplies`, #4056).
+// Email is the batched mention rule's, not here; a reply is never emailed.
 //
 // `chat.mark_read`: the reader's own marker on a conversation they are in,
 // moved to the newest message they saw and never back. Their own member row
 // only, no grant asked, and not audited (CS-7.25): anyone else's conversation
-// is NOT_FOUND.
+// is NOT_FOUND. It also closes the reader's own mentions in what the call says
+// was shown (#4055): the conversation's own messages up to `upTo`, or with
+// `threadId` that thread's, which leaves the marker alone, as the conversation
+// beside an open thread may be scrolled away from its newest message. A send
+// closes nothing. An agent key marks for its person and closes nothing.
 
 import {
   checkAuthority,
+  closeShownMentions,
   directConversation,
   isStaff,
   lockConversation,
   moveReadMarker,
   noMembership,
   raiseMentions,
+  raiseReplies,
   readableThreadRoot,
   readConversationMentions,
   readPositionOf,
@@ -144,6 +152,7 @@ export async function writeMessage(
     { taskId: conversationId, commentId, authorActorId, audience },
     mentioned,
   );
+  if (typeof parentId === 'string') await raiseReplies(tx, commentId, mentioned);
   await moveReadMarker(tx, conversationId, context.session.personId, 'now');
   return applied(conversationId, null, { conversationId, commentId });
 }
@@ -196,6 +205,7 @@ export async function markOwnRead(
   context: CommandContext,
   conversationId: string,
   upTo: unknown,
+  threadId?: unknown,
 ): Promise<HandlerOutcome> {
   if (!isInternalReader(context.session.roleKey)) return refused(refuseNotFound());
   const position = readPositionOf(upTo);
@@ -207,9 +217,16 @@ export async function markOwnRead(
   await lockConversation(tx, key);
   const lost = await standsNow(tx, context, null);
   if (lost !== undefined) return refused(lost);
-  return (await moveReadMarker(tx, key, context.session.personId, position))
-    ? applied(null, null, { conversationId })
-    : refused(refuseNotFound());
+  const reader = context.session.personId;
+  const thread = typeof threadId === 'string' ? threadId : null;
+  const moved =
+    threadId === undefined || threadId === null
+      ? await moveReadMarker(tx, key, reader, position)
+      : await readableThreadRoot(tx, key, reader, threadId);
+  if (!moved) return refused(refuseNotFound());
+  if (context.session.credentialScope === undefined)
+    await closeShownMentions(tx, key, reader, position, thread);
+  return applied(null, null, { conversationId });
 }
 
 /**

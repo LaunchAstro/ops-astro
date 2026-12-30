@@ -2,11 +2,10 @@
 /* eslint-disable no-await-in-loop -- snapshot each table before moving to the next */
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
-import { withReferenceScanner } from '../../packages/core-commands/src/index.ts';
 import type { ReferenceExportFile } from '../../apps/cli/reference-export.ts';
 import type { Answer } from '../acceptance/world.ts';
 import { as, detailOf, harness } from '../authority/c32-clients-world.ts';
-import { PASS_SCAN, PDF, send } from './client-references-world.ts';
+import { PDF, scan, send } from './client-references-world.ts';
 import { storedDigestOf } from '../../packages/core-records/src/review/storage.ts';
 
 export function file(clientId: string): ReferenceExportFile {
@@ -39,15 +38,36 @@ export function prepare(
   );
 }
 export function complete(clientId: string, voiceReferenceIds: readonly string[]): Promise<Answer> {
-  return withReferenceScanner(PASS_SCAN, () =>
-    as('/reference/import', {
-      operationId: randomUUID(),
-      phase: 'complete',
-      clientId,
-      voiceReferenceIds,
-      apply: true,
-    }),
+  return as('/reference/import', {
+    operationId: randomUUID(),
+    phase: 'complete',
+    clientId,
+    voiceReferenceIds,
+    apply: true,
+  });
+}
+/** The scanner's verdict on each copy that is waiting for one. */
+export async function scanCopies(
+  voiceReferenceIds: readonly string[],
+  verdict: Parameters<typeof scan>[1] = 'clean',
+): Promise<void> {
+  const held = await harness.world.db.admin.execute<{ id: string }>(
+    `select r.id from public.client_references r join public.client_reference_copies c
+         on c.business_id = r.business_id and c.reference_id = r.id
+      where c.voice_source_id = any($1::uuid[]) and r.status = 'waiting'`,
+    [voiceReferenceIds],
   );
+  // oxlint-disable-next-line no-await-in-loop -- one scan after another, as the scanner takes them
+  for (const { id } of held) await scan(id, verdict);
+}
+/** A finish and then a clean verdict on each file: copied, as the ledger says it. */
+export async function copied(
+  clientId: string,
+  voiceReferenceIds: readonly string[],
+): Promise<Answer> {
+  const answer = await complete(clientId, voiceReferenceIds);
+  await scanCopies(voiceReferenceIds);
+  return answer;
 }
 export async function upload(one: ReferenceExportFile): Promise<Record<string, unknown>> {
   const answer = await prepare(one.clientId, [one], true);

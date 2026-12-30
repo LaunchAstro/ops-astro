@@ -23,6 +23,16 @@ export type SelfRequest<E> =
     } & E)
   // The recipient opening their own inbox item (INB-1d).
   | ({ readonly command: 'inbox.seen'; readonly itemId: string } & E)
+  // The entries the reader marks read, and what they were shown of a task (#4055).
+  | ({ readonly command: 'inbox.mark_read'; readonly itemIds: unknown } & E)
+  | ({
+      readonly command: 'task.mark_read';
+      readonly recordId: string;
+      /** The newest message shown, its `posted_at` as task.read gave it. */
+      readonly upTo: unknown;
+      /** `internal` or `client`, the messages shown; absent, both. */
+      readonly audience?: unknown;
+    } & E)
   // The caller's own notification setting on one channel (INB-1e).
   | ({
       readonly command: 'notifications.set_channel';

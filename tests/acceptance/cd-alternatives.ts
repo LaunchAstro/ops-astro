@@ -144,6 +144,8 @@ export const IDENTIFIER_BEARING: Readonly<
   'client.unarchive': ['clientId', 'control'],
   // #2642: a client's record read, and its facts changed, by the client record.
   'record.get': ['recordId', 'control'],
+  // #3342: a client's enquiries read, by its client.
+  'enquiry.list': ['clientId', 'control'],
   'record.update': ['recordId', 'control'],
   // #2644: a client's contact added, by the client record it names, and its links.
   'record.create': ['clientRecordId', 'control'],
@@ -188,6 +190,8 @@ const OWN_SUITE: Readonly<Partial<Record<CommandName, readonly [operand: string,
     'chat.send_direct': ['teammateId', 'c71-d-isolation'],
     'chat.messages': ['conversationId', 'c71-d-isolation'],
     'chat.mark_read': ['conversationId', 'c71-d-isolation'],
+    'inbox.mark_read': ['itemIds', 'a-read-mention-leaves-the-bell'],
+    'task.mark_read': ['recordId', 'a-read-task-mention-leaves-the-bell'],
     'chat.start_group': ['members', 'c71-g-isolation'],
     'chat.send_group': ['conversationId', 'c71-g-isolation'],
     'chat.rename_group': ['conversationId', 'c71-g-isolation'],

@@ -108,16 +108,13 @@ tests/review/main-b1-p01-closed-tab-cookies-proof.test.ts
 # its title, which names what it proves (tests/docs/test-files-by-behaviour.test.ts).
 tests/visual/coloured-summary-rejects-skipped-wrapper.test.ts
 
-# Sol's proofs on roles, staging logins and reset, the seed, the CodeQL queue gate
+# Sol's proofs on roles, staging logins, the seed, the CodeQL queue gate
 # and the copy finder, byte-for-byte as the review patches held them apart from
 # each title, which names what it proves (tests/docs/test-files-by-behaviour.test.ts).
 tests/review/role-repair-drops-inherited-access-proof.test.ts
 tests/review/staging-logins-duplicate-sslmode-proof.test.ts
 tests/review/staging-logins-direct-privileges-proof.test.ts
 tests/review/staging-logins-group-race-proof.test.ts
-tests/review/staging-reset-encoded-user-proof.test.ts
-tests/review/staging-reset-write-after-admission-proof.test.ts
-tests/review/staging-reset-keeps-revoked-session-proof.test.ts
 tests/review/seed-boundaries-proof.test.mjs
 tests/operations/find-copies-values-only.proof.test.ts
 
@@ -145,12 +142,6 @@ tests/review/store-hands-out-no-part-after-session-end-proof.test.ts
 tests/review/revocation-after-part-gate-fetches-no-bytes-proof.test.ts
 tests/ci/restore-refuses-permissive-partitioned-barrier.proof.test.mjs
 tests/operations/scan-login-cleanup-subject-race.proof.test.ts
-
-# Sol's D1-FIX3 reset-proof precondition, byte-for-byte as the review patch held it apart
-# from each title, and the D1-FIX2 reset proof it checks, in Sol's layout with its
-# preparation corrected.
-tests/review/staging-reset-keeps-session-ended-during-reset-proof.test.ts
-tests/review/staging-reset-proof-copies-before-competing-ending-proof.test.ts
 
 # Sol's PR 364 round-2 proofs, byte-for-byte as the review patch held them apart from their titles,
 # which name what they prove (tests/docs/test-files-by-behaviour.test.ts).

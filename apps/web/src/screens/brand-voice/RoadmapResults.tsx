@@ -59,26 +59,35 @@ export const roadmapOf = (questionnaire: Questionnaire): RoadmapScore | null =>
 const toneOf = (percent: number): 'ok' | 'warn' | undefined =>
   percent >= 80 ? 'ok' : percent < 40 ? 'warn' : undefined;
 
-/**
- * The way to the results, with the score once all 24 are answered or how many are left: on the
- * questionnaire's first page and on the client's record.
- */
+/** The score once all 24 are answered, or how many are left. */
+const scoreWords = (score: RoadmapScore): string =>
+  score.remaining === 0
+    ? `Score ${String(score.overall)} / 100 · ${roadmapTier(score.overall).name}`
+    : `${String(score.answered)} of ${String(score.total)} answered: ${String(score.remaining)} more to see the results`;
+
+/** The score on the client's record, in words: the app refuses a teammate the results (#3972). */
+export function RoadmapScoreLine(props: { readonly score: RoadmapScore }): ReactElement {
+  const { score } = props;
+  return (
+    <p data-roadmap-line={score.remaining === 0 ? score.overall : 'not-yet'}>
+      {`Scaling Roadmap results: ${scoreWords(score)}`}
+    </p>
+  );
+}
+
+/** The way to the results with the score's words, on the questionnaire's first page. */
 export function RoadmapDoor(props: {
   readonly score: RoadmapScore;
   readonly clientId: string;
 }): ReactElement {
   const { score } = props;
-  const sub =
-    score.remaining === 0
-      ? `Score ${String(score.overall)} / 100 · ${roadmapTier(score.overall).name}`
-      : `${String(score.answered)} of ${String(score.total)} answered: ${String(score.remaining)} more to see the results`;
   return (
     <div data-roadmap-door={score.remaining === 0 ? score.overall : 'not-yet'}>
       <DoorCard
         look="row"
         href={pathTo('portal:brand-voice-roadmap', { client: props.clientId })}
         title="Scaling Roadmap results"
-        sub={sub}
+        sub={scoreWords(score)}
       />
     </div>
   );

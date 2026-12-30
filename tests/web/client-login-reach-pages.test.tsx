@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
-import { useSignInWorld } from '../api/sign-in-world.ts';
+import { scanReference } from '../acceptance/reference-bodies.ts';
+import { useSignInWorld, world } from '../api/sign-in-world.ts';
 import { until } from './sign-in-page-world.tsx';
 import { clientOf, type Opened } from './client-login-lands-world.tsx';
 import { loginReach, pendingReference, valueOf } from './client-login-reach-world.tsx';
@@ -68,6 +69,18 @@ it.skipIf(serverUrl === undefined)(
       await login.refs.annotate(upload.referenceId, 'likes', 'Clear short sentences', randomUUID()),
     );
     valueOf(await login.refs.complete(upload.referenceId, randomUUID()));
+    // Until it is checked the client's own page says so, and neither it nor the API gives the file.
+    const { view } = page;
+    await page.go(`/portal/${login.at.clientId}/brand-voice/references/`);
+    await until(() => view.find('[data-reference-check]') !== null, 'file being checked');
+    expect(view.find('[data-reference]')?.textContent).toContain('Being checked for viruses.');
+    expect(view.find('[data-reference-download]')).toBeNull();
+    expect(view.find('[data-reference]')?.textContent).not.toContain('Download');
+    expect(await login.refs.signRead(upload.referenceId)).toMatchObject({
+      refused: true,
+      code: 'REFERENCE_NOT_READY',
+    });
+    await scanReference(world.db.admin, upload.referenceId);
     const list = valueOf(await login.refs.list());
     expect(list.references).toEqual([
       expect.objectContaining({
@@ -165,6 +178,7 @@ it.skipIf(serverUrl === undefined).each(['alpha', 'bravo'] as const)(
     page = owner.page;
     const upload = await pendingReference(owner);
     valueOf(await owner.refs.complete(upload.referenceId, randomUUID()));
+    await scanReference(world.db.admin, upload.referenceId);
     await page.view.unmount();
     page = undefined;
     sessionStorage.clear();

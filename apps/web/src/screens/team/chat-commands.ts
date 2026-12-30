@@ -8,6 +8,7 @@ import {
   type WireRefusal,
 } from '../../operations/client.ts';
 import { nudgeTeamUnread } from '../../data/dock-counts.ts';
+import { sayRead } from '../../data/read-elsewhere.ts';
 import { describeFailure } from '../../records/submit.ts';
 import type { BeginNotice } from './chat-notice.ts';
 import type { ChatCommand } from './commands.ts';
@@ -122,6 +123,7 @@ export function useChatCommands(
           if (failed === null) {
             refresh?.();
             nudgeTeamUnread(client);
+            if (name === 'chat.mark_read') sayRead();
           }
           return result;
         });

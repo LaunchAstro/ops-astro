@@ -7,6 +7,7 @@ import { useCommand } from '../../records/use-command.ts';
 import { usePageBusy } from '../../records/page-writes.ts';
 import { holding, useHeldOperations } from './held-operations.ts';
 import { DuplicateForm } from './DuplicateForm.tsx';
+import { FieldPlace } from './field-ids.ts';
 import { realClientFacts, type ClientSeams, type DuplicateSource } from './client-seam.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { pathTo } from '../../routes.ts';
@@ -43,16 +44,18 @@ export function useTaskActions(props: Props) {
       onDelete={command.remove}
       task={props.task}
       duplicate={
-        <DuplicateTask
-          {...props}
-          onDone={(key) => {
-            setPanel(null);
-            if (key !== null) {
-              setReceipt(`Duplicated as ${key}.`);
-              props.onDuplicated?.(key);
-            }
-          }}
-        />
+        <FieldPlace value="menu">
+          <DuplicateTask
+            {...props}
+            onDone={(key) => {
+              setPanel(null);
+              if (key !== null) {
+                setReceipt(`Duplicated as ${key}.`);
+                props.onDuplicated?.(key);
+              }
+            }}
+          />
+        </FieldPlace>
       }
     />
   );

@@ -5,6 +5,7 @@
 // index under its line cap).
 
 export {
+  closeShownMentions,
   CONVERSATION_TYPE_KEY,
   directConversation,
   listConversations,

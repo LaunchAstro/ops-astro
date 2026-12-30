@@ -35,6 +35,7 @@ export {
   type Custody,
   type CustodyConfig,
   type CustodyOutcome,
+  type ObjectCall,
   type ObjectOutcome,
   type ProcessCustody,
 } from './custody.ts';
@@ -193,4 +194,5 @@ export {
 } from './broker-research.ts';
 export { researchDestination } from './research-destination.ts';
 export { custodyObjectStore } from './media-custody.ts';
+export { storeTag } from './object-answers.ts';
 export { startMediaCustody, type MediaCustody } from './media-process.ts';

@@ -56,8 +56,8 @@ const provenanceIdentities = [
 // security address this project documents, and the reserved documentation
 // domains of RFC 2606 and RFC 6761, which can never reach a mailbox.
 //
-// The last eight are the local slice's seven synthetic logins and the staging
-// reset's made-up operator, one entry each and no wildcard: docs/local/README.md
+// The last eight are the local slice's seven synthetic logins and one
+// made-up operator the tests use, one entry each and no wildcard: docs/local/README.md
 // lists them as the whole set, and a ninth invented one should be a finding
 // until that file and this list both say so.
 // `.local` is reserved for multicast DNS by RFC 6762 and is not delegable, so

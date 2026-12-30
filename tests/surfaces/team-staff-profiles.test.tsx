@@ -172,6 +172,7 @@ it('shows a staff photo on the team message and their named task comment only', 
             onDelete: vi.fn(),
             editing: null,
             onEditing: vi.fn(),
+            people: vi.fn() as never,
             busy: false,
           }}
         />

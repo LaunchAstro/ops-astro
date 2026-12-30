@@ -5,10 +5,9 @@
 // names a client or person outside the reader's scope. Stage offers no
 // filter: the board has no Stage column now.
 
-import { TASK_CATEGORIES } from '../../../core-wire/src/index.ts';
+import { TASK_CATEGORIES, todayOn } from '../../../core-wire/src/index.ts';
 import type { Facet } from './types.ts';
 import type { ProjectRow } from './project-row.ts';
-import { pad } from './project-words.ts';
 
 /**
  * A facet's id: its kind, then the exact value in quotes, with `%` and the
@@ -93,8 +92,8 @@ export function projectFacets(
   clients: readonly string[] = [],
   asked: readonly { readonly id: string; readonly name: string }[] = [],
 ): readonly Facet<ProjectRow>[] {
-  // The reader's own calendar day, as the due cell judges it (never the UTC day).
-  const today = `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  // The business's day, as the due cell and the to-do list judge it.
+  const today = todayOn(now);
   return [
     ...byField('Client', rows, (row) => row.client, clients),
     ...byAssignee(rows, viewer, asked),

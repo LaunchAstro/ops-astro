@@ -88,9 +88,9 @@ it('duplicates through the shared form with an edited shell and no description o
   );
   await view.click('[aria-label="More actions"]');
   await view.click('[data-task-action="duplicate"]');
-  expect(view.find('#duplicate-client option[value="client-a"]')).toBeNull();
-  await view.choose('#duplicate-client', 'client-b');
-  await view.type('#duplicate-title', 'An edited title');
+  expect(view.find('[id$="duplicate-client"] option[value="client-a"]')).toBeNull();
+  await view.choose('[id$="duplicate-client"]', 'client-b');
+  await view.type('[id$="duplicate-title"]', 'An edited title');
   await view.click('[data-duplicate="create"]');
   const body = sent.find((entry) => entry.path.endsWith('/task/duplicate'))?.body;
   expect(body).toMatchObject({

@@ -174,14 +174,14 @@ describe.skipIf(serverUrl === undefined)('the Scaling Roadmap results page', () 
       );
       await until(
         'the roadmap line is drawn',
-        () => mounted.host.querySelector<HTMLElement>('[data-roadmap-door]') !== null,
+        () => mounted.host.querySelector<HTMLElement>('[data-roadmap-line]') !== null,
       );
       return mounted;
     };
 
     page = await section();
     expect(
-      page.host.querySelector<HTMLElement>('[data-roadmap-door]')?.dataset['roadmapDoor'],
+      page.host.querySelector<HTMLElement>('[data-roadmap-line]')?.dataset['roadmapLine'],
     ).toBe('not-yet');
     expect(page.text()).toContain('20 of 24 answered: 4 more to see the results');
     await page.unmount();
@@ -189,10 +189,8 @@ describe.skipIf(serverUrl === undefined)('the Scaling Roadmap results page', () 
     await answer(client.id, person.actorId, TEN_YES.answers);
     page = await section();
     expect(
-      page.host.querySelector<HTMLElement>('[data-roadmap-door]')?.dataset['roadmapDoor'],
+      page.host.querySelector<HTMLElement>('[data-roadmap-line]')?.dataset['roadmapLine'],
     ).toBe(String(TEN_YES.expected.overall));
-    expect(
-      page.host.querySelector<HTMLElement>('[data-roadmap-door] a')?.getAttribute('href'),
-    ).toBe(`/portal/${client.id}/brand-voice/roadmap/`);
+    expect(page.host.querySelector('a[href*="/portal/"]')).toBeNull();
   });
 });

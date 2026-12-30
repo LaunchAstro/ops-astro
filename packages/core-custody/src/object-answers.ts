@@ -10,7 +10,9 @@
 // `NoSuchUpload` (and `NoSuchLifecycleConfiguration` for the lifecycle read)
 // is read out of an error document, as the store's word that it holds no
 // such upload; any other error is a failed call. A part's ETag stays in
-// custody for the completion it builds; the caller gets numbers and sizes.
+// custody for the completion it builds; the caller gets numbers and sizes. An
+// object's own ETag is its tag (`storeTag`): `head` answers it beside the
+// length, so a read can be tied to the very object a scan saw (#4003).
 
 import { errorCode, readXml, rootShaped, type Schema, type Shaped } from './object-xml.ts';
 
@@ -95,11 +97,12 @@ export interface StorePart {
 /** What one call's answer reads as: its fields, the store's "no such upload", or no success. */
 export type Read<T> = { readonly value: T } | 'unknown' | 'malformed' | 'status';
 
-/** A store's answer as the sender read it: its status, two header values and its body within its limit. */
+/** A store's answer as the sender read it: its status, three header values and its body within its limit. */
 export interface StoreAnswer {
   readonly status: number;
   readonly contentLength: string | undefined;
   readonly contentRange: string | undefined;
+  readonly etag: string | undefined;
   readonly bytes: Uint8Array;
 }
 
@@ -174,13 +177,40 @@ export function removedObject(reply: Ok): Read<true> {
   return reply.bytes.byteLength === 0 ? { value: true } : 'malformed';
 }
 
-/** A HEAD's length, or `unknown` when the store holds no such object. */
-export function headLength(reply: Ok): Read<number> {
+/** One strong ETag, quoted as HTTP writes it: no weak one, no list, no other character. */
+const STRONG_TAG = /^"([A-Za-z0-9-]{1,128})"$/u;
+
+/**
+ * An object's tag from its answer's `etag` header, without the quotes; undefined for a header
+ * that is no single strong tag. Every reader of a tag uses this one rule, so the tag a scan
+ * reports from its own GET and the one a `head` answers later compare as they are.
+ */
+export const storeTag = (etag: string | undefined): string | undefined =>
+  STRONG_TAG.exec(etag ?? '')?.[1];
+
+export interface StoredObjectHead {
+  readonly byteCount: number;
+  readonly tag: string;
+}
+
+/**
+ * Why a HEAD answered 404, from the answer to a GET of the same key: `unknown`, no such object,
+ * on the store's `NoSuchKey` alone; for a missing bucket or any other word, no success.
+ */
+export const objectAbsence = (reply: Ok): 'unknown' | 'status' =>
+  saysNone(reply, 'NoSuchKey') ? 'unknown' : 'status';
+
+/**
+ * A HEAD's length and tag. `unknown` is its 404, which has no body to say why: a missing bucket
+ * answers one as well, so it is no word yet that the object is absent (`objectAbsence`).
+ */
+export function headObject(reply: Ok): Read<StoredObjectHead> {
   if (reply.status === 404) return 'unknown';
   if (reply.status !== 200) return 'status';
   const length = reply.contentLength ?? '';
-  return DIGITS.test(length) && Number.isSafeInteger(Number(length))
-    ? { value: Number(length) }
+  const tag = storeTag(reply.etag);
+  return DIGITS.test(length) && Number.isSafeInteger(Number(length)) && tag !== undefined
+    ? { value: { byteCount: Number(length), tag } }
     : 'malformed';
 }
 

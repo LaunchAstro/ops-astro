@@ -27,6 +27,8 @@ const boardRow = (one: { readonly clientId: string; readonly name: string }): Cl
   lifecycle: null,
   type: null,
   mainContact: null,
+  source: null,
+  campaign: null,
   tags: [],
   services: [],
   monthlyValue: null,

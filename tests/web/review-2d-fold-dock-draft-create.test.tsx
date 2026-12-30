@@ -14,7 +14,7 @@
 // create until the test answers it.
 
 import { act } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore, tabStorage } from '../../apps/web/src/session/token.ts';
 import { memoryStorage as storage } from '../surfaces/memory-storage.ts';
@@ -123,9 +123,14 @@ async function createInFlight(api: ReturnType<typeof server>, went: string[] = [
 }
 
 describe('A11-1 in the dock: the draft is not left while Create is in flight', () => {
+  let api: ReturnType<typeof server>;
+  let view: Awaited<ReturnType<typeof createInFlight>>;
+  beforeEach(async () => {
+    api = server();
+    view = await createInFlight(api);
+  });
+
   it("the dock's X waits for Create; the draft stays in the Task panel", async () => {
-    const api = server();
-    const view = await createInFlight(api);
     await view.click(`${TASK} [data-act="close"]`);
     await tick();
     expect(view.find(`${TASK} [data-draft-panel]`)).not.toBeNull();
@@ -133,8 +138,6 @@ describe('A11-1 in the dock: the draft is not left while Create is in flight', (
   });
 
   it('Escape and Close all wait for Create; one create, and the new task opens', async () => {
-    const api = server();
-    const view = await createInFlight(api);
     await escape();
     expect(view.find(`${TASK} [data-draft-panel]`)).not.toBeNull();
     await view.click('.dock__closeall');
@@ -149,8 +152,6 @@ describe('A11-1 in the dock: the draft is not left while Create is in flight', (
   });
 
   it("once Create has landed, the dock's X closes the panel as before", async () => {
-    const api = server();
-    const view = await createInFlight(api);
     await api.land();
     await view.click(`${TASK} [data-act="close"]`);
     await tick();

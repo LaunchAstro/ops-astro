@@ -8,18 +8,23 @@
 // each checked before anything is signed. The bucket, region and origin come
 // from the credential and its listed destination alone. `sign_part` and
 // `sign_read` answer a presigned URL and send nothing; every other operation
-// is one request (`complete`: a fresh parts list, then the completion, under
-// the same deadline) read by its closed schema (`object-answers.ts`).
+// is one request (`complete`: a fresh parts list, then the completion; `head`:
+// a second ask when the first answers 404; each under the same deadline) read
+// by its closed schema (`object-answers.ts`).
 //
 // What goes back is a few checked fields or a fault's name, never the
 // store's words: no document, header value or error text. A store-supplied
-// string the caller keeps (an upload id, a location) is withheld whole when
-// it spells the secret. A range is read with a margin on each side as long as
-// the longest spelling of the secret with every character percent-escaped,
-// and the whole window checked, as written and percent-decoded. So a spelling
-// escaped in any mix and split between ranges the caller joins lies whole
-// inside the window of each range that holds any of it, which is withheld;
-// only the asked bytes go back, as base64.
+// string the caller keeps (an upload id, a location, an object's tag) is
+// withheld whole when it spells the secret. A range is read with a margin on
+// each side as long as the longest spelling of the secret with every
+// character percent-escaped, and the whole window checked, as written and
+// percent-decoded. So a spelling escaped in any mix and split between ranges
+// the caller joins lies whole inside the window of each range that holds any
+// of it, which is withheld; only the asked bytes go back, as base64.
+//
+// How a request leaves is handed in (`ObjectSender`): custody's process gives
+// its pinned socket, and the hosted media gate, the one other holder of a
+// media store key (`apps/media-gate/`), its one fixed origin.
 
 import type { StoredCredential } from './credentials.ts';
 import type { Destination } from './egress.ts';
@@ -28,9 +33,10 @@ import {
   abortedUpload,
   bucketLocation,
   completedUpload,
-  headLength,
+  headObject,
   listedParts,
   MOST_LIST_BYTES,
+  objectAbsence,
   openedUpload,
   removedObject,
   type StorePart,
@@ -45,6 +51,7 @@ import {
   type Call,
   type Message,
 } from './object-call.ts';
+import type { ObjectSender } from './object-send.ts';
 import { signTransfer } from './object-signature.ts';
 import { rangeMargin, spelledIn, withholds } from './redaction.ts';
 import { isInt, MOST_AHEAD_MS, opOf, type ObjectOp } from './object-operands.ts';
@@ -172,6 +179,8 @@ async function carried(call: Call, op: ObjectOp, shape: Message): Promise<Messag
       return presigned(call, shape, 'GET');
     case 'complete':
       return await complete(call, key, uploadId, shape['parts'] as number[]);
+    case 'head':
+      return await head(call, key);
     case 'range':
       return await range(call, key, shape['from'] as number, shape['length'] as number);
     case 'list': {
@@ -185,13 +194,28 @@ async function carried(call: Call, op: ObjectOp, shape: Message): Promise<Messag
   }
 }
 
+/**
+ * What the store holds under a key. A HEAD that answers 404 is asked again as a GET of the first
+ * byte, under the same deadline, for the reason a HEAD cannot give: only the store's own word
+ * that it has no such key is absence, and a wrong bucket is a fault.
+ */
+async function head(call: Call, key: string): Promise<Message> {
+  const reply = await signedSend(call, 'HEAD', key, []);
+  if (!reply.ok) return fault(reply.fault, reply.sent);
+  const read = headObject(reply);
+  if (typeof read === 'object') return kept(call, read.value.tag, { ...read.value });
+  if (read !== 'unknown') return fault(read, true);
+  const why = await signedSend(call, 'GET', key, [], { headers: { range: 'bytes=0-0' } });
+  if (!why.ok) return fault(why.fault, true);
+  return replyOf(objectAbsence(why), () => ({}), { absent: true });
+}
+
 /** The operations that are one request and one read. */
 async function single(call: Call, op: ObjectOp, key: string, uploadId: string, bucket: string) {
   const asks: Readonly<Record<string, Parameters<typeof signedSend>>> = {
     open: [call, 'POST', key, [['uploads', '']]],
     abort: [call, 'DELETE', key, [['uploadId', uploadId]]],
     remove: [call, 'DELETE', key, []],
-    head: [call, 'HEAD', key, []],
     locate: [call, 'GET', undefined, [['location', '']]],
     lifecycle: [call, 'GET', undefined, [['lifecycle', '']]],
   };
@@ -210,8 +234,6 @@ async function single(call: Call, op: ObjectOp, key: string, uploadId: string, b
       return replyOf(abortedUpload(reply), () => ({ aborted: true }), { unknown: true });
     case 'remove':
       return replyOf(removedObject(reply), () => ({ removed: true }), { unknown: true });
-    case 'head':
-      return replyOf(headLength(reply), (byteCount) => ({ byteCount }), { absent: true });
     case 'locate': {
       const read = bucketLocation(reply);
       return typeof read === 'string'
@@ -234,6 +256,7 @@ export async function objectReply(
   shape: Message,
   credentials: ReadonlyMap<string, StoredCredential>,
   destinations: ReadonlyMap<string, Destination>,
+  send: ObjectSender,
   now: () => number = Date.now,
 ): Promise<Message> {
   const ref = shape['credentialRef'];
@@ -258,6 +281,7 @@ export async function objectReply(
     origin: destination.origin,
     deadlineAt,
     now,
+    send,
   };
   return await carried(call, op, shape);
 }

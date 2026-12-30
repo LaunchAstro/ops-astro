@@ -189,6 +189,9 @@ export async function onboardingBody(
     // #2642: a fresh client's record, read.
     case 'record.get':
       return { body: { recordId: await newClient(context) } };
+    // #3342: a fresh client's enquiries, read.
+    case 'enquiry.list':
+      return { body: { clientId: await newClient(context) } };
     // #2642: a fresh client's record, its facts changed from the revision it was made at.
     case 'record.update':
       return {

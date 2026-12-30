@@ -12,7 +12,14 @@ import {
   tiaToken,
   useClientsWorld,
 } from '../authority/c32-clients-world.ts';
-import { file, prepare, complete, upload, snapshot } from './client-references-import-world.ts';
+import {
+  complete,
+  file,
+  prepare,
+  scanCopies,
+  snapshot,
+  upload,
+} from './client-references-import-world.ts';
 import { PDF, send } from './client-references-world.ts';
 import { storedDigestOf } from '../../packages/core-records/src/review/storage.ts';
 useClientsWorld();
@@ -24,12 +31,14 @@ describe.skipIf(serverUrl === undefined)('client-references import isolation', (
     for (const one of files) await upload(one);
     for (const clientId of clients) {
       const group = files.filter((one) => one.clientId === clientId);
-      const done = await complete(
-        clientId,
-        group.map((one) => one.voiceReferenceId),
-      );
+      const ids = group.map((one) => one.voiceReferenceId);
+      const done = await complete(clientId, ids);
       expect(done.code).toBe('ok');
-      expect(detailOf(done)['copied']).toEqual(group.map((one) => one.voiceReferenceId));
+      // Whole is not copied: the files are named apart until each has passed its check.
+      expect(detailOf(done)).toMatchObject({ copied: [], waiting: ids });
+      const asked = await prepare(clientId, group, true);
+      expect(detailOf(asked)).toMatchObject({ waiting: ids, skipped: [], uploads: [] });
+      await scanCopies(ids);
       const rows = await harness.world.db.admin.execute<{
         declared_digest: string;
         likes: string;
@@ -163,12 +172,39 @@ describe.skipIf(serverUrl === undefined)('client-references import isolation', (
       complete(clientId, [one.voiceReferenceId]),
     ]);
     expect(done.map((answer) => answer.code)).toEqual(['ok', 'ok']);
-    expect(done.flatMap((answer) => detailOf(answer)['copied'] as string[])).toEqual([
-      one.voiceReferenceId,
-    ]);
-    expect(done.flatMap((answer) => detailOf(answer)['skipped'] as string[])).toEqual([
-      one.voiceReferenceId,
-    ]);
+    // The second finds it whole already, and says the same.
+    for (const answer of done)
+      expect(detailOf(answer)).toMatchObject({ copied: [], waiting: [one.voiceReferenceId] });
+    await scanCopies([one.voiceReferenceId]);
+    expect(detailOf(await complete(clientId, [one.voiceReferenceId]))).toMatchObject({
+      copied: [],
+      waiting: [],
+      skipped: [one.voiceReferenceId],
+    });
+  });
+
+  it('names a file its check refused by the reason, and copies it anew once it was removed', async () => {
+    const clientId = await createClient('Refused import');
+    const one = file(clientId);
+    const started = await upload(one);
+    await complete(clientId, [one.voiceReferenceId]);
+    await scanCopies([one.voiceReferenceId], 'virus');
+    const refused = [{ voiceReferenceId: one.voiceReferenceId, code: 'FILE_VIRUS' }];
+    const before = MEDIA_STORE.calls.length;
+    expect(detailOf(await complete(clientId, [one.voiceReferenceId]))).toMatchObject({
+      copied: [],
+      waiting: [],
+      refused,
+    });
+    expect(detailOf(await prepare(clientId, [one], true))).toMatchObject({ uploads: [], refused });
+    expect(MEDIA_STORE.calls.length, 'a refused file is signed nothing').toBe(before);
+    const { referenceId } = started as { referenceId: string };
+    expect((await as('/reference/remove', { operationId: randomUUID(), referenceId })).status).toBe(
+      200,
+    );
+    const anew = detailOf(await prepare(clientId, [one], true))['uploads'] as { id?: string }[];
+    expect(anew).toHaveLength(1);
+    expect(anew[0]).not.toMatchObject({ referenceId });
   });
 
   it('keeps names, notes, bytes and signed URLs out of errors, logs and durable receipts', async () => {

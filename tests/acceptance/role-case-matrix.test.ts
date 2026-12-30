@@ -77,6 +77,9 @@ const INBOX_SELF: ReadonlySet<string> = new Set([
   'inbox.read',
   'inbox.count',
   'inbox.seen',
+  'inbox.mark_read',
+  'task.mark_read',
+  'task.unread',
   'notifications.set_channel',
 ]);
 
@@ -317,8 +320,11 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
               declaration.name === 'notifications.set_channel'
                 ? 'not applicable: self-scoped preference:write; the setting is only ever ' +
                     'the caller’s own, refused by its rule in tests/commands/inbox-unattended.test.ts'
-                : 'not applicable: self-scoped preference:write; another person’s item ' +
-                    'is NOT_FOUND in tests/reads/inbox.test.ts',
+                : declaration.name === 'inbox.seen'
+                  ? 'not applicable: self-scoped preference:write; another person’s item ' +
+                    'is NOT_FOUND in tests/reads/inbox.test.ts'
+                  : 'not applicable: self-scoped preference:write; only the caller’s own ' +
+                    'mentions close, in tests/api/a-read-*mention-leaves-the-bell.test.ts',
             );
             continue;
           }
@@ -450,7 +456,10 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           expect(Array.isArray(listed.body[listKey]), caller.name).toBe(true);
           continue;
         }
-        if (declaration.name === 'record.get' && grants !== undefined) {
+        if (
+          (declaration.name === 'record.get' || declaration.name === 'enquiry.list') &&
+          grants !== undefined
+        ) {
           // #2642: one client's record, asked of the clients a caller's grants
           // reach, as `client.list` asks. `noah` holds nothing and is refused;
           // `mia` holds the task keys over the whole business, so the probe's
@@ -472,6 +481,7 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
             refusal(none ? 'SCOPE_NOT_GRANTED' : 'NOT_FOUND'),
           );
           expect(read.body['record'], caller.name).toBeUndefined();
+          expect(read.body['enquiries'], caller.name).toBeUndefined();
           continue;
         }
         if (declaration.name === 'session.capabilities' && grants !== undefined) {

@@ -100,6 +100,7 @@ export { ExecutionMap, type ExecutionMapProps } from './surfaces/agent/execution
 export * from './surfaces/AssistantPanel.tsx';
 export * from './surfaces/ConversationRecord.tsx';
 export * from './surfaces/Notifications.tsx';
+export type { UnreadTaskRow } from './surfaces/NotificationsFilters.tsx';
 export * from './surfaces/Ledger.tsx';
 export * from './surfaces/Team.tsx';
 export * from './page-kit/tips.tsx';
@@ -125,6 +126,7 @@ export {
 export type { RichTextEditorProps, RichTextDraftStatus } from './rich-text/RichTextEditor.tsx';
 
 export * from './surfaces/ChatPage.tsx';
+export { useSeen } from './surfaces/use-seen.ts';
 export * from './surfaces/ChatMessages.tsx';
 export * from './surfaces/ChatComposer.tsx';
 export * from './surfaces/ChatDialog.tsx';

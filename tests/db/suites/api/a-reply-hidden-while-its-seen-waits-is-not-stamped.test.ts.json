@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#4056: a reply hidden from its reader while inbox.seen waits on another writer of the entry is neither closed nor stamped"
+}

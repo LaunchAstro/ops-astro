@@ -72,6 +72,9 @@ function server(answer: () => Response) {
     // As is the Team tab's unread (C71).
     if (String(url).endsWith('/chat/conversations'))
       return Promise.resolve(json({ ok: true, conversations: [] }));
+    // And the sidebar's unread tasks (#4058).
+    if (String(url).endsWith('/task/unread'))
+      return Promise.resolve(json({ ok: true, unreadTasks: [] }));
     // And the staff directory's profiles (#3369): unanswered, so no profile or presence shows.
     if (String(url).endsWith('/account/profiles'))
       return Promise.resolve(new Response(null, { status: 503 }));

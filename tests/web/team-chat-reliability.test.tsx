@@ -67,9 +67,9 @@ it('a failed name lookup leaves joined channels and Browse available without nam
   const joined = m.find(`a[href="${room}"]`);
   expect({
     channel: joined?.textContent?.includes('launch-crew'),
-    unread: joined?.querySelector('[title="1 unread"]')?.textContent,
+    said: joined?.getAttribute('aria-label'),
     browse: m.find('a[href="/chat?browse=channels"]')?.textContent,
-  }).toEqual({ channel: true, unread: '1', browse: 'Browse channels' });
+  }).toEqual({ channel: true, said: 'launch-crew, new messages', browse: 'Browse channels' });
 });
 
 type Client = ReturnType<typeof server>['client'];

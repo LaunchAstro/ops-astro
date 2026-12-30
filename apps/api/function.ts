@@ -72,10 +72,11 @@ import {
   withRuntimeKeys,
 } from '../../packages/core-runtime/src/index.ts';
 import { createOutboxAlerts, scopeKey, type OutboxAlerts } from './alerts/outbox.ts';
-import { DEFAULT_AGENT_LIMITS, type AgentLimits, type Tiers } from './auth/agent-quota.ts';
 import { publishableKey } from './auth/publishable-key.ts';
+import { enquiryHookOption } from './enquiry-hook.ts';
 import { errorSinkLink } from './health/error-sink-link.ts';
 import { keySetUrlFor } from './auth/supabase.ts';
+import { perInstance } from './instance-limits.ts';
 import { carriedOption } from './model-carriage.ts';
 import { passUntil } from './pass-deadline.ts';
 import {
@@ -100,9 +101,7 @@ const ROOT = join(import.meta.dirname, '..', '..');
  * naming the setting and never its value, so the function does not start.
  */
 export function createFunctionHandler(settings: Settings): (request: Request) => Promise<Response> {
-  refuseHeldSettings(settings);
-  const seam = crashSeamProblem(settings);
-  if (seam !== undefined) throw new Error(seam);
+  refuseUnsafeSettings(settings);
   const required = (name: string): string => {
     const value = settings[name];
     if (value === undefined || value === '') throw new Error(`${name} is not set.`);
@@ -136,6 +135,7 @@ export function createFunctionHandler(settings: Settings): (request: Request) =>
     agentLimits: perInstance(settings['AGENT_QUOTA_INSTANCES']),
     ...carriedOption(settings),
     ...hostedAuth(settings, database, lookup),
+    ...enquiryHookOption(settings),
   });
   const pass = recoveryPass(settings, databaseUrl, lookup, keys);
   const conversations = conversationSweep(settings, databaseUrl, lookup, keys);
@@ -162,42 +162,6 @@ async function answered(
 
 /** How long after it starts the reconciliation pass is over, its running statement cancelled. */
 export const RECOVERY_WAIT_MS = 2_000;
-
-/** The most instances the limits split across with at least one of each. */
-const INSTANCES_MOST = Math.min(
-  ...[
-    DEFAULT_AGENT_LIMITS.requests,
-    DEFAULT_AGENT_LIMITS.concurrent,
-    DEFAULT_AGENT_LIMITS.exports,
-  ].flatMap((all) => Object.values(all)),
-  DEFAULT_AGENT_LIMITS.refused,
-);
-const INSTANCES_UNSET = INSTANCES_MOST;
-
-/** The default limits split across the instance ceiling, rounded down. */
-function perInstance(setting: string | undefined): AgentLimits {
-  const given = setting === undefined || setting === '' ? String(INSTANCES_UNSET) : setting;
-  const instances = /^\d+$/u.test(given) ? Number(given) : 0;
-  if (instances < 1) throw new Error('AGENT_QUOTA_INSTANCES is not a whole number of instances.');
-  if (instances > INSTANCES_MOST) {
-    throw new Error(
-      `AGENT_QUOTA_INSTANCES is above ${INSTANCES_MOST}, the smallest agent limit, so a share would round up.`,
-    );
-  }
-  const share = (limit: number): number => Math.floor(limit / instances);
-  const tiers = (all: Tiers): Tiers => ({
-    credential: share(all.credential),
-    person: share(all.person),
-    business: share(all.business),
-  });
-  const { requests, concurrent, exports, refused } = DEFAULT_AGENT_LIMITS;
-  return {
-    requests: tiers(requests),
-    concurrent: tiers(concurrent),
-    exports: tiers(exports),
-    refused: share(refused),
-  };
-}
 
 /**
  * The reconciliation pass the function owns, over `RECOVERY_BUSINESS_KEYS`:
@@ -289,6 +253,13 @@ export {
   handle as POST,
   handle as PUT,
 };
+
+/** What the function may not start with: a setting held elsewhere, then a crash point out of place. */
+function refuseUnsafeSettings(settings: Settings): void {
+  refuseHeldSettings(settings);
+  const seam = crashSeamProblem(settings);
+  if (seam !== undefined) throw new Error(seam);
+}
 
 function refuseHeldSettings(settings: Settings): void {
   const held = HELD_ELSEWHERE.filter((name) => (settings[name] ?? '') !== '');
