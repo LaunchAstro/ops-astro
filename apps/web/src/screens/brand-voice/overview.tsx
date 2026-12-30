@@ -15,6 +15,8 @@ export interface SectionLine {
   readonly answered: number;
   readonly total: number;
   readonly minutes: number;
+  /** Said when somebody else changed answers here before this person's were saved. */
+  readonly changed: string | null;
 }
 
 export interface OverviewProps {
@@ -105,6 +107,7 @@ export function Overview(props: OverviewProps): ReactElement {
               <p data-voice-progress>
                 {section.answered} of {section.total} answered
               </p>
+              {section.changed === null ? null : <p data-voice-undecided>{section.changed}</p>}
             </Card>
           </li>
         ))}

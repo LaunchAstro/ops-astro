@@ -11,6 +11,7 @@ import {
 } from '../../../../../packages/core-records/src/voice/website-rules.ts';
 import type { VoiceAnswers } from '../../../../../packages/core-records/src/voice/rules.ts';
 import { submittedOn } from '../brand-voice/labels.ts';
+import { changedWords } from './newer-answers.ts';
 
 export interface WebsiteOverviewProps {
   readonly answers: VoiceAnswers;
@@ -38,7 +39,9 @@ export function WebsiteOverview(props: WebsiteOverviewProps): ReactElement {
       <ol className="stack" aria-label="Sections">
         {WEBSITE_V1.sections.map((section, index) => {
           const line = progress.sections[index]!;
-          const choose = section.questionCodes.filter((code) => props.undecided.has(code)).length;
+          const choose = changedWords(
+            section.questionCodes.filter((code) => props.undecided.has(code)).length,
+          );
           return (
             <li key={section.id} data-website-section={section.id}>
               <Card
@@ -54,13 +57,7 @@ export function WebsiteOverview(props: WebsiteOverviewProps): ReactElement {
                 <p>
                   {line.answered} of {line.total} answered
                 </p>
-                {choose === 0 ? null : (
-                  <p data-website-undecided>
-                    {choose === 1
-                      ? '1 answer was changed elsewhere before yours was saved. Open this section to choose which one to keep.'
-                      : `${String(choose)} answers were changed elsewhere before yours were saved. Open this section to choose which ones to keep.`}
-                  </p>
-                )}
+                {choose === null ? null : <p data-website-undecided>{choose}</p>}
               </Card>
             </li>
           );
