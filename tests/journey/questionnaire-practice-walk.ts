@@ -3,8 +3,9 @@
 // The practice run's steps (`questionnaire-practice-run.ts`), in two browsers: the teammate's and
 // the made-up client's. The teammate gives the client a login; the client opens the mailed links,
 // sets a password, answers both forms, loses answers on the way and submits; the teammate reads
-// them; the client is refused everywhere else. Every step looks at what the page shows, and the
-// answers are compared word for word with what the server gives back after a reload.
+// the brand voice answers on the client's card and is given the website answers by the server,
+// as no page shows the team those yet (#3911); the client is refused everywhere else. Answers are
+// compared word for word with what the server gives back.
 
 import { setTimeout as pause } from 'node:timers/promises';
 import type { Browser, BrowserContext, Page } from 'playwright';
@@ -21,8 +22,8 @@ import {
   type Form,
   type Walk,
 } from './questionnaire-practice-form.ts';
-import { giveLogin, readOnCard, readPreview, signIn } from './questionnaire-practice-pages.ts';
-import { refusedElsewhere } from './questionnaire-practice-separation.ts';
+import { giveLogin, readOnCard, signIn } from './questionnaire-practice-pages.ts';
+import { givenToTeam, refusedElsewhere } from './questionnaire-practice-separation.ts';
 import type { SignIn } from './questionnaire-practice-sign-in.ts';
 import type { PrivateCopy } from './questionnaire-practice-stack.ts';
 import { holdSecret } from './redact.ts';
@@ -41,6 +42,25 @@ async function openBrowser(browser: Browser, outside: string[]): Promise<Page> {
     },
   );
   return await context.newPage();
+}
+
+/** A made-up machine, which no name service knows. */
+const ELSEWHERE = 'https://elsewhere.example.test';
+
+/** Each browser is sent to another machine and is stopped and noted: an empty list means none. */
+async function stoppedElsewhere(pages: readonly Page[], outside: string[]): Promise<void> {
+  for (const page of pages) {
+    // eslint-disable-next-line no-await-in-loop -- one browser after the other
+    const tab = await page.context().newPage();
+    // eslint-disable-next-line no-await-in-loop -- one browser after the other
+    const went = await tab.goto(ELSEWHERE).then(
+      () => true,
+      () => false,
+    );
+    // eslint-disable-next-line no-await-in-loop -- one browser after the other
+    await tab.close();
+    must(!went && outside.pop() === ELSEWHERE, 'a browser could ask another machine unseen');
+  }
 }
 
 /** The link in the one message mailed to `address` that opens `path`, once it arrives. */
@@ -144,9 +164,9 @@ export async function walkQuestionnaire(
     async () => await readOnCard(team, copy, voice),
   );
   await walk.step(
-    "The team reads the website answers on the form's page",
+    'The server gives the team the website answers',
     team,
-    async () => await readPreview(team, copy, website),
+    async () => await givenToTeam(team, copy, { voice, website }),
   );
   await walk.step(
     "The client is refused on another client's pages and on staff pages",
@@ -157,8 +177,7 @@ export async function walkQuestionnaire(
     const mailed = copy.mail.received.length;
     must(mailed === 2, `${String(mailed)} messages reached the mock mail, not two`);
     must(outside.length === 0, `the browsers asked for ${[...new Set(outside)].join(', ')}`);
-    return await Promise.resolve(
-      'two messages, both to the made-up contact in the mock mail; neither browser asked for another machine',
-    );
+    await stoppedElsewhere([team, page], outside);
+    return 'two messages, both to the made-up contact in the mock mail; neither browser asked for another machine, and each was stopped when sent to one';
   });
 }

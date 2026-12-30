@@ -4,10 +4,13 @@
 // the requests behind them, which the server does. Each request is one the server really serves:
 // the teammate, or the client for its own answers, makes the same one and is answered, so a
 // refusal is the server's judgement of who asked, never a wrong address or a badly made request.
+// And what the teammate is given that no page shows them yet: the website answers.
 
 import { randomUUID } from 'node:crypto';
 import type { Page, Request } from 'playwright';
+import type { VoiceAnswers } from '../../packages/core-records/src/voice/rules.ts';
 import { WEBSITE_V1 } from '../../packages/core-records/src/voice/website-definition.ts';
+import { lostAnswers } from './questionnaire-made-up-answers.ts';
 import { must, readBy, typedAtFirst, type Form } from './questionnaire-practice-form.ts';
 import { cardAt, openCard } from './questionnaire-practice-pages.ts';
 import type { PrivateCopy } from './questionnaire-practice-stack.ts';
@@ -60,6 +63,25 @@ async function askAs(
 }
 
 /**
+ * The website answers, asked of the server on the teammate's own sign-in and compared with what
+ * the client typed. The request is the card's own brand voice read, sent for the other form.
+ */
+export async function givenToTeam(
+  team: Page,
+  copy: PrivateCopy,
+  { voice, website }: { readonly voice: Form; readonly website: Form },
+): Promise<string> {
+  const { request } = await readBy(team, voice, async () => await openCard(team, copy));
+  const asked = { clientId: copy.client.id, form: 'website_onboarding' };
+  const { status, body } = await askAs({ page: team, like: request }, '/questionnaire/get', asked);
+  must(status === 200, `the teammate was answered ${String(status)} ${String(body['code'])}`);
+  const { answers } = body['questionnaire'] as { readonly answers: VoiceAnswers };
+  const missing = lostAnswers(website.plan, answers);
+  must(missing.length === 0, `not given to the team: ${missing.join(', ')}`);
+  return `the server gave the teammate all ${String(website.plan.length)} answers word for word; no page shows them to the team yet (#3911)`;
+}
+
+/**
  * The app draws its refusal in place of every page that is not the client's own, and names no one
  * else. These pages ask the server nothing; what it would answer is asked below.
  */
@@ -69,6 +91,7 @@ async function pagesRefused(page: Page, copy: PrivateCopy): Promise<number> {
     `/portal/${other.id}/brand-voice/`,
     `/portal/${other.id}/website/`,
     `/portal/${other.id}/brand-voice/references/`,
+    `/portal/${other.id}/brand-voice/roadmap/`,
     '/clients/',
     cardAt(client.id),
     cardAt(other.id),
