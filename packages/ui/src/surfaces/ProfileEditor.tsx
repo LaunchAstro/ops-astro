@@ -83,8 +83,6 @@ export function ProfileEditor(props: {
   );
 }
 
-type Draft = ProfileFields;
-
 /** The editor's draft and its two slow steps: reading a chosen photo, and saving. */
 function useProfileDraft(
   profile: StaffProfile,
@@ -92,7 +90,12 @@ function useProfileDraft(
   onAnswer: (saved: boolean) => void,
 ) {
   const { name, pronunciation, about, photo } = profile;
-  const [draft, setDraft] = useState<Draft>({ name, pronunciation, about, photo });
+  // Only what the person changed: the rest follows the profile as it now is.
+  const [changes, setChanges] = useState<Partial<ProfileFields>>({});
+  const draft: ProfileFields = { name, pronunciation, about, photo, ...changes };
+  const change = (fields: Partial<ProfileFields>): void => {
+    setChanges((current) => ({ ...current, ...fields }));
+  };
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -121,14 +124,14 @@ function useProfileDraft(
     setBusy(true);
     try {
       const image = await thumbnail(file);
-      setDraft((current) => ({ ...current, photo: image }));
+      change({ photo: image });
     } catch {
       setError('Could not read this photo. Try a different image.');
     } finally {
       setBusy(false);
     }
   };
-  return { draft, setDraft, busy, saving, error, setError, save, choosePhoto };
+  return { draft, change, busy, saving, error, setError, save, choosePhoto };
 }
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -169,7 +172,7 @@ function PhotoField(props: {
   readonly profile: StaffProfile;
   readonly form: ReturnType<typeof useProfileDraft>;
 }): ReactElement {
-  const { draft, setDraft, busy, saving, setError } = props.form;
+  const { draft, change, busy, saving, setError } = props.form;
   return (
     <div className="who-profile__photo">
       <Avatar
@@ -187,7 +190,7 @@ function PhotoField(props: {
             disabled={busy || saving}
             onClick={() => {
               setError('');
-              setDraft({ ...draft, photo: null });
+              change({ photo: null });
             }}
           >
             Remove
@@ -223,7 +226,7 @@ function ProfileFacts({ email }: { readonly email: string }): ReactElement {
 
 /** The three text fields, disabled while saving. */
 function TextFields(props: { readonly form: ReturnType<typeof useProfileDraft> }): ReactElement {
-  const { draft, setDraft, saving } = props.form;
+  const { draft, change, saving } = props.form;
   return (
     <>
       <TextField
@@ -232,7 +235,7 @@ function TextFields(props: { readonly form: ReturnType<typeof useProfileDraft> }
         maxLength={80}
         required
         value={draft.name}
-        onChange={(value) => setDraft({ ...draft, name: value })}
+        onChange={(value) => change({ name: value })}
       />
       <TextField
         label="Name pronunciation"
@@ -240,7 +243,7 @@ function TextFields(props: { readonly form: ReturnType<typeof useProfileDraft> }
         maxLength={100}
         placeholder="How do you say your name?"
         value={draft.pronunciation}
-        onChange={(value) => setDraft({ ...draft, pronunciation: value })}
+        onChange={(value) => change({ pronunciation: value })}
       />
       <TextField
         label="About me (optional)"
@@ -248,7 +251,7 @@ function TextFields(props: { readonly form: ReturnType<typeof useProfileDraft> }
         maxLength={300}
         multiline
         value={draft.about}
-        onChange={(value) => setDraft({ ...draft, about: value })}
+        onChange={(value) => change({ about: value })}
       />
     </>
   );

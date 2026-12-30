@@ -22,7 +22,12 @@ import { Icon } from '../primitives/Icon.tsx';
 import { Avatar, Divider } from '../kit/marks.tsx';
 import { ProfileEditor, LocalTime } from './ProfileEditor.tsx';
 
-import { connectionLabel, useStaffProfiles, type StaffProfile } from '../state/staff-profiles.tsx';
+import {
+  connectionLabel,
+  useLateSave,
+  useStaffProfiles,
+  type StaffProfile,
+} from '../state/staff-profiles.tsx';
 
 export interface PersonMenuProps {
   /** The person's own name, or null while it is unknown; the email stands in. */
@@ -59,22 +64,13 @@ function usePanels(trigger: RefObject<HTMLButtonElement | null>) {
 
 /** A save that failed after its editor closed, told until dismissed or an editor closes. */
 function useLateFailure() {
-  const [failed, setFailed] = useState(false);
-  const clear = (): void => {
-    setFailed(false);
-  };
+  const { failed, report, clear } = useLateSave();
   const notice = failed ? (
     <Banner tone="bad" onDismiss={clear}>
       Could not save your earlier profile changes. Please try again.
     </Banner>
   ) : null;
-  return {
-    notice,
-    clear,
-    report: (): void => {
-      setFailed(true);
-    },
-  };
+  return { notice, report, clear };
 }
 
 export function PersonMenu(props: PersonMenuProps): ReactElement {

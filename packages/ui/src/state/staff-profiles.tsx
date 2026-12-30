@@ -1,5 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { createContext, useContext, useLayoutEffect, useRef } from 'react';
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 export interface ProfileFields {
   readonly name: string;
@@ -54,4 +63,42 @@ export function useSaveAnswer(
     if (saved && open.current) onClose();
     if (!saved && !open.current) onLateFailure();
   };
+}
+
+/** A profile save that failed after its editor closed, and the two moves on it. */
+export interface LateSave {
+  readonly failed: boolean;
+  readonly report: () => void;
+  readonly clear: () => void;
+}
+
+const LATE_SAVE = createContext<LateSave>({ failed: false, report: () => {}, clear: () => {} });
+
+export const useLateSave = (): LateSave => useContext(LATE_SAVE);
+
+/**
+ * Keeps a late failure above the person menu, which is made anew with each face.
+ * It falls with its `owner`: a save sent under another login or business is not told here.
+ */
+export function LateSaveProvider(props: {
+  readonly owner: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  const owner = useMemo(() => ({}), [props.owner]);
+  const latest = useRef(owner);
+  latest.current = owner;
+  const [failed, setFailed] = useState<object | null>(null);
+  const late = useMemo(
+    () => ({
+      failed: failed === owner,
+      report: () => {
+        if (latest.current === owner) setFailed(owner);
+      },
+      clear: () => {
+        setFailed(null);
+      },
+    }),
+    [failed, owner],
+  );
+  return <LATE_SAVE.Provider value={late}>{props.children}</LATE_SAVE.Provider>;
 }

@@ -6,9 +6,10 @@
 // shows only their own status, with no control to set it. A profile save's
 // answer belongs to the editor that sent it, also once that one is closed (#4139).
 
-import { act } from 'react';
+import { act, type ReactElement } from 'react';
 import { expect, it, vi } from 'vitest';
-import type { Mounted } from '../surfaces/mount.tsx';
+import { LateSaveProvider, useLateSave } from '../../packages/ui/src/index.ts';
+import { mount, type Mounted } from '../surfaces/mount.tsx';
 import { json, open, settle } from './mp-2-1-support.tsx';
 import { TRIGGER, transport, trigger } from './c23-person-menu-support.ts';
 
@@ -120,7 +121,7 @@ async function dismiss(view: Mounted, way: string): Promise<void> {
 }
 
 /** The app with a save of 'Mia Jones' on its way; `answer` lets the oldest open save land. */
-async function savingProfile() {
+async function savingProfile(address = '/projects/') {
   // jsdom draws a dialog but has no modal methods.
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
@@ -139,19 +140,21 @@ async function savingProfile() {
   };
   const base = transport();
   const saves: ((saved: boolean) => void)[] = [];
+  const sent: { name: string; about: string }[] = [];
   const fetch: typeof globalThis.fetch = (url, init) => {
     if (String(url).endsWith('/account/profiles'))
       return Promise.resolve(json({ personId: 'mine', profiles: [mine] }));
     if (!String(url).endsWith('/account/profile')) return base.fetch(url, init);
-    const { name } = JSON.parse(String(init?.body)) as { name: string };
+    const { name, about } = JSON.parse(String(init?.body)) as (typeof sent)[number];
+    sent.push({ name, about });
     return new Promise((resolve) => {
       saves.push((saved) => {
-        if (saved) mine = { ...mine, name };
+        if (saved) mine = { ...mine, name, about };
         resolve(saved ? json({ profile: mine }) : json({ error: 'invalid' }, 400));
       });
     });
   };
-  const { view } = await open('/projects/', { fetch });
+  const { view } = await open(address, { fetch });
   await settle();
   await openProfile(view);
   await view.type(NAME, 'Mia Jones');
@@ -162,7 +165,7 @@ async function savingProfile() {
     land(saved);
     await settle();
   };
-  return { view, answer };
+  return { view, answer, sent };
 }
 
 /** Open the editor again, type a newer name and stand in About me. */
@@ -175,6 +178,19 @@ async function newerDraft(view: Mounted): Promise<Element | null> {
   return about;
 }
 
+/** What is told of a late failure; each draw leaves its own way to report one in `reports`. */
+function Told(props: { readonly reports: (() => void)[] }): ReactElement {
+  const { failed, report } = useLateSave();
+  props.reports.push(report);
+  return <p>{failed ? LATE : ''}</p>;
+}
+
+const toldTo = (owner: string, reports: (() => void)[]): ReactElement => (
+  <LateSaveProvider owner={owner}>
+    <Told reports={reports} />
+  </LateSaveProvider>
+);
+
 it.each(['Cancel', 'Escape'])('tells of a save that fails after %s', async (way) => {
   const { view, answer } = await savingProfile();
   await dismiss(view, way);
@@ -186,6 +202,36 @@ it.each(['Cancel', 'Escape'])('tells of a save that fails after %s', async (way)
     document.querySelector<HTMLElement>('.chat-toast [aria-label="Dismiss"]')?.click();
   });
   expect(alerts()).toEqual([]);
+});
+
+it('tells of a save that fails after the change to the client preview, there and back', async () => {
+  const { view, answer } = await savingProfile('/clients/acme-dental/');
+  await dismiss(view, 'Cancel');
+  await view.click('.facesw [data-face="client"]');
+  expect(view.host.querySelector('.appbar[data-face="client"]')).not.toBeNull();
+  expect(alerts()).not.toContain(LATE);
+  await answer(false);
+  expect(alerts()).toContain(LATE);
+  await view.click('.facesw [data-face="agency"]');
+  expect(alerts()).toContain(LATE);
+});
+
+it('tells a late failure to its own login and business only', async () => {
+  const reports: (() => void)[] = [];
+  const view = await mount(toldTo('alpha', reports));
+  const ofAlpha = reports.at(-1);
+  await act(() => {
+    ofAlpha?.();
+  });
+  expect(view.text()).toBe(LATE);
+  await view.render(toldTo('bravo', reports));
+  expect(view.text()).toBe('');
+  await act(() => {
+    ofAlpha?.();
+  });
+  expect(view.text()).toBe('');
+  await view.render(toldTo('alpha', reports));
+  expect(view.text()).toBe('');
 });
 
 it('tells of the earlier failure inside a reopened editor, its draft and focus kept', async () => {
@@ -208,6 +254,20 @@ it('an earlier save that lands leaves a reopened editor open, its draft and focu
   expect(document.activeElement).toBe(about);
   expect(alerts()).toEqual([]);
   // The directory is read again although the editor that saved is gone.
+  expect(trigger(view)?.getAttribute('aria-label')).toBe('Mia Jones, signed in');
+});
+
+it('a reopened editor saves the name that landed meanwhile with its own one change', async () => {
+  const { view, answer, sent } = await savingProfile();
+  await dismiss(view, 'Cancel');
+  await openProfile(view);
+  await view.type(ABOUT, 'Works on Tuesdays');
+  await answer(true);
+  await view.click(SAVE);
+  expect(sent.at(-1)).toEqual({ name: 'Mia Jones', about: 'Works on Tuesdays' });
+  expect(view.host.querySelector(NAME)).toHaveProperty('value', 'Mia Jones');
+  await answer(true);
+  expect(view.host.querySelector(DIALOG)).toBeNull();
   expect(trigger(view)?.getAttribute('aria-label')).toBe('Mia Jones, signed in');
 });
 
