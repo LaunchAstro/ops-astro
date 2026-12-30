@@ -2,8 +2,9 @@
 //
 // `client_login.get` (C39-C): one client's login as it stands, spread into
 // `READ_CATALOGUE` through `client-reads.ts`. `none`, `pending` with when the
-// invitation lapses, or `active`, and the contact it is for, by name. Never the
-// address or a link.
+// invitation lapses, or `active`, and the contact it is for, by name; and which
+// contacts have an earlier login still being ended (`client-login-endings.ts`).
+// Never the address or a link.
 //
 // `access:share` is asked at that client's party scope inside `serve`, as the
 // three acts ask it at the door, so a teammate holding the key at one client
@@ -15,6 +16,7 @@ import { checkAuthority, isUuid, subjectsOf } from '../../../core-records/src/in
 import type { ClientLoginView } from '../../../core-wire/src/index.ts';
 import { invalid } from '../commands/operands.ts';
 import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
+import { endingsOf } from './client-login-endings.ts';
 import type { ReadRow } from './read-row.ts';
 import { PASSWORD_LINK_RENEWABLE } from '../../../core-custody/src/index.ts';
 
@@ -56,8 +58,10 @@ async function viewOf(
           or (i.state = 'accepted' and i.login_ended_at is null))`,
     [tx.businessId, clientId],
   );
+  const ending = await endingsOf(tx, clientId, live?.person_id ?? null);
+  const told = ending.length === 0 ? {} : { ending };
   if (live === undefined) {
-    return { clientId, state: 'none', personId: null, name: null, expiresAt: null };
+    return { clientId, state: 'none', personId: null, name: null, expiresAt: null, ...told };
   }
   const pending = live.state === 'pending';
   return {
@@ -67,6 +71,7 @@ async function viewOf(
     name: live.name,
     expiresAt: pending ? live.expires_at : null,
     ...(live.can_renew ? { canRenewPassword: true } : {}),
+    ...told,
   };
 }
 

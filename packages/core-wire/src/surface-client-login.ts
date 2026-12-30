@@ -62,4 +62,10 @@ export interface ClientLoginView {
   /** When the pending invitation lapses; null otherwise. */
   readonly expiresAt: string | null;
   readonly canRenewPassword?: boolean;
+  /**
+   * The contacts whose earlier login at this client is still being ended (#4120); left out when
+   * there are none. `sameAddress` says the contact's card still has that login's address, so a new
+   * login there has to wait.
+   */
+  readonly ending?: readonly { readonly personId: string; readonly sameAddress: boolean }[];
 }

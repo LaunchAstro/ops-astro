@@ -5,7 +5,9 @@
 // **Give login** in the card of a contact with an email address. **Send
 // again** owes a new link and the older one dies; **End login** waits on a
 // confirmation, then ends the invitation or the login, with its sessions. A
-// refusal shows in the server's words.
+// refusal shows in the server's words. While a contact's earlier login is still
+// being ended their card says so, from the read, and says to wait in place of
+// Give login where the card still has that login's address (#4120).
 //
 // It reads `client_login.get`, which answers only a teammate holding
 // `access:share` at this client: anyone else is refused, no login line is
@@ -26,11 +28,13 @@ import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
-import { useLoginActs, type LoginIds } from './client-login-acts.ts';
+import { useLoginActs, useStillSaid, type LoginIds } from './client-login-acts.ts';
 import { refusedReader } from './questionnaire-parts.tsx';
 
 const DAY = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium' });
 const STATES: ReadonlySet<string> = new Set(['none', 'pending', 'active']);
+const ENDING = 'This contact’s earlier login is still being ended.';
+const WAIT = 'A new login at this address has to wait until that is done.';
 
 /** An answer with no login state this card knows is not drawn as one. */
 function loginOrUnavailable(
@@ -183,13 +187,14 @@ export function useClientLogin(props: {
   });
   const asks = !refusedReader(state);
   useLiveRefresh(client, props.grantKey, `client-login:${clientId}`, refresh, asks);
-  const { because, ...acts } = useLoginActs(client, clientId, props.ids, reload);
+  const { said, forget, ...acts } = useLoginActs(client, clientId, props.ids, reload);
   const drawn = useKeptOutage(state);
-  if (drawn.outcome === 'denied') return null;
-  if (drawn.outcome === 'loading' && drawn.previous === null) return null;
   // The state drawn: the answer, or while it is read again the one kept on screen.
   const shown =
     drawn.outcome === 'ready' ? drawn.value : drawn.outcome === 'loading' ? drawn.previous : null;
+  const because = useStillSaid(shown?.login ?? null, said, forget);
+  if (drawn.outcome === 'denied') return null;
+  if (drawn.outcome === 'loading' && drawn.previous === null) return null;
   const problem =
     shown === null ? (
       <RecordState state={drawn} subject="client login" onRetry={reload}>
@@ -204,10 +209,39 @@ export function useClientLogin(props: {
   };
 }
 
+/** Give login while no one holds it, or why this card has none. */
+function NoLogin(props: {
+  readonly acts: LoginActs;
+  readonly personId: string;
+  readonly hasEmail: boolean;
+}): ReactElement {
+  const { acts, personId } = props;
+  if (acts.archived) return <p className="card__sub">No one has a login to this client.</p>;
+  if (!props.hasEmail) {
+    return <p className="card__sub">Add an email address to this contact to give them a login.</p>;
+  }
+  return (
+    <div className="form__actions">
+      <button
+        className="contact-card__action"
+        type="button"
+        data-login-give
+        disabled={acts.busy}
+        onClick={() => {
+          acts.onGive(personId);
+        }}
+      >
+        Give login
+      </button>
+    </div>
+  );
+}
+
 /**
  * The login line in one contact's card: who holds the login and its writes in
  * the holder's card; Give login in the card of a contact with an email address
- * while no one holds it; nothing in any other card.
+ * while no one holds it; nothing in any other card but that an earlier login of
+ * theirs is still being ended.
  */
 export function ContactLogin(props: {
   readonly read: ClientLoginRead;
@@ -216,38 +250,31 @@ export function ContactLogin(props: {
 }): ReactElement | null {
   const { read } = props;
   const { login, acts } = read;
-  let body: ReactElement | null;
+  const ending = login?.ending?.find((one) => one.personId === props.personId);
+  // The address is the reason a new login can't be given yet, so the card asks for no other.
+  const waits =
+    ending?.sameAddress === true && login?.state === 'none' && !acts.archived && props.hasEmail;
+  let body: ReactElement | null = null;
   if (login === null) body = read.problem;
   else if (login.state !== 'none') {
     body =
       login.personId === props.personId ? (
         <LiveLogin key={login.state} login={login} {...acts} />
       ) : null;
-  } else if (acts.archived) body = <p className="card__sub">No one has a login to this client.</p>;
-  else if (props.hasEmail) {
-    body = (
-      <div className="form__actions">
-        <button
-          className="contact-card__action"
-          type="button"
-          data-login-give
-          disabled={acts.busy}
-          onClick={() => {
-            acts.onGive(props.personId);
-          }}
-        >
-          Give login
-        </button>
-      </div>
-    );
-  } else {
-    body = <p className="card__sub">Add an email address to this contact to give them a login.</p>;
+  } else if (!waits) {
+    body = <NoLogin acts={acts} personId={props.personId} hasEmail={props.hasEmail} />;
   }
-  if (body === null) return null;
+  if (body === null && ending === undefined) return null;
   return (
     <div className="contact-card__login" aria-label="Client login" data-client-login={login?.state}>
+      {ending === undefined ? null : (
+        <p className="card__sub" data-login-ending>
+          {ENDING}
+          {waits ? ` ${WAIT}` : null}
+        </p>
+      )}
       {body}
-      {read.because === null ? null : (
+      {read.because === null || waits ? null : (
         <p className="card__sub" role="alert">
           {read.because}
         </p>
