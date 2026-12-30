@@ -40,7 +40,23 @@ export const passed = (steps: readonly Step[]): boolean =>
   steps.some((step) => step.status === 'pass') &&
   steps.every((step) => step.status === 'pass' || step.status === 'waits');
 
-export function pageOf(steps: readonly Step[], head: string, at: string): string {
+/** What a run's page calls the run, and what the run was made with. */
+export interface About {
+  readonly title: string;
+  readonly madeWith: string;
+}
+
+const QUESTIONNAIRE: About = {
+  title: 'Client questionnaire practice run',
+  madeWith: 'Made-up client, mock mail, private copy on this machine.',
+};
+
+export function pageOf(
+  steps: readonly Step[],
+  head: string,
+  at: string,
+  about: About = QUESTIONNAIRE,
+): string {
   const count = (status: StepStatus): number =>
     steps.filter((step) => step.status === status).length;
   const rows = steps.map(
@@ -51,7 +67,7 @@ ${step.pictures.map((file) => `<a href="${escaped(file)}"><img src="${escaped(fi
 </li>`,
   );
   return `<!doctype html>
-<html lang="en-AU"><head><meta charset="utf-8"><title>Client questionnaire practice run</title>
+<html lang="en-AU"><head><meta charset="utf-8"><title>${escaped(about.title)}</title>
 <style>
 body{font:16px/1.5 system-ui,sans-serif;max-width:56rem;margin:2rem auto;padding:0 1rem;color:#1d1d1f}
 ol{list-style:none;padding:0}li{border-top:1px solid #d2d2d7;padding:1rem 0}
@@ -59,8 +75,8 @@ h2{font-size:1.1rem;margin:0}h2 span{float:right}
 .pass span{color:#1a7f37}.fail span{color:#b42318}.waits span,.not-reached span{color:#8a6100}
 img{max-width:100%;border:1px solid #d2d2d7;margin-top:.5rem}
 </style></head><body>
-<h1>Client questionnaire practice run: ${passed(steps) ? 'pass' : 'fail'}</h1>
-<p>${String(count('pass'))} passed, ${String(count('fail'))} failed, ${String(count('waits'))} waiting on another change, ${String(count('not reached'))} not reached. Made-up client, mock mail, private copy on this machine. Version ${escaped(head)}, ${escaped(at)}.</p>
+<h1>${escaped(about.title)}: ${passed(steps) ? 'pass' : 'fail'}</h1>
+<p>${String(count('pass'))} passed, ${String(count('fail'))} failed, ${String(count('waits'))} waiting on another change, ${String(count('not reached'))} not reached. ${escaped(about.madeWith)} Version ${escaped(head)}, ${escaped(at)}.</p>
 <ol>
 ${rows.join('\n')}
 </ol></body></html>
@@ -68,10 +84,15 @@ ${rows.join('\n')}
 }
 
 /** Write the page and the same steps as data; answers the page's path. */
-export function writeReport(folder: string, steps: readonly Step[], head: string): string {
+export function writeReport(
+  folder: string,
+  steps: readonly Step[],
+  head: string,
+  about?: About,
+): string {
   const at = new Date().toISOString();
   const page = join(folder, 'index.html');
-  writeFileSync(page, pageOf(steps, head, at));
+  writeFileSync(page, pageOf(steps, head, at, about));
   const data = steps.map((step) => ({ ...step, detail: plain(step.detail) }));
   writeFileSync(
     join(folder, 'steps.json'),
