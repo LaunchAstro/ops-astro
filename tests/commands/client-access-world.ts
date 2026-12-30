@@ -33,7 +33,7 @@ import type { CommandResult } from '../../packages/core-commands/src/commands/re
 
 import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 
-import type { BusinessId } from '../../packages/core-records/src/index.ts';
+import type { BusinessId, Database } from '../../packages/core-records/src/index.ts';
 
 export const serverUrl: string | undefined = databaseUrlFromEnvironment();
 
@@ -90,12 +90,9 @@ export const as: (
   business: BusinessId,
   member: Member,
   body: Record<string, unknown>,
-) => Promise<CommandResult> = async (
-  business: BusinessId,
-  member: Member,
-  body: Record<string, unknown>,
-) =>
-  await executeCommand(db.app, business, member.presented, 'api', {
+  database?: Database,
+) => Promise<CommandResult> = async (business, member, body, database = db.app) =>
+  await executeCommand(database, business, member.presented, 'api', {
     operationId: randomUUID(),
     ...body,
   } as never);

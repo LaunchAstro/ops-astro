@@ -4,8 +4,10 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { saveWebsiteAnswer } from '../../packages/core-records/src/voice/website-store.ts';
+import { pathOf } from '../../packages/core-wire/src/surface.ts';
+import { meetAtLock } from '../support/at-once.ts';
 import { hold, waitingOn } from '../support/lock-waits.ts';
-import { serverUrl } from '../acceptance/world.ts';
+import { bearer, call, personPath, rebuildApi, serverUrl } from '../acceptance/world.ts';
 import { harness, outcome, useClientsWorld } from '../authority/c32-clients-world.ts';
 import { freshClient } from './client-record-world.ts';
 import { said } from './brand-voice-world.ts';
@@ -27,10 +29,37 @@ describe.skipIf(serverUrl === undefined)('website imports under concurrent write
     await bravoOwnerCopies();
     const one = await freshClient('Website Alpha Installation');
     const two = await freshClient('Website Bravo Installation', harness.world.bea.token, 'bravo');
-    const copied = await Promise.all([
-      importSpace(body(one.id), { apply: true }),
-      importSpace(body(two.id), { apply: true, token: harness.world.bea.token, key: 'bravo' }),
-    ]);
+    // The businesses share no lock, so each import is held at its own client, on a server with a
+    // connection of its own, and both are let go only once both stand there.
+    const { world } = harness;
+    const imports = [
+      { key: 'alpha', business: world.alpha, client: one.id, token: world.ada.token },
+      { key: 'bravo', business: world.bravo, client: two.id, token: world.bea.token },
+    ] as const;
+    const servers = imports.map(() => rebuildApi(world));
+    const held = await Promise.all(
+      imports.map(
+        async ({ business, client }) =>
+          await hold(world.db.appUrl, business, async (tx) => {
+            await tx.query(
+              'select 1 from public.clients where business_id = $1 and id = $2 for update',
+              [tx.businessId, client],
+            );
+          }),
+      ),
+    );
+    const copied = await meetAtLock(
+      world.db.admin,
+      held,
+      'public.clients',
+      imports.map(({ key, client, token }, at) => async () => {
+        const path = personPath(key, pathOf('questionnaire.import'));
+        const sent = { operationId: randomUUID(), ...body(client), apply: true };
+        return await call(servers[at]!.api, path, sent, bearer(token));
+      }),
+    ).finally(async () => {
+      await Promise.all(servers.map(async (server) => await server.close()));
+    });
     expect(copied.map((result) => outcome(result))).toEqual([OK, OK]);
     expect(await websiteCounts(one.id)).toEqual({ records: 1, submissions: 1 });
     expect(await websiteCounts(two.id)).toEqual({ records: 1, submissions: 1 });
