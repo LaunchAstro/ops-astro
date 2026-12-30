@@ -3,7 +3,7 @@
 // An onboarding's steps in their phases, as `onboarding.read` answers them (#4201). Each step says
 // who does it, what it waits for, whose move it is and the last result written on its task.
 
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Card, Chip } from '@launchastro/ui';
 import type {
   OnboardingStepView,
@@ -34,6 +34,7 @@ function Step(props: {
   readonly step: OnboardingStepView;
   readonly after: readonly string[];
   readonly team: readonly TeamMemberView[];
+  readonly children: ReactNode;
 }): ReactElement {
   const { step, after } = props;
   return (
@@ -53,6 +54,7 @@ function Step(props: {
         </p>
       )}
       {step.result === null ? null : <p data-step-result>{step.result}</p>}
+      {props.children}
     </li>
   );
 }
@@ -60,6 +62,8 @@ function Step(props: {
 export function OnboardingPhases(props: {
   readonly onboarding: OnboardingView;
   readonly team: readonly TeamMemberView[];
+  /** What a person may do on a step, drawn under it. */
+  readonly act: (step: OnboardingStepView) => ReactNode;
 }): ReactElement {
   const { steps } = props.onboarding;
   const titles = new Map(steps.map((step) => [step.key, titleOf(step)]));
@@ -80,7 +84,9 @@ export function OnboardingPhases(props: {
                     after={step.dependsOn.map(
                       (key) => titles.get(key) ?? 'a step no longer on this client',
                     )}
-                  />
+                  >
+                    {props.act(step)}
+                  </Step>
                 ))}
             </ul>
           </Card>

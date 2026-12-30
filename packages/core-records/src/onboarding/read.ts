@@ -14,6 +14,7 @@ export interface OnboardingStepRead {
   readonly kind: StepKind;
   readonly dependsOn: readonly string[];
   readonly state: StepState;
+  readonly failures: number;
   readonly ownerPersonId: string | null;
   readonly result: string | null;
 }
@@ -58,7 +59,7 @@ export async function readOnboarding(
   if (held === undefined) return { clientName, archived, onboarding: null };
   const steps = await tx.query<OnboardingStepRead>(
     `select s.step_key as key, s.task_id as "taskId", coalesce(r.data ->> 'title', '') as title,
-            s.phase, s.kind, s.depends_on as "dependsOn", s.state,
+            s.phase, s.kind, s.depends_on as "dependsOn", s.state, s.failures,
             case when o.state = 'running' and s.state = 'ready' and s.kind in ('person', 'client')
                  then coalesce(r.uuid_2, a.person_id) end as "ownerPersonId",
             c.data ->> 'body' as result

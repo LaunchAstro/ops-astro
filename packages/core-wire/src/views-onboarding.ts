@@ -13,6 +13,8 @@ export interface OnboardingStepView {
   /** The keys of the steps it waits for. */
   readonly dependsOn: readonly string[];
   readonly state: 'blocked' | 'ready' | 'done' | 'stopped';
+  /** How often it has failed; the second failure stops the onboarding. */
+  readonly failures: number;
   /** Whose move a ready person or client step is, by their id in `team.list`. */
   readonly ownerPersonId: string | null;
   /** The last result written on its task, or null before the first. */
@@ -45,4 +47,6 @@ export interface OnboardingReadResult {
   readonly onboarding: OnboardingView | null;
   /** What this caller may start one from now (#4236); empty when they may not, or one exists. */
   readonly templates: readonly OnboardingTemplateView[];
+  /** Whether this caller may record a step's result here (#4238); false unless it is running. */
+  readonly mayRecord: boolean;
 }

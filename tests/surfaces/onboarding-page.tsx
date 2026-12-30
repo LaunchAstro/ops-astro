@@ -17,6 +17,7 @@ import { mount, settle, type Mounted } from './mount.tsx';
 
 const READ = '/onboarding/read';
 const START = '/onboarding/start';
+const RESULT = '/onboarding/step_result';
 const opened: { readonly page: Mounted; readonly stop: () => void }[] = [];
 
 interface Sent {
@@ -29,6 +30,7 @@ export interface OnboardingPage {
   readonly sent: readonly Sent[];
   readonly reads: () => readonly Sent[];
   readonly starts: () => readonly Sent[];
+  readonly results: () => readonly Sent[];
   /** Something changed on the board, and the page has heard of it. */
   readonly changed: () => Promise<void>;
   readonly screen: (id?: string, grantKey?: string) => ReactElement;
@@ -42,7 +44,7 @@ export const stored = (recordId: string): Response =>
 export const refusedAs = (code: string, status: number): Response =>
   Response.json({ refused: true, code, names: [], fixes: [] }, { status });
 
-/** The page on a hosted live channel; `answer` is what each read gets, `begin` each start. */
+/** The page on a hosted live channel; `answer` is what each read gets, `begin` each start or result. */
 export async function open(
   answer: () => unknown = () => ONBOARDING,
   begin: () => Response | Promise<Response> = outage,
@@ -56,7 +58,7 @@ export async function open(
       const people = [{ personId: NATHAN.personId, name: NATHAN.name }];
       return Promise.resolve(Response.json({ ok: true, you: NATHAN.personId, people }));
     }
-    if (path.endsWith(START)) return Promise.resolve(begin());
+    if (path.endsWith(START) || path.endsWith(RESULT)) return Promise.resolve(begin());
     const said = answer();
     return Promise.resolve(said instanceof Response ? said : Response.json(said));
   }, realtime.fake);
@@ -84,6 +86,7 @@ export async function open(
     sent,
     reads: to(READ),
     starts: to(START),
+    results: to(RESULT),
     changed,
     screen,
   };

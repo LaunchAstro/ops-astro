@@ -18,6 +18,7 @@ import { useRead } from '../data/use-read.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import { RecordState } from '../views/record-state.tsx';
 import { useTeam } from './clients/card-reads.ts';
+import { RecordResult, takesResult, UnsavedResult, useStepResult } from './onboarding/result.tsx';
 import { NotStarted, useStartOnboarding } from './onboarding/start.tsx';
 import { OnboardingPhases } from './onboarding/steps.tsx';
 
@@ -37,8 +38,9 @@ const STATE = {
 function ClientOnboarding(props: OnboardingProps & { readonly clientId: string }): ReactElement {
   const { client, grantKey, clientId } = props;
   const team = useTeam(client, grantKey);
-  // Above the read, so a failed one loses neither the choice nor an unanswered press.
+  // Above the read, so a failed one loses nothing chosen, typed or pressed without an answer.
   const starting = useStartOnboarding(client, clientId);
+  const recording = useStepResult(client);
   const { state, reload } = useRead<OnboardingReadResult>({
     grantKey,
     run: async () => await client.read<OnboardingReadResult>('onboarding.read', { clientId }),
@@ -47,7 +49,7 @@ function ClientOnboarding(props: OnboardingProps & { readonly clientId: string }
   });
   return (
     <RecordState state={state} subject="onboarding" onRetry={reload} keep>
-      {({ clientName, onboarding, templates }) =>
+      {({ clientName, onboarding, templates, mayRecord }) =>
         onboarding === null ? (
           <NotStarted
             starting={starting}
@@ -63,7 +65,16 @@ function ClientOnboarding(props: OnboardingProps & { readonly clientId: string }
                 {STATE[onboarding.state]}
               </span>
             </p>
-            <OnboardingPhases onboarding={onboarding} team={team} />
+            <UnsavedResult onboarding={onboarding} recording={recording} />
+            <OnboardingPhases
+              onboarding={onboarding}
+              team={team}
+              act={(step) =>
+                mayRecord && takesResult(onboarding, step) ? (
+                  <RecordResult step={step} recording={recording} onSettled={reload} />
+                ) : null
+              }
+            />
           </>
         )
       }
