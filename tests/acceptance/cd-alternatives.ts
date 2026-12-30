@@ -174,9 +174,9 @@ export const IDENTIFIER_BEARING: Readonly<
   // C33: a version and an activation, and a definition to release on.
   'activation.change': ['versionId and activationId', 'control'],
   'definition.release': ['definitionId', 'control'],
-  // New client onboarding (C41-A): the client a start names, the step task a result names.
   'onboarding.start': ['clientId', 'control'],
   'onboarding.step_result': ['recordId', 'control'],
+  'onboarding.restart': ['recordId', 'control'],
   'onboarding.read': ['clientId', 'control'],
   // C52-A: an activation and the version it adopts, and an approval to revoke.
   'activation.adopt': ['activationId and versionId', 'control'],

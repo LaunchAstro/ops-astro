@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import { VOICE_V5 } from '../../packages/core-records/src/voice/index.ts';
 import type { BodyContext, Prepared } from './role-case-bodies.ts';
+import { stopAt } from './role-case-onboarding-stopped.ts';
 import { laterBody } from './role-case-automations.ts';
 import type { Target } from './role-case-wayfinder.ts';
 import type { Answer } from './world.ts';
@@ -239,6 +240,8 @@ export async function onboardingBody(
       return { body: await questionnaireBody(name, context) };
     case 'onboarding.step_result':
       return { body: await stepResultBody(context) };
+    case 'onboarding.restart':
+      return { body: await stopAt(context, await readyStep(context)) };
     default:
       return { body: await laterBody(name, context, target) };
   }

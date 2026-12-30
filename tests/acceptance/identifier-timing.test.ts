@@ -751,6 +751,7 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       referenceCount: 0,
       apply: true,
     }));
+    byAda('onboarding.restart', 'recordId', f.stepTaskId, (recordId) => ({ recordId }));
     byAda('onboarding.step_result', 'recordId', f.stepTaskId, (recordId) => ({
       recordId,
       outcome: 'done',

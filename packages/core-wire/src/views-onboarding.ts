@@ -49,4 +49,6 @@ export interface OnboardingReadResult {
   readonly templates: readonly OnboardingTemplateView[];
   /** Whether this caller may record a step's result here (#4238); false unless it is running. */
   readonly mayRecord: boolean;
+  /** Whether this caller may restart it (#4239); false unless it stopped. */
+  readonly mayRestart: boolean;
 }

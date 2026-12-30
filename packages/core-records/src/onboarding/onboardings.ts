@@ -270,3 +270,17 @@ export async function failStep(tx: TenantQuery, step: OnboardingStepRow): Promis
   }
   return stops;
 }
+
+/** A stopped step ready again with its failures cleared, and its onboarding running (#4239). */
+export async function restartStep(tx: TenantQuery, step: OnboardingStepRow): Promise<void> {
+  await tx.query(
+    `update public.onboarding_steps set state = 'ready', failures = 0
+      where business_id = $1 and onboarding_id = $2 and step_key = $3 and state = 'stopped'`,
+    [tx.businessId, step.onboardingId, step.key],
+  );
+  await tx.query(
+    `update public.onboardings set state = 'running', stopped_at = null, revision = revision + 1
+      where business_id = $1 and id = $2 and state = 'stopped'`,
+    [tx.businessId, step.onboardingId],
+  );
+}

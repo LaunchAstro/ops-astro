@@ -16,10 +16,13 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enrol, grantTo, installSpine, type Member } from '../commands/fixture.ts';
 import { insertBusiness } from '../identity/fixture.ts';
+import { meetAtLock } from '../support/at-once.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { hold } from '../support/lock-waits.ts';
 import { authorised, post, tokenFor, type Answer } from '../api/fixture.ts';
 import { createControls, type Controls } from '../api/controls-fixture.ts';
 import { COMMAND_SURFACE, pathOf } from '../../packages/core-wire/src/surface.ts';
+import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import {
   ONBOARDING_TEMPLATES,
   purgeTrashedRecords,
@@ -28,6 +31,9 @@ import {
 const serverUrl = databaseUrlFromEnvironment();
 const RECORD_CANARY = `record-canary-${randomUUID()}`;
 const SECRET_CANARY = `sk_live_${randomUUID().replaceAll('-', '')}`;
+
+// How a step's result and a restart lock the onboarding (`lockStepOfTask`).
+const ONBOARDING_LOCK = 'from public.onboardings where business_id = $1 and id = $2 for update';
 
 const path = (business: string, name: string): string =>
   `/api/b/${business}/${name.replace('.', '/')}`;
@@ -69,6 +75,7 @@ describe.skipIf(serverUrl === undefined)('C41-A new client onboarding', () => {
   let taskOnly: Member;
   let clientAWriter: Member;
   let bravoAdmin: Member;
+  let bravoWriter: Member;
   const answers: Answer[] = [];
   const said: string[] = [];
 
@@ -215,9 +222,12 @@ describe.skipIf(serverUrl === undefined)('C41-A new client onboarding', () => {
     const bravo = await insertBusiness(db.app, 'bravo');
     await installSpine(db.app, bravo);
     bravoAdmin = await enrol(db.app, bravo, 'bravoadmin');
+    bravoWriter = await enrol(db.app, bravo, 'bravowriter');
     await db.app.withBusiness(bravo, async (tx) => {
       await grantTo(tx, bravoAdmin, 'write', whole, false, 'record');
       await grantTo(tx, bravoAdmin, 'manage', whole, false, 'task');
+      // May write a step in bravo, so a refusal over alpha's is the business's, not the grant's.
+      await grantTo(tx, bravoWriter, 'write', whole, false, 'task');
     });
   });
 
@@ -869,6 +879,128 @@ describe.skipIf(serverUrl === undefined)('C41-A new client onboarding', () => {
     expect(tried).toMatchObject({ taskId, state: 'ready', failures: 1, result: 'First try' });
     expect((await result(here, taskId, 'failed', 'Second try')).status).toBe(200);
     expect([await offered(admin), await offered(here)]).toStrictEqual([false, false]);
+  });
+
+  // Calls of the admin's that truly meet: each goes through a server with a connection of its own,
+  // while another connection holds the onboarding until both are seen waiting for it.
+  const meetAtOnboarding = async (
+    taskId: string,
+    name: string,
+    bodies: readonly Readonly<Record<string, unknown>>[],
+  ): Promise<readonly Answer[]> => {
+    const { db, business } = controls.fixture;
+    const bearer = authorised(await tokenFor(admin.presented.subject));
+    const pools = bodies.map(() => connect(db.appUrl));
+    try {
+      const held = await hold(db.appUrl, business, async (tx) => {
+        const rows = await tx.query(
+          `select o.id from public.onboardings o
+             join public.onboarding_steps s
+               on s.business_id = o.business_id and s.onboarding_id = o.id
+            where o.business_id = $1 and s.task_id = $2 for update of o`,
+          [tx.businessId, taskId],
+        );
+        expect(rows).toHaveLength(1);
+      });
+      const calls = pools.map((pool, at) => async () => {
+        const api = controls.fixture.compose(undefined, undefined, pool);
+        const body = { operationId: randomUUID(), recordId: taskId, ...bodies[at] };
+        return await post(api, path('alpha', name), body, bearer);
+      });
+      const met = await meetAtLock(db.admin, [held], ONBOARDING_LOCK, calls);
+      answers.push(...met);
+      return met;
+    } finally {
+      await Promise.all(pools.map(async (pool) => await pool.close()));
+    }
+  };
+
+  // #4239: a stopped onboarding, its first step failed twice, each on a client of its own.
+  const stoppedOn = async (
+    name: string,
+  ): Promise<{ readonly client: string; readonly taskId: string; readonly later: string }> => {
+    const client = await newClient(name);
+    const started = await start(client);
+    const taskId = await readyAgentStep(started);
+    expect((await result(admin, taskId, 'failed', 'First try')).status).toBe(200);
+    expect((await result(admin, taskId, 'failed', 'Second try')).status).toBe(200);
+    const later = stepsOf(started).find((one) => one.taskId !== taskId);
+    return { client, taskId, later: String(later?.taskId) };
+  };
+  const restart = async (who: Member, recordId: string, business = 'alpha'): Promise<Answer> =>
+    await as(who, 'onboarding.restart', { recordId }, business);
+  const restartsSaid = async (taskId: string): Promise<number> => {
+    const bodies = commentBodies(await readTask(admin, taskId));
+    return bodies.filter((one) => one.startsWith('Onboarding restarted')).length;
+  };
+
+  it('a stopped onboarding restarts: its step is ready with a clean count, and its history stays', async () => {
+    const { client, taskId } = await stoppedOn('Made-up Client Restarted');
+    const stopped = await readBack(admin, client);
+    expect(stopped.body).toMatchObject({ mayRecord: false, mayRestart: true });
+    const answer = await restart(admin, taskId);
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    const read = await readBack(admin, client);
+    expect(read.body).toMatchObject({ mayRecord: true, mayRestart: false });
+    expect(onboardingIn(read)?.['state']).toBe('running');
+    // The result shown is still the last try's: the restart's own words are not one.
+    expect(readSteps(read).find((one) => one['taskId'] === taskId)).toMatchObject({
+      state: 'ready',
+      failures: 0,
+      result: 'Second try',
+    });
+    const bodies = commentBodies(await readTask(admin, taskId));
+    expect(bodies).toEqual(expect.arrayContaining(['First try', 'Second try']));
+    expect(await restartsSaid(taskId)).toBe(1);
+    // One more failure is the first again; a done result then moves on.
+    expect(detail(await result(admin, taskId, 'failed', 'Third try'))['stopped']).toBe(false);
+    expect((await result(admin, taskId, 'done', 'Fourth try')).status).toBe(200);
+  });
+
+  it('one that runs, a step that did not stop it, and an id that names nothing are refused, and nothing is written', async () => {
+    const { client, taskId, later } = await stoppedOn('Made-up Client Restart Refused');
+    const running = await readyAgentStep(await start(await newClient('Made-up Client Running')));
+    for (const [recordId, status, code] of [
+      [running, 409, 'TRANSITION_NOT_PERMITTED'],
+      [later, 409, 'TRANSITION_NOT_PERMITTED'],
+      [randomUUID(), 404, 'NOT_FOUND'],
+      ['not-an-id', 404, 'NOT_FOUND'],
+    ] as const) {
+      // eslint-disable-next-line no-await-in-loop -- one refusal at a time
+      const answer = await restart(admin, recordId);
+      expect([answer.status, answer.body['code']]).toStrictEqual([status, code]);
+    }
+    expect(onboardingIn(await readBack(admin, client))?.['state']).toBe('stopped');
+    expect(await restartsSaid(taskId)).toBe(0);
+    expect(await restartsSaid(running)).toBe(0);
+  });
+
+  it('restart isolation: only task:write at this client restarts it; another client’s holder, another business and an agent do not', async () => {
+    const { client, taskId } = await stoppedOn('Made-up Client Restart Isolation');
+    for (const who of [recordOnly, clientAWriter]) {
+      // eslint-disable-next-line no-await-in-loop -- one caller at a time
+      const answer = await restart(who, taskId);
+      expect([answer.status, answer.body['code']]).toStrictEqual([403, 'SCOPE_NOT_GRANTED']);
+    }
+    const [foreign, made] = [
+      await restart(bravoWriter, taskId, 'bravo'),
+      await restart(bravoWriter, randomUUID(), 'bravo'),
+    ];
+    expect(foreign.status).toBe(404);
+    expect(foreign.body).toStrictEqual(made.body);
+    const credential = await delegateOn(taskId, 'onboarding_restart');
+    const agent = await asAgentWith(credential, 'onboarding.restart', { recordId: taskId });
+    const agentCode = agent.body['code'];
+    expect([agent.status, agentCode]).toStrictEqual([403, 'DELEGATION_EXCLUDES_OPERATION']);
+    expect((await readBack(recordOnly, client)).body).toMatchObject({ mayRestart: false });
+    expect(onboardingIn(await readBack(admin, client))?.['state']).toBe('stopped');
+  });
+
+  it('two restarts at once: one restarts it, the other is refused, and it is said once', async () => {
+    const { taskId } = await stoppedOn('Made-up Client Restart Twice');
+    const both = await meetAtOnboarding(taskId, 'onboarding.restart', [{}, {}]);
+    expect(both.map((one) => one.status).toSorted((a, b) => a - b)).toStrictEqual([200, 409]);
+    expect(await restartsSaid(taskId)).toBe(1);
   });
 
   it('the read is audited under its client, and changes nothing', async () => {

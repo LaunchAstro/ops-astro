@@ -412,6 +412,9 @@ vi.mock('../../packages/core-commands/src/commands/record-create.ts', async (ori
   ...(await original<object>()),
   createRecord: recorder('createRecord'),
 }));
+vi.mock('../../packages/core-commands/src/commands/onboarding-restart.ts', () => ({
+  restartOnboarding: recorder('restartOnboarding'),
+}));
 vi.mock('../../packages/core-commands/src/commands/onboarding.ts', async (original) => ({
   ...(await original<object>()),
   startOnboarding: recorder('startOnboarding'),
@@ -723,6 +726,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'record.create': ['clientRecordId'],
   'onboarding.start': ['clientId'],
   'onboarding.step_result': ['recordId'],
+  'onboarding.restart': ['recordId'],
   'client.set_ai_permission': ['clientId'],
   'client.set_privacy': ['clientId'],
   'client.bind_site': ['clientId'],
@@ -976,6 +980,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'model.call',
   'notifications.set_channel',
   'onboarding.read',
+  'onboarding.restart',
   'onboarding.start',
   'onboarding.step_result',
   'operations.change_installation_mode',
@@ -1348,6 +1353,7 @@ const REQUESTS: readonly CommandRequest[] = [
   { command: 'record.create', operationId: 'op', type: 'client', fields: { name: 'n' } },
   { command: 'onboarding.start', operationId: 'op', clientId: 'c', templateKey: 'standard' },
   { command: 'onboarding.step_result', operationId: 'op', recordId: 'r', outcome: 'done' },
+  { command: 'onboarding.restart', operationId: 'op', recordId: 'r' },
   {
     command: 'record.set_external_id',
     operationId: 'op',
@@ -1812,6 +1818,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'record.create': ['createRecord', 'request'],
   'onboarding.start': ['startOnboarding', 'request'],
   'onboarding.step_result': ['recordStepResult', 'request'],
+  'onboarding.restart': ['restartOnboarding', 'request'],
   'client.set_ai_permission': ['setClientAiPermission', 'request'],
   'client.set_privacy': ['setClientPrivacy', 'request'],
   'client.bind_site': ['bindClientSite', 'request'],

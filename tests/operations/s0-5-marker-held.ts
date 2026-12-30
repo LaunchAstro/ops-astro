@@ -44,6 +44,7 @@ export const MARKER_HELD: ReadonlySet<string> = new Set([
   'task.add_tag',
   'task.remove_tag',
   'onboarding.step_result',
+  'onboarding.restart',
   // SL11 (batch 3b): approves the proposal's gate as `task.decide` does, then pins and binds.
   'task.accept_plan',
   // C80: a request files a correction naming the task, and a decision moves it.

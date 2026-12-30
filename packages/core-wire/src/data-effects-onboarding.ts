@@ -29,5 +29,8 @@ export const ONBOARDING_EFFECTS: { readonly [Name in OnboardingCommand]: DataEff
   'onboarding.step_result': writing(
     client('records', 'onboardings', 'onboarding_steps', 'inbox_items'),
   ),
+  'onboarding.restart': writing(
+    client('records', 'onboardings', 'onboarding_steps', 'inbox_items'),
+  ),
   'onboarding.read': READ,
 };

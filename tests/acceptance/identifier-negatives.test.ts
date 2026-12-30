@@ -637,6 +637,7 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
         // An onboarding start on bravo's client and a result on bravo's step (C41-A).
         ['onboarding.start', pair('clientId', f.clientId, (id) => START(id))],
         ['onboarding.step_result', pair('recordId', f.stepTaskId, (id) => STEP(id))],
+        ['onboarding.restart', pair('recordId', f.stepTaskId, (recordId) => ({ recordId }))],
         ['onboarding.read', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
         // #2715: bravo's client named in an alpha brand voice answer and read.
         [

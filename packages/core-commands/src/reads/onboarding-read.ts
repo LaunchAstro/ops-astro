@@ -7,8 +7,9 @@
 //
 // `templates` is what this caller may start one from (#4236): none for a client that has an
 // onboarding or is archived, and none for a caller without the two keys `onboarding.start` asks.
-// `mayRecord` is whether they hold what `onboarding.step_result` asks at this client (#4238).
-// Both only save a press that would be refused; each command asks for its keys itself.
+// `mayRecord` is whether they hold what `onboarding.step_result` asks at this client (#4238), and
+// `mayRestart` the same for `onboarding.restart` once it has stopped (#4239).
+// All three only save a press that would be refused; each command asks for its keys itself.
 
 import {
   checkAuthority,
@@ -36,7 +37,7 @@ async function mayStart(tx: TenantQuery, session: Session): Promise<boolean> {
   return (await checkAuthority(tx, subjects, { collection: 'task', action: 'write', scope })).ok;
 }
 
-/** Whether this caller holds what `onboarding.step_result` asks: `task:write` at the client. */
+/** Whether this caller holds what a step's result and a restart ask: `task:write` at the client. */
 const mayRecordAt = async (tx: TenantQuery, session: Session, clientId: string): Promise<boolean> =>
   (
     await checkAuthority(tx, subjectsOf(session), {
@@ -66,9 +67,12 @@ export const ONBOARDING_READS: { readonly 'onboarding.read': ReadRow<'onboarding
       const { clientName, archived, onboarding } = await readOnboarding(tx, clientId);
       const startable = onboarding === null && !archived && (await mayStart(tx, session));
       const templates = startable ? offeredTemplates() : [];
-      const mayRecord =
-        onboarding?.state === 'running' && (await mayRecordAt(tx, session, clientId));
-      return { ok: true, clientId, clientName, onboarding, templates, mayRecord };
+      const state = onboarding?.state;
+      const open = state === 'running' || state === 'stopped';
+      const writes = open && (await mayRecordAt(tx, session, clientId));
+      const mayRecord = writes && state === 'running';
+      const mayRestart = writes && state === 'stopped';
+      return { ok: true, clientId, clientName, onboarding, templates, mayRecord, mayRestart };
     },
   },
 };

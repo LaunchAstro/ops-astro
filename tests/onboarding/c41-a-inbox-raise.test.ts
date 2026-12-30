@@ -249,6 +249,32 @@ describe.skipIf(serverUrl === undefined)('C41-A inbox raise', () => {
     expect(open(await itemsOn(steps))).toStrictEqual([]);
   });
 
+  it('a restart parks every ready step again: the one that stopped it and the one beside it', async () => {
+    const steps = await start(await newClient('Made-up Client Parked Again'));
+    await done(steps, 'welcome-email');
+    await done(steps, 'kickoff-call');
+    const [stops, beside] = [String(steps.get('site-setup')), String(steps.get('access-grant'))];
+    const openOn = async (): Promise<readonly string[]> =>
+      open(await itemsOn(steps))
+        .map((one) => `${one.task} ${one.recipient}`)
+        .toSorted();
+    const both = [stops, beside].map((task) => `${task} ${admin.personId}`).toSorted();
+    expect(await openOn()).toStrictEqual(both);
+    for (const words of ['First try', 'Second try']) {
+      // eslint-disable-next-line no-await-in-loop -- the second failure is the one that stops it
+      const failed = await as(admin, 'onboarding.step_result', {
+        recordId: stops,
+        outcome: 'failed',
+        result: words,
+      });
+      expect(failed.status, JSON.stringify(failed.body)).toBe(200);
+    }
+    expect(await openOn()).toStrictEqual([]);
+    const restarted = await as(admin, 'onboarding.restart', { recordId: stops });
+    expect(restarted.status, JSON.stringify(restarted.body)).toBe(200);
+    expect(await openOn()).toStrictEqual(both);
+  });
+
   it('C41-A isolation: another business is never raised, told or shown an onboarding step’s item', async () => {
     const bravo = await as(bravoAdmin, 'inbox.read', {}, 'bravo');
     expect(bravo.status).toBe(200);

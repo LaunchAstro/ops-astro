@@ -41,6 +41,7 @@ import { setService } from './overseas-write.ts';
 import { setClass } from './data-class-write.ts';
 import { OPERATIONS_HANDLERS } from './handlers-operations.ts';
 import { createClientRecord, grantOnAccess, grantPresetOnAccess } from './access-write.ts';
+import { restartOnboarding } from './onboarding-restart.ts';
 import { recordStepResult, startOnboarding } from './onboarding.ts';
 import { createRecord } from './record-create.ts';
 import { CLIENT_HANDLERS } from './handlers-clients.ts';
@@ -186,6 +187,7 @@ const HANDLERS: { readonly [K in WriteName]: Handler<K> } = {
   'record.create': (tx, context, request) => createRecord(tx, context, request),
   'onboarding.start': (tx, context, request) => startOnboarding(tx, context, request),
   'onboarding.step_result': (tx, context, request) => recordStepResult(tx, context, request),
+  'onboarding.restart': (tx, context, request) => restartOnboarding(tx, context, request),
   ...CLIENT_HANDLERS,
   'access.grant': grantOnAccess,
   'access.grant_preset': grantPresetOnAccess,

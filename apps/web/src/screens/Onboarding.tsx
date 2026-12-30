@@ -19,6 +19,7 @@ import type { OperationsClient } from '../operations/client.ts';
 import { RecordState } from '../views/record-state.tsx';
 import { useTeam } from './clients/card-reads.ts';
 import { RecordResult, takesResult, UnsavedResult, useStepResult } from './onboarding/result.tsx';
+import { RestartOnboarding } from './onboarding/restart.tsx';
 import { NotStarted, useStartOnboarding } from './onboarding/start.tsx';
 import { OnboardingPhases } from './onboarding/steps.tsx';
 
@@ -49,7 +50,7 @@ function ClientOnboarding(props: OnboardingProps & { readonly clientId: string }
   });
   return (
     <RecordState state={state} subject="onboarding" onRetry={reload} keep>
-      {({ clientName, onboarding, templates, mayRecord }) =>
+      {({ clientName, onboarding, templates, mayRecord, mayRestart }) =>
         onboarding === null ? (
           <NotStarted
             starting={starting}
@@ -69,11 +70,15 @@ function ClientOnboarding(props: OnboardingProps & { readonly clientId: string }
             <OnboardingPhases
               onboarding={onboarding}
               team={team}
-              act={(step) =>
-                mayRecord && takesResult(onboarding, step) ? (
+              act={(step) => {
+                if (mayRestart && step.state === 'stopped') {
+                  const { taskId } = step;
+                  return <RestartOnboarding client={client} taskId={taskId} onSettled={reload} />;
+                }
+                return mayRecord && takesResult(onboarding, step) ? (
                   <RecordResult step={step} recording={recording} onSettled={reload} />
-                ) : null
-              }
+                ) : null;
+              }}
             />
           </>
         )
