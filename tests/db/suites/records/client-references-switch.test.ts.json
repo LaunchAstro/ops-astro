@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "#4004: uploads off or paused hold every way to a new upload, and off every link for one that was begun, by a start, a resume, a replay or an import, while what arrived is finished, checked, downloaded and removed; the store of references opens no review media upload."
+}

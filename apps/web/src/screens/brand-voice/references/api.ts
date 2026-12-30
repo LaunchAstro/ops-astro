@@ -12,19 +12,24 @@ import {
 import type { NoteField, ReferenceNotes } from './notes.tsx';
 import type { ReferenceUploads, UploadHandle, UploadParts } from './upload.ts';
 
-const referenceStatuses = ['pending', 'ready', 'removing'] as const;
+const referenceStatuses = ['pending', 'waiting', 'ready', 'refused', 'removing'] as const;
 export interface ReferenceSummary extends ReferenceNotes {
   readonly referenceId: string;
   readonly clientId: string;
   readonly originalName: string;
   readonly type: string;
   readonly byteCount: number;
-  readonly status: (typeof referenceStatuses)[number];
+  /** `unknown` is a state of a newer server's: its file is listed, and nothing is done with it here. */
+  readonly status: (typeof referenceStatuses)[number] | 'unknown';
+  /** Why a refused file was refused, in the server's word. */
+  readonly refusal?: string;
+  /** Since when a waiting file is being checked. */
+  readonly waitingSince?: string;
   readonly uploadedBy: string;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
-/** Whether a file may be uploaded now, as the server says it with the list. */
+/** Whether a file may be uploaded now: a pause holds new files alone, off holds every link. */
 export type UploadsState = 'open' | 'paused' | 'off';
 export interface ReferenceListResult {
   readonly clientId: string;
@@ -60,16 +65,28 @@ const unreadable = {
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 const text = (value: unknown): value is string => typeof value === 'string';
-/** An older server says nothing of uploads, and answers a start itself. */
-const uploadsOf = (value: unknown): UploadsState =>
-  value === 'off' || value === 'paused' ? value : 'open';
-function validList(
-  value: unknown,
-  clientId: string,
-): value is Omit<ReferenceListResult, 'uploads'> & { readonly uploads?: unknown } {
-  if (!object(value) || value['clientId'] !== clientId || !Array.isArray(value['references']))
-    return false;
-  return value['references'].every(
+type Listed = Omit<ReferenceSummary, 'status'> & { readonly status: string };
+const known = (row: Listed): ReferenceSummary => ({
+  ...row,
+  status: referenceStatuses.find((status) => status === row.status) ?? 'unknown',
+});
+
+/** The list, or null where it is not one. A state unknown here is one file's, never the list's. */
+function readList(value: unknown, clientId: string): ReferenceListResult | null {
+  if (!object(value) || value['clientId'] !== clientId || !validRows(value['references'], clientId))
+    return null;
+  const uploads = value['uploads'];
+  return {
+    clientId,
+    // An older server says nothing of it, and answers a start itself.
+    uploads: uploads === 'off' || uploads === 'paused' ? uploads : 'open',
+    references: value['references'].map((row) => known(row)),
+  };
+}
+
+function validRows(value: unknown, clientId: string): value is readonly Listed[] {
+  if (!Array.isArray(value)) return false;
+  return value.every(
     (row: unknown) =>
       object(row) &&
       row['clientId'] === clientId &&
@@ -86,13 +103,14 @@ function validList(
         'uploadedBy',
         'createdAt',
         'updatedAt',
+        'status',
       ].every((key) => text(row[key])) &&
+      ['refusal', 'waitingSince'].every((key) => row[key] === undefined || text(row[key])) &&
       Number.isSafeInteger(row['byteCount']) &&
       Number(row['byteCount']) > 0 &&
       ['writing', 'visual', 'brand_asset', 'other'].includes(String(row['kind'])) &&
       ['keep', 'partly', 'move_away', 'unsure'].includes(String(row['direction'])) &&
-      ['current', 'dated', 'moved_on', 'unsure'].includes(String(row['currentFit'])) &&
-      referenceStatuses.some((status) => row['status'] === status),
+      ['current', 'dated', 'moved_on', 'unsure'].includes(String(row['currentFit'])),
   );
 }
 
@@ -126,9 +144,8 @@ export function referencesApi(client: OperationsClient, clientId: string): Refer
     list: async () => {
       const answer = await read<unknown>('reference.list', { clientId });
       if (!('ok' in answer)) return answer;
-      const { value } = answer;
-      if (!validList(value, clientId)) return unreadable;
-      return { ok: true, value: { ...value, uploads: uploadsOf(value.uploads) } };
+      const value = readList(answer.value, clientId);
+      return value === null ? unreadable : { ok: true, value };
     },
     start: (file, operationId) =>
       detail(

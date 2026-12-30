@@ -24,6 +24,9 @@ export function UploadPanel(
     readonly references?: readonly ReferenceSummary[] | null;
     readonly resume: ReferenceSummary | null;
     readonly uploads?: UploadsState;
+    /** Set while a refused file's "Choose another file" waits for this panel's own control. */
+    readonly focusAsked?: boolean;
+    readonly onFocused?: () => void;
     readonly onUploading?: (otherFiles: ReadonlySet<string> | null) => void;
     readonly keepAttempt?: (attempt: UploadAttempt) => void;
     readonly onAbandon?: (referenceId: string | undefined) => void;
@@ -88,7 +91,12 @@ export function UploadPanel(
   const generation = useRef(tabOwnerGeneration());
   const alive = useRef(true);
   const owned = () => alive.current && generation.current === tabOwnerGeneration();
-  const { onStatus, onUploading } = props;
+  const { onStatus, onUploading, focusAsked, onFocused } = props;
+  useEffect(() => {
+    if (!focusAsked) return;
+    input.current?.focus();
+    onFocused?.();
+  }, [focusAsked, onFocused]);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -177,7 +185,7 @@ export function UploadPanel(
     }
     setFailure({ kind: outcome, attempt, otherFiles });
     if (needsAccessCheck(outcome)) return props.onChanged();
-    if (outcome === 'archived') return;
+    if (outcome === 'archived' || outcome === 'paused') return;
     if (outcome === 'interrupted') {
       if (!findFile(id) || attempt.completion === 'sent') props.keepAttempt?.(attempt);
       return;
@@ -187,11 +195,13 @@ export function UploadPanel(
   };
   if (props.references === null && file === null) return null;
   const uploads = props.uploads ?? 'open';
-  // A file already chosen keeps its panel, and the upload itself answers.
+  // A file that was begun can still be finished while new ones are held.
   if (uploads !== 'open' && file === null && props.resume === null)
     return (
       <Card title="Add reference files">
-        <p data-uploads={uploads}>{uploadMessages.unavailable}</p>
+        <p data-uploads={uploads}>
+          {uploadMessages[uploads === 'paused' ? 'paused' : 'unavailable']}
+        </p>
       </Card>
     );
   return (

@@ -1,32 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { createHash } from 'node:crypto';
+//
+// The start of a reference's upload and the links its parts are sent to. Every way to a link asks
+// the switch here (`reference-switch.ts`), so no caller has to remember it: a start, a start asked
+// again, a resume, and the import's by the same functions. The finish is `reference-finish.ts`.
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import type { ObjectTransfers, SignedTransfer, StoredPart } from '../review/storage.ts';
-import {
-  admitCompleted,
-  refusalAtStart,
-  type UploadDeclaration,
-} from '../review/upload-contract.ts';
-import { objectChunks, type MediaScanner } from '../review/media-scan.ts';
+import { refusalAtStart, type UploadDeclaration } from '../review/upload-contract.ts';
 import {
   insertReference,
-  lockOwnedReference,
   lockReferenceClient,
   type ReferenceOwner,
   type ReferenceJudge,
   type ReferenceRow,
 } from './references.ts';
 import { referenceOverLimit } from './reference-quota.ts';
-import { referenceUploadGone } from './reference-refusals.ts';
+import {
+  referenceStoreRefused as storeRefused,
+  referenceUploadGone,
+} from './reference-refusals.ts';
+import { uploadsClosed } from './reference-switch.ts';
 import { MOST_REFERENCE_BYTES, type ReferenceDeclaration } from './reference-types.ts';
 
-const storeRefused = (): CommandRefusal =>
-  refuseCommand('STORE_REFUSED', [], ['Try the reference upload again.']);
-const failure = (
-  code: 'UPLOAD_MISMATCH' | 'TYPE_MISMATCH' | 'REFERENCE_SCAN_FAILED',
-): CommandRefusal =>
-  refuseCommand(code, [], ['Remove this pending reference and upload the file again.']);
 /** The store's refusal to list an upload: it no longer knows it, or it did not answer. */
 const unlisted = (answer: { readonly refused: string }): CommandRefusal =>
   answer.refused === 'UPLOAD_UNKNOWN' ? referenceUploadGone() : storeRefused();
@@ -62,7 +57,14 @@ export function referenceAdmission(declared: ReferenceDeclaration): CommandRefus
     : undefined;
 }
 
-export async function signReferenceParts(
+/** A whole, refused or going file takes no part any more; it is uploaded anew, under a new key. */
+const notPending = (row: ReferenceRow): CommandRefusal | undefined =>
+  row.status === 'pending'
+    ? undefined
+    : refuseCommand('UPLOAD_NOT_OPEN', [], ['This upload is no longer pending.']);
+
+/** Links for a pending upload's parts, once its caller has asked the switch. */
+async function signReferenceParts(
   row: Pick<ReferenceRow, 'id' | 'object_key' | 'upload_id' | 'part_bytes' | 'declared_bytes'>,
   store: ObjectTransfers,
 ): Promise<ReferenceStarted | CommandRefusal> {
@@ -81,9 +83,12 @@ export async function signReferenceParts(
 
 /** A start asked again: fresh links, once the store says it still has the upload they are for. */
 export async function renewReferenceParts(
+  tx: TenantQuery,
   row: ReferenceRow,
   store: ObjectTransfers,
 ): Promise<ReferenceStarted | CommandRefusal> {
+  const closed = notPending(row) ?? (await uploadsClosed(tx, 'links'));
+  if (closed !== undefined) return closed;
   if (row.upload_id === null) return storeRefused();
   const held = await store.listParts(row.object_key, row.upload_id);
   return 'refused' in held ? unlisted(held) : await signReferenceParts(row, store);
@@ -97,11 +102,13 @@ export interface ReferenceParts {
 }
 
 export async function resumeReferenceUpload(
+  tx: TenantQuery,
   row: ReferenceRow,
   store: ObjectTransfers,
 ): Promise<ReferenceParts | CommandRefusal> {
-  if (row.status !== 'pending' || row.upload_id === null)
-    return refuseCommand('UPLOAD_NOT_OPEN', [], ['This upload is no longer pending.']);
+  const closed = notPending(row) ?? (await uploadsClosed(tx, 'links'));
+  if (closed !== undefined) return closed;
+  if (row.upload_id === null) return storeRefused();
   const held = await store.listParts(row.object_key, row.upload_id);
   if ('refused' in held) return unlisted(held);
   const count = Math.ceil(Number(row.declared_bytes) / row.part_bytes);
@@ -125,6 +132,16 @@ export async function resumeReferenceUpload(
     : { referenceId: row.id, partBytes: row.part_bytes, held, signed: signed.parts };
 }
 
+const unusableParts = (
+  declared: ReferenceDeclaration,
+  partBytes: number,
+): CommandRefusal | undefined =>
+  Number.isSafeInteger(partBytes) &&
+  partBytes >= 1 &&
+  Math.ceil(declared.byteCount / partBytes) <= 1024
+    ? undefined
+    : storeRefused();
+
 export async function startReferenceUpload(
   tx: TenantQuery,
   clientId: string,
@@ -133,18 +150,14 @@ export async function startReferenceUpload(
   store: ObjectTransfers,
   judge: ReferenceJudge,
 ): Promise<ReferenceStarted | CommandRefusal> {
-  const admission = referenceAdmission(declared);
+  const admission = referenceAdmission(declared) ?? unusableParts(declared, store.partBytes);
   if (admission !== undefined) return admission;
-  if (
-    !Number.isSafeInteger(store.partBytes) ||
-    store.partBytes < 1 ||
-    Math.ceil(declared.byteCount / store.partBytes) > 1024
-  )
-    return storeRefused();
-  // The limits last, so a caller without the right to upload here learns nothing of them.
+  // The right first, so a caller without it learns nothing of the switch or the limits; the limits
+  // last, as they hold the business's lock.
   const denied =
     (await lockReferenceClient(tx, clientId)) ??
     (await judge(clientId)) ??
+    (await uploadsClosed(tx, 'a start')) ??
     (await referenceOverLimit(tx, owner, declared.byteCount));
   if (denied !== undefined) return denied;
   const made = await insertReference(tx, clientId, owner, declared, store.partBytes);
@@ -173,124 +186,4 @@ export async function startReferenceUpload(
     if (openedId !== undefined) await store.abort(made.key, openedId).catch(() => false);
     return storeRefused();
   }
-}
-
-async function scanReference(
-  store: ObjectTransfers,
-  row: ReferenceRow,
-  scanner: MediaScanner,
-): Promise<boolean> {
-  const hash = createHash('sha256');
-  let count = 0;
-  let exhausted = false;
-  const deadline = Date.now() + 30_000;
-  async function* chunks(): AsyncGenerator<Uint8Array> {
-    for await (const bytes of objectChunks(store, row.object_key, Number(row.declared_bytes))) {
-      if (Date.now() >= deadline) throw new Error('Reference scan deadline');
-      count += bytes.length;
-      hash.update(bytes);
-      yield bytes;
-    }
-    exhausted = true;
-  }
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const verdict = await Promise.race([
-      scanner.scan(chunks()),
-      new Promise<'failed'>((resolve) => {
-        timer = setTimeout(() => resolve('failed'), 30_000);
-      }),
-    ]);
-    return (
-      verdict === 'passed' &&
-      exhausted &&
-      count === Number(row.declared_bytes) &&
-      `sha256:${hash.digest('hex')}` === row.declared_digest
-    );
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function completeReferenceObject(
-  row: ReferenceRow,
-  store: ObjectTransfers,
-  scanner: MediaScanner,
-): Promise<CommandRefusal | undefined> {
-  if (row.upload_id === null) return storeRefused();
-  const parts = await store.listParts(row.object_key, row.upload_id);
-  if ('refused' in parts) return storeRefused();
-  const count = Math.ceil(Number(row.declared_bytes) / row.part_bytes);
-  const sorted = parts.toSorted((a, b) => a.partNumber - b.partNumber);
-  if (sorted.length !== count || sorted.some((part, i) => part.partNumber !== i + 1))
-    return refuseCommand('UPLOAD_INCOMPLETE', [], ['Upload every part before completing.']);
-  const completed = await store.complete(
-    row.object_key,
-    row.upload_id,
-    sorted.map((part) => part.partNumber),
-  );
-  if ('refused' in completed) return storeRefused();
-  let refused: CommandRefusal | undefined;
-  try {
-    if (
-      completed.byteCount !== Number(row.declared_bytes) ||
-      (completed.digest !== null && completed.digest !== row.declared_digest)
-    )
-      refused = failure('UPLOAD_MISMATCH');
-    else {
-      const admitted = await admitCompleted(
-        store,
-        row.object_key,
-        referenceAsset({
-          originalName: '',
-          type: row.declared_type,
-          byteCount: Number(row.declared_bytes),
-          digest: row.declared_digest,
-        }),
-      );
-      if (admitted.verdict === 'refused') refused = failure('TYPE_MISMATCH');
-      else if (!(await scanReference(store, row, scanner)))
-        refused = failure('REFERENCE_SCAN_FAILED');
-    }
-  } catch {
-    refused = storeRefused();
-  }
-  if (refused !== undefined && (await store.remove(row.object_key)) !== true) return storeRefused();
-  return refused;
-}
-
-export async function completeReferenceUpload(
-  tx: TenantQuery,
-  referenceId: string,
-  personId: string,
-  store: ObjectTransfers,
-  scanner: MediaScanner | undefined,
-  judge: ReferenceJudge,
-): Promise<{ readonly referenceId: string; readonly status: 'ready' } | CommandRefusal> {
-  const row = await lockOwnedReference(tx, referenceId, personId);
-  if ('refused' in row) return row;
-  const denied = await judge(row.client_id);
-  if (denied !== undefined) return denied;
-  if (row.status === 'ready') return { referenceId, status: 'ready' };
-  if (row.status === 'removing')
-    return refuseCommand('UPLOAD_NOT_OPEN', [], ['This reference is being removed.']);
-  if (scanner === undefined)
-    return refuseCommand(
-      'REFERENCE_SCAN_UNAVAILABLE',
-      [],
-      ['The operator must configure reference scanning.'],
-    );
-  try {
-    const failed = await completeReferenceObject(row, store, scanner);
-    if (failed !== undefined) return failed;
-  } catch {
-    return storeRefused();
-  }
-  await tx.query(
-    `update public.client_references set status = 'ready', scan_engine = $3,
-      scanned_at = clock_timestamp(), updated_at = clock_timestamp()
-    where business_id = $1 and id = $2`,
-    [tx.businessId, referenceId, scanner.engine],
-  );
-  return { referenceId, status: 'ready' };
 }

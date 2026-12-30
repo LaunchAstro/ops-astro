@@ -19,8 +19,9 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     ),
     ...business('record_types', 'field_defs'),
   ]),
+  // #4004: a finish makes the file's scan row by a trigger, and a removal takes it with the file.
   'reference.import': {
-    ...writing(client('client_references', 'client_reference_copies')),
+    ...writing(client('client_references', 'client_reference_copies', 'file_scans')),
     intake: ['upload'],
     outside: [{ provider: 'media-store', forClient: true }],
   },
@@ -35,14 +36,16 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     outside: [{ provider: 'media-store', forClient: true }],
   },
   'reference.upload_complete': {
-    ...writing(client('client_references', 'client_reference_copies')),
+    ...writing(client('client_references', 'file_scans')),
     intake: ['upload'],
     outside: [{ provider: 'media-store', forClient: true }],
   },
   'reference.list': READ,
+  // Where it finds the store changed it marks the scan once and rings, for the operator (#4004): no
+  // record of the client's, and nothing the first-client gate holds.
   'reference.sign_read': READ,
   'reference.remove': {
-    ...writing(client('client_references', 'client_reference_copies')),
+    ...writing(client('client_references', 'client_reference_copies', 'file_scans')),
     outside: [{ provider: 'media-store', forClient: true }],
   },
   'reference.annotate': writing(client('client_references')),

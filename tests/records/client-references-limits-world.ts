@@ -3,7 +3,6 @@
 // #3187: how the upload limit cases send a start under limits of their own, and read its answer.
 
 import { randomUUID } from 'node:crypto';
-import { withMediaStore } from '../../packages/core-commands/src/index.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import {
@@ -13,7 +12,7 @@ import {
   type MediaUploadLimits,
 } from '../../packages/core-records/src/identity/quota.ts';
 import { declarationOf } from '../../packages/core-wire/src/index.ts';
-import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
+import { withStores } from '../acceptance/media-envelope.ts';
 import { harness } from '../authority/c32-clients-world.ts';
 import { enrol, grantTo, type Member } from '../commands/fixture.ts';
 import { sendOwn } from './brand-voice-submit-racers.ts';
@@ -40,10 +39,7 @@ export async function sendUnder(
   return await withQuotaScope(
     gate,
     async () =>
-      await withMediaStore(
-        MEDIA_STORE,
-        async () => await sendOwn(harness.world.db.appUrl, business, who, body),
-      ),
+      await withStores(async () => await sendOwn(harness.world.db.appUrl, business, who, body)),
   );
 }
 

@@ -2,7 +2,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { withSession } from '../../packages/core-records/src/index.ts';
-import { withMediaStore } from '../../packages/core-commands/src/index.ts';
 import { serveQuestionnaireHandoff } from '../../packages/core-commands/src/reads/questionnaire-handoff.ts';
 import type { HandoffReference } from '../../packages/core-wire/src/index.ts';
 import { serverUrl } from '../acceptance/world.ts';
@@ -28,10 +27,9 @@ async function submittedFile() {
 
 test('a submitted handoff carries only its own ready files with short-lived attachment URLs', async () => {
   const file = await submittedFile();
-  const answer = await withMediaStore(MEDIA_STORE, () =>
-    as('/questionnaire/handoff', { clientId: file.clientId }),
-  );
+  const answer = await as('/questionnaire/handoff', { clientId: file.clientId });
   expect(answer.status).toBe(200);
+  expect(answer.body).toHaveProperty('handoff.leftOut', []);
   const handoff = answer.body['handoff'] as {
     submission: Record<string, unknown>;
     references: readonly HandoffReference[];
@@ -88,7 +86,7 @@ test('the handoff refuses a reader that returns a file from another client', asy
   const { world } = harness;
   const answer = await withSession(world.db.app, world.alpha, world.ada.presented, (tx, session) =>
     serveQuestionnaireHandoff(tx, session, { clientId: file.clientId, form: 'brand_voice' }, () =>
-      Promise.resolve([hostile]),
+      Promise.resolve({ references: [hostile], leftOut: [] }),
     ),
   );
   expect(answer).toHaveProperty('refused', true);

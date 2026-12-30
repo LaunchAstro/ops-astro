@@ -11,7 +11,7 @@ import {
   referenceMissing,
 } from '../../../core-records/src/index.ts';
 import { keepImportReceipt } from './reference-import-replay.ts';
-import { deploymentMediaStore } from './context.ts';
+import { deploymentReferenceStore } from './context.ts';
 import { endedAfterWaits } from './live-correction-standing.ts';
 import { storeOff } from './reference-authority.ts';
 import type { CommandHandle, CommandResult } from './register-store.ts';
@@ -40,17 +40,22 @@ export async function replayReferenceUpload(
   if (ended !== undefined) return ended;
   if (row.status === 'removing')
     return refuseCommand('UPLOAD_NOT_OPEN', [], ['This reference is being removed.']);
-  if (row.status === 'ready')
-    return command === 'reference.upload_parts'
-      ? refuseCommand('UPLOAD_NOT_OPEN', [], ['This upload is no longer pending.'])
-      : { ...stored, detail: { ...stored.detail, status: 'ready', parts: [] } };
-  const store = deploymentMediaStore(tx.businessId);
+  // A whole file takes no part any more, whatever became of it: the start says where it stands and
+  // signs nothing, and a resume has nothing to go on with.
+  if (row.status !== 'pending') {
+    if (command === 'reference.upload_parts')
+      return refuseCommand('UPLOAD_NOT_OPEN', [], ['This upload is no longer pending.']);
+    const { status, refusal } = row;
+    const state = refusal === null ? { status } : { status, refusal };
+    return { ...stored, detail: { ...stored.detail, ...state, parts: [] } };
+  }
+  const store = deploymentReferenceStore(tx.businessId);
   if (store === undefined) return storeOff();
   try {
     const signed =
       command === 'reference.upload_parts'
-        ? await resumeReferenceUpload(row, store)
-        : await renewReferenceParts(row, store);
+        ? await resumeReferenceUpload(tx, row, store)
+        : await renewReferenceParts(tx, row, store);
     return 'refused' in signed ? signed : { ...stored, detail: { ...signed } };
   } catch {
     return refuseCommand('STORE_REFUSED', [], ['Try the reference upload again.']);

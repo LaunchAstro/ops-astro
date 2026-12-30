@@ -34,10 +34,11 @@ export interface UploadAttempt {
   readonly startId: string;
   readonly completeId: string;
   handle?: UploadHandle;
+  startRefused?: true;
   completion?: 'sent' | 'refused';
 }
 
-type ReferenceFailure = Exclude<UploadFailure, 'archived' | 'missing'>;
+type ReferenceFailure = Exclude<UploadFailure, 'archived' | 'missing' | 'paused'>;
 export type UploadStatus = 'busy' | Exclude<ReferenceFailure, 'interrupted'>;
 export interface UploadControls {
   readonly newOperationId: () => string;
@@ -52,10 +53,12 @@ export function nextUploadAttempt(
   previous?: UploadAttempt | null,
 ): UploadAttempt {
   if (!previous) return { startId: newId(), completeId: newId() };
-  const { completion, ...attempt } = previous;
-  if (completion !== 'refused') return { ...previous };
-  // Explicit refusals are recorded against their operation ID, just like successes.
-  return { ...attempt, completeId: newId() };
+  // Explicit refusals are recorded against their operation ID, just like successes: a start the
+  // store refused would only be refused again under the same one.
+  const { completion, startRefused, ...attempt } = previous;
+  const next: UploadAttempt = startRefused ? { ...attempt, startId: newId() } : attempt;
+  if (completion === 'refused') return { ...next, completeId: newId() };
+  return completion === undefined ? next : { ...next, completion };
 }
 
 export async function finishUpload(api: ReferenceUploads, id: string, attempt: UploadAttempt) {
@@ -71,6 +74,7 @@ export const uploadMessages = {
   archived: 'This client is archived.',
   missing: 'The upload or its client could not be found.',
   limited: 'Too many files have been uploaded for now. Try again later.',
+  paused: 'Uploads are paused. Your files so far are safe.',
   unavailable: 'Uploads are not available yet.',
   rejected: 'Remove this pending file and upload a new copy.',
   interrupted: 'The upload was interrupted. Retry to resume.',
@@ -82,6 +86,8 @@ function startFailure(result: WireRefusal | Unavailable): UploadFailure {
   if ('refused' in result) {
     if (result.code === 'CLIENT_ARCHIVED') return 'archived';
     if (result.code === 'NOT_FOUND') return 'missing';
+    // Holds a new upload alone: one that was begun can still be finished.
+    if (result.code === 'UPLOADS_PAUSED') return 'paused';
     // An upload limit's refusal is kept under its start, so sending that start again repeats it.
     if (result.code === 'QUOTA_EXCEEDED' && result.names[0] === 'mediaUploads') return 'limited';
   }
@@ -103,12 +109,10 @@ export function uploadFailure(result: WireRefusal | Unavailable): ReferenceFailu
   if (referenceNeedsRefresh(result)) return 'closed';
   switch (result.code) {
     case 'MEDIA_STORE_OFF':
-    case 'REFERENCE_SCAN_UNAVAILABLE':
       return 'unavailable';
     case 'TYPE_MISMATCH':
     case 'UPLOAD_MISMATCH':
     case 'UPLOAD_GONE':
-    case 'REFERENCE_SCAN_FAILED':
       return 'rejected';
     default:
       return 'interrupted';
@@ -187,6 +191,7 @@ export async function uploadReference(options: {
       attempt.startId,
     );
     active();
+    if ('refused' in started) attempt.startRefused = true;
     if (!('ok' in started)) return startFailure(started);
     attempt.handle = started.value;
     referenceId = started.value.referenceId;
@@ -202,6 +207,9 @@ export async function uploadReference(options: {
     // oxlint-disable-next-line no-await-in-loop -- re-sign each batch from what the store holds
     const result = await api.parts(referenceId);
     active();
+    // The store knows no such upload: it may have joined the file already in a finish whose answer
+    // was lost. Only the finish can tell that from a file that is not there.
+    if ('refused' in result && result.code === 'UPLOAD_GONE') return complete(referenceId);
     if (!('ok' in result)) return uploadFailure(result);
     const parts = result.value;
     current.handle ??= { referenceId, partBytes: parts.partBytes };

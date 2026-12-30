@@ -27,6 +27,7 @@ export { withMediaReadBack } from './commands/media-readback-context.ts';
 export {
   withCarrier,
   withMediaStore,
+  withReferenceStore,
   withSaveOrder,
   type MediaStoreSource,
 } from './commands/context.ts';
@@ -193,4 +194,4 @@ export {
   refuseHeldElsewhere,
 } from './commands/login-address.ts';
 
-export { withReferenceScanner, withReferenceAgentProvider } from './commands/reference-runtime.ts';
+export { withReferenceAgentProvider } from './commands/reference-runtime.ts';

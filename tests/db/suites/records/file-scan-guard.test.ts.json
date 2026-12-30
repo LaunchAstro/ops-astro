@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4004: every step on an uploaded reference, tried from every state by the application, the mail worker, the scan path, the reopening path and the database's owner: only the named steps are taken, so nothing but the scan's own functions makes a file ready."
+}
