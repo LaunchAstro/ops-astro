@@ -36,6 +36,13 @@ export const TRASH_ROWS = [
     meaning: 'That round of the client’s voice pack is already published',
     source: '#2739',
   },
+  // #2740: a client's review of its voice pack.
+  {
+    code: 'VOICE_REVIEW_CLOSED',
+    status: 409,
+    meaning: 'That round of the voice pack no longer takes a review',
+    source: '#2740',
+  },
   {
     code: 'REFERENCE_READ_UNAVAILABLE',
     status: 501,

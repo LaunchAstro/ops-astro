@@ -109,6 +109,8 @@ describe('a call the handler refuses is not listed', () => {
       'task.take_launch',
       'review.record_run_review',
       'client.set_ai_permission',
+      'voice_review.verdict',
+      'voice_review.feedback',
     ]) {
       expect(names, command).not.toContain(command);
     }

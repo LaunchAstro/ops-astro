@@ -24,7 +24,7 @@ import {
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
 import { type Prepared } from '../acceptance/role-case-bodies.ts';
 import { enrolCaller } from '../acceptance/cast.ts';
-import { clientAiCaller } from '../acceptance/client-ai-caller.ts';
+import { clientOwnCall, isClientOwn } from '../acceptance/client-own-caller.ts';
 import { teamTimersCaller } from '../acceptance/team-timers-caller.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { grantTo, type Member } from '../commands/fixture.ts';
@@ -196,9 +196,9 @@ async function runFaults(declaration: CommandDeclaration): Promise<string[]> {
   if ('exception' in prepared && AGENT_ONLY.has(name)) return [];
   if ('exception' in prepared) return [`${name}: no fixture (${prepared.exception})`];
   if (name === 'task.purge') await harness.world.db.admin.execute(TRASH_PAST_WINDOW);
-  // A client's AI choice is the client's own: only its accepted login may make it.
-  const own = name === 'client.set_ai_permission' ? await clientAiCaller(harness.world) : null;
-  const body = own === null ? prepared.body : { clientId: own.clientId, enabled: false };
+  // A client's AI choice and its review of its voice pack are its own login's alone.
+  const own = isClientOwn(name) ? await clientOwnCall(harness.world, name) : null;
+  const body = own === null ? prepared.body : own.body;
   // Who is timing what is an owner or admin's to read (#3660), and the cast's ada is a member.
   const caller = name === 'time.team' ? await teamTimersCaller(harness.world) : own?.caller;
   const before = await fingerprint(harness.world.db.admin);

@@ -41,6 +41,9 @@
 // - `voice_pack.get` reads where that pack stands and the latest one published,
 //   under `questionnaire:read` at the client: the client person on their own
 //   client and teammates where granted. Never an agent's.
+// - `voice_review.verdict` and `voice_review.feedback` save the client's own
+//   review of that pack, under `questionnaire:write` at the client: its own
+//   login's alone, never a teammate's and never an agent's. Audited.
 
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';
@@ -79,6 +82,14 @@ export const QUESTIONNAIRE_SURFACE: readonly CommandDeclaration[] = [
     authorisedOn: 'target',
     untargetedIdentifiers: ['clientId'],
   }),
+  ...(['voice_review.verdict', 'voice_review.feedback'] as const).map((name) =>
+    declare(name, 'write', {
+      collection: QUESTIONNAIRE_COLLECTION,
+      targetsExistingRecord: false,
+      authorisedOn: 'target',
+      untargetedIdentifiers: ['clientId'],
+    }),
+  ),
   declare('questionnaire.import', 'manage', {
     collection: QUESTIONNAIRE_COLLECTION,
     targetsExistingRecord: false,

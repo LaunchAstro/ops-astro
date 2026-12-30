@@ -5689,7 +5689,7 @@ sends the package from a file:
 pnpm cli voice_pack.publish --body-file <package.json>
 ```
 
-`voice_pack.get { clientId }` answers `{ ok: true, clientId, standing, pack }`.
+`voice_pack.get { clientId }` answers `{ ok: true, clientId, standing, pack, packReview }`.
 `standing` is `not_submitted`, `awaiting_preparation` or `ready_for_review`;
 `pack` is null until one is published, then the latest: `{ packId, version,
 round, publishedAt, parts, samples }`, each sample `{ id, job, channel,
@@ -5700,6 +5700,28 @@ may read the client's answers. A caller holding that key nowhere is
 `SCOPE_NOT_GRANTED` 403, and a client the caller's grants do not reach is
 answered as an id naming nothing. An agent is refused
 (`DELEGATION_EXCLUDES_OPERATION`) until #4216.
+
+`packReview` is the client's own review of that pack as saved, `{ samples: [{ sampleId,
+verdict, note, revision }], feedback: { whatWorks, whatToChange, otherNotes, revision } }`,
+to the client's own login alone; a teammate gets null.
+
+`voice_review.verdict { operationId, clientId, packId, sampleId, verdict, note,
+expectedRevision }` saves one sample's grade: `verdict` is `sounds_like_us`, `close`,
+`not_us` or null, and a note saved with null is kept and does not count.
+`voice_review.feedback { operationId, clientId, packId, whatWorks, whatToChange,
+otherNotes, expectedRevision }` saves the overall feedback. Each text holds at most 5,000
+characters. Both are `questionnaire:write` at that client's party scope and the
+client's own login's alone (#2740): a teammate is `SCOPE_NOT_GRANTED` 403 whatever
+they hold, and an agent `DELEGATION_EXCLUDES_OPERATION`.
+
+`expectedRevision` is the revision the save was made on, 0 for what was never saved. A save
+made on an older one is `VERSION_STALE` 409 naming `expectedRevision` and writes nothing;
+`voice_pack.get` gives what is saved. Only the client's latest pack takes a review:
+an earlier round is `VOICE_REVIEW_CLOSED` 409, any other `packId` `NOT_FOUND` 404,
+and a sample the pack does not have `FIELD_VALUE_INVALID` 422 naming `sampleId`. The
+answer names the client, the pack, the sample and the new `revision`, and neither
+it, a refusal nor the audit carries a grade, a note or feedback. Both are classed
+`client-data`, behind the first-client gate.
 
 ## Media storage read-back
 

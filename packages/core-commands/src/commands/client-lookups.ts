@@ -28,6 +28,8 @@ type ClientWrite =
   | 'questionnaire.submit'
   | 'questionnaire.upgrade'
   | 'voice_pack.publish'
+  | 'voice_review.verdict'
+  | 'voice_review.feedback'
   | 'client_login.invite'
   | 'client_login.resend'
   | 'client_login.revoke';
@@ -57,6 +59,9 @@ export const CLIENT_TARGET_LOOKUPS: Readonly<Record<ClientWrite, Lookup>> = {
   'questionnaire.upgrade': atClient('clientId'),
   // #2739: a voice pack published, under the same key at that client.
   'voice_pack.publish': atClient('clientId'),
+  // #2740: the client's own review of it, under `questionnaire:write` at that client.
+  'voice_review.verdict': atClient('clientId'),
+  'voice_review.feedback': atClient('clientId'),
   // A client's login, given, sent again or ended under `access:share` at that client.
   'client_login.invite': atClient('clientId'),
   'client_login.resend': atClient('clientId'),

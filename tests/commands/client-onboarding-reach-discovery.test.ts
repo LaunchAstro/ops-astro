@@ -17,6 +17,8 @@ const CLIENT_WRITES = [
   'reference.annotate',
   'reference.remove',
   'client.set_ai_permission',
+  'voice_review.verdict',
+  'voice_review.feedback',
 ];
 
 it('external writes retain the seven existing commands and admit only the onboarding additions', () => {

@@ -18,6 +18,7 @@ import {
   publish,
   submittedClient,
 } from './questionnaire-pack-world.ts';
+import { feedback, grade, packedClient, reviewsStored } from './questionnaire-review-world.ts';
 
 useClientsWorld();
 
@@ -42,14 +43,23 @@ async function shutGateOnPhoneAlerts(): Promise<void> {
 }
 
 describe.skipIf(serverUrl === undefined)('voice packs behind the first-client gate', () => {
-  it('voice_pack.publish is classed client-data', () => {
-    expect(classOf(COMMAND_EFFECTS['voice_pack.publish'])).toBe('client-data');
-  });
+  it.each(['voice_pack.publish', 'voice_review.verdict', 'voice_review.feedback'] as const)(
+    '%s is classed client-data',
+    (name) => {
+      expect(classOf(COMMAND_EFFECTS[name])).toBe('client-data');
+    },
+  );
 
-  it('with the gate shut, the owner’s publish is refused GATE_SHUT and nothing is written', async () => {
+  it('with the gate shut, the owner’s publish and the client’s review are refused GATE_SHUT and nothing is written', async () => {
     const client = await submittedClient('Gated Pack');
     const body = packBody(client.clientId, await handoffFingerprint(client.clientId));
+    const reviewed = await packedClient('Gated Review');
+    const reviews = await reviewsStored();
     await shutGateOnPhoneAlerts();
+    for (const save of [grade, feedback])
+      // oxlint-disable-next-line no-await-in-loop -- one save after another
+      expect(outcome(await save(reviewed)).code).toBe('GATE_SHUT');
+    expect(await reviewsStored()).toBe(reviews);
     const refused = await publish(body);
     expect(outcome(refused).code).toBe('GATE_SHUT');
     expect(refused.body['names']).toEqual(['phone-alerts']);

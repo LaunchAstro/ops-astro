@@ -23,7 +23,7 @@ import { UNKEPT_ATTEMPTS } from '../../packages/core-commands/src/commands/paylo
 import { COMMAND_EFFECTS, classOf } from '../../packages/core-wire/src/index.ts';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import { grantTo } from '../commands/fixture.ts';
-import { clientAiCaller } from './client-ai-caller.ts';
+import { clientOwnCall, isClientOwn } from './client-own-caller.ts';
 import { teamTimersCaller } from './team-timers-caller.ts';
 import {
   FIELDS_PAYLOAD_OPERATIONS,
@@ -103,10 +103,10 @@ interface Positive {
 
 async function positive(name: CommandName, fixture: Harness): Promise<Positive> {
   const operationId = randomUUID();
-  if (name === 'client.set_ai_permission') {
-    // A client's AI choice is its own login's (6d453fcc); turning it off passes a shut gate.
-    const { caller, clientId } = await clientAiCaller(fixture.world);
-    return { body: { operationId, clientId, enabled: false }, as: caller };
+  if (isClientOwn(name)) {
+    // A client's AI choice (6d453fcc) and its review of its voice pack are its own login's.
+    const { caller, body } = await clientOwnCall(fixture.world, name);
+    return { body: { operationId, ...body }, as: caller };
   }
   if (name === 'time.team') return { body: {}, as: await teamTimersCaller(fixture.world) };
   if (name === 'grant.revoke') {

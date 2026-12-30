@@ -162,6 +162,8 @@ export const IDENTIFIER_BEARING: Readonly<
   'questionnaire.upgrade': ['clientId', 'control'],
   'voice_pack.get': ['clientId', 'control'],
   'voice_pack.publish': ['clientId', 'control'],
+  'voice_review.verdict': ['clientId', 'control'],
+  'voice_review.feedback': ['clientId', 'control'],
   // A client's login to its questionnaire: invited, resent, revoked and read by the client.
   'client_login.invite': ['clientId', 'control'],
   'client_login.resend': ['clientId', 'control'],

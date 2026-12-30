@@ -84,7 +84,12 @@ const INBOX_SELF: ReadonlySet<string> = new Set([
 ]);
 
 /** Refused to the whole cast: a client login's own act, and an owner or admin's read (#3660). */
-const NOT_THE_CASTS: ReadonlySet<string> = new Set(['client.set_ai_permission', 'time.team']);
+const NOT_THE_CASTS: ReadonlySet<string> = new Set([
+  'client.set_ai_permission',
+  'voice_review.verdict',
+  'voice_review.feedback',
+  'time.team',
+]);
 /** The caller's own time reads: the running timer (#636) and the week's entries (#2535). */
 const OWN_TIME_READS: ReadonlySet<string> = new Set(['time.running', 'time.mine']);
 

@@ -47,6 +47,14 @@ export const CLIENT_KINDS: Readonly<
     carry: 'not carried',
     plant: "a client's voice pack, not task content",
   },
+  'voice_review.verdict': {
+    carry: 'not carried',
+    plant: "a client's grade of its voice pack, not task content",
+  },
+  'voice_review.feedback': {
+    carry: 'not carried',
+    plant: "a client's feedback on its voice pack, not task content",
+  },
   // #3180 and #3078: a CSV import of client rows, and a client tag's name, neither task content.
   'client.import': {
     carry: 'not carried',

@@ -83,6 +83,23 @@ export const CLIENT_OPERANDS = {
     parts: 'any',
     samples: 'any',
   },
+  // #2740: the client's own review of its voice pack; every field is checked by the handler.
+  'voice_review.verdict': {
+    clientId: 'id',
+    packId: 'any',
+    sampleId: 'any',
+    verdict: 'any',
+    note: 'any',
+    expectedRevision: 'any',
+  },
+  'voice_review.feedback': {
+    clientId: 'id',
+    packId: 'any',
+    whatWorks: 'any',
+    whatToChange: 'any',
+    otherNotes: 'any',
+    expectedRevision: 'any',
+  },
   // One space of the voice app's export, its brand voice answers or its other sections; its shape
   // is checked by the handler, the rest by the store.
   'questionnaire.import': {

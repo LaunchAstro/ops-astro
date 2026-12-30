@@ -1176,6 +1176,12 @@ only. Erasing the client's record removes its packs in the same statement, and
 removing a submission on the owner's connection removes the packs made from it.
 A pack takes its Docs page with it (`docs_pages_voice_pack_fkey`, #2934).
 
+A client's review of its pack (#2740, migration `20261229110200_voice_reviews`) is
+rows of `voice_review_verdicts` (one sample's verdict and note) and
+`voice_review_feedback` (the overall feedback). A save is a new row, the next
+`revision` of what it saves, and the latest stands; the application role holds
+`select` and `insert` only. They go with their pack and with the client's record.
+
 A submission copied from the voice app (`questionnaire.import`, migration
 `20261209170303_questionnaire_submission_copied`) is the same row with
 `submitted_at` the voice app's own submission time, `copied_from` `voice_app`

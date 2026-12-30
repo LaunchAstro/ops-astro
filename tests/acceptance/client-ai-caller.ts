@@ -55,20 +55,3 @@ export async function clientAiCaller(world: World): Promise<{
   });
   return { caller, clientId };
 }
-
-/** The capture audit's positive call: the client's own login turns its AI off. */
-export async function clientAiCall(world: World): Promise<{
-  readonly name: 'client.set_ai_permission';
-  readonly prefix: 'person';
-  readonly token: Caller['token'];
-  readonly body: { readonly clientId: string; readonly enabled: boolean };
-}> {
-  const { caller, clientId } = await clientAiCaller(world);
-  const body = { clientId, enabled: false };
-  return {
-    name: 'client.set_ai_permission',
-    prefix: 'person',
-    token: caller.token,
-    body,
-  };
-}

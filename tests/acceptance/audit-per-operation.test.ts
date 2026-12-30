@@ -20,7 +20,7 @@
 // its approver's grant (`tasks-pickup.ts` `claim`, `delegations.ts:365-372`); once
 // `grant.revoke` takes it, the next call is `DELEGATION_NARROWED`, audited.
 
-import { clientAiCaller } from './client-ai-caller.ts';
+import { clientOwnCall, isClientOwn } from './client-own-caller.ts';
 import { reviewRun } from './review-run-recipe.ts';
 import { sendAsAdmin } from './send-as-admin.ts';
 import { randomUUID } from 'node:crypto';
@@ -399,9 +399,9 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
    * AW-11's two, the take and the stop on an agent's own login, and C57's task making on a
    * review's task; every other operation as `applied` builds it.
    */
-  async function clientChoiceCell(): Promise<Cell> {
-    const { caller, clientId } = await clientAiCaller(w.h.world);
-    return personCell(caller, 'client.set_ai_permission', { clientId, enabled: false }, null);
+  async function clientOwnCell(name: Parameters<typeof clientOwnCall>[1]): Promise<Cell> {
+    const { caller, body } = await clientOwnCall(w.h.world, name);
+    return personCell(caller, name, body, null);
   }
 
   /** Owners and admins alone (#3660, Q77): ada is a member here, and an admin for this one call. */
@@ -420,8 +420,8 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
           ? await endedCell()
           : declaration.name === 'review.make_change_task'
             ? await changeTaskCell()
-            : declaration.name === 'client.set_ai_permission'
-              ? await clientChoiceCell()
+            : isClientOwn(declaration.name)
+              ? await clientOwnCell(declaration.name)
               : declaration.name === 'review.record_run_review'
                 ? await runReviewCell()
                 : declaration.name === 'time.team'
