@@ -1745,6 +1745,7 @@
         "tests/**/*client-record*",
         "tests/**/*client-tag*",
         "tests/**/*lead*",
+        "tests/journey/crm-walk*",
         "apps/web/src/client-address.ts",
         "apps/web/src/client-views/BrandVoicePage.tsx",
         "apps/web/src/client-views/ClientsPage.tsx",
