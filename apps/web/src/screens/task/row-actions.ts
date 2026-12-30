@@ -16,10 +16,15 @@
 // **An edit names what it was typed against.** It sends the row's `edited_at`
 // from when the box opened, so an edit made meanwhile elsewhere (another tab)
 // is refused stale instead of silently replaced.
+//
+// **An edit of a team note names the people chosen in it** (#4061), so the
+// server tells the new ones and takes back an unread mention the words dropped.
+// A message to the client mentions nobody, as in the box a new one is written in.
 
 import type { InternalCommentView } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { useCommand, type Settlement } from '../../records/use-command.ts';
+import type { MentionPeople } from './internal-task-mentions.tsx';
 import type { RowActions, RowEdit } from './Thread.tsx';
 
 /** What the row commands need from the conversation that draws them. */
@@ -48,6 +53,14 @@ const heldAfter = (sent: RowEdit, settlement: Settlement): RowEdit | null =>
     ? null
     : { ...sent, because: settlement.because, stale: settlement.kind === 'stale' };
 
+/** What the command is sent: the people chosen go with a team note alone. */
+const operandsOf = (edit: RowEdit, comment: InternalCommentView): object => ({
+  commentId: edit.commentId,
+  body: edit.body,
+  expectedEditedAt: edit.editedAt,
+  ...(comment.audience === 'internal' ? { mentions: [...edit.mentions] } : {}),
+});
+
 /** Any answer but a plain refusal may have changed the task, so it is read again. */
 const rereads = (settlement: Settlement): boolean =>
   settlement.kind === 'ok' || settlement.kind === 'unknown' || settlement.kind === 'stale';
@@ -55,6 +68,7 @@ const rereads = (settlement: Settlement): boolean =>
 export function useRowActions(
   props: RowWrites,
   onReply: (commentId: string) => void,
+  people: MentionPeople,
 ): { readonly actions: RowActions; readonly because: string | null } {
   const command = useCommand();
   const send = (
@@ -80,15 +94,16 @@ export function useRowActions(
     because: command.because ?? props.editing?.because ?? null,
     actions: {
       busy: command.busy,
+      people,
       editing: props.editing,
       onEditing: props.onEditing,
       onReply,
-      onEdit: (comment, body) => {
-        const commentId = comment.id;
+      onEdit: (comment, body, mentions) => {
         const editedAt = againstOf(props.editing, comment);
-        const sent: RowEdit = { commentId, body, editedAt, because: null, stale: false };
+        const shown = { because: null, stale: false };
+        const sent: RowEdit = { commentId: comment.id, body, mentions, editedAt, ...shown };
         props.onEditing(sent);
-        send('task.edit_comment', { commentId, body, expectedEditedAt: editedAt }, (settlement) => {
+        send('task.edit_comment', operandsOf(sent, comment), (settlement) => {
           props.onEditing(heldAfter(sent, settlement));
         });
       },

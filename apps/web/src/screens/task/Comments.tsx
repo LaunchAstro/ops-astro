@@ -201,10 +201,14 @@ function OwnedComments(props: CommentsProps): ReactElement {
   const letGo = cleanup && hold.answered === 'abandoned';
   const cannotPost =
     busy || (!cleanup && (locked || draft.needsPeople || draft.astray !== undefined));
-  const rows = useRowActions(props, (commentId) => {
-    setNavigation(null);
-    draft.onReply(commentId);
-  });
+  const rows = useRowActions(
+    props,
+    (commentId) => {
+      setNavigation(null);
+      draft.onReply(commentId);
+    },
+    draft.people,
+  );
   const because = hold.failure?.because ?? props.refusal;
   const form = useRef<HTMLFormElement>(null);
   useCommentSettlement(props, hostDraft, hold, custody);
