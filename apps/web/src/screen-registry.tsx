@@ -27,6 +27,7 @@ import { AccessScreen } from './screens/Access.tsx';
 import { InboxScreen } from './screens/Inbox.tsx';
 import { MapsScreen } from './screens/Maps.tsx';
 import { DocsScreen } from './screens/Docs.tsx';
+import { FormsScreen } from './screens/forms/Forms.tsx';
 import { clientNamedIn } from './client-address.ts';
 import { MapScreen } from './screens/Map.tsx';
 import { ExecutiveScreen } from './screens/Executive.tsx';
@@ -141,6 +142,7 @@ export const SCREENS: {
   ),
   'agency:clients': (context) => <ClientsPage {...context} />,
   'agency:leads': (context) => <ClientsPage {...context} />,
+  'agency:forms': (context) => <FormsScreen {...context} />,
   'agency:chat': (context) => (
     <ChatScreen
       client={context.client}

@@ -46,6 +46,15 @@ export const PAGE_ROUTES = {
     surface: 'none',
     authenticated: true,
   },
+  // The Clients section's Forms tab (#4206): the forms a website shows by a snippet, and one of
+  // them by `?form=`.
+  'agency:forms': {
+    namespace: 'agency',
+    path: '/clients/forms/',
+    title: 'Forms',
+    surface: 'none',
+    authenticated: true,
+  },
   // The Clients section's Leads tab: the same client board read, narrowed to
   // leads. It once sat at `/clients/#leads`, which still lands here.
   'agency:leads': {

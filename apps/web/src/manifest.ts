@@ -85,7 +85,7 @@ agency | Tasks
 agency | Clients
   clients | Clients | @agency:clients | MP-8-5 | /agency/clients/
   leads | Leads | @agency:leads | MP-8-5
-  forms | Forms | clients/forms/ | MP-12-6
+  forms | Forms | @agency:forms | MP-12-6
 agency | Connections & signal
   connections | Connections & signal | @agency:connections | MP-14-7 | /agency/connections-and-signal/
   site-health | Site health | connections/site-health/ | MP-14-11 | /agency/site-health/
