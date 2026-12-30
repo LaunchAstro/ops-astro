@@ -168,6 +168,7 @@ function clientLoginsWalkThePortal(): void {
               'portal:brand-voice-references',
               'portal:website',
               'portal:brand-voice-roadmap',
+              'portal:voice-pack',
             ].some((id) => ROUTES[id as keyof typeof ROUTES].path === path);
           if (opens) {
             expect(view.find('[data-outcome="denied"]'), address).toBeNull();
@@ -175,6 +176,7 @@ function clientLoginsWalkThePortal(): void {
               `/api/b/${login.business}/questionnaire/get`,
               `/api/b/${login.business}/session/capabilities`,
               `/api/b/${login.business}/reference/list`,
+              `/api/b/${login.business}/voice_pack/get`,
               `/api/b/${login.business}/live?topic=questionnaire%3A${login.own}`,
             ]);
             expect(

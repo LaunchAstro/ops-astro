@@ -26,7 +26,7 @@ afterEach(async () => {
 });
 
 it.skipIf(serverUrl === undefined).each(['alpha', 'bravo'] as const)(
-  '%s client follows References and roadmap from welcome, and all four menu links',
+  '%s client follows References and roadmap from welcome, and all five menu links',
   async (key) => {
     const login = await loginReach(key);
     page = login.page;
@@ -50,6 +50,7 @@ it.skipIf(serverUrl === undefined).each(['alpha', 'bravo'] as const)(
       ['/brand-voice/references/', 'brand-voice-references'],
       ['/website/', 'website-onboarding'],
       ['/brand-voice/roadmap/', 'roadmap-results'],
+      ['/voice/', 'voice-pack'],
     ]) {
       await view.click(`nav[aria-label="Your pages"] a[href="${base}${suffix}"]`);
       await until(() => view.find(`[data-screen="${screen}"]`) !== null, 'menu destination');

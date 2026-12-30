@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "A client's voice page against the real API: the client is told where its pack stands and reads every part and sample with no write sent; a teammate sees a labelled preview; another client's login sees nothing of the pack."
+}

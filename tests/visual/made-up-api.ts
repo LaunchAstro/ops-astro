@@ -253,7 +253,7 @@ export function madeUpAnswer(
   if (named(variant.refused)) return { status: 403, json: REFUSAL };
   if (named(variant.empty)) return { status: 200, json: EMPTY[name as keyof typeof EMPTY] };
   const harbour = body.clientId === HARBOUR.clientId;
-  if (name === 'reference.list' && !harbour) return undefined;
+  if ((name === 'reference.list' || name === 'voice_pack.get') && !harbour) return undefined;
   if (name === 'questionnaire.get') {
     if (body.form === 'website_onboarding')
       return harbour ? { status: 200, json: HARBOUR_WEBSITE } : undefined;

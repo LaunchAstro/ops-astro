@@ -129,4 +129,12 @@ export const PAGE_ROUTES = {
     surface: 'none',
     authenticated: true,
   },
+  // The client's published voice pack, read only (#4207).
+  'portal:voice-pack': {
+    namespace: 'portal',
+    path: '/portal/:client/voice/',
+    title: 'Your voice',
+    surface: 'none',
+    authenticated: true,
+  },
 } as const;

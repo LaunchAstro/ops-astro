@@ -9,6 +9,9 @@
 
 import type { VoiceDefinition, VoiceOption, VoiceQuestion } from './definition.ts';
 
+// The screens enter this folder here, so a voice pack's parts (#4207) are handed on from here too.
+export { VOICE_PACK_PARTS } from './pack-shape.ts';
+
 /** One answer, in the voice app's shape. */
 export interface VoiceAnswer {
   readonly main: string | readonly string[];
