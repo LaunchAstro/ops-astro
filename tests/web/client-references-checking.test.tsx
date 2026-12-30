@@ -110,7 +110,7 @@ it('lists a file in a state it does not know beside the others, and only lets it
   expect(buttonNamed(page, 'Download')).toHaveProperty('disabled', false);
 });
 
-it('asks again every 10 seconds for two minutes, then every minute, until the file is ready', async () => {
+it('asks again every 10 seconds for two minutes, then on the fallback, until the file is ready', async () => {
   const { api, page } = await open(waiting);
   expect(api.list).toHaveBeenCalledTimes(1);
   await wait(9_999);
@@ -119,22 +119,27 @@ it('asks again every 10 seconds for two minutes, then every minute, until the fi
   expect(api.list).toHaveBeenCalledTimes(2);
   await wait(110_000);
   expect(api.list).toHaveBeenCalledTimes(13);
+  // The page's own fallback asks every 30 seconds (#4200), so the minute has nothing to add.
   await wait(59_999);
-  expect(api.list).toHaveBeenCalledTimes(13);
+  expect(api.list).toHaveBeenCalledTimes(14);
   vi.mocked(api.list).mockResolvedValue(list(reference));
   await wait(1);
-  expect(api.list).toHaveBeenCalledTimes(14);
+  expect(api.list).toHaveBeenCalledTimes(15);
   expect(buttonNamed(page, 'Download')).toHaveProperty('disabled', false);
   expect(page.find('[data-reference-check]')).toBeNull();
-  // Nothing waits any more, so nothing is asked.
+  // Nothing waits any more, so the fallback alone asks.
   await wait(600_000);
-  expect(api.list).toHaveBeenCalledTimes(14);
+  expect(api.list).toHaveBeenCalledTimes(35);
 });
 
-it('asks nothing while no file waits', async () => {
+it('asks on the 30 second fallback alone while no file waits', async () => {
   const { api } = await open(reference, pendingFile('other'), refusedFor('virus'));
-  await wait(600_000);
+  await wait(29_999);
   expect(api.list).toHaveBeenCalledOnce();
+  await wait(1);
+  expect(api.list).toHaveBeenCalledTimes(2);
+  await wait(60_000);
+  expect(api.list).toHaveBeenCalledTimes(4);
 });
 
 it('asks soon again when another file begins to wait', async () => {
