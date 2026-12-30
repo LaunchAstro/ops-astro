@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#3187: a review media start past an upload limit is refused in the words a client reference's start has: a business limit gives no wait, and a person's own limit gives theirs."
+}

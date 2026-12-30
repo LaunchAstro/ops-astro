@@ -49,6 +49,7 @@ const EMPTY: readonly CommandName[] = [
   'inbox.read',
   'inbox.count',
   'inbox.unattended',
+  'task.unread',
   // C39-T's `invitation.list` asks `access:share`, which the admin holds.
   'invitation.list',
   // Settings > Access's agent credentials (#1837): the admin holds `credential:write`
@@ -158,6 +159,8 @@ export function probeOperands(name: CommandName): Body {
   if (name === 'docs.page') return { pageId: randomUUID() };
   // #2642: a well-formed client record id, so what answers is authority.
   if (name === 'record.get') return { recordId: randomUUID() };
+  // #3342: a well-formed client id, so what answers is authority.
+  if (name === 'enquiry.list') return { clientId: randomUUID() };
   // #2715: a well-formed client id and, for an answer, a well-formed answer.
   if (name === 'client.set_ai_permission') return { clientId: randomUUID(), enabled: false };
   if (CLIENT_ID_ONLY.has(name)) return { clientId: randomUUID() };

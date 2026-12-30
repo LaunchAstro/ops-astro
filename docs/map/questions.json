@@ -16,9 +16,9 @@
     {
       "id": 3,
       "q": "Which workspace packages does apps/api depend on?",
-      "answer": "apps/auth-admin, apps/worker, packages/core-commands, packages/core-connectors, packages/core-custody, packages/core-digest, packages/core-records, packages/core-runtime, packages/core-wire",
+      "answer": "apps/auth-admin, apps/media-gate, apps/worker, packages/core-commands, packages/core-connectors, packages/core-custody, packages/core-digest, packages/core-records, packages/core-runtime, packages/core-wire",
       "check": {
-        "connections": "- `apps/api` → `apps/auth-admin`, `apps/worker`, `packages/core-commands`, `packages/core-connectors`, `packages/core-custody`, `packages/core-digest`, `packages/core-records`, `packages/core-runtime`, `packages/core-wire`"
+        "connections": "- `apps/api` → `apps/auth-admin`, `apps/media-gate`, `apps/worker`, `packages/core-commands`, `packages/core-connectors`, `packages/core-custody`, `packages/core-digest`, `packages/core-records`, `packages/core-runtime`, `packages/core-wire`"
       }
     },
     {

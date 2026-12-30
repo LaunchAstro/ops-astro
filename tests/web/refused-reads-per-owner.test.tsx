@@ -175,7 +175,10 @@ describe('S2611-4: a refusal landing on the client face leaves no figure on retu
     const { view } = await open('/clients/acme-dental/', { fetch });
     live.push(view);
     await settle();
-    const badges = (): number => view.all('.dock__tab[aria-label*="5 unread"]').length;
+    // The bell's figure, and the Team tab's dot: five messages, none naming the reader (#4057).
+    const badges = (): number =>
+      view.all('.dock__tab[aria-label*="5 unread"], .dock__tab[aria-label*="Team, new messages"]')
+        .length;
     expect(badges()).toBe(2);
     await online();
     expect(pending).toHaveLength(2);

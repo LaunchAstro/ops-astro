@@ -10,8 +10,10 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { createServer as createTlsServer, type Server as TlsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { SIGNATURE } from '../../packages/core-custody/src/object-signature.ts';
+import { answer, bodyOf, errorDocument, etagOf, rangeAnswer, xml } from './object-store-answers.ts';
 import {
   BUCKET,
   headerSignedBy,
@@ -20,8 +22,8 @@ import {
   type StoreKey,
 } from './object-store-signing.ts';
 
+export { errorDocument, NAMESPACE, xml } from './object-store-answers.ts';
 export { BUCKET, KEY_ID } from './object-store-signing.ts';
-export const NAMESPACE = 'http://s3.amazonaws.com/doc/2006-03-01/';
 
 /** An answer the store sends in place of its own, once. */
 export interface Hostile {
@@ -41,6 +43,13 @@ export interface Seen {
   readonly headers: Readonly<Record<string, string | string[] | undefined>>;
 }
 
+/** The name an HTTPS store goes by, which must resolve to this machine, and its certificate. */
+export interface StoreTls {
+  readonly name: string;
+  readonly key: string;
+  readonly cert: string;
+}
+
 interface Upload {
   readonly key: string;
   readonly parts: Map<number, { readonly bytes: Uint8Array; readonly etag: string }>;
@@ -56,41 +65,6 @@ interface Call {
   readonly response: ServerResponse;
 }
 
-export const xml = (root: string, inner: string): string =>
-  `<?xml version="1.0" encoding="UTF-8"?>\n<${root} xmlns="${NAMESPACE}">${inner}</${root}>`;
-
-export const errorDocument = (code: string): string =>
-  `<?xml version="1.0" encoding="UTF-8"?><Error><Code>${code}</Code><Message>m</Message></Error>`;
-
-function answer(
-  response: ServerResponse,
-  status: number,
-  body: string | Uint8Array = '',
-  headers: Record<string, string> = {},
-): void {
-  response.writeHead(status, headers);
-  response.end(body);
-}
-
-async function bodyOf(request: IncomingMessage): Promise<Uint8Array> {
-  const parts: Buffer[] = [];
-  for await (const chunk of request) parts.push(chunk as Buffer);
-  return new Uint8Array(Buffer.concat(parts));
-}
-
-function rangeAnswer(call: Call, object: Uint8Array): void {
-  const range = /^bytes=(\d+)-(\d+)$/u.exec(call.range);
-  if (range === null) {
-    answer(call.response, 200, object);
-    return;
-  }
-  const first = Number(range[1]);
-  const last = Math.min(Number(range[2]), object.byteLength - 1);
-  answer(call.response, 206, object.subarray(first, last + 1), {
-    'content-range': `bytes ${first}-${last}/${object.byteLength}`,
-  });
-}
-
 export class ObjectStore {
   readonly seen: Seen[] = [];
   readonly objects: Map<string, Uint8Array> = new Map();
@@ -102,21 +76,28 @@ export class ObjectStore {
   private readonly hostile: { when: (seen: Seen) => boolean; answer: Hostile }[] = [];
   private readonly held: ServerResponse[] = [];
   private holding = false;
-  private readonly server: Server;
+  private readonly server: Server | TlsServer;
   private readonly credential: StoreKey;
 
-  constructor(secret: string) {
+  private readonly tls: StoreTls | undefined;
+
+  /** Plain HTTP, or HTTPS under a made-up name with a test's own certificate. */
+  constructor(secret: string, tls?: StoreTls) {
     this.credential = { region: 'auto', accessKeyId: KEY_ID, secretAccessKey: secret };
-    this.server = createServer((request, response) => {
+    this.tls = tls;
+    const take = (request: IncomingMessage, response: ServerResponse): void => {
       void this.take(request, response);
-    });
+    };
+    this.server = tls === undefined ? createServer(take) : createTlsServer(tls, take);
   }
 
   async listen(): Promise<string> {
     await new Promise<void>((resolve) => {
       this.server.listen(0, '127.0.0.1', resolve);
     });
-    this.origin = `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+    const { port } = this.server.address() as AddressInfo;
+    this.origin =
+      this.tls === undefined ? `http://127.0.0.1:${port}` : `https://${this.tls.name}:${port}`;
     return this.origin;
   }
 
@@ -287,10 +268,13 @@ export class ObjectStore {
       answer(call.response, 204);
     } else if (call.method === 'HEAD') {
       if (object === undefined) answer(call.response, 404);
-      else answer(call.response, 200, '', { 'content-length': String(object.byteLength) });
+      else {
+        const headers = { 'content-length': String(object.byteLength), etag: etagOf(object) };
+        answer(call.response, 200, '', headers);
+      }
     } else if (call.method === 'GET') {
       if (object === undefined) answer(call.response, 404, errorDocument('NoSuchKey'));
-      else rangeAnswer(call, object);
+      else rangeAnswer(call.response, call.range, object);
     } else {
       answer(call.response, 405);
     }

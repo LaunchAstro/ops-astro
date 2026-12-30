@@ -3,9 +3,11 @@ import type { ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@launchastro/ui';
 import type { OperationsClient } from '../../operations/client.ts';
+import type { LeadRow } from './lead-rows.tsx';
+import { LeadOrigins, type LeadOrigin } from './lead-source.tsx';
 import { NewLead, useNewLead } from './NewLead.tsx';
 
-export interface LeadFacets {
+export interface LeadFacets extends LeadOrigin {
   readonly query: string;
   readonly week: boolean;
   readonly sitting: boolean;
@@ -14,6 +16,8 @@ export const EMPTY_LEAD_FACETS: LeadFacets = {
   query: '',
   week: false,
   sitting: false,
+  source: '',
+  campaign: '',
 };
 const facets = [
   ['week', 'In the last week'],
@@ -26,6 +30,8 @@ export function leadReading(value: LeadFacets): string {
     value.query.trim() === '' ? null : `“${value.query.trim()}”`,
     value.week ? 'in the last week' : null,
     value.sitting ? 'sitting 14+ days' : null,
+    value.source === '' ? null : `from ${value.source}`,
+    value.campaign === '' ? null : `campaign ${value.campaign}`,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -89,7 +95,36 @@ function ClearAll(props: { readonly filtered: boolean; readonly onClear: () => v
   );
 }
 
+function LeadChoices(props: {
+  readonly rows: readonly LeadRow[];
+  readonly value: LeadFacets;
+  readonly change: (value: LeadFacets) => void;
+  readonly filtered: boolean;
+}): ReactElement {
+  const { value, change } = props;
+  return (
+    <>
+      <ClearAll
+        filtered={props.filtered}
+        onClear={() => {
+          change(EMPTY_LEAD_FACETS);
+        }}
+      />
+      <LeadFacetButtons value={value} change={change} />
+      <LeadOrigins
+        rows={props.rows}
+        value={value}
+        change={(origin) => {
+          change({ ...value, ...origin });
+        }}
+      />
+    </>
+  );
+}
+
 export function LeadFilters(props: {
+  /** The leads themselves, before any filter: what the source and campaign boxes offer. */
+  readonly rows: readonly LeadRow[];
   readonly value: LeadFacets;
   readonly change: (value: LeadFacets) => void;
   readonly filtered: boolean;
@@ -119,13 +154,7 @@ export function LeadFilters(props: {
     <div className="leads__filters">
       {props.inline ? search : null}
       <span className="leads__filter-label">Filter</span>
-      <ClearAll
-        filtered={props.filtered}
-        onClear={() => {
-          change(EMPTY_LEAD_FACETS);
-        }}
-      />
-      <LeadFacetButtons value={value} change={change} />
+      <LeadChoices rows={props.rows} value={value} change={change} filtered={props.filtered} />
       {props.inline ? action : null}
       {props.inline || props.toolbar === null
         ? null

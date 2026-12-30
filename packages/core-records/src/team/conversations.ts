@@ -9,7 +9,14 @@
 // administrators hold no way round it: a conversation is private to its members (CAPABILITY-SLICES,
 // team chat's audience, 27 September 2026).
 
-import { MEMBER_READS, MESSAGE_AUTHORS, MOVE_READ_MARKER, POSITION } from './read-marker-sql.ts';
+import {
+  CLOSE_SHOWN_MENTIONS,
+  MEMBER_READS,
+  MESSAGE_AUTHORS,
+  MOVE_READ_MARKER,
+  OPEN_MENTIONS,
+  POSITION,
+} from './read-marker-sql.ts';
 import { MESSAGE_REACTIONS, type ReactionCount } from './reactions.ts';
 import { randomUUID } from 'node:crypto';
 import { checkAuthority, type Subject } from '../authority/grants.ts';
@@ -135,6 +142,29 @@ export async function moveReadMarker(
   return moved.length > 0;
 }
 
+/**
+ * Close the reader's own mentions among the messages shown up to `upTo`: the
+ * conversation's own, or those of `threadId`, the thread shown (#4055). The
+ * marker is not asked, so an old backlog clears where it has nothing to move.
+ */
+export async function closeShownMentions(
+  tx: TenantQuery,
+  conversationId: string,
+  personId: string,
+  upTo: ReadPosition,
+  threadId: string | null,
+): Promise<void> {
+  await lockConversation(tx, conversationId);
+  await tx.query(CLOSE_SHOWN_MENTIONS, [
+    tx.businessId,
+    conversationId,
+    personId,
+    upTo.at.toISOString(),
+    upTo.seen,
+    threadId,
+  ]);
+}
+
 const iso = (time: string): string =>
   `to_char(${time} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
@@ -156,6 +186,8 @@ export interface ConversationSummary {
   readonly lastMessageAt: string | null;
   /** Others' messages after the reader's marker. */
   readonly unread: number;
+  /** The reader's open mentions here (#4057). */
+  readonly mentions: number;
   /** A group the reader may manage (`chat-groups.ts`), by the caller's own subjects' grants. */
   readonly canManage: boolean;
 }
@@ -189,7 +221,7 @@ export async function listConversations(
             (select count(*)::int from public.records c
                join public.actors a on a.business_id = c.business_id and a.id = c.uuid_2
               where ${MEMBER_READS} and a.person_id is distinct from m.person_id
-                and (m.last_read_at is null or ${POSITION} > m.last_read_at)) as unread
+                and (m.last_read_at is null or ${POSITION} > m.last_read_at)) as unread, ${OPEN_MENTIONS} as mentions
        from public.team_conversation_members m
        join public.records r on r.business_id = m.business_id and r.id = m.conversation_id
         and r.record_type_id = $3 and r.deleted_at is null

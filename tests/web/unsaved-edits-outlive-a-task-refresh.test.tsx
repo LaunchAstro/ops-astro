@@ -20,7 +20,7 @@ afterEach(async () => {
 });
 
 const NAME = '[data-panel-field="name"]';
-const NAME_BOX = '#panel-field-name';
+const NAME_BOX = '#split-panel-field-name';
 const NOTE_BOX = 'input[data-time-note-edit]';
 const LOG = '[data-time-log]';
 const WRITES = ['/task/update', '/time/log', '/time/set_note'];
@@ -144,7 +144,7 @@ describe('a rename on the split page', () => {
       page.stored.revision = 5;
       return json({ recordId: 'r', revision: 5 });
     };
-    await page.view.choose('#panel-field-estimate', '120');
+    await page.view.choose('#split-panel-field-estimate', '120');
     await tick();
     expect(page.value(NAME_BOX), 'while the task is read again').toBe('Half a na');
     await page.land();

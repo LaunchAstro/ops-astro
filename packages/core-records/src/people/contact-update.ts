@@ -21,7 +21,7 @@ import {
 } from './contact-values.ts';
 import { lockContact, type LockedContact } from './contact-locks.ts';
 import {
-  BY_HAND,
+  CARD_SOURCES,
   lockClient,
   noContact,
   observe,
@@ -56,10 +56,10 @@ async function currentAddress(
 ): Promise<string | null> {
   const [row] = await tx.query<{ readonly observed_value: string }>(
     `select observed_value from public.person_identifiers
-      where business_id = $1 and person_id = $2::uuid and kind = $3 and source_system = $4
+      where business_id = $1 and person_id = $2::uuid and kind = $3 and source_system = any($4::text[])
         and retired_at is null
       order by last_observed_at desc, id limit 1`,
-    [tx.businessId, personId, kind, BY_HAND],
+    [tx.businessId, personId, kind, CARD_SOURCES],
   );
   return row?.observed_value ?? null;
 }

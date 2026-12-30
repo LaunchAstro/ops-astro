@@ -2,19 +2,29 @@
 //
 // Final review round 1, lane FR1-WEB-B: the non-DOM items.
 //
-// #36/#47  The board judges due dates against the viewer's own calendar day.
+// #36/#47  The board judges due dates against the business's day (#3804).
 // #43      Layer 6 reads only tokens layer 1 declares and overrides no ported
 //          rule (apps/web/src/styles/6-slice.css:9-14).
 // #48      The web comments describe the two-code door (docs/local/WEB.md:40-48).
 
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { todayOn } from '../../apps/web/src/screens/task/due-dates.ts';
+import { urgencyOf } from '../../apps/web/src/screens/todos/todo-list.ts';
+import { projectFacets } from '../../packages/ui/src/board/project-facets.ts';
 import { dueWords } from '../../packages/ui/src/board/project-words.ts';
+import { plainRow } from '../surfaces/project-row-fixture.ts';
 
 const read = (path: string): string =>
   readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-describe('board due dates in the viewer’s time zone', () => {
+/** 08:00 on the 25th, then 23:30 on 5 October, in Brisbane, each with its three days. */
+const MOMENTS = [
+  ['2026-09-24T22:00:00Z', ['2026-09-24', '2026-09-25', '2026-09-26']],
+  ['2026-10-05T13:30:00Z', ['2026-10-04', '2026-10-05', '2026-10-06']],
+] as const;
+
+describe('board due dates on the business’s clock, wherever the reader is', () => {
   let tz: string | undefined;
   beforeEach(() => {
     tz = process.env['TZ'];
@@ -38,6 +48,27 @@ describe('board due dates in the viewer’s time zone', () => {
     expect(dueWords('2026-09-24T00:00:00.000Z', false, now).tone).toBe('today');
     expect(dueWords('2026-09-23T00:00:00.000Z', false, now).tone).toBe('overdue');
   });
+
+  it.each(['America/Los_Angeles', 'Australia/Sydney', 'Pacific/Auckland'])(
+    'a reader in %s: the due cell, the Overdue filter and the to-do list agree',
+    (zone) => {
+      process.env['TZ'] = zone;
+      for (const [at, days] of MOMENTS) {
+        const now = new Date(at);
+        const overdue = projectFacets([], now).find((facet) => facet.id === 'due:overdue');
+        const seen = days.map((due) => [
+          dueWords(due, false, now).tone,
+          overdue?.test(plainRow('a', { due })),
+          urgencyOf(due, todayOn(now)),
+        ]);
+        expect(seen).toEqual([
+          ['overdue', true, 'overdue'],
+          ['today', false, 'today'],
+          ['plain', false, 'tomorrow'],
+        ]);
+      }
+    },
+  );
 
   it('no due date is no tone', () => {
     expect(dueWords(null, false, new Date()).tone).toBe('none');

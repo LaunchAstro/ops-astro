@@ -26,7 +26,6 @@ import {
   loginOf,
   loginReads,
   opened,
-  openContact,
   press,
   refused,
   standIn,
@@ -273,7 +272,8 @@ describe("a client's login on the client record", () => {
     await press(page, '[data-client-edit] .clcard__acts .btn--text');
     expect(card(page)).toBeNull();
     await press(page, '[data-client-record] [data-outcome="unavailable"] button');
-    await openContact(page, RUTH);
+    // The contact that was open is open again, with no press (#4197).
+    expect(card(page)).not.toBeNull();
     await press(page, '[data-login-resend]');
     const ids = writesOf(stand).map((write) => write.body['operationId']);
     expect(ids).toHaveLength(2);

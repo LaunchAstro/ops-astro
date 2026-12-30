@@ -5,7 +5,7 @@
 // speak, and the read results they answer with (`views.ts`). It imports
 // records for types only and nothing else of the product, so a browser bundle
 // can load it without the database.
-export type { ClientBoardRow, ClientBoardResult } from './views-client-board.ts';
+export { LEAD_SOURCES, sourceLabel } from './enquiry-sources.ts';
 export {
   COMMAND_SURFACE,
   CSRF_HEADER,
@@ -33,8 +33,8 @@ export * from './staff-profiles.ts';
 export { INSTALLATION_LEGAL_PREFIX, SIGN_IN_PATHS, SIGN_IN_REFUSED_PATH } from './paths.ts';
 // The key a map's structural writes serialise on, which the envelope asks about.
 export { WAYFINDER_MAP_LOCK } from './surface-wayfinder.ts';
-// A currency's minor digits, the ISO 4217 table the server and the browser share.
 export { minorDigits } from './currency.ts';
+export * from './business-day.ts';
 // What a task's page link may hold, for the server's check and the web's door.
 export { PAGE_LINK_LIMIT, isInProductLink } from './page-link.ts';
 export * from './rich-text/index.ts';

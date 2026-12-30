@@ -392,6 +392,10 @@ const NO_PRODUCT_IMPORTER_YET = new Map([
     "the tenancy wrapper's default-deny conformance check, part of that protected component",
   ],
   [
+    'apps/api/media-gate-client.ts',
+    "the hosted API's way to the media gate (#4003); the piece that wires reference uploads imports it",
+  ],
+  [
     'apps/web/src/screens/review/ChangeRequests.tsx',
     "C57's change-request panel (#2119); #2150 places it on the review workspace once #2105 lands",
   ],

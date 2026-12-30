@@ -41,6 +41,39 @@ export function Mono(props: { readonly children: string }): ReactElement {
   return <span className="sbact__meta">{props.children}</span>;
 }
 
+/** What waits in a conversation: others' messages not seen, and the reader's open mentions. */
+export interface Waiting {
+  readonly unread: number;
+  readonly mentions: number;
+}
+
+/** A mark in words, as a screen reader hears it after the name; null where nothing waits. */
+export function waitingWords({ unread, mentions }: Waiting): string | null {
+  if (mentions > 0) return `${String(mentions)} ${mentions === 1 ? 'mention' : 'mentions'}`;
+  return unread > 0 ? 'new messages' : null;
+}
+
+/**
+ * A number where the reader was mentioned, else a dot where something is new,
+ * else nothing (#4057). It is drawn alone: whoever draws it puts `waitingWords`
+ * in the name of the link or button it sits in.
+ */
+export function WaitingMark(props: Waiting & { readonly className?: string }): ReactElement | null {
+  const words = waitingWords(props);
+  if (words === null) return null;
+  const { mentions, className } = props;
+  const kind = mentions > 0 ? 'cbadge' : 'newdot';
+  return (
+    <span
+      className={className === undefined ? kind : `${kind} ${className}`}
+      title={words}
+      aria-hidden="true"
+    >
+      {mentions > 0 ? mentions : null}
+    </span>
+  );
+}
+
 /**
  * The count badge, absence-honest at the call site.
  *

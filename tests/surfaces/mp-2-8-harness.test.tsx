@@ -19,6 +19,7 @@ import type { Browser, Page } from 'playwright';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { launchChromium } from '../support/chromium.ts';
 import { madeUpSession, serveApp } from '../visual/app-pages.ts';
+import { atRest, heldSlide } from '../visual/at-rest.ts';
 import { load, openSide, shoot, type Catalogue } from '../visual/capture.ts';
 import { comparePng } from '../visual/compare.ts';
 import { fetchAssets, MODE, readAssets, readPacket, themesOf } from '../visual/packet.ts';
@@ -164,13 +165,12 @@ it('MP-2-2 harness leg at 1480, light and dark: a 224-wide rail of items 36 tall
     const before = await lit();
     expect(before.mark, `railmark on the lit item, ${theme}`).toBe(before.item);
     expect((await box(page, '.railmark')).height).toBe(36);
-    await page.click('.rail__item[href="/clients/"]');
+    const held = await heldSlide(page, '.railmark', '.rail__item[href="/clients/"]');
     expect(await style(page, '.railmark', 'transition-duration')).toMatch(/^0\.22s/u);
-    await page.waitForTimeout(40);
-    const moving = await lit();
-    await page.waitForTimeout(400);
+    await atRest(page);
     const after = await lit();
-    expect(moving.mark, `railmark mid-slide, ${theme}`).not.toBe(after.item);
+    const between = (held - before.item) * (after.item - held);
+    expect(between, `railmark mid-slide, ${theme}`).toBeGreaterThan(0);
     expect(after.mark, `railmark on Clients, ${theme}`).toBe(after.item);
     await page.close();
   }

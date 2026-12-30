@@ -188,6 +188,9 @@ function histories(list: ChatConversationsResult['conversations'], heldById: Hel
   return { threads, groups };
 }
 
+/** Whether the server took it: a mark it did not take is tried again (`useSeen`). */
+const taken = async (asked: ReturnType<ChatRun>): Promise<boolean> => 'value' in (await asked);
+
 /** Draw only the histories held for this membership. The server decides who can manage a group. */
 export function talkOf(chat: Omit<ChatModel, 'because' | 'begin'>, me: string): Talk | null {
   const { list } = chat;
@@ -214,13 +217,12 @@ export function talkOf(chat: Omit<ChatModel, 'because' | 'begin'>, me: string): 
     },
     onMarkRead: (person, upTo) => {
       const conversationId = directWith(person);
-      if (conversationId !== undefined) void chat.run('chat.mark_read', { conversationId, upTo });
+      if (conversationId === undefined) return;
+      return taken(chat.run('chat.mark_read', { conversationId, upTo }));
     },
     onSend: (person, body) => {
       void chat.run('chat.send_direct', { teammateId: person, body });
     },
-    onGroup: (action) => {
-      void chat.run(...commandOf(action));
-    },
+    onGroup: async (action) => await taken(chat.run(...commandOf(action))),
   };
 }

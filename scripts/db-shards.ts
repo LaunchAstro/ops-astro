@@ -25,9 +25,8 @@
 //
 // `together` lists groups of suites that must not run beside each other: each
 // group is weighed as one unit and placed whole in one shard, where the runner
-// takes its items one after another. The eight staging-reset suites, which each
-// run a full staging reset, are the first (they failed together under load
-// when spread across shards running side by side, and passed alone).
+// takes its items one after another. No group stands today: the staging-reset
+// suites were the only one, and went with the command they ran.
 
 import { readFileSync } from 'node:fs';
 

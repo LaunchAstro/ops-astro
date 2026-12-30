@@ -2,14 +2,15 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Banner, Button, Card } from '@launchastro/ui';
 import { tabOwnerGeneration } from '../../../session/token.ts';
-import type { ReferencesApi, ReferenceSummary } from './api.ts';
-import { ReferenceNotesFields, noteLabels, type NoteField } from './notes.tsx';
+import type { ReferencesApi, ReferenceSummary, UploadsState } from './api.ts';
+import { CheckWords } from './checking.tsx';
+import { ReadOnlyNotes, ReferenceNotesFields } from './notes.tsx';
+import { CardProblem, type FileAction, type FileFailure } from './problem.tsx';
 import {
   finishUpload,
   nextUploadAttempt,
   referenceNeedsRefresh,
   uploadFailure,
-  uploadMessages,
   type UploadAttempt,
   type UploadControls,
   type UploadStatus,
@@ -26,29 +27,10 @@ export interface ReferenceListProps extends UploadControls {
   readonly ownerKey: string;
   readonly onChanged: () => void;
   readonly onResume?: (reference: ReferenceSummary) => void;
+  readonly onChooseAnother?: () => void;
+  readonly uploads?: UploadsState;
   readonly resumeId?: string | null;
   readonly availableDuringUpload?: ReadonlySet<string> | null;
-}
-type FileAction = 'download' | 'finish' | 'remove';
-type FileFailure =
-  FileAction | 'unavailable' | 'rejected' | 'denied' | 'removal-unavailable' | 'removal-denied';
-const words = (value: string) => (value === 'partly' ? 'Partly keep' : value.replaceAll('_', ' '));
-
-function ReadOnlyNotes(props: { readonly reference: ReferenceSummary }): ReactElement {
-  return (
-    <dl className="clbook__answers">
-      {(Object.keys(noteLabels) as NoteField[]).map((field) => (
-        <div key={field}>
-          <dt>{noteLabels[field]}</dt>
-          <dd>
-            {(['kind', 'direction', 'currentFit'].includes(field)
-              ? words(props.reference[field])
-              : props.reference[field]) || 'Not set'}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
 }
 
 function ReferenceCard(
@@ -57,7 +39,8 @@ function ReferenceCard(
   const { api, reference, onStatus } = props;
   const pending = reference.status === 'pending';
   const removing = reference.status === 'removing';
-  const editableNotes = props.editable && !removing;
+  const refused = reference.status === 'refused';
+  const editableNotes = props.editable && !removing && !refused && reference.status !== 'unknown';
   const notes = useReferenceNotes({
     referenceId: reference.referenceId,
     ownerKey: props.ownerKey,
@@ -95,8 +78,11 @@ function ReferenceCard(
     failure === 'finish' ? canFinish : failure === 'remove' || failure === 'download';
   const status = {
     ready: 'Ready',
-    pending: unavailable ? 'Pending · Upload unavailable' : 'Pending',
+    pending: unavailable ? 'Upload not finished · Uploads are off' : 'Upload not finished',
+    waiting: 'Being checked',
+    refused: 'Not accepted',
     removing: 'Removing',
+    unknown: 'Reload to see its state',
   }[reference.status];
   const removeId = useRef<string | null>(null);
   const finish = useRef<UploadAttempt | null>(null);
@@ -120,7 +106,10 @@ function ReferenceCard(
       if (kind === 'download') {
         const result = await api.signRead(reference.referenceId);
         if (!owned()) return;
-        if (referenceNeedsRefresh(result)) return props.onChanged();
+        if (referenceNeedsRefresh(result)) {
+          if ('refused' in result && result.code === 'REFERENCE_NOT_READY') setFailure('unopened');
+          return props.onChanged();
+        }
         if (!('ok' in result)) throw new Error('Download did not arrive. Try again.');
         const url = new URL(result.value.url);
         if (
@@ -195,6 +184,7 @@ function ReferenceCard(
         sub={`${reference.type} · ${String(reference.byteCount)} bytes · ${status}`}
       >
         <div className="stack">
+          <CheckWords reference={reference} />
           {editableNotes ? (
             <>
               <ReferenceNotesFields
@@ -213,23 +203,14 @@ function ReferenceCard(
               ) : null}
             </>
           ) : (
-            <ReadOnlyNotes reference={reference} />
+            <ReadOnlyNotes notes={reference} />
           )}
-          {failure === 'removal-unavailable' || failure === 'removal-denied' ? (
-            <Banner tone="bad" lead="File not removed.">
-              {failure === 'removal-denied'
-                ? "You don't have permission to remove this file."
-                : 'File storage is unavailable.'}
-            </Banner>
-          ) : uploadProblem ? (
-            <Banner tone="bad" lead="Not uploaded.">
-              {uploadMessages[uploadProblem]}
-            </Banner>
-          ) : canRetry ? (
-            <Banner tone="bad" lead="Try again.">
-              The file could not be updated. Retry the notes or try the action again.
-            </Banner>
-          ) : null}
+          <CardProblem
+            failure={failure}
+            ready={reference.status === 'ready'}
+            uploadProblem={uploadProblem}
+            canRetry={canRetry}
+          />
           <div className="form__actions">
             {reference.status === 'ready' ? (
               <span data-reference-download>
@@ -244,7 +225,17 @@ function ReferenceCard(
                 </Button>
               </span>
             ) : null}
-            {canFinish && props.onResume !== undefined ? (
+            {refused && props.editable && props.uploads === 'open' ? (
+              <span data-reference-another>
+                <Button
+                  disabled={disabled || !!props.availableDuringUpload}
+                  onClick={props.onChooseAnother}
+                >
+                  Choose another file
+                </Button>
+              </span>
+            ) : null}
+            {canFinish && props.onResume !== undefined && props.uploads !== 'off' ? (
               <Button
                 disabled={disabled || !!props.availableDuringUpload}
                 onClick={() => props.onResume?.(reference)}

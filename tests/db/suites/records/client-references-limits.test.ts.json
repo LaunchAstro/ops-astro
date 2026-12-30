@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#3187: reference starts, an import's among them, are counted with review media against the actor, person, business and declared-byte limits under the business's lock; replays, refusals and removals change no count, two starts at once cannot pass a limit together, and a business refusal tells nobody's use."
+}

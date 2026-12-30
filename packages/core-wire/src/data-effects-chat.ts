@@ -19,7 +19,8 @@ export const CHAT_EFFECTS: {
   'chat.react': writing(client('chat_reactions')),
   'chat.join': writing(client('team_conversation_members')),
   'chat.messages': READ,
-  'chat.mark_read': writing(client('team_conversation_members')),
+  // The marker, and the reader's own mentions in what was shown (#4055).
+  'chat.mark_read': writing(client('team_conversation_members', 'inbox_items', 'inbox_attention')),
   // C71-G: a group is a record with its members; a message a comment record
   // and the sender's marker; a rename its record; a change or a leave rows.
   'chat.start_group': writing(client('records', 'team_conversation_members')),
