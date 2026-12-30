@@ -28,6 +28,7 @@ const answer = (body: string | Uint8Array, status = 200): StoreAnswer => ({
   status,
   contentLength: undefined,
   contentRange: undefined,
+  etag: undefined,
   bytes: typeof body === 'string' ? new TextEncoder().encode(body) : body,
 });
 
