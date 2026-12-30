@@ -18,7 +18,7 @@
 import type { SessionPortal } from '../../../../packages/core-wire/src/index.ts';
 import { isRecord, jsonSlot, type JsonSlot, type StorageLike } from './storage-slot.ts';
 import { keepFor, settleKept, type KeptFor } from './kept-drafts.ts';
-import { carryDrafts, carryUnsent, chatUnsentKey, forgetBusiness } from './business-keys.ts';
+import { carryKept, chatUnsentKey, dropReferenceNotes, forgetBusiness } from './business-keys.ts';
 
 export { isRecord, jsonSlot, tabStorage } from './storage-slot.ts';
 export type { JsonSlot, StorageLike } from './storage-slot.ts';
@@ -197,6 +197,7 @@ export class SessionStore {
     }
     if (leaving?.businessKey !== session.businessKey || leaving.email !== session.email) {
       if (leaving !== null) {
+        dropReferenceNotes(this.#storage, leaving.businessKey);
         endings += 1;
         this.#endings.write(endings);
       }
@@ -234,8 +235,7 @@ export class SessionStore {
       return;
     }
     keepFor(this.#storage, keeping);
-    carryDrafts(this.#storage, keeping.businessKey, endingGeneration, endings);
-    carryUnsent(this.#storage, keeping, endingGeneration, endings);
+    carryKept(this.#storage, keeping, endingGeneration, endings);
   }
 
   #forgetInterruption(): void {
