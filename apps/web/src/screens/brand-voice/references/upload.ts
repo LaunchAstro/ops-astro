@@ -70,6 +70,7 @@ export const uploadMessages = {
   denied: "You don't have permission to upload reference files.",
   archived: 'This client is archived.',
   missing: 'The upload or its client could not be found.',
+  limited: 'Too many files have been uploaded for now. Try again later.',
   unavailable: 'Uploads are not available yet.',
   rejected: 'Remove this pending file and upload a new copy.',
   interrupted: 'The upload was interrupted. Retry to resume.',
@@ -81,6 +82,8 @@ function startFailure(result: WireRefusal | Unavailable): UploadFailure {
   if ('refused' in result) {
     if (result.code === 'CLIENT_ARCHIVED') return 'archived';
     if (result.code === 'NOT_FOUND') return 'missing';
+    // An upload limit's refusal is kept under its start, so sending that start again repeats it.
+    if (result.code === 'QUOTA_EXCEEDED' && result.names[0] === 'mediaUploads') return 'limited';
   }
   return uploadFailure(result);
 }
@@ -104,6 +107,7 @@ export function uploadFailure(result: WireRefusal | Unavailable): ReferenceFailu
       return 'unavailable';
     case 'TYPE_MISMATCH':
     case 'UPLOAD_MISMATCH':
+    case 'UPLOAD_GONE':
     case 'REFERENCE_SCAN_FAILED':
       return 'rejected';
     default:

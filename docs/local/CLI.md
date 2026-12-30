@@ -481,4 +481,5 @@ preview, then add `--apply` to copy. It requires a person's business-wide
 follow [the References export format](API.md#copying-the-voice-apps-references-export).
 The receipt prints only source IDs, counts and fault codes. Files and notes
 stay out of terminal output. A repeat run skips completed copies and resumes
-pending uploads. Nothing in the source directory is changed.
+pending uploads. A file refused `QUOTA_EXCEEDED` met an upload limit: start a
+new run later to copy it. Nothing in the source directory is changed.
