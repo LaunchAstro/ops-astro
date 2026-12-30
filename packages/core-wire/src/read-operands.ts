@@ -120,6 +120,7 @@ export const READ_OPERANDS: Readonly<Partial<Record<CommandName, ReadBody>>> = {
   },
   'voice_pack.get': { clientId: 'id' },
   'voice_pack.feedback': { clientId: 'id' },
+  'voice_pack.page': { pageId: 'id' },
   'client_login.get': { clientId: 'id' },
   'enquiry.list': { clientId: 'id' },
   'onboarding.read': { clientId: 'id' },

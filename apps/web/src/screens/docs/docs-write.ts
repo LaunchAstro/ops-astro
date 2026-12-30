@@ -23,7 +23,10 @@ export type DocsAnswer =
   /** The screen answers to another business or person now: draw nothing. */
   | { readonly kind: 'left' };
 
-/** The writes the Docs screen sends, each under `docs:write` on the business. */
+/**
+ * The writes the Docs screen sends, each under `docs:write` on the business; a voice pack's page is
+ * published under `questionnaire:manage` at its client too (`PublishPack.tsx`).
+ */
 export type DocsWriteName = Extract<
   CommandName,
   | 'docs.create_folder'
@@ -31,6 +34,7 @@ export type DocsWriteName = Extract<
   | 'docs.update_page'
   | 'docs.rename_folder'
   | 'docs.move_folder'
+  | 'voice_pack.publish_page'
 >;
 
 export type DocsSend = (
@@ -54,7 +58,10 @@ export function useDocsWrite(client: OperationsClient, grantKey: string): DocsSe
       if (isRefusal(result)) {
         return {
           kind: 'refused',
-          words: result.code === 'VERSION_STALE' ? CHANGED_SINCE_OPENED : describeRefusal(result),
+          words:
+            result.code === 'VERSION_STALE' && name !== 'voice_pack.publish_page'
+              ? CHANGED_SINCE_OPENED
+              : describeRefusal(result),
         };
       }
       // The answer is the command's outcome under `value` (`operations/client.ts`).

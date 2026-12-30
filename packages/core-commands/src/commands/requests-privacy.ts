@@ -166,6 +166,13 @@ export type PrivacyRequest<E> =
       readonly clientId: string;
       readonly packId: unknown;
     } & E)
+  // #4234: a voice pack's edited page published as the client's next round.
+  | ({
+      readonly command: 'voice_pack.publish_page';
+      readonly pageId: string;
+      readonly expectedVersion: unknown;
+      readonly packId: unknown;
+    } & E)
   // One space of the voice app's export copied onto its client, its brand voice answers or its
   // other sections (roadmap, consents), its shape checked by the handler.
   | ({

@@ -23,7 +23,9 @@ type QuestionnaireCommandName =
   | 'voice_review.request_refinement'
   | 'voice_review.finish'
   | 'voice_pack.mark_ready'
-  | 'voice_pack.feedback';
+  | 'voice_pack.feedback'
+  | 'voice_pack.page'
+  | 'voice_pack.publish_page';
 
 type ClientLoginCommandName =
   'client_login.invite' | 'client_login.resend' | 'client_login.revoke' | 'client_login.get';

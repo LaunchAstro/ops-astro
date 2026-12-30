@@ -104,6 +104,8 @@ export const CLIENT_OPERANDS = {
   'voice_review.request_refinement': { clientId: 'id', packId: 'any' },
   'voice_review.finish': { clientId: 'id', packId: 'any' },
   'voice_pack.mark_ready': { clientId: 'id', packId: 'any' },
+  // #4234: the page, the version of it that was read and the pack it was read beside.
+  'voice_pack.publish_page': { pageId: 'id', expectedVersion: 'any', packId: 'any' },
   // One space of the voice app's export, its brand voice answers or its other sections; its shape
   // is checked by the handler, the rest by the store.
   'questionnaire.import': {

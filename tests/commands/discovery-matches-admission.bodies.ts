@@ -97,6 +97,7 @@ export function readBodies(world: World, standing: Standing, name: CommandName):
     'questionnaire.handoff': [{ clientId: client }],
     'voice_pack.get': [{ clientId: client }],
     'voice_pack.feedback': [{ clientId: client }],
+    'voice_pack.page': [{ pageId: NO_ROW }],
     'record.get': [{ recordId: client }],
     'enquiry.list': [{ clientId: client }],
     'reference.list': [{ clientId: client }],
@@ -115,3 +116,12 @@ export function readBodies(world: World, standing: Standing, name: CommandName):
   };
   return bodies[name] ?? [{}];
 }
+
+/** A voice pack's page (#4234) at the client, moved out of its folder: it is judged no further. */
+export const voicePageFound = (client: string): readonly (readonly [RegExp, object])[] => [
+  [
+    /^\s*select 'party' as kind, client_id as id\s+from public\.docs_pages/u,
+    { kind: 'party', id: client },
+  ],
+  [/as "inFolder"/u, { clientId: client, body: '', version: 1, inFolder: false }],
+];

@@ -159,6 +159,9 @@ function referenceProbe(name: CommandName): Body {
 /** A voice pack's own acts (#2739) and its client's review of it (#2740), at a made-up id. */
 function voiceProbe(name: CommandName): Body {
   if (isReviewName(name)) return { ...REVIEW_PROBES[name], clientId: randomUUID() };
+  if (name === 'voice_pack.page') return { pageId: randomUUID() };
+  if (name === 'voice_pack.publish_page')
+    return { pageId: randomUUID(), expectedVersion: 1, ...MARK_READY_PROBE };
   if (name === 'voice_pack.mark_ready') return { ...MARK_READY_PROBE, clientId: randomUUID() };
   return { clientId: randomUUID(), ...PACK_PROBE };
 }

@@ -94,8 +94,8 @@ const isFilled = (value: unknown, most: number): value is string =>
 
 const isKebab = (value: unknown): value is string => isText(value, MAX_LABEL) && KEBAB.test(value);
 
-/** What is wrong with the parts, or undefined. */
-function partsFault(value: unknown): string | undefined {
+/** What is wrong with the parts, or undefined; it names a part and quotes none of it. */
+export function voicePackPartsFault(value: unknown): string | undefined {
   if (!isObject(value)) return 'Send parts as an object with the thirteen parts by name.';
   if (Object.keys(value).some((key) => !PART_KEYS.has(key)))
     return `Send only these parts: ${[...PART_KEYS].join(', ')}.`;
@@ -165,7 +165,7 @@ export function packContentOf(
   samples: unknown,
   definition: VoiceDefinition,
 ): VoicePackChecked {
-  const inParts = partsFault(parts);
+  const inParts = voicePackPartsFault(parts);
   if (inParts !== undefined) return { ok: false, field: 'parts', fix: inParts };
   const inSamples = samplesFault(samples, definition);
   if (inSamples !== undefined) return { ok: false, field: 'samples', fix: inSamples };

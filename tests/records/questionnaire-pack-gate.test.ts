@@ -46,6 +46,7 @@ describe.skipIf(serverUrl === undefined)('voice packs behind the first-client ga
   it.each([
     'voice_pack.publish',
     'voice_pack.mark_ready',
+    'voice_pack.publish_page',
     'voice_review.verdict',
     'voice_review.feedback',
     'voice_review.request_refinement',

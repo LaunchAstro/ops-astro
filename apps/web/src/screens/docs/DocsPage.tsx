@@ -4,7 +4,8 @@
 // drawn read-only by the shared rich text renderer. With docs:write (#2515), Edit opens the editor
 // on the version it read (`PageEditor.tsx`) and Move opens the page's move act; after a save the
 // page and the tree are read again. The draft is the screen's (`Drafting`), so a re-read that
-// redraws this page brings the editor back with it.
+// redraws this page brings the editor back with it. A client's voice pack page (#4234) also says how
+// an edit reaches the client, above the page and never beside an open editor.
 
 import type { ReactElement } from 'react';
 import type { DocsPageResult } from '../../../../../packages/core-wire/src/index.ts';
@@ -16,6 +17,7 @@ import { RecordState } from '../../views/record-state.tsx';
 import { RichTextView } from '@launchastro/ui';
 import { useRereadOn } from '../task/reread-on.ts';
 import { PageEditor, type Drafting } from './PageEditor.tsx';
+import { PublishPack } from './PublishPack.tsx';
 import type { Writing } from './DocsTree.tsx';
 
 type Document = DocsPageResult['document'];
@@ -63,6 +65,7 @@ function PageBody(props: {
   readonly writing: Writing | null;
   readonly drafting: Drafting;
   readonly onChoose: (pageId: string) => void;
+  readonly publishing: ReactElement | null;
 }): ReactElement {
   const { document, writing, drafting } = props;
   const { draft } = drafting;
@@ -87,6 +90,7 @@ function PageBody(props: {
       {writing !== null && !open ? (
         <PageActs document={document} writing={writing} returning={draft !== null} onEdit={edit} />
       ) : null}
+      {open ? null : props.publishing}
       {open ? (
         <PageEditor key={draft.opened} {...drafting} draft={draft} />
       ) : (
@@ -102,6 +106,8 @@ export function DocsPage(props: {
   readonly rollup: RollupFloor;
   readonly pageId: string;
   readonly changes: number;
+  /** Whether the tree names a client on this page: it is a voice pack's (#2934). */
+  readonly packPage: boolean;
   readonly writing: Writing | null;
   readonly drafting: Drafting;
   readonly onChoose: (pageId: string) => void;
@@ -123,6 +129,17 @@ export function DocsPage(props: {
           writing={props.writing}
           drafting={props.drafting}
           onChoose={props.onChoose}
+          publishing={
+            props.packPage ? (
+              <PublishPack
+                client={client}
+                grantKey={grantKey}
+                pageId={document.id}
+                version={document.version}
+                send={props.writing?.send ?? null}
+              />
+            ) : null
+          }
         />
       )}
     </RecordState>

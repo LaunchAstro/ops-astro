@@ -85,6 +85,7 @@ const PINNED_IDENTIFIERS = {
   'trace.read': ['recordId'],
   'voice_pack.feedback': ['clientId'],
   'voice_pack.get': ['clientId'],
+  'voice_pack.page': ['pageId'],
 };
 
 const BODIES: readonly (readonly [string, Readonly<Record<string, unknown>>])[] = [
@@ -227,6 +228,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'questionnaire.handoff': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'voice_pack.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'voice_pack.feedback': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
+  'voice_pack.page': unsent('pageId', 'Send pageId as the page.'),
   'questionnaire.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'client_login.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'onboarding.read': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
@@ -235,20 +237,18 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'inbox.read': BODIES.map(() => null),
   'inbox.count': BODIES.map(() => null),
   'inbox.unattended': BODIES.map(() => null),
-  // C80's correction, which none of these bodies carries; #1694: the list takes nothing.
+  // C80's correction, C35's review: none of these bodies carries one; #1694: a list takes nothing.
   'live_correction.read': unsent('correctionId', 'Send correctionId as the correction.'),
   'live_correction.list': BODIES.map(() => null),
   'live_correction.receipts': unsent('correctionId', 'Send correctionId as the correction.'),
-  // C35's review, which none of these bodies carries.
   'review.read': unsent('reviewId', 'Send reviewId as the review.'),
   'review.picture': unsent('pictureId', 'Send pictureId as the landed picture.'),
   'review.list': BODIES.map(() => null),
-  // C71-D: a conversation is named by its id, which none of these bodies carries.
+  // C71-D, #2493: a conversation and a page are named by an id none of these bodies carries.
   'chat.channels': BODIES.map(() => null),
   'chat.conversations': BODIES.map(() => null),
   'chat.messages': unsent('conversationId', 'Send conversationId as a conversation’s identifier.'),
   'invitation.list': BODIES.map(() => null),
-  // #2493: the tree takes nothing; a page is named by its id, which none of these bodies carries.
   'docs.tree': BODIES.map(() => null),
   'docs.page': unsent('pageId', 'Send pageId as the page.'),
   'time.mine': unsent(

@@ -1076,7 +1076,11 @@ agent. Asking for a refined round and finishing (`voice_review.request_refinemen
 `voice_review.finish`, #4209) are the same. The team's finish
 (`voice_pack.mark_ready`) and its read of the client's review
 (`voice_pack.feedback`) are `questionnaire:manage` at that client's party scope,
-the second a staff member's only. Copying the voice app's answers
+the second a staff member's only. Publishing the pack's edited Docs page
+(`voice_pack.publish_page`, #4234) and reading what that would change
+(`voice_pack.page`) ask the same key at the client the page's own key names, never
+at one the caller names: `docs:write` alone changes the page and never what the
+client reads. Copying the voice app's answers
 onto clients (`questionnaire.import`) is `questionnaire:manage` asked
 business-wide, the owner's and administrators' on install: a grant of it at one
 client copies nothing, and an agent never copies. Reading the

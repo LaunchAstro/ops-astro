@@ -7,12 +7,21 @@
 // and a fabricated id are asked alike and both answer NOT_FOUND or
 // SCOPE_NOT_GRANTED as the caller's grants decide, never naming the other.
 
-import type { Lookup } from './review-lookups.ts';
+import { holderOf, type Lookup } from './review-lookups.ts';
 
 const atClient = (field: string): Lookup => [
   field,
   (_tx, id) => Promise.resolve({ kind: 'party', id: id.toLowerCase() }),
 ];
+
+/**
+ * A voice pack's page (#4234) at the client its own key names. A page that is no voice pack's, a
+ * foreign and a fabricated one resolve to nothing and are asked of the business alike.
+ */
+const PACK_PAGE_HOLDER = holderOf(
+  `select 'party' as kind, client_id as id
+     from public.docs_pages where business_id = $1 and id = $2 and client_id is not null`,
+);
 
 type ClientWrite =
   | 'client.set_privacy'
@@ -33,6 +42,7 @@ type ClientWrite =
   | 'voice_review.request_refinement'
   | 'voice_review.finish'
   | 'voice_pack.mark_ready'
+  | 'voice_pack.publish_page'
   | 'client_login.invite'
   | 'client_login.resend'
   | 'client_login.revoke';
@@ -69,6 +79,8 @@ export const CLIENT_TARGET_LOOKUPS: Readonly<Record<ClientWrite, Lookup>> = {
   'voice_review.finish': atClient('clientId'),
   // #4209: the team's finish, under `questionnaire:manage` at that client.
   'voice_pack.mark_ready': atClient('clientId'),
+  // #4234: the edited page published, under the same key at the page's client.
+  'voice_pack.publish_page': ['pageId', PACK_PAGE_HOLDER],
   // A client's login, given, sent again or ended under `access:share` at that client.
   'client_login.invite': atClient('clientId'),
   'client_login.resend': atClient('clientId'),

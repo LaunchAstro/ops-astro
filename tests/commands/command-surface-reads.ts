@@ -78,4 +78,5 @@ export const DECLARED_READS: string[] = [
   'trace.read',
   'voice_pack.feedback',
   'voice_pack.get',
+  'voice_pack.page',
 ];

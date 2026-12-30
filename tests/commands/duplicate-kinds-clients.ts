@@ -59,6 +59,10 @@ export const CLIENT_KINDS: Readonly<
     carry: 'not carried',
     plant: "a client's voice pack finished, not task content",
   },
+  'voice_pack.publish_page': {
+    carry: 'not carried',
+    plant: "a client's edited voice pack page published, not task content",
+  },
   'voice_pack.mark_ready': {
     carry: 'not carried',
     plant: "a client's voice pack finished by the team, not task content",
