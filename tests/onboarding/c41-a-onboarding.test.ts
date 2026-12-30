@@ -669,6 +669,7 @@ describe.skipIf(serverUrl === undefined)('C41-A new client onboarding', () => {
         kind: one.kind,
         dependsOn: one.dependsOn,
         state: one.state,
+        failures: 0,
         ownerPersonId: null,
         result: null,
       })),
@@ -837,6 +838,37 @@ describe.skipIf(serverUrl === undefined)('C41-A new client onboarding', () => {
     const [read, begun] = [await readBack(admin, client), await start(client)];
     expect(read.body['templates']).toStrictEqual([]);
     expect(begun.status).toBe(404);
+  });
+
+  it('a result is offered to whoever may record one at this client, while it runs', async () => {
+    const { app } = controls.fixture.db;
+    const whole = { kind: 'business', id: null } as const;
+    const here = await enrol(app, controls.fixture.business, 'recordhere');
+    const elsewhere = await enrol(app, controls.fixture.business, 'recordelsewhere');
+    const client = await newClient('Made-up Client Recorded');
+    await app.withBusiness(controls.fixture.business, async (tx) => {
+      await grantTo(tx, here, 'read', whole, false, 'task');
+      await grantTo(tx, here, 'write', { kind: 'party', id: client }, false, 'task');
+      await grantTo(tx, elsewhere, 'read', whole, false, 'task');
+      await grantTo(tx, elsewhere, 'write', { kind: 'party', id: clientB }, false, 'task');
+    });
+    const offered = async (who: Member): Promise<unknown> => {
+      const answer = await readBack(who, client);
+      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+      return answer.body['mayRecord'];
+    };
+    // Nothing to record before it starts, whoever asks.
+    expect(await offered(admin)).toBe(false);
+    const taskId = await readyAgentStep(await start(client));
+    expect([await offered(admin), await offered(here)]).toStrictEqual([true, true]);
+    expect([await offered(recordOnly), await offered(elsewhere)]).toStrictEqual([false, false]);
+    // The command agrees with the offer, on either side of it.
+    expect((await result(elsewhere, taskId, 'failed', 'Not mine')).status).toBe(403);
+    expect((await result(here, taskId, 'failed', 'First try')).status).toBe(200);
+    const [tried] = readSteps(await readBack(here, client));
+    expect(tried).toMatchObject({ taskId, state: 'ready', failures: 1, result: 'First try' });
+    expect((await result(here, taskId, 'failed', 'Second try')).status).toBe(200);
+    expect([await offered(admin), await offered(here)]).toStrictEqual([false, false]);
   });
 
   it('the read is audited under its client, and changes nothing', async () => {

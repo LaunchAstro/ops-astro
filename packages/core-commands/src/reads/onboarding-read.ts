@@ -7,7 +7,8 @@
 //
 // `templates` is what this caller may start one from (#4236): none for a client that has an
 // onboarding or is archived, and none for a caller without the two keys `onboarding.start` asks.
-// It only saves a press that would be refused; the start asks for both keys itself.
+// `mayRecord` is whether they hold what `onboarding.step_result` asks at this client (#4238).
+// Both only save a press that would be refused; each command asks for its keys itself.
 
 import {
   checkAuthority,
@@ -35,6 +36,16 @@ async function mayStart(tx: TenantQuery, session: Session): Promise<boolean> {
   return (await checkAuthority(tx, subjects, { collection: 'task', action: 'write', scope })).ok;
 }
 
+/** Whether this caller holds what `onboarding.step_result` asks: `task:write` at the client. */
+const mayRecordAt = async (tx: TenantQuery, session: Session, clientId: string): Promise<boolean> =>
+  (
+    await checkAuthority(tx, subjectsOf(session), {
+      collection: 'task',
+      action: 'write',
+      scope: { kind: 'party', id: clientId },
+    })
+  ).ok;
+
 export const ONBOARDING_READS: { readonly 'onboarding.read': ReadRow<'onboarding.read'> } = {
   'onboarding.read': {
     identifiers: ['clientId'],
@@ -55,7 +66,9 @@ export const ONBOARDING_READS: { readonly 'onboarding.read': ReadRow<'onboarding
       const { clientName, archived, onboarding } = await readOnboarding(tx, clientId);
       const startable = onboarding === null && !archived && (await mayStart(tx, session));
       const templates = startable ? offeredTemplates() : [];
-      return { ok: true, clientId, clientName, onboarding, templates };
+      const mayRecord =
+        onboarding?.state === 'running' && (await mayRecordAt(tx, session, clientId));
+      return { ok: true, clientId, clientName, onboarding, templates, mayRecord };
     },
   },
 };
