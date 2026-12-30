@@ -1128,6 +1128,8 @@
         "apps/web/src/data/task-unread.ts",
         "tests/api/a-reply-hidden-while-its-seen-waits-is-not-stamped.test.ts",
         "tests/api/a-reply-tells-its-thread.test.ts",
+        "tests/api/an-opened-task-takes-its-assignment-off-the-bell.test.ts",
+        "tests/web/an-opened-task-marks-its-assignment.test.tsx",
         "tests/web/messages-seen-on-screen.test.tsx",
         "tests/**/*mention*",
         "tests/**/*notification*",

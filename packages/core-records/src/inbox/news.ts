@@ -7,8 +7,10 @@
 // was shown, never by a send: a send moves the sender's marker past messages
 // they may not have seen, and calls nothing here.
 //
-// Decisions, waiting runs, incidents, delete requests and assignments are owed,
-// not news: no statement here reaches one. Nor does any reach an entry its
+// An assignment is news too, once its task is opened (#4070), unless the task is
+// an onboarding step whose move is awaited: that is owed until it is made
+// (`onboarding/moves.ts`). Decisions, waiting runs, incidents and delete requests
+// are owed: no statement here reaches one. Nor does any reach an entry its
 // recipient could not be shown at that moment.
 //
 // Lock order: the entries, by id, then their attention rows. Two tabs marking
@@ -26,14 +28,21 @@ import { NEWS } from './items.ts';
 import type { ReadPosition } from '../team/read-position.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 
+/** Item `i` is an assignment its reader has done with once they open its task (#4070). */
+const TOLD_ASSIGNMENT = `(i.reason = 'assignment' and i.fact_id = i.subject_record_id
+       and not exists (select 1 from public.onboarding_steps s
+         where s.business_id = i.business_id and s.task_id = i.subject_record_id
+           and s.state = 'ready'))`;
+
 /**
- * Close `person`'s open news (mentions and replies) the clauses pick, as SQL: item `i`, its
- * conversation or task `r`. `$1` is the business.
+ * Close `person`'s open mentions and replies, or the entries `news` names, that the
+ * clauses pick, as SQL: item `i`, its conversation or task `r`. `$1` is the business.
  */
 export const closeMentions = (pick: {
   readonly person: string;
   readonly ctes?: string;
   readonly joins?: string;
+  readonly news?: string;
   readonly where: string;
 }): string => `with ${pick.ctes === undefined ? '' : `${pick.ctes},`}
   mine as (
@@ -42,7 +51,8 @@ export const closeMentions = (pick: {
       join public.records r on r.business_id = i.business_id and r.id = i.subject_record_id
       ${pick.joins ?? ''}
      where i.business_id = $1 and i.recipient_person_id = ${pick.person}
-       and i.work_state = 'open' and i.reason in ${NEWS} and i.fact_kind = 'record'
+       and i.work_state = 'open' and i.fact_kind = 'record'
+       and ${pick.news ?? `i.reason in ${NEWS}`}
        and ${replyStaff(pick.person)} and ${pick.where}
      order by i.id
        for no key update of i
@@ -111,23 +121,39 @@ export async function closeTaskMentions(
   return closed.length;
 }
 
-const LISTED_MENTIONS = closeMentions({
+const OPENED_ASSIGNMENT = closeMentions({
   person: '$2::uuid',
+  news: TOLD_ASSIGNMENT,
+  where: `r.id = $3::uuid and ${readableNow('$2::uuid', 'i.raised_at')}`,
+});
+
+/** The reader opened this task: close the entry that told them it is theirs. The caller has judged the read. */
+export async function closeOpenedAssignment(
+  tx: TenantQuery,
+  personId: string,
+  taskId: string,
+): Promise<void> {
+  await tx.query(OPENED_ASSIGNMENT, [tx.businessId, personId, taskId]);
+}
+
+const LISTED_NEWS = closeMentions({
+  person: '$2::uuid',
+  news: `(i.reason in ${NEWS} or ${TOLD_ASSIGNMENT})`,
   where: `i.id = any($3::uuid[]) and ${readableNow('$2::uuid', 'i.raised_at')}
        and (not ${IS_CONVERSATION} or ${chatItemReadable('$2::uuid')})`,
 });
 
 /**
- * Close the caller's own mentions among these entries. Any other identifier (an
- * entry that is no mention, somebody else's, another business's, an unknown
+ * Close the caller's own mentions, replies and assignments among these entries. Any other
+ * identifier (an entry that is owed, somebody else's, another business's, an unknown
  * one) closes nothing and is not told apart.
  */
-export async function closeListedMentions(
+export async function closeListedNews(
   tx: TenantQuery,
   personId: string,
   itemIds: readonly string[],
 ): Promise<number> {
-  const closed = await tx.query(LISTED_MENTIONS, [tx.businessId, personId, itemIds]);
+  const closed = await tx.query(LISTED_NEWS, [tx.businessId, personId, itemIds]);
   return closed.length;
 }
 

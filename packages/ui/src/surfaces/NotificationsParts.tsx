@@ -5,7 +5,7 @@
 
 import type { ReactElement } from 'react';
 import { Icon, type GlyphName } from '../primitives/Icon.tsx';
-import { unreadMentions, type InboxGroup, type InboxItem } from '../state/inbox.ts';
+import { unreadNews, type InboxGroup, type InboxItem } from '../state/inbox.ts';
 import { follow, type OpenHow } from './gesture.ts';
 
 // The kind mark (`KIND_MARK`) and its axis: a teammate's in second ink, progress muted, rest faint.
@@ -63,7 +63,7 @@ export function GroupHead(props: {
   );
 }
 
-/** Closes every mention and reply drawn at once; what is owed stays. Nothing to close draws nothing. */
+/** Closes every mention, reply and assignment drawn at once; what is owed stays. Nothing to close draws nothing. */
 export function MarkAllRead({
   items,
   onMarkAllRead,
@@ -71,14 +71,14 @@ export function MarkAllRead({
   readonly items: readonly InboxItem[];
   readonly onMarkAllRead?: ((itemIds: readonly string[]) => void) | undefined;
 }): ReactElement | null {
-  const mentions = unreadMentions(items);
-  if (onMarkAllRead === undefined || mentions.length === 0) return null;
+  const news = unreadNews(items);
+  if (onMarkAllRead === undefined || news.length === 0) return null;
   return (
     <button
       type="button"
       className="btn btn--ghost btn--sm"
       onClick={() => {
-        onMarkAllRead(mentions);
+        onMarkAllRead(news);
       }}
     >
       Mark all as read

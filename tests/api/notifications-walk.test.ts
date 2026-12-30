@@ -138,20 +138,27 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Notifications walk'
     },
   );
 
-  it.each(['task', 'subtask'] as const)('3 an assignment of a %s gives one item', async (place) => {
-    const recordId = String(where.get(place));
-    fine(
-      await g.as(mia, 'task.assign', {
-        recordId,
-        expectedRevision: await revisionOf(recordId),
-        fields: { assignee: ada.personId },
-      }),
-    );
-    const items = (await inbox(ada)).filter(
-      (item) => item.reason === 'assignment' && item.subjectRecordId === recordId,
-    );
-    expect(items).toHaveLength(1);
-  });
+  it.each(['task', 'subtask'] as const)(
+    '3 an assignment of a %s gives one item, until the task is opened',
+    async (place) => {
+      const recordId = String(where.get(place));
+      fine(
+        await g.as(mia, 'task.assign', {
+          recordId,
+          expectedRevision: await revisionOf(recordId),
+          fields: { assignee: ada.personId },
+        }),
+      );
+      const items = (await inbox(ada)).filter(
+        (item) => item.reason === 'assignment' && item.subjectRecordId === recordId,
+      );
+      expect(items).toHaveLength(1);
+      // Opening the task is what an assignment asks (#4070).
+      const before = await owed(ada);
+      fine(await g.as(ada, 'task.mark_read', { recordId }));
+      expect(await owed(ada)).toBe(before - 1);
+    },
+  );
 
   it.each(PLACES)(
     '4 a plain message in a %s gives no item, and your own mention of you none',

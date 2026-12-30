@@ -159,6 +159,7 @@ import { PageWrites } from '../records/page-writes.ts';
 import { Lifecycle, type LifecycleCommand } from './task/Lifecycle.tsx';
 import { PageStatus } from './task/StatusField.tsx';
 import { ScoreFields } from './task/ScoreFields.tsx';
+import { useTaskOpened } from './task/task-opened.ts';
 
 import type { Draft, DraftBase, LoadedProps } from './task/loaded-props.ts';
 export type { LoadedProps } from './task/loaded-props.ts';
@@ -236,6 +237,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const [proposeDraft, setProposeDraft] = useHeld<ProposeDraft>(identity, denied);
   const [topUpNote, setTopUpNote] = useHeld<TopUpNote>(identity, denied);
   const read = state.outcome === 'ready' && 'task' in state.value ? state.value.task : undefined;
+  useTaskOpened(client, props.grantKey, read);
   const failed = useFailedTaskReads(client.businessKey, [props.taskKey, read?.id, read?.key]);
   const say = usePaneSay(useHeld<HeldWords>(identity, denied), failed);
   const [perspective, setPerspective] = useHeld<Perspective>(identity, denied);

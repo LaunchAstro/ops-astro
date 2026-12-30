@@ -40,7 +40,13 @@ export { raiseReplies } from './replies.ts';
 export { raiseMentions, readMentions, seenBy, type Mentioned } from './mentions.ts';
 export { toldByMention, withdrawUnnamed } from './edited-mentions.ts';
 export { clearDecision, withdrawEndedGates } from './clear.ts';
-export { closeListedMentions, closeTaskMentions, readsTaskNow, withdrawMentions } from './news.ts';
+export {
+  closeListedNews,
+  closeOpenedAssignment,
+  closeTaskMentions,
+  readsTaskNow,
+  withdrawMentions,
+} from './news.ts';
 export {
   clearDeleteRequest,
   LIVE_DELETE_REQUEST,
