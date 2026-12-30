@@ -9,7 +9,7 @@ import type { Schedules } from '../runtime/schedules-harness.ts';
 import { jpeg } from '../support/profile-thumbnail.ts';
 import { authorised, post, tokenFor, type Answer } from './fixture.ts';
 
-export const fields: Omit<StaffProfile, 'personId' | 'actorId' | 'presence'> = {
+export const fields: Omit<StaffProfile, 'personId' | 'actorId' | 'presence' | 'photoVersion'> = {
   name: 'Alex',
   pronunciation: 'AL-ex',
   about: 'Studio coordinator',
@@ -30,6 +30,37 @@ export const profiles = async (
     body ?? (activeForMs === undefined ? {} : { activeForMs }),
     authorised(await tokenFor(who.presented.subject)),
   );
+
+const rowOf = (answer: Answer, who: Member): StaffProfile | undefined =>
+  (answer.body['profiles'] as readonly StaffProfile[]).find((one) => one.personId === who.personId);
+
+/** A photo comes with its version, and not a second time to a caller that names it (#3379). */
+async function photoSentOnce(
+  api: Hono,
+  at: string,
+  reader: Member,
+  first: Answer,
+  owner: Member,
+): Promise<string> {
+  const ask = async (body: unknown): Promise<Answer> =>
+    await post(
+      api,
+      `${PREFIX.person}${at}/account/profiles`,
+      body,
+      authorised(await tokenFor(reader.presented.subject)),
+    );
+  const version = rowOf(first, owner)?.photoVersion ?? '';
+  expect(version).toMatch(/^[0-9a-f]{64}$/u);
+  const again = await ask({ knownPhotos: [version] });
+  expect(rowOf(again, owner)).toEqual({ ...rowOf(first, owner), photo: null });
+  expect(JSON.stringify(again.body)).not.toContain('data:image');
+  expect(rowOf(await ask({ knownPhotos: ['0'.repeat(64)] }), owner)?.photo).toBe(fields.photo);
+  const tooMany = Array.from({ length: 501 }, () => version);
+  for (const knownPhotos of ['all', [version, 1], ['short'], tooMany])
+    // oxlint-disable-next-line no-await-in-loop -- one refusal at a time
+    expect((await ask({ knownPhotos })).status).toBe(400);
+  return version;
+}
 
 export async function ownProfile(
   s: Schedules,
@@ -56,7 +87,8 @@ export async function ownProfile(
   ).toBe(422);
   const theirView = await profiles(api, key, mate);
   expect(theirView.body['personId']).toBe(mate.personId);
-  expect(theirView.body['profiles']).toContainEqual(expected);
+  const version = await photoSentOnce(api, key, mate, theirView, me);
+  expect(theirView.body['profiles']).toContainEqual({ ...expected, photoVersion: version });
   const selfOnly = await enrol(s.db.app, s.business, `mp710-${randomUUID().slice(0, 8)}`);
   expect((await profiles(api, key, selfOnly)).body['profiles']).toEqual([
     expect.objectContaining({ personId: selfOnly.personId }),

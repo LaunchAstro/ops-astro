@@ -1121,6 +1121,7 @@
         "packages/core-connectors/src/email*.ts",
         "packages/core-custody/src/broker-email*.ts",
         "packages/core-custody/src/broker-auth-email.ts",
+        "tests/web/a-staff-photo-is-sent-once.test.tsx",
         "tests/**/*inbox*",
         "tests/api/a-comment-that-waited-is-placed-last.test.ts",
         "tests/api/the-sidebar-number-is-the-readers-own-open-mentions.test.ts",
