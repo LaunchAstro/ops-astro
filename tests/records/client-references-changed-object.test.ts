@@ -30,6 +30,8 @@ useClientsWorld();
 const test = it.skipIf(serverUrl === undefined);
 /** As long as the checked file, and not it. */
 const OTHER = PDF.map((byte) => (byte === 97 ? 98 : byte));
+const CHANGED =
+  'This file changed after it was checked, so it is not handed over. Ask for it to be uploaded again.';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -255,6 +257,7 @@ test('a hand-over leaves one changed file out by name and carries the answers an
         referenceId: changed?.referenceId,
         originalName: 'CANARY-private-reference.pdf',
         code: 'REFERENCE_NOT_READY',
+        reason: CHANGED,
       },
     ]);
   }
