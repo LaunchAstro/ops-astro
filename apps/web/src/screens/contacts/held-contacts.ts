@@ -17,6 +17,8 @@ export interface HeldEdit {
   /** The revision Done saves against: the one opened on, until the server calls it stale. */
   readonly against: number;
   readonly stale: boolean;
+  /** The lines sent in a save not known to be refused: the server may hold them (#3920). */
+  readonly unsure: ReadonlySet<string>;
 }
 
 interface HeldContacts {
@@ -56,17 +58,14 @@ export function changeEdit(
   );
 }
 
-/** Archiving the client closes every box for good, and an unlinked contact takes its own with it. */
+/** An unlinked contact takes its boxes with it. An archived client's are only put away (#3920). */
 export function useWithdrawn(
   { held, change }: ContactsHold,
   contacts: readonly ContactCard[],
-  archived: boolean,
 ): void {
   const editing = held.edit?.opened.personId;
   const unlinked = editing !== undefined && !contacts.some((card) => card.personId === editing);
-  const closed = archived && (editing !== undefined || held.added !== null);
   useEffect(() => {
-    if (closed) change(() => ({ edit: null, added: null }));
-    else if (unlinked) change(() => ({ edit: null }));
-  }, [closed, unlinked, change]);
+    if (unlinked) change(() => ({ edit: null }));
+  }, [unlinked, change]);
 }
