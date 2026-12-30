@@ -7,6 +7,7 @@ import { CheckWords } from './checking.tsx';
 import { ReadOnlyNotes, ReferenceNotesFields } from './notes.tsx';
 import { CardProblem, type FileAction, type FileFailure } from './problem.tsx';
 import {
+  fileWords,
   finishUpload,
   nextUploadAttempt,
   referenceNeedsRefresh,
@@ -179,10 +180,7 @@ function ReferenceCard(
   };
   return (
     <article data-reference={reference.referenceId}>
-      <Card
-        title={reference.originalName}
-        sub={`${reference.type} · ${String(reference.byteCount)} bytes · ${status}`}
-      >
+      <Card title={reference.originalName} sub={`${fileWords(reference)} · ${status}`}>
         <div className="stack">
           <CheckWords reference={reference} />
           {editableNotes ? (

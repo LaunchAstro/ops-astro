@@ -120,18 +120,28 @@ export function uploadFailure(result: WireRefusal | Unavailable): ReferenceFailu
 }
 
 export const MAX_REFERENCE_BYTES = 25 * 1024 * 1024;
-export const REFERENCE_TYPES = [
-  'application/pdf',
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'text/plain',
-  'text/markdown',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.ms-powerpoint',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-] as const;
+/** Each type a file may have, with the word a reader knows it by. */
+const TYPE_WORDS: ReadonlyMap<string, string> = new Map([
+  ['application/pdf', 'PDF'],
+  ['image/jpeg', 'Picture'],
+  ['image/png', 'Picture'],
+  ['image/webp', 'Picture'],
+  ['text/plain', 'Text'],
+  ['text/markdown', 'Text'],
+  ['application/msword', 'Word'],
+  ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'Word'],
+  ['application/vnd.ms-powerpoint', 'PowerPoint'],
+  ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'PowerPoint'],
+]);
+export const REFERENCE_TYPES: readonly string[] = [...TYPE_WORDS.keys()];
+
+/** A file's type and size as a person says them, such as `PDF · 2 KB`. */
+export function fileWords(file: { readonly type: string; readonly byteCount: number }): string {
+  const kb = Math.max(1, Math.round(file.byteCount / 1024));
+  const size = kb < 1024 ? `${String(kb)} KB` : `${String(Math.round(kb / 102.4) / 10)} MB`;
+  return `${TYPE_WORDS.get(file.type) ?? 'File'} · ${size}`;
+}
+
 export function uploadRefusal(
   file: Pick<File, 'size' | 'type'> & Partial<Pick<File, 'name'>>,
   resume: PendingUpload | null = null,
@@ -140,7 +150,7 @@ export function uploadRefusal(
     return 'Use a filename between 1 and 255 characters.';
   if (file.size > MAX_REFERENCE_BYTES) return 'This file is larger than 25 MB.';
   if (file.size === 0) return 'This file is empty.';
-  if (!REFERENCE_TYPES.some((type) => type === file.type)) {
+  if (!TYPE_WORDS.has(file.type)) {
     return 'This file type is not supported. Use PDF, JPEG, PNG, WebP, text, Markdown, Word or PowerPoint.';
   }
   if (
