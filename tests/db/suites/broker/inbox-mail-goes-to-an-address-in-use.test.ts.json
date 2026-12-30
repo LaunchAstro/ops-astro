@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4096: an inbox email goes to an address in use; a retired, newer one is passed over by the pick, the send and the release gate"
+}

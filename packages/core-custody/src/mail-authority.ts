@@ -10,6 +10,7 @@ import {
 import { GATE_LETS_SEND, recordAttempt as invitationAttempt } from './invitation-rows.ts';
 import { LIVE, recordAttempt as passwordAttempt } from './password-link-rows.ts';
 import { holdItem } from './email-item-lock.ts';
+import { inboxAddress } from './inbox-address.ts';
 import { mailAddressDigest } from './mail-outbox.ts';
 import { holdResetMail, resetMailAllowed } from './reset-mail-authority.ts';
 import { activeWorker } from './worker-standing.ts';
@@ -65,10 +66,8 @@ export async function holdMailAuthority(tx: TenantQuery, job: MailJob): Promise<
 
 async function inboxAuthorityNow(tx: TenantQuery, job: MailJob): Promise<boolean> {
   const rows = await tx.query<{ address: string | null; recipient: string }>(
-    `select i.recipient_person_id as recipient, (select value from public.person_identifiers p
-               where p.business_id = $1 and p.person_id = i.recipient_person_id
-                 and p.kind = 'email' and p.review_state = 'confirmed'
-               order by p.last_observed_at desc, p.id limit 1) as address
+    `select i.recipient_person_id as recipient,
+            ${inboxAddress('i.recipient_person_id')} as address
        from public.inbox_items i
        join public.records r on r.business_id = i.business_id and r.id = i.subject_record_id
       where i.business_id = $1 and i.id = any($2::uuid[]) and i.work_state = 'open' and i.owed

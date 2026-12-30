@@ -8,6 +8,7 @@ import {
   type TenantQuery,
 } from '../../core-records/src/index.ts';
 import { DAY_MS, NOTHING_SENT } from './email-class.ts';
+import { inboxAddress } from './inbox-address.ts';
 import { clientWeekAvailable } from './email-week-available.ts';
 import { INVITATION_SEND_ACTS } from './broker-invitation.ts';
 import type { EmailTiming } from './email-timing.ts';
@@ -27,9 +28,7 @@ const DUE = `select i.id, i.recipient_person_id as recipient, i.reason, i.raised
       exists (select 1 from public.records r
         where r.business_id = i.business_id and r.id = i.subject_record_id
           and ${readableNow('i.recipient_person_id', 'i.raised_at')})
-      and exists (select 1 from public.person_identifiers p
-        where p.business_id = i.business_id and p.person_id = i.recipient_person_id
-          and p.kind = 'email' and p.review_state = 'confirmed')
+      and ${inboxAddress('i.recipient_person_id')} is not null
     ))
     and ($3::integer is null or $5 or not (i.reason = any($4::text[])))
     and ($3::integer is null or ${clientWeekAvailable('$2')})
