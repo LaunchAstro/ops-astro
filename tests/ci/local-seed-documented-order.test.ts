@@ -15,6 +15,8 @@
 
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { businessRow, serverUrl } from './staging-no-production-data.fixture.ts';
 import {
@@ -59,6 +61,7 @@ describe('the documented seed startup assertion', () => {
 
 describe.skipIf(serverUrl === undefined)('the local seed in the documented order', () => {
   seedsInOrder();
+  writesCredentialsThatSignIn();
   refusesWhatTheOrderDidNotWrite();
   refusesASignInAuthSeedDidNotWrite();
 });
@@ -95,6 +98,30 @@ function seedsInOrder() {
     );
     expect(refused?.out).not.toContain(planted);
     expect(await keys(w)).toEqual([]);
+  }, 600_000);
+}
+
+function writesCredentialsThatSignIn() {
+  it('an agent given a new password by a later seed signs in with it, and no longer with the last', async () => {
+    world = await openWorld();
+    const w = world;
+    const file = join(w.root, '.local/synthetic-agents.json');
+    const agents = () =>
+      JSON.parse(readFileSync(file, 'utf8')) as { email: string; password: string }[];
+    expectSuccessfulSteps(await startAsDocumented(w));
+    const first = agents();
+    const logins = new URL('../../scripts/local/synthetic-logins.mjs', import.meta.url).href;
+    const { agentAddress } = (await import(logins)) as { agentAddress: (key: string) => string };
+    expect(first.map(({ email }) => email)).toContain(agentAddress('alpha'));
+    expect(first.filter((agent) => !w.signsIn(agent))).toEqual([]);
+
+    // With its file gone the seed writes new passwords, for sign-ins the service already holds.
+    rmSync(file);
+    expectSuccessfulSteps(await startAsDocumented(w));
+    const second = agents();
+    expect(second.map(({ email }) => email)).toEqual(first.map(({ email }) => email));
+    expect(second.filter((agent) => !w.signsIn(agent))).toEqual([]);
+    expect(first.filter((agent) => w.signsIn(agent))).toEqual([]);
   }, 600_000);
 }
 

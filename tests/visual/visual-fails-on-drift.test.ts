@@ -79,12 +79,15 @@ describe('visual_fails_on_drift', () => {
   });
 
   it('catches a small defect on a tall capture through the absolute cap', () => {
-    // 150 changed pixels on 390 by 6000 is 0.0064 percent, under the ratio.
-    const tall = capture(390, 6000, { x: 40, colour: TOKEN });
+    // One pixel over the cap, on the least height whose ratio alone would let it pass: every
+    // pixel is encoded and read several times, so a taller capture costs time and proves no more.
+    const [width, height, changed] = [390, 1300, TOLERANCE.maxPixels + 1];
+    expect(Math.floor(width * height * TOLERANCE.maxRatio)).toBe(changed);
+    const tall = capture(width, height, { x: 40, colour: TOKEN });
     const defect = PNG.sync.read(tall);
-    for (let i = 0; i < 150; i += 1) defect.data[(3000 * 390 + i) * 4] = 0;
+    for (let i = 0; i < changed; i += 1) defect.data[(600 * width + i) * 4] = 0;
     const verdict = comparePng('board@390-light#page', tall, PNG.sync.write(defect));
-    expect(verdict.pass).toBe(false);
+    expect(verdict).toMatchObject({ pass: false, differing: changed });
     expect(verdict.allowed).toBe(TOLERANCE.maxPixels);
   });
 });

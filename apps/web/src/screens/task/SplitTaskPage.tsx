@@ -19,6 +19,7 @@ import { Comments } from './Comments.tsx';
 import { TimeLog } from './Time.tsx';
 import { ActivityLog } from './ActivityLog.tsx';
 import { PanelBoardDoor, owningBoardAddress } from './board-door.tsx';
+import { FieldPlace } from './field-ids.ts';
 import { useTaskActions } from './TaskActions.tsx';
 import { SplitForms, SplitWaiting, useSplitReads } from './SplitControls.tsx';
 import { PageWrites } from '../../records/page-writes.ts';
@@ -44,7 +45,9 @@ export function SplitTaskPage(
 ): ReactElement {
   return (
     <PageWrites>
-      <SplitBody {...props} />
+      <FieldPlace value="split">
+        <SplitBody {...props} />
+      </FieldPlace>
     </PageWrites>
   );
 }
@@ -285,6 +288,7 @@ function SplitComments(props: Props & { readonly focus: Focus }): ReactElement {
         onEditing={props.onCommentEdit}
         scope="split"
         focusComment={props.focus}
+        linked={props.linked}
       />
     </div>
   );

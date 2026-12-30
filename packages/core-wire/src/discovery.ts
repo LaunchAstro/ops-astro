@@ -95,6 +95,7 @@ const EXCEPTIONS: Readonly<Partial<Record<CommandName, Exception>>> = {
     outsider: [[on('questionnaire:read', AT_CLIENT)]],
   },
   'record.get': team([on(null, AT_CLIENT)]),
+  'enquiry.list': team([on(null, AT_CLIENT)]),
   'service.list': team([on(null, AT_CLIENT)]),
   'client_tag.list': team([on(null, AT_CLIENT)]),
   'client.board': team([on(null, ANYWHERE)]),
@@ -123,6 +124,8 @@ const EXCEPTIONS: Readonly<Partial<Record<CommandName, Exception>>> = {
   'task.mentionable': TEAM_ONLY,
   'task.receipt': TEAM_ONLY,
   'task.todos': TEAM_ONLY,
+  // One's own unread, which no key acting for a person reads (#4058).
+  'task.unread': { ...TEAM_ONLY, agent: NOBODY },
   'team.list': TEAM_ONLY,
   // Who is timing what, for an owner or admin over the tasks they may read.
   'time.team': { ...team([READS_TASK]), roles: ['owner', 'admin'] },

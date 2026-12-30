@@ -74,6 +74,7 @@ import {
   admitReads,
   withCarrier,
   withMediaStore,
+  withReferenceStore,
   withMediaReadBack,
   type MediaStoreSource,
   type LoginProvider,
@@ -104,6 +105,7 @@ import { LIVE_CHANNEL, startLiveTopics } from './live.ts';
 import { createLivePresence } from './live-presence.ts';
 import { isLoopback, migrationHead, readIdentity, type ServedIdentity } from './identity.ts';
 import { mountAuthEmailHook, type AuthEmailHookOptions } from './auth-email-hook.ts';
+import { enquiryHookOption, mountEnquiryHook, type EnquiryHook } from './enquiry-hook.ts';
 import { mailHookSettings, mountMailHook, type MailHookOptions } from './mail-hook.ts';
 import { brokerSettings, startModelBroker } from './model-broker.ts';
 import { carrierSettings } from './model-carrier.ts';
@@ -251,6 +253,8 @@ export interface ApiConfig {
   readonly mailHook?: MailHookOptions;
   /** The login provider's Send Email hook (C39-T); absent, the hook route is not mounted. */
   readonly authEmailHook?: AuthEmailHookOptions;
+  /** A form outside the app sending enquiries (#3342); absent, the route is not mounted. */
+  readonly enquiryHook?: EnquiryHook;
   /** C40's `POST /api/password/set` over these businesses and broker; absent, not mounted. */
   readonly passwordSet?: PasswordSetOptions;
   /** The hosted key holder acts only on recorded jobs. */
@@ -262,8 +266,10 @@ export interface ApiConfig {
   readonly answerConversation?: ConversationExchange;
   /** The model agent that carries this deployment's conversations (#1531); absent, none joins. */
   readonly carrier?: Carrier;
-  /** The media store the upload commands use (#2123); absent, they answer `MEDIA_STORE_OFF`. */
+  /** The store the review media commands use (#2123); absent, they answer `MEDIA_STORE_OFF`. */
   readonly mediaStore?: MediaStoreSource;
+  /** The store of clients' References alone (#4004); it opens no review media upload. */
+  readonly referenceStore?: MediaStoreSource;
   readonly mediaReadBack?: MediaReadBack;
   /** The error sink and the security detections (ticket S0-2); absent without a sink. */
   readonly alerts?: Alerts;
@@ -324,6 +330,7 @@ export function composeApi(config: ApiConfig): ComposedApi {
   server.use(async (_context, next) => await withCarrier(config.carrier, next));
   // And its media store (#2123), none until custody carries one (#2773).
   server.use(async (_context, next) => await withMediaStore(config.mediaStore, next));
+  server.use(async (_context, next) => await withReferenceStore(config.referenceStore, next));
   server.use(async (_context, next) => await withMediaReadBack(config.mediaReadBack, next));
   // Each request charged once to its quotas, after login resolution admits it.
   const quota = createQuotaGate(config.quota);
@@ -406,6 +413,10 @@ export function composeApi(config: ApiConfig): ComposedApi {
   // C39-T: the login provider's Auth mail, handed to the broker's send (`auth-email-hook.ts`).
   if (config.authEmailHook !== undefined) {
     mountAuthEmailHook(server, database, { ...config.authEmailHook, ...observe });
+  }
+  // #3342: enquiries from a form outside the app, verified by signature (`enquiry-hook.ts`).
+  if (config.enquiryHook !== undefined) {
+    mountEnquiryHook(server, database, { ...config.enquiryHook, resolveBusiness, ...observe });
   }
   // C39-T: an invitation accepted on its one-time link, which needs the database alone.
   mountEnrolment(server, database, config.provisionAccepted);
@@ -676,8 +687,10 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   let errorSink: ErrorSinkLink;
+  let enquiries: ReturnType<typeof enquiryHookOption>;
   try {
     errorSink = errorSinkLink(environment);
+    enquiries = enquiryHookOption(environment);
   } catch (error) {
     console.error(`api: ${(error as Error).message}`);
     process.exit(1);
@@ -741,6 +754,7 @@ async function main(): Promise<void> {
         }
       : {}),
     ...(passwords === undefined ? {} : { passwordSet: passwords.passwordSet }),
+    ...enquiries,
   });
   console.log(`api: email hook ${hookConfig.kind === 'configured' ? 'mounted' : 'not mounted'}`);
 

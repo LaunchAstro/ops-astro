@@ -10,9 +10,15 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { carried, drillModule, folder, gateOf, TAKEN } from './carried-archive.fixture.ts';
 import { twoPhaseStore, type Taken } from './two-phase-store.fixture.ts';
+
+// The drill's script brings the whole API with it: loaded here, no case's time pays for that.
+beforeAll(async () => {
+  await drillModule();
+  await carried();
+});
 
 const REVOKED = 'the operator no longer holds operations:manage';
 

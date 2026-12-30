@@ -210,3 +210,20 @@ it('C4 the stream’s status feeds the freshness marker: catching up while it is
   expect(freshnessOf(status(), Date.now(), 'UTC')?.state).toBe('live');
   stop();
 });
+
+it('C4 a stream that ends with one topic closed and another still followed is down', async () => {
+  vi.useFakeTimers({ now: 1_000_000 });
+  const api = server();
+  const hub = createLiveHub(api.open, { visible: () => true });
+  const stops = [hub.follow('clients', () => {}), hub.follow('task:a', () => {})];
+  await vi.advanceTimersByTimeAsync(0);
+  api.joins[0]?.send('closed', 'clients');
+  api.joins[0]?.end();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(hub.downSince).toBe(Date.now());
+
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(api.joins.map((join) => join.topics)).toEqual([['clients', 'task:a'], ['task:a']]);
+  expect(hub.downSince).toBeNull();
+  for (const stop of stops) stop();
+});

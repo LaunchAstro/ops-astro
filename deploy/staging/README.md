@@ -121,20 +121,9 @@ Writes through the application pass, since they are what people type on
 staging. A new database is one whose tenant tables have never held a row, and
 a person confirms it once with `LOCAL_SEED_MADE_UP=confirm`.
 
-A marked database that was migrated with a data change, or refused for any
-reason, starts again empty through the staging reset,
-`node scripts/ops/staging-reset.mjs` (empty, migrate, seed). The reset refuses
-a database or sign-in address whose Supabase project reference is not
-staging's, or is production's. It refuses any database host but staging's own
-direct host or Supabase's Sydney pooler, whatever the login says. It takes no
-file, so a backup is never its input. It makes the made-up sign-ins through
-the admin API, confirmed, so no mail is sent. It seeds the made-up operator
-that staging's own gate checks, and writes the operating business once. The
-passwords and keys go to a new owner-only folder, `OPS_SEED_DIR`, for the
-password manager. The reset runs outside the operator gate, because the first
-reset makes the operator, and only with staging's migration login and service
-key. Each run appends a record to `OPS_ASTRO_DEPLOYMENTS` that names no
-setting's value.
+The command that emptied staging and seeded it afresh is gone, with staging off
+(#2285). A database the seed refuses, for any reason, is replaced by a new,
+empty one.
 
 Backups are never restored into staging: the restore drill takes no target and
 restores only into a throwaway container of its own. The container stops and
@@ -148,12 +137,12 @@ The window opens with the planned maintenance page,
 naming the version that takes it off, so staging is never left on the page by
 a deploy that cannot run (#1985).
 
-The migrations and the reset refuse while any other session is connected. To
-drain staging's database, detach the API's alias so no request reaches the
-function, stop the M5 unit's worker and forwarder (each holds a session of its
-own), then wait about a minute. The function keeps no session open once
-idle: its runtime pool, its reconciliation pass's connection, its outbox and
-its lookup login each close a connection after 20 seconds without a statement
+The migrations refuse while any other session is connected. To drain staging's
+database, detach the API's alias so no request reaches the function, stop the
+M5 unit's worker and forwarder (each holds a session of its own), then wait
+about a minute. The function keeps no session open once idle: its runtime pool,
+its reconciliation pass's connection, its outbox and its lookup login each
+close a connection after 20 seconds without a statement
 (`RUNTIME_IDLE_SECONDS`, #1530). A session still connected after that is not
 one the wait covers: read `pg_stat_activity` for its login and its last
 statement before anything else. Ending it with `pg_terminate_backend` is the
@@ -163,10 +152,9 @@ The dump from Supabase's pooler leaves out `auth`. On hosted Supabase that
 schema belongs to the platform, and staging's owner may use it but may not
 grant it. No platform role is granted to the backup identity, because each one
 would give it far more than reads. The sign-ins stay in Supabase's own project
-backup, and the reset makes staging's made-up sign-ins again. The drill passes
-without `auth`. Migration `20261006140500` stops if the backup identity cannot
-read a schema the dump names that is ours to grant, or a table in that schema
-(#999).
+backup. The drill passes without `auth`. Migration `20261006140500` stops if
+the backup identity cannot read a schema the dump names that is ours to grant,
+or a table in that schema (#999).
 
 The backup store is a database server of its own, `backups`
 (`ops-astro-staging-backups`), on staging's internal network with no port on

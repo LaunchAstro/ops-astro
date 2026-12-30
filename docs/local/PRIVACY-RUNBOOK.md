@@ -202,6 +202,27 @@ where business_id = <business> and id = <client> for update`), and check
 questionnaire_submissions where business_id = <business> and client_id =
 <client>`) and the list is empty. Record the clients and the counts with
      the request.
+   - enquiries from a form outside the app (`enquiries`, #3342), at a new lead
+     or at a client that was there already: each holds what the person typed.
+     The application can never delete one, so after the transaction above
+     commits, open one transaction on the owner's connection, as for
+     submissions, with `set local row_security = off` first. Take the ids from
+     the step 1 export, only those of rows the owner judged to be this
+     person's: a client's other enquiries are other people's and stay. Run
+     `delete from enquiries where business_id = <business> and id = any(<enquiry ids>) returning id`
+     and check that it returns every id given and no fewer. Any other result
+     means the wrong business or a wrong id: roll back and look. Then commit,
+     and record the ids and the count with the request. The lead an enquiry
+     made, its contact and its addresses are erased as a client record and a
+     person above, but for the client's own row, below.
+   - a client named after the person (`clients`), as a lead from an enquiry
+     that gave no business is: its row outlives its record, since the audit
+     evidence points at it, and the application can never rename it. In the
+     same transaction on the owner's connection run
+     `update clients set name = 'Erased client ' || id where business_id = <business> and id = <client> returning id`,
+     and check that it returns that one id. The row then holds no detail of
+     theirs. A client named after a business, or after somebody else, keeps
+     its name.
 3. Search every copy again, and a backup restored from before the erasure, for
    the person: the finder with each `--text` of step 1 and its `--id` flags,
    so a row naming the person by id alone is still found once their own rows

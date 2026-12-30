@@ -10,6 +10,7 @@ import { readOpeningPeople } from '../../data/opening-reads.ts';
 import { useRead } from '../../data/use-read.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import type { useTaskAssignment } from './assignment-context.tsx';
+import { useFieldId } from './field-ids.ts';
 import { FormerAssignee } from './Lifecycle.tsx';
 
 /** A person or nobody, from the people this business can be assigned work. */
@@ -21,6 +22,7 @@ export function AssigneeField(props: {
   readonly assignment: ReturnType<typeof useTaskAssignment>;
 }): ReactElement {
   const { client, task } = props;
+  const id = useFieldId()('panel-field-assignee');
   const people = useRead<PersonListResult>({
     grantKey: props.grantKey,
     run: () => readOpeningPeople(client, props.grantKey),
@@ -28,16 +30,16 @@ export function AssigneeField(props: {
   });
   return (
     <>
-      <label className="tf__k" htmlFor="panel-field-assignee">
+      <label className="tf__k" htmlFor={id}>
         Assignee
       </label>
       <RecordState state={people.state} subject="people" onRetry={people.reload}>
         {(value) => (
           <StyledSelect
-            id="panel-field-assignee"
+            id={id}
             leading={task.assignee === null ? undefined : <Avatar {...task.assignee} />}
-            optionLeading={(id) => {
-              const person = value.persons.find((candidate) => candidate.personId === id);
+            optionLeading={(personId) => {
+              const person = value.persons.find((candidate) => candidate.personId === personId);
               return person === undefined ? null : <Avatar {...person} />;
             }}
             className="input"

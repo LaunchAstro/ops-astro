@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { createContext, useContext, useMemo, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { ChatConversationsResult } from '../../../../../packages/core-wire/src/index.ts';
 import { useRead, type UseReadLive } from '../../data/use-read.ts';
 import { hubOf } from '../../data/live.ts';
 import { BOARD } from '../../data/board-live.ts';
+import { hearRead } from '../../data/read-elsewhere.ts';
 import { conversationsRefusal, readConversations } from '../../data/dock-counts.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { ChatDirectory } from './chat-directory.tsx';
@@ -37,6 +38,8 @@ export function ChatListProvider(props: {
     breaks: (state) => state.outcome === 'denied',
     live: { hub: hubOf(props.client), topic: () => BOARD },
   });
+  const { refresh } = read;
+  useEffect(() => hearRead(refresh), [refresh]);
   const listed = useListed(props.client, props.grantKey, read);
   const messages = useMemo(
     () => new ChatMessages(props.client, read.reload),

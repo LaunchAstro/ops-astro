@@ -63,7 +63,10 @@ export interface ReferenceImportUpload {
   }[];
 }
 export interface ReferenceImportDetail {
+  /** Whole, checked and ready. */
   readonly copied: readonly string[];
+  /** Whole and still being checked: a later run names each as skipped once it is ready. */
+  readonly waiting: readonly string[];
   readonly skipped: readonly string[];
   readonly planned: readonly string[];
   readonly refused: readonly { readonly voiceReferenceId: string | null; readonly code: string }[];
@@ -83,6 +86,7 @@ export const referenceImportUploadSchema: z.ZodType<ReferenceImportUpload> = z.o
 });
 export const referenceImportDetailSchema: z.ZodType<ReferenceImportDetail> = z.object({
   copied: z.array(uuid),
+  waiting: z.array(uuid),
   skipped: z.array(uuid),
   planned: z.array(uuid),
   refused: z.array(

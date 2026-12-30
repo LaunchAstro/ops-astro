@@ -25,6 +25,7 @@
 import type { ReactElement } from 'react';
 import { BUSINESS_CLOCK } from './due-dates.ts';
 import { EditBox } from './CommentEditBox.tsx';
+import type { MentionPeople } from './internal-task-mentions.tsx';
 import { Avatar, Empty } from '@launchastro/ui';
 import type { InternalCommentView } from '../../../../../packages/core-wire/src/index.ts';
 import { editOf, parentOf, threadOf, type RowEdit } from './thread-shape.ts';
@@ -34,11 +35,17 @@ export type { RowEdit };
 /** What a row can ask of the conversation around it. */
 export interface RowActions {
   readonly onReply: (commentId: string) => void;
-  readonly onEdit: (comment: InternalCommentView, body: string) => void;
+  readonly onEdit: (
+    comment: InternalCommentView,
+    body: string,
+    mentions: readonly string[],
+  ) => void;
   readonly onDelete: (commentId: string) => void;
   /** The edit open on a row, or null; opened, and closed without a write, here. */
   readonly editing: RowEdit | null;
   readonly onEditing: (edit: RowEdit | null) => void;
+  /** Who an edit of a team note may mention. */
+  readonly people: MentionPeople;
   /** A write is in flight: no row starts another. */
   readonly busy: boolean;
 }
@@ -107,17 +114,7 @@ function Row(props: {
         {edit === null ? (
           <p className="card__body">{comment.body}</p>
         ) : (
-          <EditBox
-            saved={comment.body}
-            body={edit.body}
-            busy={actions.busy}
-            stale={edit.stale}
-            onText={(body) => actions.onEditing({ ...edit, body })}
-            onDone={(next) => {
-              if (next === null) actions.onEditing(null);
-              else actions.onEdit(comment, next);
-            }}
-          />
+          <RowEditBox comment={comment} edit={edit} actions={actions} />
         )}
         <RowActs
           comment={comment}
@@ -131,6 +128,31 @@ function Row(props: {
         {props.children}
       </div>
     </article>
+  );
+}
+
+/** A row's words in their edit box; only a team note may mention anybody. */
+function RowEditBox(props: {
+  readonly comment: InternalCommentView;
+  readonly edit: RowEdit;
+  readonly actions: RowActions;
+}): ReactElement {
+  const { comment, edit, actions } = props;
+  return (
+    <EditBox
+      saved={comment.body}
+      body={edit.body}
+      mentions={edit.mentions}
+      people={actions.people}
+      mentioning={comment.audience === 'internal'}
+      busy={actions.busy}
+      stale={edit.stale}
+      onText={(mentions, body) => actions.onEditing({ ...edit, mentions, body })}
+      onDone={(next) => {
+        if (next === null) actions.onEditing(null);
+        else actions.onEdit(comment, next, edit.mentions);
+      }}
+    />
   );
 }
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, it } from 'vitest';
-import { withMediaStore, withReferenceScanner } from '../../packages/core-commands/src/index.ts';
-import { asLogin, readAs } from '../access/c39-c-world.ts';
+import { withReferenceStore } from '../../packages/core-commands/src/index.ts';
+import { asLogin, readAs, w } from '../access/c39-c-world.ts';
 import {
   c,
   clientWithLogin,
@@ -10,7 +10,8 @@ import {
   useClientLoginWorld,
 } from '../access/client-ai-permission-world.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
-import { PDF, PASS_SCAN, startBody } from './client-references-world.ts';
+import { scanReference } from '../acceptance/reference-bodies.ts';
+import { PDF, startBody } from './client-references-world.ts';
 
 useClientLoginWorld();
 
@@ -19,9 +20,9 @@ it.skipIf(noDatabase)(
   async () => {
     const at = await clientWithLogin();
     const command = (name: string, body: Readonly<Record<string, unknown>>) =>
-      withMediaStore(MEDIA_STORE, () => asLogin(at.login, at.business, name, body));
+      withReferenceStore(MEDIA_STORE, () => asLogin(at.login, at.business, name, body));
     const read = (name: string, body: Readonly<Record<string, unknown>>) =>
-      withMediaStore(MEDIA_STORE, () => readAs(at.login, at.business, name, body));
+      withReferenceStore(MEDIA_STORE, () => readAs(at.login, at.business, name, body));
     const opened = await command('reference.upload_start', startBody(at.clientId));
     expect(codeOf(opened)).toBe('applied');
     if ('refused' in opened) throw new Error('Client upload refused');
@@ -29,10 +30,11 @@ it.skipIf(noDatabase)(
     const parts = opened.detail['parts'] as readonly { url: string }[];
     expect(parts).toHaveLength(1);
     expect(MEDIA_STORE.send('PUT', parts[0]!.url, PDF).status).toBe(200);
-    const completed = await withReferenceScanner(PASS_SCAN, () =>
-      command('reference.upload_complete', { referenceId }),
-    );
-    expect(codeOf(completed)).toBe('applied');
+    const completed = await command('reference.upload_complete', { referenceId });
+    expect(completed).toMatchObject({ detail: { status: 'waiting' } });
+    // Not one byte leaves before the check, not even to whoever sent it.
+    expect(codeOf(await read('reference.sign_read', { referenceId }))).toBe('REFERENCE_NOT_READY');
+    await scanReference(w.db.admin, referenceId);
     expect(await read('reference.list', { clientId: at.clientId })).toMatchObject({
       references: [{ referenceId }],
     });

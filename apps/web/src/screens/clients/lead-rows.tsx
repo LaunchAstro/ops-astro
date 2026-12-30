@@ -5,7 +5,14 @@ import { initials } from './card-facts.ts';
 
 export type LeadRow = Pick<
   ClientBoardRow,
-  'clientId' | 'name' | 'industry' | 'lifecycle' | 'mainContact' | 'createdAt'
+  | 'clientId'
+  | 'name'
+  | 'industry'
+  | 'lifecycle'
+  | 'mainContact'
+  | 'source'
+  | 'campaign'
+  | 'createdAt'
 >;
 
 export function leadAge(createdAt: string, now: number): number {

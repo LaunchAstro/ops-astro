@@ -25,6 +25,8 @@ import type { BoardPanelHost } from '../projects-row.ts';
 import { useRereadOn } from '../task/reread-on.ts';
 import { reviewSummary } from './review-summary.ts';
 
+const NOTHING_WAITING = 'Nothing is waiting for your decision.';
+
 interface Entry {
   readonly row: ProjectRow;
   readonly answer: CallResult<TaskReadResult>;
@@ -92,6 +94,8 @@ function ReviewList(props: {
     const task = detailOf(entry);
     return task === null ? [] : [reviewSummary(task)];
   });
+  // A task whose details did not arrive still counts: the board says it waits.
+  const waiting = entries.length - summaries.filter((summary) => !summary.canReview).length;
   const staged = summaries.filter((summary) => summary.kind === 'staged').length;
   const proposed = summaries.filter((summary) => summary.kind === 'proposed').length;
   const counts = [
@@ -103,14 +107,12 @@ function ReviewList(props: {
   return (
     <div className="rq" data-review-overview>
       {entries.length === 0 ? (
-        <Empty
-          title="Nothing is waiting for your decision."
-          description="Press Review again to go back to every task."
-        />
+        <Empty title={NOTHING_WAITING} description="Press Review again to go back to every task." />
       ) : (
         <>
           <p className="rq__say">
-            {entries.length} waiting on you.{counts === '' ? '' : ` ${counts}.`}
+            {waiting === 0 ? NOTHING_WAITING : `${waiting} waiting on you.`}
+            {counts === '' ? '' : ` ${counts}.`}
           </p>
           {entries.map((entry) => (
             <ReviewEntry key={entry.row.id} entry={entry} taskPanel={props.taskPanel} />

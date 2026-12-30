@@ -12,6 +12,8 @@ const row = (name: string, days: number, lifecycle: string | null = 'Lead'): Lea
   name,
   industry: 'Dental',
   mainContact: 'Ada',
+  source: null,
+  campaign: null,
   lifecycle,
   createdAt: new Date(NOW - days * 86_400_000).toISOString(),
 });
@@ -107,4 +109,40 @@ it('a lead row opens its card and leaves the table when refreshed with lifecycle
   );
   expect(page.text()).not.toContain('Fresh Clinic');
   await settle();
+});
+
+const from = (name: string, source: string | null, campaign: string | null = null): LeadRow => ({
+  ...row(name, 3),
+  source,
+  campaign,
+});
+const names = (page: Awaited<ReturnType<typeof screen>>['page']) =>
+  page.all('.leads__name').map((el) => el.textContent);
+const offered = (page: Awaited<ReturnType<typeof screen>>['page'], kind: string) =>
+  page.all(`[data-lead-origin="${kind}"] option`).map((el) => el.textContent);
+
+it('narrows leads by source and by campaign, offering only what a lead has, and Clear all resets both', async () => {
+  const { page } = await screen([
+    from('Ad Clinic', 'Google Ads', 'Autumn'),
+    from('Second Ad Clinic', 'google ads ', 'Winter'),
+    from('Friend Clinic', 'Referral'),
+    from('Unknown Clinic', null),
+    { ...from('Client Clinic', 'Event', 'Spring'), lifecycle: 'Active' },
+  ]);
+  expect(offered(page, 'source')).toEqual(['Any source', 'Google Ads', 'Referral']);
+  expect(offered(page, 'campaign')).toEqual(['Any campaign', 'Autumn', 'Winter']);
+  await page.choose('[data-lead-origin="source"]', 'Google Ads');
+  expect(names(page)).toEqual(['Ad Clinic', 'Second Ad Clinic']);
+  await page.choose('[data-lead-origin="campaign"]', 'Winter');
+  expect(names(page)).toEqual(['Second Ad Clinic']);
+  expect(page.text()).toContain('from Google Ads · campaign Winter');
+  await page.click('[data-lead-clear]');
+  expect(names(page)).toHaveLength(4);
+  await page.type('[aria-label="Search leads"]', 'autumn');
+  expect(names(page)).toEqual(['Ad Clinic']);
+});
+
+it('draws no source or campaign box when no lead has one', async () => {
+  const { page } = await screen();
+  expect(page.all('[data-lead-origin]')).toHaveLength(0);
 });

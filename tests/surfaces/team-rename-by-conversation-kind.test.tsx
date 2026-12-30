@@ -16,7 +16,10 @@ const field = 'form.tmc__renaming input[name="name"]';
 const submit = 'form.tmc__renaming button[type="submit"]';
 
 async function rename(kind: 'channel' | 'group', name: string) {
-  const run = vi.fn<ChatModel['run']>();
+  const run = vi.fn<ChatModel['run']>(() =>
+    // The panel reads the answer (#4055); what it says is not this suite's.
+    Promise.resolve({ unavailable: true, because: 'Not asked here.' }),
+  );
   const view = {
     conversationId,
     joinedAt,

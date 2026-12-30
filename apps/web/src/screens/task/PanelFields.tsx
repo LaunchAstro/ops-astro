@@ -26,6 +26,7 @@ import type {
 } from '../../../../../packages/core-wire/src/index.ts';
 import { AssigneeField } from './AssigneeField.tsx';
 import { useFieldWrite } from './panel-field-write.ts';
+import { useFieldId } from './field-ids.ts';
 import { useHoldTaskRead } from './held-operations.ts';
 import { ESTIMATE_CHOICES, estimateWords } from './estimates.ts';
 import { DueField } from './PanelDue.tsx';
@@ -91,6 +92,7 @@ function useRename(props: Omit<PanelFieldsProps, 'grantKey'>) {
 export function PanelName(props: Omit<PanelFieldsProps, 'grantKey'>): ReactElement {
   const { task } = props;
   const { because, draft, setDraft, open, onKeyDown } = useRename(props);
+  const id = useFieldId()('panel-field-name');
   return (
     <>
       {draft === null ? (
@@ -105,7 +107,7 @@ export function PanelName(props: Omit<PanelFieldsProps, 'grantKey'>): ReactEleme
         </button>
       ) : (
         <input
-          id="panel-field-name"
+          id={id}
           className="sb__name"
           aria-label="Task name"
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- the person pressed the name to edit it
@@ -165,6 +167,7 @@ type FieldProps = PanelFieldsProps & ReturnType<typeof useFieldWrite>;
 
 /** The estimate, from the vocabulary; one stored off it stays among the choices as itself. */
 function EstimateField(props: FieldProps): ReactElement {
+  const id = useFieldId()('panel-field-estimate');
   const minutes = props.task.estimateMinutes ?? null;
   const choices =
     minutes === null || ESTIMATE_CHOICES.includes(minutes)
@@ -172,11 +175,11 @@ function EstimateField(props: FieldProps): ReactElement {
       : [...ESTIMATE_CHOICES, minutes].toSorted((a, b) => a - b);
   return (
     <>
-      <label className="tf__k" htmlFor="panel-field-estimate">
+      <label className="tf__k" htmlFor={id}>
         Estimate
       </label>
       <StyledSelect
-        id="panel-field-estimate"
+        id={id}
         className="input"
         disabled={props.busy}
         value={minutes === null ? '' : String(minutes)}
@@ -198,6 +201,7 @@ function EstimateField(props: FieldProps): ReactElement {
 }
 
 function FilingFields(props: PanelFieldsProps): ReactElement {
+  const id = useFieldId()('panel-field-status');
   return (
     <>
       <div className="tf__row">
@@ -205,7 +209,7 @@ function FilingFields(props: PanelFieldsProps): ReactElement {
           client={props.client}
           task={props.task}
           states={props.states ?? []}
-          id="panel-field-status"
+          id={id}
           onChanged={props.onChanged}
         />
       </div>

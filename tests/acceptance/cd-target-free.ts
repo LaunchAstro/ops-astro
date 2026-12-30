@@ -159,6 +159,7 @@ export const TARGET_FREE: readonly (readonly [CommandName, Body])[] = [
   ['inbox.read', {}],
   ['inbox.count', {}],
   ['inbox.unattended', {}],
+  ['task.unread', {}],
   ['notifications.set_channel', { channel: 'in_app', mode: 'on' }],
   // The reader's own team conversations (C71-D).
   ['chat.conversations', {}],

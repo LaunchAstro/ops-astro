@@ -4,6 +4,12 @@ export const REFERENCE_DIRECTIONS = ['keep', 'partly', 'move_away', 'unsure'] as
 export const REFERENCE_CURRENT_FITS = ['current', 'dated', 'moved_on', 'unsure'] as const;
 export const MOST_REFERENCE_BYTES: number = 25 * 1024 * 1024;
 export const MOST_REFERENCE_NOTE = 10_000;
+/** `waiting` is whole and being checked; only `ready` is ever handed out (#4004). */
+export const REFERENCE_STATES = ['pending', 'waiting', 'ready', 'refused', 'removing'] as const;
+export type ReferenceState = (typeof REFERENCE_STATES)[number];
+/** Why a checked file was refused, in the database's own words. */
+export const REFERENCE_REFUSALS = ['virus', 'unreadable', 'mismatch', 'missing'] as const;
+export type ReferenceRefusal = (typeof REFERENCE_REFUSALS)[number];
 
 export interface ReferenceNotes {
   readonly kind: (typeof REFERENCE_KINDS)[number];
@@ -26,7 +32,11 @@ export interface ReferenceSummary extends ReferenceNotes {
   readonly type: string;
   readonly byteCount: number;
   readonly digest: string;
-  readonly status: 'pending' | 'ready' | 'removing';
+  readonly status: ReferenceState;
+  /** Set exactly while the state is `refused`. */
+  readonly refusal?: ReferenceRefusal;
+  /** Since when the file is being checked; set exactly while the state is `waiting`. */
+  readonly waitingSince?: string;
   readonly uploadedBy: string;
   readonly createdAt: string;
   readonly updatedAt: string;

@@ -16,8 +16,7 @@ export const SCHEMAS = ['public', 'ops', 'auth', 'ops_astro_made_up'];
 // On hosted Supabase `auth` is the platform's: our owner may use it but not
 // grant on it, and no platform role is granted to the backup identity (#999,
 // migrations/20261006140500_backup_reach_checked.sql). The hosted dump leaves it
-// out; its sign-ins stay in Supabase's own project backup, and staging's
-// made-up cast gets them back from the reset's sign-in step (staging-reset.mjs).
+// out; its sign-ins stay in Supabase's own project backup.
 // The job reaches staging only by the pooler (backup.mjs, OPS_EGRESS_POOLER_*),
 // so the pooler's name is the sign.
 const HOSTED = /^[a-z0-9-]+\.pooler\.supabase\.com$/u;

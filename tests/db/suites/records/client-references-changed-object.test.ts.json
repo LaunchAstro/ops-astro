@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "#4004: a client's file is given out only while the store holds the very object that was checked; another object gives no link however often it is asked for, is marked once with one signal in the same statement, and is left out of a hand-over by name."
+}

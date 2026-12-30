@@ -16,10 +16,11 @@
 
 import { useId, type ReactElement } from 'react';
 import { Icon, type GlyphName } from '@launchastro/ui';
-import type {
-  ClientRecordView,
-  RecordFieldView,
-  TeamMemberView,
+import {
+  LEAD_SOURCES,
+  type ClientRecordView,
+  type RecordFieldView,
+  type TeamMemberView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { HistoryOf, ValueOf } from './record-values.tsx';
 import { FactBox, type FactEdit } from './edit-facts.tsx';
@@ -54,6 +55,9 @@ function DetailRow(props: {
   readonly edit: FactEdit | null;
 }): ReactElement {
   const { field, team, edit } = props;
+  const offers = useId();
+  // The labels a website's enquiry gets (#3344), so a lead entered by hand is counted with them.
+  const sources = edit !== null && field.key === 'source';
   return (
     <div className="clcard__row" data-field={field.key}>
       <dt className="clcard__fk">{field.label}</dt>
@@ -64,6 +68,7 @@ function DetailRow(props: {
           <FactBox
             field={field}
             team={team}
+            offers={sources ? offers : undefined}
             disabled={edit.busy}
             value={edit.drafts[field.key] ?? ''}
             onChange={(value) => {
@@ -71,6 +76,13 @@ function DetailRow(props: {
             }}
           />
         )}
+        {sources ? (
+          <datalist id={offers}>
+            {LEAD_SOURCES.map((source) => (
+              <option key={source} value={source} />
+            ))}
+          </datalist>
+        ) : null}
         {field.history === undefined ? null : (
           <HistoryOf
             label={field.label}

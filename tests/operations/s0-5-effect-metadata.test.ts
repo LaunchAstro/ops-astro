@@ -15,6 +15,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { raiseInboxItem } from '../../packages/core-records/src/index.ts';
 import {
   COMMAND_EFFECTS,
   COMMAND_SURFACE,
@@ -30,7 +31,7 @@ import { grantTo, type Member } from '../commands/fixture.ts';
 import { AGENT_ONLY } from './s0-5-agent-only.ts';
 import { changed, fingerprint, undeclared } from './s0-5-effect-diff.ts';
 import { EXACT, ON_A_PATH } from './s0-5-effect-on-a-path.ts';
-import { referenceAwareBody, scannedCall, withReferences } from './s0-5-effect-reference.ts';
+import { referenceAwareBody, withReferences } from './s0-5-effect-reference.ts';
 
 if (serverUrl === undefined) {
   console.warn('operations/s0-5-effect-metadata: DATABASE_URL is unset, so nothing below ran.');
@@ -74,6 +75,43 @@ async function readNotMarked(): Promise<Prepared> {
   if (upTo === undefined) throw new Error(`read before mark answered ${read.code}, no message`);
   return { body: { conversationId, upTo } };
 }
+
+/** A message on a fresh task with the admin's own open mention about it (#4055). */
+async function mentionedAdmin(): Promise<{ readonly task: string; readonly item: string }> {
+  const { db, alpha, ada } = harness.world;
+  const task = await harness.freshTask(`s0-5 effects ${randomUUID()}`);
+  const said = await harness.asPerson('task.comment', {
+    recordId: task.id,
+    expectedRevision: task.revision,
+    body: 'before the mark',
+    audience: 'internal',
+  });
+  const commentId = String((said.body['detail'] as Record<string, unknown>)['commentId']);
+  const item = await db.app.withBusiness(alpha, (tx) =>
+    raiseInboxItem(tx, {
+      recipientPersonId: String(ada.personId),
+      subjectRecordId: task.id,
+      reason: 'mention',
+      fact: { kind: 'record', id: commentId },
+    }),
+  );
+  return { task: task.id, item };
+}
+
+/** The three mark-reads, each with something of the admin's own to close or move. */
+const READ_MARKS = new Map<string, () => Promise<Prepared>>([
+  ['chat.mark_read', readNotMarked],
+  ['inbox.mark_read', async () => ({ body: { itemIds: [(await mentionedAdmin()).item] } })],
+  [
+    'task.mark_read',
+    async () => ({
+      body: {
+        recordId: (await mentionedAdmin()).task,
+        upTo: new Date(Date.now() + 1000).toISOString(),
+      },
+    }),
+  ],
+]);
 
 /** The positive recipe, or one made here where it changes nothing or there is none. */
 async function bodyFor(declaration: CommandDeclaration): Promise<Prepared> {
@@ -121,7 +159,8 @@ async function bodyFor(declaration: CommandDeclaration): Promise<Prepared> {
     if (left.code !== 'ok') throw new Error(`leave before join refused ${left.code}`);
     return channel;
   }
-  if (declaration.name === 'chat.mark_read') return await readNotMarked();
+  const mark = READ_MARKS.get(declaration.name);
+  if (mark !== undefined) return await mark();
   return await referenceAwareBody(harness, declaration);
 }
 
@@ -163,7 +202,7 @@ async function runFaults(declaration: CommandDeclaration): Promise<string[]> {
   // Who is timing what is an owner or admin's to read (#3660), and the cast's ada is a member.
   const caller = name === 'time.team' ? await teamTimersCaller(harness.world) : own?.caller;
   const before = await fingerprint(harness.world.db.admin);
-  const answer = await scannedCall(name, () => harness.asPerson(name, body, 'alpha', caller));
+  const answer = await harness.asPerson(name, body, 'alpha', caller);
   if (answer.code !== 'ok') return [`${name}: its fixture was refused ${answer.code}`];
   const written = changed(before, await fingerprint(harness.world.db.admin));
   return [

@@ -6,7 +6,7 @@
 //
 // - `emailAtOnce`, for one item: a decision or an incident always, one email
 //   per item, whatever the person chose; any other item only when its
-//   recipient chose `instant` for its category.
+//   recipient chose `instant` for its category. A reply never is (#4056).
 // - `emailDailyBatch`, for one person: every other open, owed item they have
 //   not seen and chose to hear about in the daily batch, in at most one email
 //   a day. Several items link the inbox; a single item links itself.
@@ -23,7 +23,7 @@
 // attempts under a lock on their key (`email-class.ts`).
 
 import {
-  INBOX_REASONS,
+  MAILED_REASONS,
   readableNow,
   toldAtOnce,
   type BusinessId,
@@ -104,8 +104,9 @@ export async function emailAtOnce(
     );
     if (item === undefined) return 'ITEM_NOT_OPEN';
     if (
-      !toldAtOnce(item.reason) &&
-      (await timing.preferences.choice(tx, item.recipient, item.reason)) !== 'instant'
+      !MAILED_REASONS.includes(item.reason) ||
+      (!toldAtOnce(item.reason) &&
+        (await timing.preferences.choice(tx, item.recipient, item.reason)) !== 'instant')
     ) {
       return 'NOT_AT_ONCE';
     }
@@ -121,7 +122,7 @@ async function batchReasons(
   preferences: EmailPreferences,
 ): Promise<InboxReason[]> {
   const reasons: InboxReason[] = [];
-  for (const reason of INBOX_REASONS) {
+  for (const reason of MAILED_REASONS) {
     if (toldAtOnce(reason)) continue;
     // oxlint-disable-next-line no-await-in-loop -- preferences may use this transaction
     if ((await preferences.choice(tx, personId, reason)) === 'daily_batch') reasons.push(reason);
@@ -144,6 +145,7 @@ async function batchable(
   const rows = await tx.query<{ readonly id: string; readonly reason: InboxReason }>(
     `select i.id, i.reason from public.inbox_items i
       where i.business_id = $1 and i.recipient_person_id = $2 and i.work_state = 'open' and i.owed
+        and i.reason = any($6::text[])
         and ($3::integer is null or (
           i.reason = any($4::text[])
           and ${clientWeekAvailable('$5')}
@@ -164,6 +166,7 @@ async function batchable(
       limit,
       limit === null ? [] : await batchReasons(tx, personId, preferences),
       [...NOTHING_SENT],
+      MAILED_REASONS,
     ],
   );
   const kept: CheckedItem[] = [];

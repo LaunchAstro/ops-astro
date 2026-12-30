@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#3342: the enquiries migration changes no row of a filled database; the table then takes one row a delivery for a client of its own business alone, and the application can neither change nor remove one"
+}

@@ -23,6 +23,8 @@ export interface Message {
 export interface RowEdit {
   readonly commentId: string;
   readonly body: string;
+  /** The people chosen in this edit, by person id; none until one is (#4061). */
+  readonly mentions: readonly string[];
   readonly editedAt: string | null;
   readonly because: string | null;
   readonly stale: boolean;
@@ -32,6 +34,7 @@ export interface RowEdit {
 export const editOf = (comment: InternalCommentView): RowEdit => ({
   commentId: comment.id,
   body: comment.body,
+  mentions: [],
   editedAt: comment.edited_at,
   because: null,
   stale: false,

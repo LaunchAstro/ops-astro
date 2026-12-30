@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#4057: the number beside a conversation is the reader's own open mentions there under the inbox's access rule; never another person's, and none after they lose the conversation"
+}

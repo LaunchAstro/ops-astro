@@ -55,6 +55,7 @@ const ASKS_NOTHING: ReadonlySet<string> = new Set([
   'client.board',
   'client.list',
   'record.get',
+  'enquiry.list',
   'service.list',
   'client_tag.list',
   'time.team',

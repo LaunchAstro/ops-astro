@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#3343: a known phone files an enquiry at its one live client in any of the number's forms, behind the email and before the name, changing nothing there; a shared, retired, rejected or made-to-pass number files it nowhere"
+}

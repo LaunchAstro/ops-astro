@@ -33,6 +33,7 @@ export {
   type VerifiedSubject,
 } from './login-resolution.ts';
 export { accessEndedSince, noMembership } from './access-ended.ts';
+export { normaliseIdentifier } from './identifier-resolution.ts';
 export { withStanding } from './standing.ts';
 export {
   madeByVerifier,

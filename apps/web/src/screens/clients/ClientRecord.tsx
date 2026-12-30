@@ -25,7 +25,8 @@
 // Their writes go through this view's operations client, and an applied one
 // reads the record again. Below them, the client's brand voice, read only
 // (`brand-voice-section.tsx`), on its own read: absent for a reader not
-// granted it, with the AI permission folded into one line above it.
+// granted it, with the AI permission folded into one line above it. Last, the
+// client's website answers (`website-section.tsx`), read only, on their own read.
 //
 // An archived client's card reads and offers no pencil. The panel is keyed on
 // the grant (`Clients.tsx`), so after a business or person switch nothing of
@@ -43,15 +44,17 @@ import { useRead } from '../../data/use-read.ts';
 import { useLiveRefresh } from '../../data/live-refresh.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
-import { useFactEdit, useFactHold, type FactHold } from './edit-facts.tsx';
+import { useCardHolds, type CardHolds } from './card-holds.ts';
+import { useFactEdit } from './edit-facts.tsx';
 import { BackRow, CardHead } from './client-card.tsx';
 import { ActivityKinds, MoreDetails } from './card-details.tsx';
 import { useCardReads, type ClientWork } from './card-reads.ts';
 import { ClientContacts } from '../contacts/ClientContacts.tsx';
 import { ClientTags } from '../tags/ClientTags.tsx';
 import { BrandVoiceSection } from './brand-voice-section.tsx';
-import { useLoginIds, type LoginIds } from './client-login-acts.ts';
+import { ClientEnquiries } from './client-enquiries.tsx';
 import { ContactLogin, useClientLogin } from './client-login.tsx';
+import { WebsiteSection } from './website-section.tsx';
 
 /** An answer with no record, or no contacts or services list, in it is not drawn as one. */
 function recordOrUnavailable(answer: CallResult<RecordGetResult>): CallResult<RecordGetResult> {
@@ -67,14 +70,12 @@ function recordOrUnavailable(answer: CallResult<RecordGetResult>): CallResult<Re
   };
 }
 
-interface BodyProps {
+interface BodyProps extends CardHolds {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly record: ClientRecordView;
   readonly contacts: readonly RecordContactView[];
   readonly tags: RecordGetResult['tags'];
-  readonly loginIds: LoginIds;
-  readonly factHold: FactHold;
   readonly team: readonly TeamMemberView[];
   readonly work: ClientWork;
   readonly industries: readonly string[];
@@ -176,6 +177,7 @@ function Contacts(props: BodyProps): ReactElement {
       clientId={record.recordId}
       contacts={props.contacts}
       archived={record.archived}
+      hold={props.contactsHold}
       send={async (name, body, options) => await client.mutate(name, body, options)}
       newOperationId={() => client.newOperationId()}
       onChanged={props.onReload}
@@ -197,7 +199,7 @@ function Contacts(props: BodyProps): ReactElement {
   );
 }
 
-/** The card with its tags, the activity kinds, the contacts and brand voice. */
+/** The card with its tags, the activity kinds, the contacts, brand voice and website answers. */
 function RecordBody(props: BodyProps): ReactElement {
   const { record, client } = props;
   const editing = props.editing && !record.archived;
@@ -217,13 +219,16 @@ function RecordBody(props: BodyProps): ReactElement {
             tags={props.tags}
             archived={record.archived}
             readOnly={!editing}
+            ids={props.tagIds}
             onChanged={props.onReload}
           />
         }
       />
       <ActivityKinds />
       <Contacts {...props} />
+      <ClientEnquiries client={client} grantKey={props.grantKey} clientId={record.recordId} />
       <BrandVoiceSection client={client} grantKey={props.grantKey} clientId={record.recordId} />
+      <WebsiteSection client={client} grantKey={props.grantKey} clientId={record.recordId} />
     </section>
   );
 }
@@ -249,9 +254,7 @@ export function ClientRecord(props: ClientRecordProps): ReactElement {
   // Each write the card makes reads the client's open work again.
   const [changes, setChanges] = useState(0);
   const reads = useCardReads(client, props.grantKey, recordId, changes);
-  // The login writes' ids are held above the record's read, so a failed read again keeps them.
-  const loginIds = useLoginIds();
-  const factHold = useFactHold();
+  const holds = useCardHolds(client);
   const { state, reload, refresh } = useRead<RecordGetResult>({
     grantKey: props.grantKey,
     run: async () =>
@@ -266,15 +269,17 @@ export function ClientRecord(props: ClientRecordProps): ReactElement {
         {({ record, contacts, tags }) => (
           <RecordBody
             {...reads}
-            loginIds={loginIds}
-            factHold={factHold}
+            {...holds}
             client={client}
             grantKey={props.grantKey}
             record={record}
             contacts={contacts}
             tags={tags}
             editing={editing}
-            onEditing={setEditing}
+            onEditing={(next) => {
+              holds.tagIds.current.clear();
+              setEditing(next);
+            }}
             moreOpen={moreOpen}
             onMoreOpen={setMoreOpen}
             onReload={() => {

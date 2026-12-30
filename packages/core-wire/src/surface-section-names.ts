@@ -2,7 +2,7 @@
 //
 // The section commands' names, part of `CommandName` (`command-names.ts`, at its line cap): the
 // review workspace's (C35, C57), the media uploads' (#2123), Docs' (#2493), a side-chat
-// thread's archive (#2209 C) and Settings ▸ Access's credential list (#1837).
+// thread's archive (#2209 C), Settings ▸ Access's credential list (#1837) and unread tasks (#4058).
 // Type-only.
 
 import type { ReviewCommandName } from './surface-review-names.ts';
@@ -15,9 +15,13 @@ export type ConversationArchiveCommandName = 'conversation.archive' | 'conversat
 /** #1837: Settings ▸ Access lists a person's own agent credentials, or everyone's for a manager. */
 export type CredentialListCommandName = 'credential.list';
 
+/** #4058: the tasks where a message waits for the reader. */
+export type TaskUnreadCommandName = 'task.unread';
+
 export type SectionCommandName =
   | ReviewCommandName
   | MediaCommandName
   | DocsCommandName
   | ConversationArchiveCommandName
-  | CredentialListCommandName;
+  | CredentialListCommandName
+  | TaskUnreadCommandName;

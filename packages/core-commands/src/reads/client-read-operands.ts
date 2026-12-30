@@ -2,7 +2,7 @@
 //
 // ReadRow needs the client operands and reference answers without importing the rows themselves.
 
-import type { ReferenceSummary } from '../../../core-records/src/index.ts';
+import type { ReferenceSummary, UploadsState } from '../../../core-records/src/index.ts';
 import type { HandoffForm } from '../../../core-wire/src/index.ts';
 
 export interface HandoffOperands {
@@ -23,6 +23,7 @@ export interface ClientReadOperands {
     readonly history: boolean;
   };
   readonly 'client_login.get': { readonly clientId: string };
+  readonly 'enquiry.list': { readonly clientId: string };
   readonly 'client.ai_permission': { readonly clientId: string };
   readonly 'questionnaire.handoff': HandoffOperands;
 }
@@ -30,8 +31,8 @@ export interface ClientReadOperands {
 export type ReferenceListResult = {
   readonly ok: true;
   readonly clientId: string;
-  /** Whether a file can be sent (#4003): `off` where the installation has no store. */
-  readonly uploads: 'open' | 'off';
+  /** Whether a new file can be sent now (#4004): off and paused say why the page offers none. */
+  readonly uploads: UploadsState;
   readonly references: readonly ReferenceSummary[];
 };
 

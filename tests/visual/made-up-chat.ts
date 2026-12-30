@@ -15,6 +15,7 @@ import type {
   ChatChannelsResult,
   ChatConversationsResult,
   ChatMessagesResult,
+  UnreadTasksResult,
 } from '../../packages/core-wire/src/index.ts';
 import { MIA, NATHAN } from './made-up-access.ts';
 
@@ -143,9 +144,12 @@ export const CHAT_READS: {
   readonly 'chat.conversations': ChatConversationsResult;
   readonly 'chat.messages': ChatMessagesResult;
   readonly 'chat.channels': ChatChannelsResult;
+  readonly 'task.unread': UnreadTasksResult;
 } = {
   'chat.conversations': CONVERSATIONS,
   // Answered by the conversation asked for (`messagesOf`); this is the direct one's.
   'chat.messages': DIRECT_MESSAGES,
   'chat.channels': CHANNELS,
+  // The sidebar's unread tasks (#4058), under Chat.
+  'task.unread': { ok: true, unreadTasks: [] },
 };

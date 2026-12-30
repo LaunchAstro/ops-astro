@@ -70,9 +70,9 @@ const unanswered = (acts: string): string => `((select count(*) from public.audi
    - (select count(*) from public.enrolment_tokens t
        where t.business_id = i.business_id and t.invitation_id = i.id))::int`;
 const RESET_WAITS = 'r.token_id is null and r.handled_at is null';
-/** An inbox item aliased `i` the worker may still email, now or once its person can read it. */
+/** An inbox item aliased `i`, no reply (#4056), the worker may still email, now or once its person can read it. */
 const noticeWaits = (unsent: string): string => `i.work_state = 'open' and i.owed
-   and not exists (select 1 from public.inbox_attention s
+   and i.reason <> 'reply' and not exists (select 1 from public.inbox_attention s
      where s.business_id = i.business_id and s.item_id = i.id)
    and coalesce((select a.state = 'failed' and a.evidence = any(${unsent}::text[])
      from public.inbox_delivery_attempts a

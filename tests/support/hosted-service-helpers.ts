@@ -2,6 +2,10 @@
 import { createHmac } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
 import { expect } from 'vitest';
+import {
+  connectAsAdmin,
+  type AdminConnection,
+} from '../../packages/core-records/src/tenancy/database.ts';
 
 export type Docker = (
   args: string[],
@@ -57,4 +61,34 @@ export async function until(check: () => boolean | Promise<boolean>): Promise<vo
     await pause(500);
   }
   throw new Error('hosted real service did not reach the expected state');
+}
+
+const PROBE = 'pg_isready';
+
+/**
+ * Resolves once no readiness probe is connected (#4167). A migration rightly refuses to run beside
+ * any busy session, and the last probe's can outlive its answer on a busy machine.
+ */
+export async function probesGone(admin: AdminConnection): Promise<void> {
+  await until(async () => {
+    const probes = await admin.execute(
+      'select pid from pg_stat_activity where application_name = $1',
+      [PROBE],
+    );
+    return probes.length === 0;
+  });
+}
+
+/** A session by the probe's name, busy for five seconds; `left` resolves once it is closed. */
+export async function holdProbe(databaseUrl: string): Promise<{ readonly left: Promise<void> }> {
+  const probe = connectAsAdmin(databaseUrl, { source: 'harness' });
+  await probe.execute(`select set_config('application_name', $1, false)`, [PROBE]);
+  const busy = async (): Promise<void> => {
+    try {
+      await probe.execute('select pg_sleep(5)');
+    } finally {
+      await probe.close();
+    }
+  };
+  return { left: busy() };
 }
