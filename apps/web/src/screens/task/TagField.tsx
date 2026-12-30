@@ -29,6 +29,7 @@ import type {
 } from '../../../../../packages/core-wire/src/index.ts';
 import { useCommand } from '../../records/use-command.ts';
 import { TagPicker, useTagPicker } from '../tags/TagPicker.tsx';
+import { useFieldId } from './field-ids.ts';
 import { tagRows, type TagRow } from './tag-rows.ts';
 
 export interface TagFieldProps {
@@ -90,6 +91,7 @@ function useTagWrites(
 export function TagField(props: TagFieldProps): ReactElement {
   const { task } = props;
   const vocabulary = useVocabulary(props.client);
+  const idPrefix = useFieldId()('panel-tag');
   const field = useTagPicker();
   const { busy, because, choose, remove } = useTagWrites(props, field, vocabulary);
   const rows =
@@ -97,11 +99,12 @@ export function TagField(props: TagFieldProps): ReactElement {
   return (
     <div className="tf__tags" data-panel-field="tags">
       <div className="tf__row">
-        <label className="tf__k" htmlFor="panel-tag-input">
+        <label className="tf__k" htmlFor={`${idPrefix}-input`}>
           Tags
         </label>
         <TagPicker
           prefix="panel-tag"
+          ids={idPrefix}
           menuLabel="Tags"
           field={field}
           empty={task.tags.length === 0}

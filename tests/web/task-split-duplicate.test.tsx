@@ -59,7 +59,7 @@ async function start(view: Mounted, door: Door) {
     await view.click('[aria-label="Why the client is locked"]');
     await view.click('[data-panel-field="duplicate"]');
   }
-  await view.choose('#duplicate-client', 'second');
+  await view.choose('[id$="duplicate-client"]', 'second');
 }
 
 async function dismiss(view: Mounted, door: Door) {
@@ -124,16 +124,16 @@ it('keeps independent unanswered shells and releases only the refused one', asyn
   await view.click(create);
   await dismiss(view, 'menu');
   await start(view, 'field');
-  await view.type('#duplicate-title', 'Edited');
+  await view.type('[id$="duplicate-title"]', 'Edited');
   await view.click(create);
-  await view.type('#duplicate-title', task().title);
-  await view.type('#duplicate-step-1', 'Check');
+  await view.type('[id$="duplicate-title"]', task().title);
+  await view.type('[id$="duplicate-step-1"]', 'Check');
   await view.click(create);
-  await view.type('#duplicate-step-1', 'Review');
-  await view.choose('#duplicate-client', 'third');
+  await view.type('[id$="duplicate-step-1"]', 'Review');
+  await view.choose('[id$="duplicate-client"]', 'third');
   await view.click(create);
   await view.click(create);
-  await view.choose('#duplicate-client', 'second');
+  await view.choose('[id$="duplicate-client"]', 'second');
   await view.click(create);
   const bodies = requests();
   expect(bodies).toHaveLength(6);
@@ -150,14 +150,14 @@ it('requires fresh confirmation after Cancel and replays the confirmed request',
   );
   await start(view, 'field');
   await view.click(create);
-  await view.click('#duplicate-confirm');
+  await view.click('[id$="duplicate-confirm"]');
   await view.click(create);
   await view.click(cancel);
   expect(requests()).toHaveLength(2);
   await start(view, 'menu');
   await view.click(create);
   expect(view.host.querySelector<HTMLButtonElement>(create)?.disabled).toBe(true);
-  await view.click('#duplicate-confirm');
+  await view.click('[id$="duplicate-confirm"]');
   await view.click(create);
   const bodies = requests();
   expect(bodies.map((body) => body['confirmCarried'])).toStrictEqual([false, true, false, true]);
@@ -268,10 +268,10 @@ it('releases a successful request without losing another unanswered ID', async (
   );
   await start(view, 'field');
   await view.click(create);
-  await view.choose('#duplicate-client', 'third');
+  await view.choose('[id$="duplicate-client"]', 'third');
   await view.click(create);
   await start(view, 'menu');
-  await view.choose('#duplicate-client', 'third');
+  await view.choose('[id$="duplicate-client"]', 'third');
   await view.click(create);
   await start(view, 'field');
   await view.click(create);

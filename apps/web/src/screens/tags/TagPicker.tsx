@@ -40,6 +40,8 @@ export function useTagPicker() {
 
 interface Props {
   readonly prefix: 'panel-tag' | 'client-tag';
+  /** What the ids start with, where the same picker is drawn twice; else `prefix`. */
+  readonly ids?: string;
   readonly menuLabel: string;
   readonly empty: boolean;
   readonly busy: boolean;
@@ -49,12 +51,12 @@ interface Props {
   readonly onType?: () => void;
 }
 
-export function TagPicker({ prefix, field, options, ...props }: Props): ReactElement {
-  const menuId = `${prefix}-menu`;
+export function TagPicker({ prefix, ids = prefix, field, options, ...props }: Props): ReactElement {
+  const menuId = `${ids}-menu`;
   return (
     <>
       <input
-        id={`${prefix}-input`}
+        id={`${ids}-input`}
         className="input"
         role="combobox"
         aria-label="Add a tag"
