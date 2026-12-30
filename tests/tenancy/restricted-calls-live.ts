@@ -69,7 +69,8 @@ export const LIVE_DEFINERS: readonly {
   },
   {
     signature: 'live_timing_changed()',
-    reason: 'a timer moved: each owner and admin of its business, on their own topic (#3660)',
+    reason:
+      'a timer moved: its person, and each owner and admin, on their own topics (#3655, #3660)',
     firedBy: ['public.time_entries insert update'],
     path: 'search_path=pg_catalog, public',
   },

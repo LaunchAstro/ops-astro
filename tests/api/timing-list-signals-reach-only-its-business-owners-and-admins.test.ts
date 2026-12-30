@@ -2,9 +2,10 @@
 //
 // Ticket #3660 (owner decision Q77): a timer starting or stopping tells each
 // active owner and admin of its business, at commit, once per transaction, on
-// their own `account` topic, with no time and no person. A staff member, a
-// former admin, an owner of another business and a sign-in token (a client's
-// or signed-out page's) hear nothing of it. That the API mints `account` only
+// their own `account` topic, with no time and no person. The timers here are
+// Cal's, who is told of their own (#3655, `realtime-own-time-signals-...`).
+// Another staff member, a former admin, an owner of another business and a
+// sign-in token (a client's or signed-out page's) hear nothing of it. That the API mints `account` only
 // as the reader's own person is `task-live-topics-stay-with-their-reader`'s.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ import { seesTeamTimers } from '../../packages/core-commands/src/reads/team-time
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { createRealtimeDatabase, type RealtimeDatabase } from '../support/realtime-database.ts';
 import { asIssued } from '../support/realtime-hub.ts';
-import { insertPerson } from '../identity/fixture.ts';
+import { insertActor, insertMembership, insertPerson } from '../identity/fixture.ts';
 import {
   clearSignals,
   liveWorld,
@@ -33,6 +34,7 @@ let hosted: RealtimeDatabase;
 let alpha: LiveWorld;
 let beta: LiveWorld;
 let former: string;
+let cal: { readonly person: string; readonly actor: string };
 
 const insertEntry = `insert into public.time_entries
     (business_id, id, task_id, person_id, actor_id, started_at, ad_hoc, source)
@@ -49,7 +51,7 @@ async function setRole(world: LiveWorld, person: string, role: string): Promise<
 async function start(world: LiveWorld): Promise<string> {
   const id = randomUUID();
   await hosted.app.withBusiness(world.id, async (tx) => {
-    await tx.query(insertEntry, [world.id, id, world.tasks[0], world.ben.person, world.ben.actor]);
+    await tx.query(insertEntry, [world.id, id, world.tasks[0], cal.person, cal.actor]);
   });
   return id;
 }
@@ -84,7 +86,7 @@ function rolesServed(): string[] {
   return quoted(/new Set\(\[([^\]]*)\]\)/u.exec(readFileSync(rule, 'utf8'))?.[1]);
 }
 
-/** The admin's topic once; not the staff member's, the former admin's, nor another business's. */
+/** The admin's topic once; not another staff member's, the former admin's, nor another business's. */
 function toldOnlyTheAdmin(sent: readonly Signal[]): void {
   const lines = said(sent);
   const admin = `changed ${account(alpha, alpha.ada.person)}`;
@@ -97,7 +99,7 @@ function toldOnlyTheAdmin(sent: readonly Signal[]): void {
     expect(Object.keys(signal.payload).toSorted()).toEqual(['id', 'r']);
     const text = JSON.stringify(signal.payload);
     expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}T/u);
-    expect(text).not.toContain(alpha.ben.person);
+    expect(text).not.toContain(cal.person);
   }
 }
 
@@ -115,6 +117,12 @@ describe.skipIf(serverUrl === undefined)('timing list signals', { timeout: 60_00
         [alpha.id, randomUUID(), person],
       );
       return person;
+    });
+    cal = await hosted.app.withBusiness(alpha.id, async (tx) => {
+      const person = await insertPerson(tx, 'Cal Example');
+      const actor = await insertActor(tx, person);
+      await insertMembership(tx, person);
+      return { person, actor };
     });
     await setRole(alpha, alpha.ada.person, 'admin');
     await setRole(beta, beta.ada.person, 'owner');
@@ -137,7 +145,7 @@ describe.skipIf(serverUrl === undefined)('timing list signals', { timeout: 60_00
     toldOnlyTheAdmin(await signals(hosted.admin));
   });
 
-  it("staff, a former admin and another business's owner are told nothing", async () => {
+  it("other staff, a former admin and another business's owner are told nothing", async () => {
     const entry = await start(alpha);
     const lines = said(await signals(hosted.admin));
     await stop(alpha, entry);
