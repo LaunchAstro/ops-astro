@@ -9,6 +9,7 @@
 // brand voice and website questionnaires. Every name and address is made up.
 
 import type { ReferenceListResult } from '../../packages/core-commands/src/reads/references-read.ts';
+import { ONBOARDING } from './made-up-onboarding.ts';
 import type {
   ClientListResult,
   ClientTagListResult,
@@ -208,6 +209,7 @@ export const WRITING_EXAMPLE = {
 export const CLIENT_READS: {
   readonly 'client.list': ClientListResult;
   readonly 'record.get': RecordGetResult;
+  readonly 'onboarding.read': typeof ONBOARDING;
   readonly 'service.list': ServiceListResult;
   readonly 'client_tag.list': ClientTagListResult;
   readonly 'questionnaire.get': QuestionnaireGetResult;
@@ -223,6 +225,7 @@ export const CLIENT_READS: {
     ],
   },
   'record.get': HARBOUR_RECORD,
+  'onboarding.read': ONBOARDING,
   'service.list': { ok: true, services: [SEO, WEBSITES] },
   'client_tag.list': {
     ok: true,
