@@ -13,11 +13,13 @@
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { connect } from '../../packages/core-records/src/tenancy/database.ts';
+import { meetAtLock } from '../support/at-once.ts';
+import { hold } from '../support/lock-waits.ts';
 import { insertMembership } from '../identity/fixture.ts';
 import { addClient, type Member } from './fixture.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import { verifyAuditChain } from '../../packages/core-commands/src/commands/audit.ts';
-import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
 import { COMMAND_SURFACE } from '../../packages/core-wire/src/surface.ts';
 import {
   auditOf,
@@ -111,17 +113,20 @@ describe.skipIf(serverUrl === undefined)('MP-4-10 client access', () => {
     it('two at once leave one share per person: the task row is the lock', async () => {
       const task = await fresh(alpha, admin, 'raced', clientA);
       const revision = await revisionOf(task);
-      const [first, second] = await Promise.all(
-        [0, 1].map(
-          async () =>
-            await as(alpha, admin, {
-              command: SHARE,
-              recordId: task,
-              expectedRevision: revision,
-            }),
-        ),
+      const share = { command: SHARE, recordId: task, expectedRevision: revision };
+      const pools = [connect(db.appUrl), connect(db.appUrl)];
+      const row = await hold(
+        db.appUrl,
+        alpha,
+        async (tx) => await tx.query('select 1 from records where id = $1 for update', [task]),
       );
-      expect([first, second].map((answer) => outcomeOf(answer as CommandResult))).toStrictEqual([
+      const answers = await meetAtLock(
+        db.admin,
+        [row],
+        'deleted_at, trash_batch_id',
+        pools.map((pool) => async () => await as(alpha, admin, share, pool)),
+      ).finally(async () => await Promise.all(pools.map(async (pool) => await pool.close())));
+      expect(answers.map((answer) => outcomeOf(answer))).toStrictEqual([
         { applied: true },
         { applied: true },
       ]);
