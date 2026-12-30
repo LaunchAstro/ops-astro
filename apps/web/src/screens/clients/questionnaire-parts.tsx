@@ -121,9 +121,14 @@ function AnswerHistory(props: {
   );
 }
 
-/** One submission's line: when it was submitted. */
+/** One submission's line: when it was submitted and, for a copied one, when it was copied. */
 function SubmittedLine(props: { readonly submission: VoiceSubmissionView }): ReactElement {
-  return <li>{`Submitted ${DAY.format(new Date(props.submission.submittedAt))}`}</li>;
+  const { submittedAt, copiedAt } = props.submission;
+  const submitted = `Submitted ${DAY.format(new Date(submittedAt))}`;
+  // `copiedAt` is null for a submission made here.
+  if (typeof copiedAt !== 'string') return <li>{submitted}</li>;
+  const copied = `copied from the old questionnaire on ${DAY.format(new Date(copiedAt))}`;
+  return <li>{`${submitted}, ${copied}`}</li>;
 }
 
 function Submissions(props: {
@@ -226,11 +231,13 @@ export function QuestionnaireBody(props: {
   readonly none: string;
   /** Drawn between the progress and the submitted dates. */
   readonly children?: ReactNode;
+  /** Drawn after the answers. Null for nothing kept beside them, and `none` may then be said. */
+  readonly beside?: ReactNode;
 }): ReactElement {
-  const { form, questionnaire } = props;
+  const { form, questionnaire, beside = null } = props;
   const answers = questionnaire.answers as VoiceAnswers;
   const answered = Object.values(answers).some((answer) => hasVoiceAnswer(answer));
-  if (!answered && questionnaire.submissions.length === 0) {
+  if (!answered && questionnaire.submissions.length === 0 && beside === null) {
     return (
       <p className="card__sub" {...{ [`data-${form}-empty`]: true }}>
         {props.none}
@@ -247,6 +254,7 @@ export function QuestionnaireBody(props: {
         answers={answers}
         history={questionnaire.history ?? {}}
       />
+      {beside}
     </>
   );
 }
