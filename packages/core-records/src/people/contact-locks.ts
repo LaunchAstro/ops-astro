@@ -14,14 +14,17 @@
 
 import type { TenantQuery } from '../tenancy/database.ts';
 
+/** True of a `people` row aliased `p` that never held a membership here: nobody on the team, ever. */
+export const NEVER_ON_THE_TEAM = `not exists (select 1 from public.memberships m
+                                where m.business_id = p.business_id and m.person_id = p.id)`;
+
 /**
  * True of a `people` row aliased `p` that never held a membership here, has
  * no active acting identity here, and has no login mapped here whose access
  * was not ended. Mappings are read whatever their `active`, so a login is
  * passed over only for its ending, which is never removed.
  */
-export const NOT_A_MEMBER = `not exists (select 1 from public.memberships m
-                                where m.business_id = p.business_id and m.person_id = p.id)
+export const NOT_A_MEMBER: string = `${NEVER_ON_THE_TEAM}
        and not exists (select 1 from public.person_logins pl
                         where pl.business_id = p.business_id and pl.person_id = p.id
                           and not exists (select 1 from public.access_endings e

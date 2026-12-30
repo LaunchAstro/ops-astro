@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The board's projection is one statement: reach, facts, links and readable task counts
 // share a snapshot. No external identifiers or contact addresses leave this read.
+// The main contact is named with or without a client login; a teammate is not named as one.
 import type { TenantQuery } from '../tenancy/database.ts';
 import { EFFECTIVE, type Subject } from '../authority/grants.ts';
 import { readableTaskCondition, readableTaskParams } from '../authority/readable-scope.ts';
-import { NOT_A_MEMBER } from '../people/contact-locks.ts';
+import { NEVER_ON_THE_TEAM } from '../people/contact-locks.ts';
 import { slotOf, TASK_SPINE } from '../tasks/spine.ts';
 
 const CLIENT = slotOf(TASK_SPINE, 'client');
@@ -65,7 +66,7 @@ const BOARD_SQL = `${EFFECTIVE}, mine as (
                join public.record_types pt on pt.business_id = person.business_id
                 and pt.id = person.record_type_id and pt.key = 'person'
               where l.business_id = c.business_id and l.from_record_id = c.id
-                and l.link_type = 'contact' and l.is_main and ${NOT_A_MEMBER}
+                and l.link_type = 'contact' and l.is_main and ${NEVER_ON_THE_TEAM}
               order by l.started_at, l.id limit 1) as "mainContact",
             ${namesOf('tag', 'client_tag')} as tags,
             ${namesOf('service', 'service')} as services,
