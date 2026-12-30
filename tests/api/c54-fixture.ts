@@ -13,6 +13,8 @@ import type { BusinessId } from '../../packages/core-records/src/tenancy/databas
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import { enrol, grantTo, type Member } from '../commands/fixture.ts';
 import { insertActor, insertLogin, insertMapping, insertPerson } from '../identity/fixture.ts';
+import { meetAtLock } from '../support/at-once.ts';
+import { hold } from '../support/lock-waits.ts';
 import { asBrowser } from '../support/sign-in.ts';
 import {
   approvedReservationId,
@@ -25,6 +27,7 @@ import {
   bearer,
   call,
   personPath,
+  rebuildApi,
   tokenFor,
   type Answer,
   type World,
@@ -167,6 +170,37 @@ export async function unknownWork(world: World, who: Signed): Promise<UnknownWor
 /** A task whose plan `who` approved: an envelope to top up. */
 export const plannedTask = async (world: World, who: Signed): Promise<string> =>
   await approvedTaskId(contextOf(world, who));
+
+/**
+ * Top-ups truly at once: each is sent to a server with a connection of its own,
+ * and both stand at the business's caps, the first row a top-up locks, until
+ * each is there.
+ */
+export async function topUpsMeeting<T>(
+  world: World,
+  acts: readonly ((via: World) => Promise<T>)[],
+): Promise<readonly T[]> {
+  const servers = acts.map(() => rebuildApi(world));
+  try {
+    const caps = await hold(world.db.appUrl, world.alpha, async (tx) => {
+      await tx.query('select 1 from public.budget_caps where business_id = $1 for update', [
+        tx.businessId,
+      ]);
+    });
+    return await meetAtLock(
+      world.db.admin,
+      [caps],
+      'from public.budget_caps',
+      servers.map(
+        ({ api }, at) =>
+          async () =>
+            await acts[at]!({ ...world, api }),
+      ),
+    );
+  } finally {
+    await Promise.all(servers.map(async (server) => await server.close()));
+  }
+}
 
 /** Approved work the agent picked up: the delegation it works under, and its task. */
 export async function agentOnWork(

@@ -11,9 +11,12 @@ import { randomUUID } from 'node:crypto';
 import { expect, it as vitestIt } from 'vitest';
 import { reserveModelCall } from '../../packages/core-custody/src/index.ts';
 import { REPLAY_COMPOSE } from '../../packages/core-connectors/src/index.ts';
-import { asAgent, codeOf, rows } from '../runtime/schedules-harness.ts';
+import type { Database } from '../../packages/core-records/src/tenancy/database.ts';
+import { asAgent, codeOf, racer, rows } from '../runtime/schedules-harness.ts';
 import { child, parentWork, updateRaw } from '../runtime/aw-11-child-world.ts';
 import { delegateBody } from '../runtime/aw-11-child-commands-world.ts';
+import { meetAtLock } from '../support/at-once.ts';
+import { hold as holdOpen } from '../support/lock-waits.ts';
 import { holdRow, instantOf, waiterOf, waitPast } from '../support/lock-wait-race.ts';
 import {
   callOn,
@@ -60,6 +63,31 @@ it('AW-11 envelope exhausted stops and asks', async () => {
   );
 });
 
+/** `act` twice at once, each on a connection of its own, both seen waiting for the envelope. */
+async function twiceAtTheEnvelope<T>(
+  leaseId: unknown,
+  act: (database: Database) => Promise<T>,
+): Promise<readonly T[]> {
+  const racers = [racer(w.s), racer(w.s)];
+  const envelope = await holdOpen(w.s.db.appUrl, w.s.business, async (tx) => {
+    await tx.query(
+      `select 1 from public.task_envelopes e
+         join public.reservations r on r.business_id = e.business_id and r.envelope_id = e.id
+         join public.leases l on l.business_id = r.business_id and l.reservation_id = r.id
+        where l.business_id = $1 and l.id = $2 for update of e`,
+      [tx.businessId, leaseId],
+    );
+  });
+  return await meetAtLock(
+    w.s.db.admin,
+    [envelope],
+    'for update of e',
+    racers.map((database) => async () => await act(database)),
+  ).finally(async () => {
+    await Promise.all(racers.map(async (database) => await database.close()));
+  });
+}
+
 it('AW-11 two child reservations at once cannot together pass the envelope', async () => {
   // 600 leaves room for one 500 hold, not two; both race on the parent's locks.
   const x = await childSpend(w.s, w.helper, 600);
@@ -68,8 +96,8 @@ it('AW-11 two child reservations at once cannot together pass the envelope', asy
     `select step_id from public.attempts where business_id = $1 and lease_id = $2`,
     [w.s.business, x.work.picked['leaseId']],
   );
-  const reserve = async () =>
-    await w.s.db.app.withBusiness(
+  const reserve = async (database: Database) =>
+    await database.withBusiness(
       w.s.business,
       async (tx) =>
         await reserveModelCall(
@@ -85,7 +113,7 @@ it('AW-11 two child reservations at once cannot together pass the envelope', asy
           w.broker,
         ),
     );
-  const results = await Promise.all([reserve(), reserve()]);
+  const results = await twiceAtTheEnvelope(x.work.picked['leaseId'], reserve);
   expect(results.map((result) => (result.ok ? 'held' : result.code)).toSorted()).toStrictEqual([
     'BUDGET_UNAVAILABLE',
     'held',
