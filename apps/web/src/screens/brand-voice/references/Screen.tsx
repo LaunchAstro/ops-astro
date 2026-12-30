@@ -1,23 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactElement,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Banner, DoorCard } from '@launchastro/ui';
 import { useHeldKeys } from '../../../data/held-keys.ts';
+import { useKeptOutage } from '../../../data/kept-outage.ts';
 import { useLiveRefresh } from '../../../data/live-refresh.ts';
 import { useRead, type UseReadResult } from '../../../data/use-read.ts';
 import type { OperationsClient } from '../../../operations/client.ts';
 import { pathTo } from '../../../routes.ts';
 import { referenceDraftKey } from '../../../session/token.ts';
 import { RecordState } from '../../../views/record-state.tsx';
+import { drawsNothing, refusedReader } from '../../clients/questionnaire-parts.tsx';
 import { referencesApi, type ReferenceListResult, type ReferencesApi } from './api.ts';
 import { countWrites, useAskAgain, type Writes } from './checking.tsx';
+import { useActiveOwner, useDownloadPresses } from './download-presses.tsx';
 import { ReferencesList } from './References.tsx';
 import { UploadPanel } from './UploadPanel.tsx';
 import { nextUploadAttempt, type UploadAttempt, type UploadStatus } from './upload.ts';
@@ -45,17 +40,6 @@ type FilesProps = ReferencesScreenProps &
     readonly api: ReferencesApi;
     readonly editable: boolean;
   };
-
-function useActiveOwner() {
-  const active = useRef(true);
-  useLayoutEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
-  return active;
-}
 
 function usePendingUploads({ state, client, reload }: FilesProps) {
   const newOperationId = () => client.newOperationId();
@@ -121,11 +105,13 @@ function usePanel(onAbandon: (id?: string | null) => void) {
   return { panelId, openPanel, onDone: () => setPanelId(null), focus: { focusAsked, onFocused } };
 }
 
+// oxlint-disable-next-line max-lines-per-function -- the upload panel and the list share one page's state
 function Files(props: FilesProps): ReactElement {
   const active = useActiveOwner();
   const { onAbandon, keepAttempt, ...pending } = usePendingUploads(props);
   const { panelId, openPanel, onDone, focus } = usePanel(onAbandon);
   const [otherFiles, setOtherFiles] = useState<ReadonlySet<string> | null>(null);
+  const { presses, missed } = useDownloadPresses(props.state);
   const uploads = { api: props.api, refreshing: props.state.outcome === 'loading', ...pending };
   const { state } = props;
   const list = state.outcome === 'loading' ? state.previous : state.value;
@@ -147,10 +133,12 @@ function Files(props: FilesProps): ReactElement {
           onDone={onDone}
         />
       ) : null}
+      {missed}
       <RecordState state={state} subject="reference files" onRetry={pending.onChanged} keep>
         {(value) => (
           <ReferencesList
             {...uploads}
+            presses={presses}
             onChanged={() => active.current && pending.onChanged()}
             onStatus={(id, status) => active.current && pending.onStatus(id, status)}
             references={value.references}
@@ -209,6 +197,7 @@ export function ReferencesScreen(props: ReferencesScreenProps): ReactElement {
 /**
  * The record keeps its own authorised read and offers no write controls. It reads again with the
  * questionnaire beside it and on the fallback: a file change alone sends no signal yet (#3356).
+ * Once refused it is not asked again, and an outage stays drawn while it is tried again (#3931).
  */
 export function ReferencesSection(
   props: Omit<ReferencesScreenProps, 'storage'>,
@@ -222,17 +211,21 @@ export function ReferencesSection(
     run: api.list,
     deps: [props.client, props.clientId],
   });
-  useLiveRefresh(props.client, props.grantKey, `questionnaire:${props.clientId}`, refresh);
-  if (state.outcome === 'denied' || (state.outcome === 'loading' && state.previous === null))
-    return null;
+  const asks = !refusedReader(state);
+  useLiveRefresh(props.client, props.grantKey, `questionnaire:${props.clientId}`, refresh, asks);
+  const drawn = useKeptOutage(state);
+  const { presses, missed } = useDownloadPresses(state);
+  if (drawsNothing(drawn)) return null;
   return (
     <section className="stack" aria-label="References" data-record-references>
       <h4 className="card__title">References</h4>
-      <RecordState state={state} subject="reference files" onRetry={reload} keep>
+      {missed}
+      <RecordState state={drawn} subject="reference files" onRetry={reload} keep>
         {(value) => (
           <ReferencesList
             references={value.references}
             api={api}
+            presses={presses}
             editable={false}
             storage={null}
             storageKey=""

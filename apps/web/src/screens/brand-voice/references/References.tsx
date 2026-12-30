@@ -4,6 +4,7 @@ import { Banner, Button, Card } from '@launchastro/ui';
 import { tabOwnerGeneration } from '../../../session/token.ts';
 import type { ReferencesApi, ReferenceSummary, UploadsState } from './api.ts';
 import { CheckWords } from './checking.tsx';
+import type { DownloadPresses } from './download-presses.tsx';
 import { ReadOnlyNotes, ReferenceNotesFields } from './notes.tsx';
 import { CardProblem, type FileAction, type FileFailure } from './problem.tsx';
 import {
@@ -27,6 +28,7 @@ export interface ReferenceListProps extends UploadControls {
   readonly storageKey: string;
   readonly ownerKey: string;
   readonly onChanged: () => void;
+  readonly presses?: DownloadPresses;
   readonly onResume?: (reference: ReferenceSummary) => void;
   readonly onChooseAnother?: () => void;
   readonly uploads?: UploadsState;
@@ -91,6 +93,7 @@ function ReferenceCard(
   const generation = useRef(tabOwnerGeneration());
   const sameOwner = () => generation.current === tabOwnerGeneration();
   const owned = () => alive.current && sameOwner();
+  const downloadStands = () => owned() || (sameOwner() && props.presses?.stands() === true);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -105,8 +108,9 @@ function ReferenceCard(
     setFailure(null);
     try {
       if (kind === 'download') {
+        props.presses?.missed(null);
         const result = await api.signRead(reference.referenceId);
-        if (!owned()) return;
+        if (!downloadStands()) return;
         if (referenceNeedsRefresh(result)) {
           if ('refused' in result && result.code === 'REFERENCE_NOT_READY') setFailure('unopened');
           return props.onChanged();
@@ -173,6 +177,8 @@ function ReferenceCard(
       }
     } catch {
       if (owned()) setFailure(kind);
+      else if (kind === 'download' && downloadStands())
+        props.presses?.missed(reference.originalName);
     } finally {
       if (kind === 'finish' && sameOwner()) onStatus?.(reference.referenceId, finishStatus);
       if (owned()) setBusy(null);
