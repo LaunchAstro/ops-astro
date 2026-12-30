@@ -22,7 +22,12 @@
 // rather than silently replacing words its author never saw. An edit naming
 // none replaces whatever is there.
 
-import { lockComment, removeComment, rewriteComment } from '../../../core-records/src/index.ts';
+import {
+  lockComment,
+  removeComment,
+  rewriteComment,
+  withdrawMentions,
+} from '../../../core-records/src/index.ts';
 import type { TenantQuery } from '../../../core-records/src/index.ts';
 import type { CommandDeclaration } from '../../../core-wire/src/index.ts';
 import type { CommandContext, TaskRow } from './context.ts';
@@ -159,5 +164,6 @@ export async function deleteTaskComment(
   const found = await ownComment(tx, on, commentId);
   if (isRefusal(found)) return found;
   await removeComment(tx, found.typeId, found.id, on.actorId);
+  await withdrawMentions(tx, { taskId: on.target.id, commentId: found.id });
   return applied(on.target.id, on.target.revision, { commentId: found.id });
 }

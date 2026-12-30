@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The dock's Notifications panel, `/inbox/` and the bell (MP-7-3, CS-7.28, CS-7.29, CS-7.39): the
-// designed face of INB-1's inbox. A row opens its task, or a chat mention's conversation. It draws
-// `inbox.read` and `inbox.count` as they arrive and changes nothing: no mark-read, no clear, no
-// dismiss. Opening the panel, switching tabs, opening the closed items or scrolling leave every
-// count where it was. The owed figure is always `inbox.count`'s, never a tally of the rows drawn.
+// designed face of INB-1's inbox. A row opens its task, or a chat mention's conversation, at the
+// message a mention is about. It draws `inbox.read` and `inbox.count` as they arrive, and its one
+// change is "Mark all as read", which closes the mentions drawn (#4055). Opening the panel,
+// switching tabs, opening the closed items or scrolling leave every count where it was. The owed
+// figure is always `inbox.count`'s, never a tally of the rows drawn.
 
 import { useState, type ReactElement } from 'react';
 import { Empty } from '../primitives/Absence.tsx';
-import { Icon, type GlyphName } from '../primitives/Icon.tsx';
 import { TabPanel, TabStrip } from '../primitives/Tabs.tsx';
 import { follow, type OpenHow } from './gesture.ts';
+import { KindMark, MarkAllRead } from './NotificationsParts.tsx';
 import {
   bandHeads,
   bandOf,
@@ -33,10 +34,13 @@ export interface NotificationsProps {
   /** `inbox.count`'s owed figure. */
   readonly owedCount: number;
   readonly groupOf: (item: InboxItem) => InboxGroupRef;
-  readonly taskHref: (key: string) => string;
-  readonly onOpenTask: (key: string, how: OpenHow) => void;
-  readonly conversationHref: (conversationId: string) => string;
-  readonly onOpenConversation: (conversationId: string, how: OpenHow) => void;
+  /** Each door takes the message an entry is about, where it is about one. */
+  readonly taskHref: (key: string, messageId?: string) => string;
+  readonly onOpenTask: (key: string, how: OpenHow, messageId?: string) => void;
+  readonly conversationHref: (conversationId: string, messageId?: string) => string;
+  readonly onOpenConversation: (conversationId: string, how: OpenHow, messageId?: string) => void;
+  /** Closes the open mentions named; absent, the control is not drawn. */
+  readonly onMarkAllRead?: ((itemIds: readonly string[]) => void) | undefined;
   readonly onOpenClient: (key: string, how: OpenHow) => void;
 }
 
@@ -61,28 +65,6 @@ const BAND_HEAD: Readonly<Record<Exclude<InboxBand, 'done'>, string>> = {
   fyi: 'No response needed',
 };
 
-// The kind mark (`KIND_MARK`) and its axis: a teammate's in second ink, progress muted, rest faint.
-type Mark = readonly [glyph: GlyphName | '@', axis: 'client' | 'team' | 'progress'];
-const MARK: Readonly<Record<InboxItem['reason'], Mark>> = {
-  decision: ['check', 'client'],
-  waiting_run: ['clock', 'client'],
-  run_finished: ['check', 'progress'],
-  assignment: ['user', 'team'],
-  mention: ['@', 'team'],
-  incident: ['bolt', 'client'],
-  client_comment: ['comment-alt', 'client'],
-  delete_request: ['cross-small', 'team'],
-};
-
-function KindMark(props: { readonly reason: InboxItem['reason'] }): ReactElement {
-  const [glyph, axis] = MARK[props.reason];
-  return (
-    <span className={`nt__mark nt__mark--${axis}`} aria-hidden="true">
-      {glyph === '@' ? <span className="nt__at">@</span> : <Icon name={glyph} size="sm" />}
-    </span>
-  );
-}
-
 const when = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short' });
 
 function Row(props: { readonly item: DrawnItem; readonly list: NotificationsProps }): ReactElement {
@@ -92,9 +74,9 @@ function Row(props: { readonly item: DrawnItem; readonly list: NotificationsProp
   return (
     <a
       className={`nt__row nt__row--${bandOf(item)}`}
-      href={door.to === 'task' ? list.taskHref(door.key) : list.conversationHref(door.key)}
+      href={(door.to === 'task' ? list.taskHref : list.conversationHref)(door.key, door.messageId)}
       onClick={(event) => {
-        follow(event, (how) => open(door.key, how));
+        follow(event, (how) => open(door.key, how, door.messageId));
       }}
     >
       <KindMark reason={item.reason} />
@@ -239,6 +221,7 @@ function NotificationsList(props: NotificationsProps & { readonly name: string }
           <b>{props.owedCount}</b> owed a response
         </p>
       ) : null}
+      <MarkAllRead {...props} />
       <div className="nt__tabs">
         <TabStrip
           label="Notifications"

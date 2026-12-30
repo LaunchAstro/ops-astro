@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#4055: a task comment that waited for the task's lock is timed after the one that held it"
+}

@@ -42,6 +42,8 @@ export type ChatRequest<E> =
       readonly conversationId: string;
       /** The newest message's time the reader saw, as ISO text. */
       readonly upTo: string;
+      /** The thread shown, by its first message; absent, the conversation's own messages. */
+      readonly threadId?: unknown;
     } & E)
   // Group conversations (C71-G): the lists and the name are checked by value.
   | ({

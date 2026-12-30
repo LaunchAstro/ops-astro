@@ -250,8 +250,8 @@ export function useOutboxed(
             send('direct', person, body);
           },
           onGroup: (action) => {
-            if (action.do === 'send') send('group', action.id, action.body);
-            else talk.onGroup(action);
+            if (action.do !== 'send') return talk.onGroup(action);
+            send('group', action.id, action.body);
           },
           unsent,
           onResend: (id) => {

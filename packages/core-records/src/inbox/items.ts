@@ -176,13 +176,16 @@ export async function recordDeliveryAttempt(
  * Stamp `seen` on the recipient's own attention row (INB-1d). The row is
  * written only for an item whose recipient is `personId` and whose task they
  * can read now, so nobody stamps another person's item or one about a task
- * they cannot read; a second stamp keeps the first. Nothing on the item moves:
- * seen leaves it open and counted. False otherwise.
+ * they cannot read; a second stamp keeps the first. A mention is news, so its
+ * recipient opening it closes it (#4055); with `closes` false, an agent key
+ * acting for them, it stays open. Any other item is owed: seen leaves it open
+ * and counted. False otherwise.
  */
 export async function stampSeen(
   tx: TenantQuery,
   personId: string,
   itemId: string,
+  closes = true,
 ): Promise<boolean> {
   const mine = await tx.query<{
     readonly subject: string;
@@ -205,6 +208,16 @@ export async function stampSeen(
   // asked again after it, and a grant revoked meanwhile undoes this stamp
   // (#443). The app role cannot delete an attention row: a savepoint holds it.
   await tx.query('savepoint inbox_seen');
+  // The item before its attention row, the order every close takes (`news.ts`).
+  if (closes) {
+    await tx.query(
+      `update public.inbox_items
+          set work_state = 'cleared', closed_at = now(), closed_by_person_id = $3
+        where business_id = $1 and id = $2 and recipient_person_id = $3
+          and reason = 'mention' and work_state = 'open'`,
+      [tx.businessId, itemId, personId],
+    );
+  }
   await tx.query(
     `insert into public.inbox_attention (business_id, item_id, person_id)
      values ($1, $2, $3) on conflict (business_id, item_id) do nothing`,

@@ -12,6 +12,7 @@ import type { ProposeDraft, TopUpNote } from '../../views/propose-form.tsx';
 import type { PanelOpener, Perspective } from './Perspectives.tsx';
 import type { CommentDraft } from './Comments.tsx';
 import type { RowEdit } from './Thread.tsx';
+import type { LinkedMessage } from './linked-message.ts';
 
 /** Where an unsaved edit began: the revision, and the values as they stood. */
 export interface DraftBase {
@@ -44,6 +45,8 @@ export interface SaveAttempt {
 }
 
 export interface LoadedProps {
+  /** The message the address names, gone to once (#4055). */
+  readonly linked?: LinkedMessage | null | undefined;
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly task: Task;

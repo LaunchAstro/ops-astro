@@ -8,8 +8,8 @@
 // The worker's leg is `tests/acceptance/inbox-worker-restart.test.ts`, run by
 // the runtime proofs' runner on its own Postgres.
 //
-// The inbox before the restart holds every axis at once: an open mention
-// that was seen and delivered, a decision cleared by a named decider, and a
+// The inbox before the restart holds every axis at once: a mention closed
+// by being seen, once delivered, a decision cleared by a named decider, and a
 // finished run that is owed nothing.
 
 import { randomUUID } from 'node:crypto';
@@ -108,7 +108,8 @@ describe.skipIf(serverUrl === undefined)('INB-1g the inbox reads back after a re
     const cliBefore = await cliRead(world.ada.token);
     expect(before.map((e) => [e.reason, e.workState])).toEqual(
       expect.arrayContaining([
-        ['mention', 'open'],
+        // Opened by its recipient above, so it is closed (#4055); the run's news is not.
+        ['mention', 'cleared'],
         ['run_finished', 'open'],
         ['decision', 'cleared'],
       ]),
@@ -116,7 +117,7 @@ describe.skipIf(serverUrl === undefined)('INB-1g the inbox reads back after a re
     expect(before.find((e) => e.id === mention)).toMatchObject({
       lastDelivery: 'delivered',
       seenAt: expect.any(String),
-      counted: true,
+      counted: false,
     });
 
     const first = (api as ServedApi).pid;

@@ -33,7 +33,8 @@ export const CHAT_HANDLERS: {
   // C71-D: the sender and reader are the session's; a body names only the teammate or conversation.
   'chat.send_direct': (tx, context, chat) =>
     sendDirect(tx, context, chat.teammateId, chat.body, chat.mentions, chat.parentId),
-  'chat.mark_read': (tx, context, chat) => markOwnRead(tx, context, chat.conversationId, chat.upTo),
+  'chat.mark_read': (tx, context, chat) =>
+    markOwnRead(tx, context, chat.conversationId, chat.upTo, chat.threadId),
   // C71-G. The creator, the sender and the leaver are the session's.
   'chat.start_group': (tx, context, request) =>
     startGroupConversation(tx, context, request.name, request.members, request.open),

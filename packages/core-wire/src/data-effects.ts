@@ -55,7 +55,7 @@ export const COMMAND_EFFECTS: { readonly [Name in CommandName]: DataEffects } = 
   'task.comment': writing(client('records')),
   // A comment's own edit and deletion (MP-4-5), on its record.
   'task.edit_comment': writing(client('records')),
-  'task.delete_comment': writing(client('records')),
+  'task.delete_comment': writing(client('inbox_items', 'records')),
   // AW-09: the lease holder's revision of its output is the reviewed output too.
   // A restart opens a new lineage, which supersedes nothing, so it marks none.
   // A supersession records the outcome of the attempt it stops, releasing its unsent calls (#1623 R1).
@@ -151,8 +151,10 @@ export const COMMAND_EFFECTS: { readonly [Name in CommandName]: DataEffects } = 
   'inbox.read': READ,
   'inbox.count': READ,
   'inbox.unattended': READ,
-  // The caller's own seen stamp, on an item that points at a task.
-  'inbox.seen': writing(client('inbox_attention')),
+  // The caller's own seen stamp, on an item that points at a task, and a mention's own close.
+  'inbox.seen': writing(client('inbox_attention', 'inbox_items')),
+  'inbox.mark_read': writing(client('inbox_attention', 'inbox_items')),
+  'task.mark_read': writing(client('inbox_attention', 'inbox_items')),
   // Validated only: in-app is always on, and nothing is stored (INB-1e).
   'notifications.set_channel': READ,
   ...CHAT_EFFECTS,
