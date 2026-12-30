@@ -143,6 +143,54 @@ describe('C23 it draws no mockup surface: the kit’s avatar and menu, in the st
   });
 });
 
+const MIA = {
+  personId: 'p-mia',
+  actorId: 'actor-mia',
+  name: 'Mia Hart',
+  pronunciation: '',
+  about: '',
+  photo: 'data:image/jpeg;base64,AAAA',
+  timeZone: null,
+  presence: 'online',
+};
+
+describe('the team’s profiles and presence belong to a teammate’s own pages', () => {
+  it('a preview of a client’s portal ends the stream and asks for no profile, and a page of one’s own has both again', async () => {
+    const named = transport().fetch;
+    let asked: { readonly url: string; readonly signal: AbortSignal | null }[] = [];
+    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      asked.push({ url, signal: init?.signal ?? null });
+      return url.endsWith('/account/profiles')
+        ? json({ personId: MIA.personId, profiles: [MIA] })
+        : await named(input, init);
+    }) as typeof globalThis.fetch;
+    const profiles = () => asked.filter(({ url }) => url.endsWith('/account/profiles'));
+    const streams = () => asked.filter(({ url }) => url.includes('/live?'));
+    const { view } = await open('/clients/acme-dental/', { fetch });
+    const drawn = () => view.find(`${TRIGGER} img`)?.getAttribute('src');
+    await settle();
+    expect(drawn()).toBe(MIA.photo);
+    const held = streams();
+    expect(held).not.toHaveLength(0);
+
+    asked = [];
+    await view.click('.appbar .facesw button[data-face="client"]');
+    await settle();
+    expect(view.find('.appbar[data-face="client"]')).not.toBeNull();
+    expect(held.every(({ signal }) => signal?.aborted === true)).toBe(true);
+    expect([...profiles(), ...streams()]).toEqual([]);
+    expect(drawn()).toBeUndefined();
+
+    await view.click('.appbar .facesw button[data-face="agency"]');
+    await settle();
+    expect(profiles()).not.toHaveLength(0);
+    expect(streams().some(({ signal }) => signal?.aborted === false)).toBe(true);
+    expect(drawn()).toBe(MIA.photo);
+    await view.unmount();
+  });
+});
+
 // eslint-disable-next-line max-lines-per-function -- the ways a sign-out is answered
 describe('C23 sign-out: check first, then act; it ends only its own session', () => {
   it('signs out even when neither the audit call nor the cookie route answers', async () => {

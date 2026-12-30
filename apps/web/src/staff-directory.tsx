@@ -109,6 +109,11 @@ function useBoardJoins(client: OperationsClient | null, reload: () => void): voi
   }, [client, reload]);
 }
 
+/**
+ * The team's profiles and presence, for a teammate's own pages. A preview of a client's portal asks
+ * for nothing a client's login would not be served, so it passes no client: it reads no profile and
+ * holds no stream, and the person counts as Offline until a page of their own is open (#3380).
+ */
 export function StaffDirectory(props: {
   readonly client: OperationsClient | null;
   readonly grantKey: string;
