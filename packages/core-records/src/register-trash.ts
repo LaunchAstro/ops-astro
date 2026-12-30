@@ -87,6 +87,13 @@ export const TRASH_ROWS = [
     meaning: 'The voice pack’s page says what the latest round says',
     source: '#4234',
   },
+  // #4210: the portrait comes after the finish.
+  {
+    code: 'VOICE_PACK_NOT_FINISHED',
+    status: 409,
+    meaning: 'The voice pack’s review is not finished yet',
+    source: '#4210',
+  },
   {
     code: 'REFERENCE_READ_UNAVAILABLE',
     status: 501,

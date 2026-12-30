@@ -106,6 +106,8 @@ export const CLIENT_OPERANDS = {
   'voice_pack.mark_ready': { clientId: 'id', packId: 'any' },
   // #4234: the page, the version of it that was read and the pack it was read beside.
   'voice_pack.publish_page': { pageId: 'id', expectedVersion: 'any', packId: 'any' },
+  // #4210: a finished pack's portrait; the pack and the text are checked by the handler.
+  'voice_pack.portrait': { clientId: 'id', packId: 'any', portrait: 'any' },
   // One space of the voice app's export, its brand voice answers or its other sections; its shape
   // is checked by the handler, the rest by the store.
   'questionnaire.import': {

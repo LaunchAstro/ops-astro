@@ -45,15 +45,18 @@ const cellsOf = (line: string): readonly string[] =>
 const isRow = (line: string | undefined): line is string =>
   line !== undefined && line.trim().startsWith('|');
 
-/** The part's text and tables in order; a part with nothing to read gives none. */
-export function packBlocks(source: string): readonly PackBlock[] {
-  const lines = source
+/** The part's own words, for a reader: no settings, no title again, each part link its title. */
+export const partText = (source: string): string =>
+  source
     .replace(FRONT_MATTER, '')
     .replace(OWN_TITLE, '')
     .replaceAll(PART_LINK, (_whole, target: string, label?: string) =>
       label === undefined ? partTitle(target) : label.trim(),
-    )
-    .split(/\r?\n/u);
+    );
+
+/** The part's text and tables in order; a part with nothing to read gives none. */
+export function packBlocks(source: string): readonly PackBlock[] {
+  const lines = partText(source).split(/\r?\n/u);
   const blocks: PackBlock[] = [];
   let text: string[] = [];
   const endText = (): void => {

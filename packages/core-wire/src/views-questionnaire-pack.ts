@@ -36,6 +36,8 @@ export interface VoicePackGetResult {
   readonly standing: VoicePackStanding;
   /** How many refined rounds the client may still ask for. */
   readonly refinementsLeft: number;
+  /** A finished pack's portrait, Markdown, or null until the team writes one (#4210). */
+  readonly portrait: string | null;
   /** Null until one is published. */
   readonly pack: VoicePackView | null;
   /** The client's review of `pack`, to its own login alone; null to a teammate or without a pack. */

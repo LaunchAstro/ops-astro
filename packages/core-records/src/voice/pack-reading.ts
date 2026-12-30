@@ -32,6 +32,8 @@ export interface ClientVoicePack {
   readonly standing: VoicePackStanding;
   /** How many refined rounds the client may still ask for on the latest pack's release. */
   readonly refinementsLeft: number;
+  /** The latest portrait of a finished pack, Markdown, or null (#4210). */
+  readonly portrait: string | null;
   readonly pack: VoicePackRead | null;
 }
 
@@ -52,6 +54,7 @@ interface PackRow {
   readonly asked: boolean;
   readonly finished: boolean;
   readonly requests: number;
+  readonly portrait: string | null;
   readonly id: string | null;
   readonly version: string;
   readonly round: number;
@@ -73,6 +76,9 @@ const STANDING = `select exists (select 1 from public.questionnaire_submissions 
                join public.brand_voice_packs k on k.business_id = q.business_id and k.id = q.pack_id
               where q.business_id = c.business_id and q.client_id = c.id
                 and k.questionnaire_version = p.questionnaire_version) as requests,
+            (select o.body from public.voice_pack_portraits o
+              where o.business_id = c.business_id and o.client_id = c.id and o.pack_id = p.id
+              order by o.written_at desc, o.id desc limit 1) as portrait,
             p.id::text as id, p.questionnaire_version as version, p.round,
             to_char(p.published_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at,
             p.parts, p.samples
@@ -97,11 +103,13 @@ export async function readClientVoicePack(
     return {
       standing: row.submitted ? 'awaiting_preparation' : 'not_submitted',
       refinementsLeft: VOICE_REFINEMENTS,
+      portrait: null,
       pack: null,
     };
   return {
     standing: row.finished ? 'finished' : row.asked ? 'being_refined' : 'ready_for_review',
     refinementsLeft: Math.max(0, VOICE_REFINEMENTS - row.requests),
+    portrait: row.portrait,
     pack: {
       packId: row.id,
       version: row.version,

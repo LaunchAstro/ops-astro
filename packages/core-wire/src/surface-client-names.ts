@@ -25,7 +25,8 @@ type QuestionnaireCommandName =
   | 'voice_pack.mark_ready'
   | 'voice_pack.feedback'
   | 'voice_pack.page'
-  | 'voice_pack.publish_page';
+  | 'voice_pack.publish_page'
+  | 'voice_pack.portrait';
 
 type ClientLoginCommandName =
   'client_login.invite' | 'client_login.resend' | 'client_login.revoke' | 'client_login.get';

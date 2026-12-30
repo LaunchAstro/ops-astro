@@ -8,6 +8,7 @@ export const VOICE_OPERATIONS = {
   'voice_pack.get': 'identifier',
   'voice_pack.mark_ready': 'identifier',
   'voice_pack.page': 'identifier',
+  'voice_pack.portrait': 'identifier',
   'voice_pack.publish': 'identifier',
   'voice_pack.publish_page': 'identifier',
   'voice_review.feedback': 'identifier',

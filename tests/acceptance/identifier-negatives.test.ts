@@ -674,6 +674,14 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
         // Bravo's client named in an alpha voice pack.
         ['voice_pack.feedback', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
         [
+          'voice_pack.portrait',
+          pair('clientId', f.clientId, (clientId) => ({
+            ...MARK_READY_PROBE,
+            clientId,
+            portrait: 'A probe',
+          })),
+        ],
+        [
           'voice_pack.mark_ready',
           pair('clientId', f.clientId, (clientId) => ({ ...MARK_READY_PROBE, clientId })),
         ],

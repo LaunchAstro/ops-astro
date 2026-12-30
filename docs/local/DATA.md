@@ -1185,7 +1185,8 @@ So do a refined round asked for (`voice_review_requests`) and a finish
 (`voice_review_finishes`, by the client or the team), at most one of each a round
 (#4209, migration `20261229110300_voice_review_rounds`). The round that answers a
 request names it (`brand_voice_packs.request_id`); a round that names none was not
-asked for.
+asked for. A finished pack's portrait is a row of `voice_pack_portraits` each time it
+is written, the latest read (#4210, migration `20261229110400_voice_pack_portraits`).
 
 A submission copied from the voice app (`questionnaire.import`, migration
 `20261209170303_questionnaire_submission_copied`) is the same row with

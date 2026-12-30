@@ -1080,7 +1080,8 @@ the second a staff member's only. Publishing the pack's edited Docs page
 (`voice_pack.publish_page`, #4234) and reading what that would change
 (`voice_pack.page`) ask the same key at the client the page's own key names, never
 at one the caller names: `docs:write` alone changes the page and never what the
-client reads. Copying the voice app's answers
+client reads. Writing a finished pack's portrait (`voice_pack.portrait`, #4210) asks
+the same key at that client's party scope. Copying the voice app's answers
 onto clients (`questionnaire.import`) is `questionnaire:manage` asked
 business-wide, the owner's and administrators' on install: a grant of it at one
 client copies nothing, and an agent never copies. Reading the

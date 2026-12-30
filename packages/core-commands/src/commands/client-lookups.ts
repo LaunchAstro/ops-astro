@@ -43,6 +43,7 @@ type ClientWrite =
   | 'voice_review.finish'
   | 'voice_pack.mark_ready'
   | 'voice_pack.publish_page'
+  | 'voice_pack.portrait'
   | 'client_login.invite'
   | 'client_login.resend'
   | 'client_login.revoke';
@@ -79,6 +80,8 @@ export const CLIENT_TARGET_LOOKUPS: Readonly<Record<ClientWrite, Lookup>> = {
   'voice_review.finish': atClient('clientId'),
   // #4209: the team's finish, under `questionnaire:manage` at that client.
   'voice_pack.mark_ready': atClient('clientId'),
+  // #4210: a finished pack's portrait, under the same key at that client.
+  'voice_pack.portrait': atClient('clientId'),
   // #4234: the edited page published, under the same key at the page's client.
   'voice_pack.publish_page': ['pageId', PACK_PAGE_HOLDER],
   // A client's login, given, sent again or ended under `access:share` at that client.

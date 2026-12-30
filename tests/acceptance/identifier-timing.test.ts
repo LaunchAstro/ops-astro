@@ -741,6 +741,11 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     }));
     // Bravo's client named in an alpha voice pack.
     byAda('voice_pack.feedback', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    byAda('voice_pack.portrait', 'clientId', f.clientId, (clientId) => ({
+      ...MARK_READY_PROBE,
+      clientId,
+      portrait: 'A probe',
+    }));
     byAda('voice_pack.mark_ready', 'clientId', f.clientId, (clientId) => ({
       ...MARK_READY_PROBE,
       clientId,

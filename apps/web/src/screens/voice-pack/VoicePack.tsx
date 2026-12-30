@@ -2,11 +2,12 @@
 //
 // A client's voice pack, read (#4207): where it stands, its thirteen guidance parts as cards,
 // each opened on this page, and its sixteen writing samples. Until a pack is published the page
-// says what happens next. Nothing here writes. A teammate who opens the address sees the same
+// says what happens next. A finished pack (#4210) opens with its portrait, when the team has written
+// one, and downloads as one file. Nothing here writes. A teammate who opens the address sees the same
 // page, labelled as a preview of what the client sees.
 
 import { Fragment, useEffect, useRef, useState, type ReactElement } from 'react';
-import { Banner, Button, Card } from '@launchastro/ui';
+import { Banner, Button, Card, RichTextView } from '@launchastro/ui';
 import type {
   VoicePackGetResult,
   VoicePackSampleView,
@@ -19,6 +20,7 @@ import type { OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { submittedOn } from '../brand-voice/labels.ts';
 import { PackPart } from './PackPart.tsx';
+import { savePackFile } from './pack-file.ts';
 
 export interface VoicePackScreenProps {
   readonly client: OperationsClient;
@@ -126,6 +128,30 @@ function OpenPart(props: {
   );
 }
 
+/** A finished pack's portrait and its file. */
+function Finished(props: { readonly answer: VoicePackGetResult }): ReactElement {
+  const { portrait } = props.answer;
+  return (
+    <>
+      {portrait === null ? null : (
+        <Card title="Your brand portrait">
+          <div data-voice-portrait="">
+            <RichTextView source={portrait} audience="client" />
+          </div>
+        </Card>
+      )}
+      <Card
+        title="Take it with you"
+        actions={
+          <Button onClick={() => savePackFile(props.answer)}>Download your voice pack</Button>
+        }
+      >
+        <p>One file with every part, for a writer or an AI assistant.</p>
+      </Card>
+    </>
+  );
+}
+
 function Contents(props: {
   readonly pack: VoicePackView;
   readonly onOpen: (place: number) => void;
@@ -181,7 +207,10 @@ function Pack(props: {
           <p>{NOT_YET[standing] ?? ''}</p>
         </Card>
       ) : open === null ? (
-        <Contents pack={pack} onOpen={setOpen} />
+        <>
+          {standing === 'finished' ? <Finished answer={props.answer} /> : null}
+          <Contents pack={pack} onOpen={setOpen} />
+        </>
       ) : (
         <OpenPart pack={pack} place={open} onOpen={setOpen} />
       )}

@@ -104,6 +104,8 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
   'voice_review.finish': writing(client('voice_review_finishes')),
   'voice_pack.mark_ready': writing(client('voice_review_finishes')),
   'voice_pack.feedback': READ,
+  // #4210: a finished pack's portrait, each writing of it a row of its own.
+  'voice_pack.portrait': writing(client('voice_pack_portraits')),
   // #4234: what publishing the edited page would change, and the page published as a round.
   'voice_pack.page': READ,
   'voice_pack.publish_page': writing(

@@ -5,7 +5,11 @@
 
 import { randomUUID } from 'node:crypto';
 import { addClient } from '../commands/fixture.ts';
-import { madeUpParts, madeUpSamples } from '../records/questionnaire-pack-made-up.ts';
+import {
+  MADE_UP_WORDS,
+  madeUpParts,
+  madeUpSamples,
+} from '../records/questionnaire-pack-made-up.ts';
 import type { World as WholeWorld } from './world.ts';
 
 /** What a pack made by hand asks of the world. */
@@ -19,7 +23,7 @@ export async function packOn(world: World, clientId: string): Promise<string> {
        insert into public.questionnaire_submissions
          (business_id, id, client_id, version, answers, record_revision, submitted_by_actor_id,
           operation_id)
-       values ($1, gen_random_uuid(), $2, 'voice-2026-10-22-v5', '{}'::jsonb, 1, $3,
+       values ($1, gen_random_uuid(), $2, 'voice-2026-10-22-v5', $7::text::jsonb, 1, $3,
                gen_random_uuid()::text)
        returning id)
      insert into public.brand_voice_packs
@@ -35,6 +39,9 @@ export async function packOn(world: World, clientId: string): Promise<string> {
       packId,
       JSON.stringify(madeUpParts('Made up')),
       JSON.stringify(madeUpSamples('Made up')),
+      JSON.stringify({
+        q_9b3091711feb: { main: MADE_UP_WORDS.join(' '), followup: '', note: '' },
+      }),
     ],
   );
   return packId;

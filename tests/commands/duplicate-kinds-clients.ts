@@ -61,6 +61,10 @@ export const CLIENT_KINDS: Readonly<
     carry: 'not carried',
     plant: "a client's voice pack finished, not task content",
   },
+  'voice_pack.portrait': {
+    carry: 'not carried',
+    plant: "a client's brand portrait, not task content",
+  },
   'voice_pack.publish_page': {
     carry: 'not carried',
     plant: "a client's edited voice pack page published, not task content",

@@ -23,7 +23,11 @@ import { laterBody } from './role-case-automations.ts';
 import { editedPage } from './role-case-voice-page.ts';
 import type { Target } from './role-case-wayfinder.ts';
 import type { Answer } from './world.ts';
-import { madeUpParts, madeUpSamples } from '../records/questionnaire-pack-made-up.ts';
+import {
+  madeUpParts,
+  madeUpPortrait,
+  madeUpSamples,
+} from '../records/questionnaire-pack-made-up.ts';
 import { REVIEW_PROBES, isReviewName } from '../records/questionnaire-review-made-up.ts';
 import { laterVoiceRelease } from '../records/brand-voice-upgrade-releases.ts';
 
@@ -206,11 +210,12 @@ export async function onboardingBody(
   // #2740: a client's own review, which the whole cast is refused (`client-own-caller.ts`).
   if (isReviewName(name))
     return { body: { ...REVIEW_PROBES[name], clientId: await newClient(context) } };
-  if (name === 'voice_pack.mark_ready') {
+  if (name === 'voice_pack.mark_ready' || name === 'voice_pack.portrait') {
     const graded = await context.gradedPack?.();
-    return graded === undefined
-      ? { exception: 'this harness grades no voice pack (#4209)' }
-      : { body: { ...graded } };
+    if (graded === undefined) return { exception: 'this harness grades no voice pack (#4209)' };
+    if (name === 'voice_pack.mark_ready') return { body: { ...graded } };
+    await context.asPerson('voice_pack.mark_ready', graded);
+    return { body: { ...graded, portrait: madeUpPortrait('The matrix') } };
   }
   if (name === 'voice_pack.page' || name === 'voice_pack.publish_page') {
     const page = await editedPage(context, await questionnaireBody('voice_pack.publish', context));
