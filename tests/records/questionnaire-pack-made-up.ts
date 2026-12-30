@@ -36,6 +36,28 @@ export const madeUpSamples = (marker: string): Record<string, unknown>[] =>
     })),
   );
 
+/** What a made-up client said, each line long enough to be quoted. */
+export const MADE_UP_WORDS = [
+  'We turn up when we said we would.',
+  'Nobody should need a dictionary to hire a plumber.',
+  'We would rather lose a job than guess at a price.',
+] as const;
+
+/** A portrait of that client, `marker` in its headline. */
+export const madeUpPortrait = (marker: string, quotes: readonly string[] = MADE_UP_WORDS): string =>
+  [
+    `# ${marker}`,
+    'A made-up trade with made-up manners.',
+    '## What you care about',
+    '- **Time.** You arrive.\n- **Plain words.** You explain.\n- **Fair prices.** You measure.',
+    '## How you sound',
+    'Short and dry.',
+    '## What makes you the guide',
+    'You have seen this pipe before.',
+    '## In your own words',
+    ...quotes.map((quote) => `> “${quote}”`),
+  ].join('\n\n');
+
 /** A well-formed publish naming no real source: what a probe sends beside a client's id. */
 export const PACK_PROBE: Readonly<Record<string, unknown>> = {
   round: 0,

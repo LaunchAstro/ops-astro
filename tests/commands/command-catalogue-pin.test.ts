@@ -114,7 +114,8 @@
 // review of it (#2740), `voice_review.verdict` and `voice_review.feedback`, the same shape, to
 // `reviewSample` and `reviewFeedback`; and what follows it (#4209), `voice_review.request_refinement`
 // to `askRefinement`, and `voice_review.finish` and `voice_pack.mark_ready` to `finishPack`; and
-// `voice_pack.publish_page` (#4234), naming a Docs page in `pageId`, to `publishPage`.
+// `voice_pack.publish_page` (#4234), naming a Docs page in `pageId`, to `publishPage`;
+// and `voice_pack.portrait` (#4210) to `portrayPack`.
 // The twenty-seventh is a client's login: three untargeted writes naming the client in
 // `clientId` (the invite its contact in `contactRecordId` too), which no agent reaches, each to
 // `clientLoginAct` with its request, and the `client_login.get` read. One row each where every
@@ -505,6 +506,7 @@ vi.mock('../../packages/core-commands/src/commands/questionnaire-review.ts', asy
   reviewFeedback: recorder('reviewFeedback'),
   askRefinement: recorder('askRefinement'),
   finishPack: recorder('finishPack'),
+  portrayPack: recorder('portrayPack'),
 }));
 vi.mock('../../packages/core-commands/src/commands/client-login.ts', async (original) => ({
   ...(await original<object>()),
@@ -758,6 +760,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'voice_review.finish': ['clientId'],
   'voice_pack.mark_ready': ['clientId'],
   'voice_pack.publish_page': ['pageId'],
+  'voice_pack.portrait': ['clientId'],
   'client_login.invite': ['clientId', 'contactRecordId'],
   'client_login.resend': ['clientId'],
   'client_login.revoke': ['clientId'],
@@ -1118,6 +1121,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'voice_pack.get',
   'voice_pack.mark_ready',
   'voice_pack.page',
+  'voice_pack.portrait',
   'voice_pack.publish',
   'voice_pack.publish_page',
   'voice_review.feedback',
@@ -1441,6 +1445,13 @@ const REQUESTS: readonly CommandRequest[] = [
   },
   { command: 'voice_review.finish', operationId: 'op', clientId: 'c', packId: 'p' },
   { command: 'voice_pack.mark_ready', operationId: 'op', clientId: 'c', packId: 'p' },
+  {
+    command: 'voice_pack.portrait',
+    operationId: 'op',
+    clientId: 'c',
+    packId: 'p',
+    portrait: 't',
+  },
   {
     command: 'voice_pack.publish_page',
     operationId: 'op',
@@ -1896,6 +1907,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'voice_review.finish': ['finishPack', 'request'],
   'voice_pack.mark_ready': ['finishPack', 'request'],
   'voice_pack.publish_page': ['publishPage', 'request'],
+  'voice_pack.portrait': ['portrayPack', 'request'],
   'client_login.invite': ['clientLoginAct', 'request'],
   'client_login.resend': ['clientLoginAct', 'request'],
   'client_login.revoke': ['clientLoginAct', 'request'],

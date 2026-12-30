@@ -173,6 +173,13 @@ export type PrivacyRequest<E> =
       readonly expectedVersion: unknown;
       readonly packId: unknown;
     } & E)
+  // #4210: a finished voice pack's portrait, its shape checked by the store.
+  | ({
+      readonly command: 'voice_pack.portrait';
+      readonly clientId: string;
+      readonly packId: unknown;
+      readonly portrait: unknown;
+    } & E)
   // One space of the voice app's export copied onto its client, its brand voice answers or its
   // other sections (roadmap, consents), its shape checked by the handler.
   | ({

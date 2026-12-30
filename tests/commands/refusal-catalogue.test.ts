@@ -266,6 +266,8 @@ const CATALOGUE: readonly (readonly [string, number, 'caller' | 'audit'])[] = [
   ['VOICE_PACK_PAGE_SHAPE', 409, 'caller'],
   ['VOICE_PACK_PAGE_MOVED', 409, 'caller'],
   ['VOICE_PACK_PAGE_UNCHANGED', 409, 'caller'],
+  // #4210: a portrait of a pack still in review.
+  ['VOICE_PACK_NOT_FINISHED', 409, 'caller'],
   ['REFERENCE_READ_UNAVAILABLE', 501, 'caller'],
   ['PARENT_TRASHED', 409, 'caller'],
   ['ALREADY_TRASHED', 409, 'caller'],

@@ -56,6 +56,7 @@ export const HARBOUR_PACK: VoicePackGetResult = {
   clientId: HARBOUR.clientId,
   standing: 'ready_for_review',
   refinementsLeft: 3,
+  portrait: null,
   packReview: null,
   pack: {
     packId: 'made-up-pack',

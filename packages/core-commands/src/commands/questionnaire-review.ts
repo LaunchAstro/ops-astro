@@ -6,7 +6,8 @@
 // the client's own: a teammate may hold that key for uploads, so anyone with a role in the business
 // is refused here, as an agent is at the door. So are its two ends: `voice_review.request_refinement`
 // asks for a refined round and `voice_review.finish` finishes the review. `voice_pack.mark_ready`
-// is the team's finish, under `questionnaire:manage` at that client.
+// is the team's finish, under `questionnaire:manage` at that client, and `voice_pack.portrait` (#4210)
+// the portrait the team writes after it, under the same key.
 //
 // The client is locked first, as a publish locks it. A save names the revision it was made on; one
 // made on an older revision is refused VERSION_STALE with nothing written, and what is saved is
@@ -25,6 +26,7 @@ import {
   requestRefinement,
   savePackFeedback,
   saveSampleReview,
+  writePortrait,
   type Session,
   type TenantQuery,
   type VoiceFeedbackText,
@@ -186,5 +188,21 @@ export async function finishPack(
   if (!held.ok) return refused(held.refusal);
   const done = await finishReview(tx, { ...actOf(context, held.named, request.operationId), by });
   if (!done.ok) return refused(done.refusal);
+  return applied(held.named.clientId, null, { ...held.named });
+}
+
+/** A finished pack's portrait, written by the team; the answer and a refusal quote none of it. */
+export async function portrayPack(
+  tx: TenantQuery,
+  context: CommandContext,
+  request: RequestOf<'voice_pack.portrait'>,
+): Promise<HandlerOutcome> {
+  const held = await heldPack(tx, request);
+  if (!held.ok) return refused(held.refusal);
+  const written = await writePortrait(tx, {
+    ...actOf(context, held.named, request.operationId),
+    body: request.portrait,
+  });
+  if (!written.ok) return refused(written.refusal);
   return applied(held.named.clientId, null, { ...held.named });
 }

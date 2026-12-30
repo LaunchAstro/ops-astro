@@ -5691,10 +5691,10 @@ sends the package from a file:
 pnpm cli voice_pack.publish --body-file <package.json>
 ```
 
-`voice_pack.get { clientId }` answers `{ ok: true, clientId, standing, refinementsLeft, pack,
-packReview }`. `standing` is `not_submitted`, `awaiting_preparation`, `ready_for_review`,
+`voice_pack.get { clientId }` answers `{ ok: true, clientId, standing, refinementsLeft, portrait,
+pack, packReview }`. `standing` is `not_submitted`, `awaiting_preparation`, `ready_for_review`,
 `being_refined` (a refined round is asked for) or `finished`; `refinementsLeft` is how
-many more the client may ask for;
+many more the client may ask for; `portrait` is a finished pack's portrait or null;
 `pack` is null until one is published, then the latest: `{ packId, version,
 round, publishedAt, parts, samples }`, each sample `{ id, job, channel,
 audience, text, why }`. How a pack was made (its fingerprint, submission,
@@ -5772,6 +5772,18 @@ submission and the fingerprint are the last round's. The round answers no reques
 the client's, leaves an open one open and is not one of the three they may ask for;
 earlier rounds and their grades stay. It answers `{ clientId, packId, pageId, round,
 version }`, `pageId` the new round's page, and is audited and classed `client-data`.
+
+`voice_pack.portrait { operationId, clientId, packId, portrait }` writes the portrait
+of the client's finished pack (#4210), under `questionnaire:manage` at that client:
+never a client login's or an agent's. Before the finish it is
+`VOICE_PACK_NOT_FINISHED` 409, and a pack that is not the latest `NOT_FOUND` 404. The
+portrait is Markdown of at most 20,000 characters: a one-line `#` headline, then the
+`##` sections What you care about (three to five `- **Value.**` lines), How you sound,
+What makes you the guide and In your own words (three to eight `>` quotes, each word
+for word in the answers the pack was made from). Anything else is
+`FIELD_VALUE_INVALID` 422 naming `portrait`, with the section or the quote's place and
+never its text. Writing it again adds one, and the latest is read. The answer is
+`{ clientId, packId }`.
 
 ## Media storage read-back
 

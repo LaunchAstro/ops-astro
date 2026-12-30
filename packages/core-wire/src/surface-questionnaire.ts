@@ -54,6 +54,8 @@
 //   client's next round, and `voice_pack.page` reads what that would change.
 //   Both under `questionnaire:manage` at the client the page itself names, a
 //   person's only.
+// - `voice_pack.portrait` writes a finished pack's portrait, under
+//   `questionnaire:manage` at the client. Audited.
 
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';
@@ -99,6 +101,7 @@ export const QUESTIONNAIRE_SURFACE: readonly CommandDeclaration[] = [
       ['voice_review.request_refinement', 'write'],
       ['voice_review.finish', 'write'],
       ['voice_pack.mark_ready', 'manage'],
+      ['voice_pack.portrait', 'manage'],
     ] as const
   ).map(([name, action]) =>
     declare(name, action, {

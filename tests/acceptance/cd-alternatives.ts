@@ -169,6 +169,7 @@ export const IDENTIFIER_BEARING: Readonly<
   'voice_pack.mark_ready': ['clientId', 'control'],
   'voice_pack.feedback': ['clientId', 'control'],
   'voice_pack.page': ['pageId', 'control'],
+  'voice_pack.portrait': ['clientId', 'control'],
   'voice_pack.publish_page': ['pageId', 'control'],
   // A client's login to its questionnaire: invited, resent, revoked and read by the client.
   'client_login.invite': ['clientId', 'control'],

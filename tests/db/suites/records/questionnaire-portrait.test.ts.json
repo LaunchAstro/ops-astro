@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "A finished voice pack's portrait is written only by a person who manages that client's questionnaire, only after the finish and only with the client's own words; another client is an id naming nothing; the application never changes or removes one, and erasing the client's record takes it alone."
+}

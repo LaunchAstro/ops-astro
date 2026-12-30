@@ -162,6 +162,8 @@ function voiceProbe(name: CommandName): Body {
   if (name === 'voice_pack.page') return { pageId: randomUUID() };
   if (name === 'voice_pack.publish_page')
     return { pageId: randomUUID(), expectedVersion: 1, ...MARK_READY_PROBE };
+  if (name === 'voice_pack.portrait')
+    return { ...MARK_READY_PROBE, clientId: randomUUID(), portrait: 'A probe' };
   if (name === 'voice_pack.mark_ready') return { ...MARK_READY_PROBE, clientId: randomUUID() };
   return { clientId: randomUUID(), ...PACK_PROBE };
 }

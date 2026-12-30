@@ -24,6 +24,8 @@ export const CLIENT_RECORD_GROUPS: readonly (readonly [string, string])[] = [
   // A refined round asked for and a review finished, each written once (20261229110300).
   ['si', 'voice_review_requests'],
   ['si', 'voice_review_finishes'],
+  // Each writing of a finished pack's portrait is a row of its own (20261229110400).
+  ['si', 'voice_pack_portraits'],
   // A consent receipt copied from the voice app is never changed or removed (20261210051710).
   ['si', 'client_voice_consents'],
   // A choice option is retired, never deleted (20261210164800).
@@ -150,6 +152,11 @@ export const SUBMISSION_SEEDS: Readonly<Record<string, string>> = {
      select p.business_id, p.client_id, p.id, 'client', p.published_by_actor_id,
             'restricted-calls-seed'
        from public.brand_voice_packs p where p.business_id = $1 order by p.id limit 1 returning 1`,
+  'public.voice_pack_portraits': `insert into public.voice_pack_portraits
+       (business_id, client_id, pack_id, body, written_by_actor_id, operation_id)
+     select p.business_id, p.client_id, p.id, 'seed', p.published_by_actor_id,
+            'restricted-calls-seed'
+       from public.brand_voice_packs p where p.business_id = $1 order by p.id limit 1 returning 1`,
   // A consent receipt copied from the voice app onto the suite's seed client (the one with no
   // record); no journey copies one.
   'public.client_voice_consents': `insert into public.client_voice_consents
@@ -229,6 +236,13 @@ export const CLIENT_RECORD_PREFIX_SEEDS: Readonly<
     pack_id: randomUUID(),
     finished_by: 'client',
     finished_by_actor_id: randomUUID(),
+    operation_id: 'restricted-calls-seed',
+  },
+  'public.voice_pack_portraits': {
+    client_id: randomUUID(),
+    pack_id: randomUUID(),
+    body: 'seed',
+    written_by_actor_id: randomUUID(),
     operation_id: 'restricted-calls-seed',
   },
   'public.client_voice_consents': {
