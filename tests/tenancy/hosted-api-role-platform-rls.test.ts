@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh-database.ts';
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
+import { NET_CASES, NET_DRIFTS, PLATFORM_ROLES } from './platform-rls-pg-net-cases.ts';
 
 const CHECK = new URL(
   '../../migrations/20261229112000_api_roles_platform_row_security_pg_net_check.sql',
@@ -23,10 +24,6 @@ const PARTITION = `create schema R_s; grant usage on schema R_s to public;
   alter table R_s.messages owner to R; alter table R_s.child owner to R;
   alter table R_s.messages enable row level security`;
 
-const PLATFORM_ROLES = `do $$ begin
-  if not exists(select 1 from pg_roles where rolname='supabase_admin') then create role supabase_admin nologin superuser; end if;
-  if not exists(select 1 from pg_roles where rolname='supabase_realtime_admin') then create role supabase_realtime_admin nologin; end if;
-end $$`;
 const VAULT = `${PLATFORM_ROLES}; create schema vault;
   create table vault.secrets(id int); alter table vault.secrets owner to supabase_admin;
   set local role supabase_admin; grant select, delete on vault.secrets to service_role; reset role`;
@@ -34,64 +31,6 @@ const SUBSCRIPTIONS = `${PLATFORM_ROLES}; create table realtime.subscription(id 
   alter table realtime.subscription owner to supabase_realtime_admin;
   grant usage on schema realtime to supabase_realtime_admin;
   set local role supabase_realtime_admin; grant select on realtime.subscription to anon, authenticated, service_role; reset role`;
-/** As pg_net 0.20 makes them: the platform's tables, every table right to PUBLIC, no row security. */
-const NET_TABLE = (table: string) => `create table ${table}(id bigint);
-  alter table ${table} owner to supabase_admin;
-  set local role supabase_admin; grant all on ${table} to public; reset role`;
-const NET_SCHEMA = `${PLATFORM_ROLES}; create schema net; grant usage on schema net to public`;
-const QUEUE = `${NET_SCHEMA}; ${NET_TABLE('net.http_request_queue')}`;
-const PG_NET = `${QUEUE}; ${NET_TABLE('net._http_response')}`;
-const NET_CASES = [
-  ['both pg_net tables', PG_NET],
-  ['the pg_net request queue alone', QUEUE],
-  ['the pg_net answers alone', `${NET_SCHEMA}; ${NET_TABLE('net._http_response')}`],
-];
-const NET_DRIFTS = [
-  ['a third table in the pg_net schema', `${PG_NET}; ${NET_TABLE('net.another')}`],
-  [
-    'a table of the same name in another schema',
-    `${PG_NET}; create schema R_s; ${NET_TABLE('R_s.http_request_queue')}`,
-  ],
-  ['a changed queue owner', `${PG_NET}; alter table net.http_request_queue owner to R`],
-  ['a changed responses owner', `${PG_NET}; alter table net._http_response owner to R`],
-  ...[
-    'select',
-    'insert',
-    'update',
-    'delete',
-    'truncate',
-    'references',
-    'trigger',
-    'maintain',
-  ].flatMap((right) =>
-    ['http_request_queue', '_http_response'].map((table) => [
-      `${table} without PUBLIC ${right}`,
-      `${PG_NET}; revoke ${right} on net.${table} from public`,
-    ]),
-  ),
-  ['an extra queue grantee', `${PG_NET}; grant select on net.http_request_queue to anon`],
-  ['an extra answer grantee', `${PG_NET}; grant select on net._http_response to service_role`],
-  ['a column grant too', `${PG_NET}; grant select(id) on net.http_request_queue to public`],
-  [
-    'an extra reachable member grant on the queue',
-    `${PG_NET}; create role R_parent nologin; grant select on net.http_request_queue to R_parent;
-    grant R_parent to anon with inherit false, set true`,
-  ],
-  [
-    'PUBLIC rights from a different grantor',
-    `${PG_NET}; revoke select on net.http_request_queue from public;
-    create role R_grantor nologin; grant select on net.http_request_queue to R_grantor with grant option;
-    set local role R_grantor; grant select on net.http_request_queue to public; reset role`,
-  ],
-  [
-    'a role named as PUBLIC is, in its place',
-    `${PG_NET}; revoke all on net.http_request_queue from public; create role "PUBLIC" nologin;
-    grant all on net.http_request_queue to "PUBLIC"; grant "PUBLIC" to anon`,
-  ],
-  ['an API role that is the platform owner', `${PG_NET}; grant supabase_admin to anon`],
-  ['a migrator member of the platform owner', `${PG_NET}; grant supabase_admin to R`],
-  ['another table open beside them', `${PG_NET}; ${TABLE}; grant select on R_s.objects to public`],
-];
 const REVIEWED_PLATFORM_CASES = [
   ['the exact Vault platform grants', VAULT],
   ['the exact Realtime subscription platform grants', SUBSCRIPTIONS],
@@ -223,6 +162,13 @@ async function checkTakesWhatTheReplacedRefuses(db: EmptyDatabase, plant: string
   await expect(runCheck(db, planted)).rejects.toThrow(/^the migration ran$/u);
 }
 
+/** The session's login may act as the owner; the role it has set may not. */
+async function checkRefusesTheSession(db: EmptyDatabase) {
+  const plant = `${NET_CASES[0]?.[1]}; create role R_low nologin; grant R_low, supabase_admin to R`;
+  const session = `${plant}; set local session authorization R; set local role R_low`;
+  await expect(runCheck(db, session)).rejects.toThrow('an API role may reach public through');
+}
+
 async function checkRestoredPath(db: EmptyDatabase) {
   await expect(
     db.admin.transaction(async (execute) => {
@@ -260,6 +206,10 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
 
     afterAll(async () => {
       await db?.drop();
+    });
+
+    it('refuses a session that can become the platform owner, whatever its role', async () => {
+      await checkRefusesTheSession(db);
     });
 
     it.each(REVIEWED_PLATFORM_CASES)('preserves %s', async (_, plant) => {

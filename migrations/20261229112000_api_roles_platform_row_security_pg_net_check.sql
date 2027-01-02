@@ -11,9 +11,11 @@
 -- by `supabase_admin`, without row security and with every table right granted
 -- to PUBLIC. Only the platform owner can take those rights back. Each table is
 -- pinned by name, owner, grantor and exactly those eight rights (MAINTAIN is
--- PostgreSQL 17's). A right more or fewer, another grantee, owner or grantor,
--- a third table in `net`, or a migrator that may act as the owner refuses, as
--- before. A database without pg_net is judged as before.
+-- PostgreSQL 17's), and only while it is a member of the extension pg_net owned
+-- by `supabase_admin`. A right more or fewer, another grantee, owner or grantor,
+-- a third table in `net`, a table made by hand under either name, or a migrator
+-- that may act as the owner refuses, as before. A database without pg_net is
+-- judged as before.
 --
 -- Neither table holds a record of ours, and an API that exposes `public` and
 -- `graphql_public` alone does not reach them. The exception is meant to go once
@@ -74,6 +76,12 @@ begin
        where c.relkind = 'r'
          and not pg_has_role(current_user, c.relowner, 'member')
          and not pg_has_role(session_user, c.relowner, 'member')
+         -- A table in `net` is pg_net's own only as a member of the platform's extension.
+         and (c.nspname <> 'net' or exists (
+           select 1 from pg_depend d join pg_extension e on e.oid = d.refobjid
+            where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.objsubid = 0
+              and d.refclassid = 'pg_extension'::regclass and d.deptype = 'e'
+              and e.extname = 'pg_net' and pg_get_userbyid(e.extowner) = 'supabase_admin'))
        group by c.oid, c.nspname, c.relname, c.relowner
       having count(*) = (select count(*) from reviewed r
                           where r.schema_name = c.nspname and r.relation_name = c.relname)
