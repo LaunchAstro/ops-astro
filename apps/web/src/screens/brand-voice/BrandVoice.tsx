@@ -30,6 +30,7 @@ import type { OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { changedWords } from '../website-onboarding/newer-answers.ts';
 import { sectionMinutes, sectionTitle } from './labels.ts';
+import { useOpenAtTop } from './open-at-top.ts';
 import { Overview } from './overview.tsx';
 import { FilesStillChecked } from './references/checking.tsx';
 import { ReferencesDoor } from './references/Screen.tsx';
@@ -207,12 +208,13 @@ function Answering(props: AnsweringProps): ReactElement {
   const saves = useSavesOf(props, held === null);
   const answers = drawnAnswers(questionnaire, props.asked, saves);
   const [open, setOpen] = useState<number | null>(null);
+  const page = useOpenAtTop(open);
   const sending = useSubmit(props, answers, saves.saveAll, saves.undecided);
   const go = (index: number | null): void => {
     void saves.flush().then(() => setOpen(index));
   };
   return (
-    <section className="page" data-screen="brand-voice" data-voice-mode={modeOf(held)}>
+    <section className="page" data-screen="brand-voice" data-voice-mode={modeOf(held)} ref={page}>
       <HeldBanner held={held} />
       {open === null ? <ReferencesDoor clientId={clientId} /> : null}
       {open === null ? (

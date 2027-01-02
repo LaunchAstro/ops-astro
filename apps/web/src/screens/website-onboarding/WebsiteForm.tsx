@@ -11,6 +11,7 @@ import { WebsiteOverview } from './overview.tsx';
 import { WebsiteSectionPage } from './section-page.tsx';
 import { useWebsiteHold, type WebsiteHold, type WebsiteHoldOptions } from './use-website-hold.ts';
 import { matchingSources, websiteSources } from './accepted-sources.ts';
+import { useOpenAtTop } from '../brand-voice/open-at-top.ts';
 
 export interface WebsiteFormProps {
   readonly client: OperationsClient;
@@ -64,6 +65,7 @@ function WebsiteAnswering(props: WebsiteFormProps): ReactElement {
     [props.storage, client, props.grantKey, clientId, questionnaire.version],
   );
   const [accepted, setAccepted] = useState(sources.read);
+  const page = useOpenAtTop(open);
   const go = (index: number | null): void => {
     void saves.flush().then(() => {
       if (current()) setOpen(index);
@@ -73,7 +75,7 @@ function WebsiteAnswering(props: WebsiteFormProps): ReactElement {
   const section = open === null ? undefined : WEBSITE_V1.sections[open];
   const mode = props.writes === null ? undefined : writable ? 'answer' : 'preview';
   return (
-    <section className="page" data-screen="website-onboarding" data-website-mode={mode}>
+    <section className="page" data-screen="website-onboarding" data-website-mode={mode} ref={page}>
       <HeldBanner {...props} />
       {section === undefined ? (
         <WebsiteOverview
