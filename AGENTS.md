@@ -38,6 +38,9 @@ The merge rule: an agent merges on Nathan's credential once every required
 check is green on the head being merged; a change touching one of the eight
 protected components merges only on that component's green conformance proof
 and Nathan's acceptance; the production deploy is the one other human gate.
+One exception (Nathan, 2 January 2027, #4347): an agent may publish a change to
+how pages look or read when the quick way accepts it, which needs the server
+build unchanged but for its build number. Everything else keeps that gate.
 [Contributing](CONTRIBUTING.md) holds the seven questions and what stays his.
 
 Run `/security-review` before a pull request touching auth, tenancy, tool
