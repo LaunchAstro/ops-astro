@@ -2,7 +2,7 @@
 //
 // A client login's frame: its name, onboarding pages and Sign out.
 
-import type { MouseEvent, ReactElement, ReactNode } from 'react';
+import { useEffect, useRef, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import type { SessionPortal } from '../../../packages/core-wire/src/index.ts';
 import { FaceProvider } from './face.tsx';
 import type { HeldKeys } from './data/held-keys.ts';
@@ -78,6 +78,35 @@ function ClientStrip(props: FrameProps): ReactElement {
   );
 }
 
+/** The client's pages as tabs. On a phone the row scrolls sideways, to the page showing. */
+function ClientTabs(props: FrameProps & { readonly clientId: string }): ReactElement {
+  const row = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const showing = row.current?.querySelector<HTMLElement>('[aria-current]');
+    if (row.current === null || showing === null || showing === undefined) return;
+    row.current.scrollLeft =
+      showing.offsetLeft - (row.current.clientWidth - showing.offsetWidth) / 2;
+  }, [props.address]);
+  return (
+    <nav className="routetabs clientframe__nav" aria-label="Your pages" ref={row}>
+      {CLIENT_PAGES.map((id) => {
+        const href = pathTo(id, { client: props.clientId });
+        return (
+          <a
+            key={id}
+            className="routetabs__t"
+            href={href}
+            aria-current={props.address === href ? 'page' : undefined}
+            onClick={(event) => follow(event, props.navigate)}
+          >
+            {ROUTES[id].title}
+          </a>
+        );
+      })}
+    </nav>
+  );
+}
+
 /** The frame: the strip and the page's title over the page, or the shared refusal in its place. */
 export function ClientFrame(
   props: FrameProps & { readonly refused: boolean; readonly page: ReactNode },
@@ -88,24 +117,7 @@ export function ClientFrame(
       <main className="main">
         <div className="chrome">
           <ClientStrip {...props} />
-          {client === null ? null : (
-            <nav className="clientframe__nav" aria-label="Your pages">
-              {CLIENT_PAGES.map((id) => {
-                const href = pathTo(id, { client: client.id });
-                return (
-                  <a
-                    key={id}
-                    className="btn btn--sm"
-                    href={href}
-                    aria-current={props.address === href ? 'page' : undefined}
-                    onClick={(event) => follow(event, props.navigate)}
-                  >
-                    {ROUTES[id].title}
-                  </a>
-                );
-              })}
-            </nav>
-          )}
+          {client === null ? null : <ClientTabs {...props} clientId={client.id} />}
           <header className="topbar">
             <div className="topbar__title">
               <h1 className="t-title">{props.title}</h1>

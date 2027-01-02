@@ -161,18 +161,16 @@ function Contents(props: {
       <Card title="Your voice pack" sub={`Published ${submittedOn(props.pack.publishedAt)}`}>
         <p>How your business sounds, written from your answers. Use it whenever you write.</p>
       </Card>
-      <ol className="stack" aria-label="Parts of your voice pack">
+      <ol className="packparts" aria-label="Parts of your voice pack">
         {VOICE_PACK_PARTS.map((part, place) => (
           <li key={part.key} data-voice-part-card={part.key}>
-            <Card
-              title={part.title}
-              actions={
+            <Card title={part.title}>
+              <p className="packparts__note">{PART_NOTES[part.key]}</p>
+              <div className="packparts__foot">
                 <Button onClick={() => props.onOpen(place)}>
                   Read<span className="visually-hidden"> {part.title}</span>
                 </Button>
-              }
-            >
-              <p>{PART_NOTES[part.key]}</p>
+              </div>
             </Card>
           </li>
         ))}
