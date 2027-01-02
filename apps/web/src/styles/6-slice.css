@@ -744,16 +744,42 @@
   color: inherit;
   text-decoration: none;
 }
-.clientframe__nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-  padding: var(--s-3) var(--s-4);
-  border-bottom: 1px solid var(--border);
+/* The tabs are the team pages' own (`.routetabs`), tall enough for a thumb. */
+.clientframe__nav .routetabs__t {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-block: 0;
 }
-.clientframe__nav [aria-current='page'] {
-  border-color: var(--text);
-  background: var(--surface-2);
+.clientframe__nav .routetabs__t:focus-visible {
+  outline-offset: -2px;
+}
+/* On a phone the tabs and the title start where the page under them does. */
+@media (width <= 900px) {
+  .clientframe :is(.clientframe__nav, .topbar) {
+    padding-inline: var(--s-4);
+  }
+}
+/* The voice pack's parts, as the Hub mockup's Voice page lays its notes out. */
+.packparts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.packparts > li {
+  display: grid;
+}
+.packparts__note {
+  flex: 1;
+  margin: 0;
+  color: var(--text-muted);
+}
+.packparts__foot {
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--border);
 }
 .clientframe .clientframe__out {
   margin-left: auto;
