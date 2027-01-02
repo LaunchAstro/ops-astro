@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "repo": "example/repository",
+  "clone": "/srv/example/clone",
+  "round": "/srv/example/round",
+  "state": "/srv/example/beta-state",
+  "work": "/srv/example/beta-work",
+  "rules": "/srv/example/payload/beta-exclude.txt",
+  "required_live_commit": "0000000000000000000000000000000000000000",
+  "security_reader": "example-reviewer",
+  "event_argv": ["/usr/bin/python3", "/srv/example/factory/events.py"],
+  "publishing": {
+    "stable_host": "stable.example.invalid",
+    "beta_host": "beta.example.invalid",
+    "stable_project": "example-stable-project",
+    "beta_project": "example-beta-project",
+    "org": "example-org",
+    "scope": "example-scope",
+    "account": "example-account",
+    "cli_major": 1,
+    "enabled": false,
+    "deploy_lock": "/srv/example/deploy-window.lock",
+    "command_path": "/usr/local/bin:/usr/bin:/bin",
+    "heavy_argv": ["/srv/example/factory/heavy.sh", "--crm"],
+    "gate_argv": ["/srv/example/factory/fast-gate.sh", "{worktree}", "{base}"],
+    "build_commands": [
+      ["/usr/local/bin/pnpm", "install", "--frozen-lockfile", "--prefer-offline"],
+      ["/usr/local/bin/pnpm", "build"],
+      ["/usr/local/bin/node", "scripts/ops/release.ts", "--out", "{output}"]
+    ],
+    "build_flags": { "VITE_OPS_TASK_SPLIT": "true" },
+    "max_load": 12,
+    "min_free_bytes": 26843545600
+  }
+}
