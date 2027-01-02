@@ -113,13 +113,13 @@ it('an empty filter says so in one line, and a list not read is not called empty
   await m.unmount();
 });
 
-it('Mark all as read closes what the filter shows, and is not there over tasks', async () => {
+it('Clear all takes off what the filter shows, and is not there over tasks', async () => {
   const marked: (readonly string[])[] = [];
   const m = await mount(
-    <NotificationsPanel {...all({ onMarkAllRead: (ids) => marked.push(ids) })} />,
+    <NotificationsPanel {...all({ onClear: (gone) => marked.push(gone.map((one) => one.id)) })} />,
   );
   const button = (): HTMLButtonElement | undefined =>
-    [...m.host.querySelectorAll('button')].find((one) => one.textContent === 'Mark all as read');
+    [...m.host.querySelectorAll('button')].find((one) => one.textContent === 'Clear all');
   await choose(m, 'Mentions');
   button()?.click();
   await choose(m, 'Replies');

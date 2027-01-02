@@ -99,7 +99,7 @@ export async function allAtOnce(stage: Stage): Promise<string> {
   });
   await stage.walk.picture(ada);
   await choose(ada, 'All');
-  await ada.getByRole('button', { name: 'Mark all as read', exact: true }).click();
+  await ada.getByRole('button', { name: 'Clear all', exact: true }).click();
   await bellAt(ada, 0);
   await inTurn(['Mentions', 'Replies', 'Assigned'] as const, async (filter) => {
     await comesTo(async () => await figureOf(ada, filter), 0, `the ${filter} figure`);
@@ -111,7 +111,7 @@ export async function allAtOnce(stage: Stage): Promise<string> {
     if (place === crew) await ada.locator(`.chat-main [data-thread-root="${root}"]`).click();
     await marked(ada, place, 'nothing');
   });
-  return 'one under each filter, three on the bell, none after Mark all as read; the unread task stayed until it was opened';
+  return 'one under each filter, three on the bell, none after Clear all; the unread task stayed until it was opened';
 }
 
 const reaches = async (page: Page): Promise<boolean> =>

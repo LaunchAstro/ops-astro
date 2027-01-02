@@ -5,7 +5,7 @@
 
 import type { ReactElement } from 'react';
 import { Icon, type GlyphName } from '../primitives/Icon.tsx';
-import { unreadNews, type InboxGroup, type InboxItem } from '../state/inbox.ts';
+import { clearable, type InboxGroup, type InboxItem } from '../state/inbox.ts';
 import { follow, type OpenHow } from './gesture.ts';
 
 // The kind mark (`KIND_MARK`) and its axis: a teammate's in second ink, progress muted, rest faint.
@@ -20,6 +20,19 @@ const MARK: Readonly<Record<InboxItem['reason'], Mark>> = {
   client_comment: ['comment-alt', 'client'],
   delete_request: ['cross-small', 'team'],
   reply: ['comment-alt', 'team'],
+};
+
+/** What each kind of entry says under its title. */
+export const REASON: Readonly<Record<InboxItem['reason'], string>> = {
+  decision: 'Decision needed',
+  waiting_run: 'Run waiting',
+  run_finished: 'Run finished',
+  assignment: 'Assigned to you',
+  mention: 'Mentioned you',
+  incident: 'Incident',
+  client_comment: 'Client comment',
+  delete_request: 'Asks to delete',
+  reply: 'Replied in your thread',
 };
 
 export function KindMark(props: { readonly reason: InboxItem['reason'] }): ReactElement {
@@ -63,25 +76,43 @@ export function GroupHead(props: {
   );
 }
 
-/** Closes every mention, reply and assignment drawn at once; what is owed stays. Nothing to close draws nothing. */
-export function MarkAllRead({
+/** One entry's own way off the list. */
+export function ClearOne(props: {
+  readonly text: string;
+  readonly onClear: () => void;
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      className="nt__clear"
+      aria-label={`Clear: ${props.text}`}
+      title="Clear"
+      onClick={props.onClear}
+    >
+      <Icon name="cross-small" size="sm" />
+    </button>
+  );
+}
+
+/** Takes every entry shown off the list at once; the work itself is untouched. Nothing shown draws nothing. */
+export function ClearAll({
   items,
-  onMarkAllRead,
+  onClear,
 }: {
   readonly items: readonly InboxItem[];
-  readonly onMarkAllRead?: ((itemIds: readonly string[]) => void) | undefined;
+  readonly onClear?: ((items: readonly InboxItem[]) => void) | undefined;
 }): ReactElement | null {
-  const news = unreadNews(items);
-  if (onMarkAllRead === undefined || news.length === 0) return null;
+  const shown = clearable(items);
+  if (onClear === undefined || shown.length === 0) return null;
   return (
     <button
       type="button"
       className="btn btn--ghost btn--sm"
       onClick={() => {
-        onMarkAllRead(news);
+        onClear(shown);
       }}
     >
-      Mark all as read
+      Clear all
     </button>
   );
 }

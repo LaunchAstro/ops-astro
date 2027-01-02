@@ -3,7 +3,8 @@
 // The dock's count chips at load, each read in the frame's own load and kept
 // live on the `board` topic of the tab's one stream (C4), as `/inbox/` is.
 //
-// MP-7-3: the Notifications tab carries INB-1's owed figure from `inbox.count`.
+// The Notifications tab carries the entries owed and not opened yet, from `inbox.read`'s own
+// `counted` and `seenAt`: opening one takes it off the bell while the list keeps it.
 // C71 (CS-7.42), #4057: the Team tab carries the reader's open mentions and unread
 // from `chat.conversations`, the sum of each conversation's own; the server
 // signals the board to a conversation's members when a message is written,
@@ -18,7 +19,7 @@ import { useEffect, useReducer, useState } from 'react';
 import type { Waiting } from '@launchastro/ui';
 import type {
   ChatConversationsResult,
-  InboxCountResult,
+  InboxReadResult,
 } from '../../../../packages/core-wire/src/index.ts';
 import {
   isRefusal,
@@ -41,11 +42,13 @@ interface ReadFigure<T> {
 }
 
 const owedOf: ReadFigure<number> = {
-  name: 'inbox.count',
+  name: 'inbox.read',
   read: async (client) => {
-    const answer = await client.read<InboxCountResult>('inbox.count', {});
-    if (isRefusal(answer)) noteRefused(client, 'inbox.count');
-    return 'value' in answer ? answer.value.owed : null;
+    const answer = await client.read<InboxReadResult>('inbox.read', {});
+    if (isRefusal(answer)) noteRefused(client, 'inbox.read');
+    return 'value' in answer
+      ? answer.value.inbox.filter((entry) => entry.counted && entry.seenAt === null).length
+      : null;
   },
 };
 
@@ -111,6 +114,11 @@ const shownBy = new WeakMap<OperationsClient, Map<() => void, ReadFigure<unknown
 /** Re-read the Team tab's figure now: the reader moved their own marker or sent. */
 export function nudgeTeamUnread(client: OperationsClient): void {
   for (const [read, figure] of shownBy.get(client) ?? []) if (figure === waitingOf) read();
+}
+
+/** Re-read the bell's figure now: the reader opened an entry, which no live signal tells. */
+export function nudgeBell(client: OperationsClient): void {
+  for (const [read, figure] of shownBy.get(client) ?? []) if (figure === owedOf) read();
 }
 
 function useBoardFigure<T>(
