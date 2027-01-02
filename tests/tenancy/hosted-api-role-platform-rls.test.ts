@@ -5,8 +5,14 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh-database.ts';
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
+import { NET_CASES, NET_DRIFTS, PLATFORM_ROLES } from './platform-rls-pg-net-cases.ts';
 
 const CHECK = new URL(
+  '../../migrations/20261229112000_api_roles_platform_row_security_pg_net_check.sql',
+  import.meta.url,
+);
+/** The check it replaces, which refuses pg_net's tables as it refuses any other. */
+const REPLACED = new URL(
   '../../migrations/20261213140919_api_roles_platform_row_security_check.sql',
   import.meta.url,
 );
@@ -18,10 +24,6 @@ const PARTITION = `create schema R_s; grant usage on schema R_s to public;
   alter table R_s.messages owner to R; alter table R_s.child owner to R;
   alter table R_s.messages enable row level security`;
 
-const PLATFORM_ROLES = `do $$ begin
-  if not exists(select 1 from pg_roles where rolname='supabase_admin') then create role supabase_admin nologin superuser; end if;
-  if not exists(select 1 from pg_roles where rolname='supabase_realtime_admin') then create role supabase_realtime_admin nologin; end if;
-end $$`;
 const VAULT = `${PLATFORM_ROLES}; create schema vault;
   create table vault.secrets(id int); alter table vault.secrets owner to supabase_admin;
   set local role supabase_admin; grant select, delete on vault.secrets to service_role; reset role`;
@@ -152,6 +154,21 @@ async function runCheck(db: EmptyDatabase, plant: string, check = readFileSync(C
   });
 }
 
+async function checkTakesWhatTheReplacedRefuses(db: EmptyDatabase, plant: string) {
+  const planted = `${plant}; set local session authorization R`;
+  await expect(runCheck(db, planted, readFileSync(REPLACED, 'utf8'))).rejects.toThrow(
+    'an API role may reach public through',
+  );
+  await expect(runCheck(db, planted)).rejects.toThrow(/^the migration ran$/u);
+}
+
+/** The session's login may act as the owner; the role it has set may not. */
+async function checkRefusesTheSession(db: EmptyDatabase) {
+  const plant = `${NET_CASES[0]?.[1]}; create role R_low nologin; grant R_low, supabase_admin to R`;
+  const session = `${plant}; set local session authorization R; set local role R_low`;
+  await expect(runCheck(db, session)).rejects.toThrow('an API role may reach public through');
+}
+
 async function checkRestoredPath(db: EmptyDatabase) {
   await expect(
     db.admin.transaction(async (execute) => {
@@ -163,6 +180,17 @@ async function checkRestoredPath(db: EmptyDatabase) {
       expect(row?.path).toBe('public, pg_catalog');
       throw new Error('the migration ran');
     }),
+  ).rejects.toThrow(/^the migration ran$/u);
+}
+
+async function checkWithoutApiRoles(db: EmptyDatabase) {
+  const absent = `_absent_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+  const check = readFileSync(CHECK, 'utf8').replaceAll(
+    /\b(anon|authenticated|service_role)\b/gu,
+    `$1${absent}`,
+  );
+  await expect(
+    runCheck(db, `${TABLE}; grant select on R_s.objects to public`, check),
   ).rejects.toThrow(/^the migration ran$/u);
 }
 
@@ -180,17 +208,28 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       await db?.drop();
     });
 
+    it('refuses a session that can become the platform owner, whatever its role', async () => {
+      await checkRefusesTheSession(db);
+    });
+
     it.each(REVIEWED_PLATFORM_CASES)('preserves %s', async (_, plant) => {
       await expect(runCheck(db, `${plant}; set local session authorization R`)).rejects.toThrow(
         /^the migration ran$/u,
       );
     });
 
-    it.each(PLATFORM_DRIFTS)('refuses platform exception drift: %s', async (_, plant) => {
-      await expect(runCheck(db, `${plant}; set local session authorization R`)).rejects.toThrow(
-        'an API role may reach public through',
-      );
+    it.each(NET_CASES)('preserves %s, which the replaced check refuses', async (_, plant) => {
+      await checkTakesWhatTheReplacedRefuses(db, plant);
     });
+
+    it.each([...PLATFORM_DRIFTS, ...NET_DRIFTS])(
+      'refuses platform exception drift: %s',
+      async (_, plant) => {
+        await expect(runCheck(db, `${plant}; set local session authorization R`)).rejects.toThrow(
+          'an API role may reach public through',
+        );
+      },
+    );
 
     it.each(REFUSED_TABLES)('refuses %s while row security is disabled', async (_, plant) => {
       await expect(runCheck(db, plant)).rejects.toThrow('an API role may reach public through');
@@ -205,14 +244,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     });
 
     it('leaves a database with no API roles unchanged', async () => {
-      const absent = `_absent_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
-      const check = readFileSync(CHECK, 'utf8').replaceAll(
-        /\b(anon|authenticated|service_role)\b/gu,
-        `$1${absent}`,
-      );
-      await expect(
-        runCheck(db, `${TABLE}; grant select on R_s.objects to public`, check),
-      ).rejects.toThrow(/^the migration ran$/u);
+      await checkWithoutApiRoles(db);
     });
   },
 );
