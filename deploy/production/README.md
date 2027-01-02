@@ -140,6 +140,96 @@ Before ending a person's access, stop each agent that person owns. Ending
 access does not yet stop their agents, and an agent whose owner has left is
 never made or put back.
 
+## Staff without an invitation
+
+While invitation mail is off, an operator admits a staff member with
+`scripts/ops/add-staff.mjs`. A named person authorises each act with
+`--granted-by-person`. That person must be a staff member who signs in to the
+business and holds `access:share` and `access:manage` over the whole business.
+The new login's link and grants name that person's acting identity.
+
+Set `PRODUCTION_PROJECT_REF`, `STAGING_PROJECT_REF`, `DATABASE_ADMIN_URL`,
+`DATABASE_URL`, `GOTRUE_URL` and `SUPABASE_SERVICE_KEY`. Before it connects,
+the command refuses:
+
+- a database address on staging's project or any project but production's;
+- a database address without TLS;
+- a sign-in address on another project.
+
+To admit someone, create the password in the password manager first. Then run
+the command under the custody wrapper, which puts the password in
+`STAFF_PASSWORD`. The command reads it once and removes it from its own
+environment. The password is never an argument and never printed.
+
+```sh
+node scripts/ops/add-staff.mjs admit --business-key <key> --name <name> \
+  --email <address> --granted-by-person <person id> --dry-run
+node scripts/ops/add-staff.mjs admit --business-key <key> --name <name> \
+  --email <address> --granted-by-person <person id>
+```
+
+The dry run needs no password and makes no provider user. It takes the same
+locks, judges the same rules and writes everything with a stand-in sign-in.
+Then it rolls the writes back and prints
+`add-staff: admit dry run passed, nothing was kept: ...`.
+
+The admission runs in three steps, and each step judges its rules again:
+
+1. **Reserve.** The tool checks the authoriser, the first-client gate and the
+   address's rules. It refuses an address that another business holds, that
+   has a pending invitation here, or that another person here holds
+   confirmed. It then reserves a receipt in `ops.staff_provisions`. The
+   receipt's id is the operation's id.
+2. **Make the sign-in.** It makes the provider user with the address
+   confirmed, so no mail is sent, and with the receipt's id as a marker. It
+   keeps the user's id on the receipt.
+3. **Admit.** In one transaction it writes:
+   - the person, acting identity and login, with the login's link;
+   - the address as a confirmed identifier with source `operator`, which
+     password recovery reads;
+   - a `member` membership and the Access screen's staff preset;
+   - three audit events: `operator.staff_admit`, `login.create` and
+     `access.grant_preset`.
+
+   The receipt closes in the same transaction.
+
+If a run stops, run the same line again. It resumes the receipt from its step
+and finds the provider user by its marker, so it never makes a second one. A
+run with other arguments for the same address is refused while the first is
+open. The command refuses a provider user it did not make for that address.
+If step 3 refuses for good after step 2, the provider user stays: delete it in
+Supabase Auth by hand. A later run then makes a new one.
+
+### Correcting a staff login made without a receipt
+
+The first version of the tool (17 December 2026) wrote no confirmed address,
+receipt or audit event, so password recovery could not find those logins.
+`reconcile` records them as a correction made now, authorised by
+`--granted-by-person`. It leaves the earlier rows, their actors and their
+times as they are:
+
+```sh
+node scripts/ops/add-staff.mjs reconcile --business-key <key> --email <address> \
+  --subject <sign-in id> --granted-by-person <person id> --dry-run
+node scripts/ops/add-staff.mjs reconcile --business-key <key> --email <address> \
+  --subject <sign-in id> --granted-by-person <person id>
+```
+
+Before touching the database, the command asks the provider for the sign-in.
+The sign-in's address must be the one given, and confirmed. The login must be
+a live staff login of the business that did not come from an invitation, and
+the person must hold no other confirmed address. The address's rules apply as
+for an admission. In one transaction the command writes:
+
+- the confirmed address, with source `operator`;
+- a `reconcile` receipt;
+- one audit event, `operator.staff_reconcile`.
+
+A second run prints `add-staff: already reconciled` and writes nothing. The
+dry run prints `add-staff: reconcile dry run passed, nothing was kept: person
+<id>, login <id>: confirmed address (source operator), receipt <id>, 1 audit
+event (operator.staff_reconcile).`
+
 ## The web deploy
 
 ```sh
