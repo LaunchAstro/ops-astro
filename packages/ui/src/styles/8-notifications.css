@@ -88,6 +88,33 @@
 .nt__row--owe {
   border-left-color: var(--accent);
 }
+.nt__line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.nt__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.nt__clear:hover,
+.nt__clear:focus-visible {
+  background: var(--surface-2);
+  color: var(--text);
+}
+@media (width <= 900px) {
+  .nt__clear {
+    width: 44px;
+    height: 44px;
+  }
+}
 .nt__mark {
   color: var(--ink-faint);
   font: var(--type-small);

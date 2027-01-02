@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // MP-7-3 on the application: `/inbox/` is a route of its own, drawn from
-// INB-1's `inbox.read` and `inbox.count` and nothing else, and the dock's
+// INB-1's `inbox.read` and nothing else, and the dock's
 // Notifications tab reaches it (CS-7.39). The kit panel's own lines are
 // `mp-7-3-notifications*.test.tsx`; the server's crossings are
 // `mp-7-3-inbox-isolation.test.tsx`.
@@ -35,6 +35,9 @@ const entry = (id: string, key: string, over: Record<string, unknown> = {}) => (
   task: { key, title: `Task ${key}` },
   ...over,
 });
+
+/** Opening an assignment takes it off: stamped seen, and closed. */
+const CLEARED = ['/api/b/alpha/inbox/seen', '/api/b/alpha/inbox/mark_read'];
 
 const INBOX = [
   entry('1', 'T-1'),
@@ -76,11 +79,10 @@ afterEach(async () => {
 });
 
 describe('MP-7-3 inbox one list', () => {
-  it('/me/notifications/ is its own route, its list drawn from inbox.read and its owed count from inbox.count alone', async () => {
+  it('/me/notifications/ is its own route, its list and its owed figure drawn from inbox.read alone', async () => {
     expect(matchRoute('/me/notifications/')?.id).toBe('agency:inbox');
     const draw = drawInbox();
-    expect(draw, 'the inbox route has a screen').toBeTypeOf('function');
-    // Two rows are owed; the server counts five, so a tally of the rows shows 2.
+    // Two rows are owed and new; the server's own count says five and is not asked.
     const { client, calls } = served(5);
     const opened: string[] = [];
     view = await mount(
@@ -102,12 +104,10 @@ describe('MP-7-3 inbox one list', () => {
       '/task/T-1',
       '/task/T-3',
     ]);
-    // The owed figure is inbox.count's, never a tally of the rows drawn.
-    expect(view.find('.nt__sum b')?.textContent).toBe('5');
-    // Beside the two reads, only the unread tasks its filter lists (#4059), the tab's live
+    expect(view.find('.nt__sum b')?.textContent).toBe('2');
+    // Beside the one read, only the unread tasks its filter lists (#4059), the tab's live
     // stream (C4 notifications live) and, where none is served, its Realtime token (#1277).
     expect(calls.toSorted()).toEqual([
-      '/api/b/alpha/inbox/count',
       '/api/b/alpha/inbox/read',
       '/api/b/alpha/live',
       '/api/b/alpha/live/realtime',
@@ -117,6 +117,8 @@ describe('MP-7-3 inbox one list', () => {
     // A row opens its own task through the application's navigation.
     await view.click('a[href="/task/T-1"]');
     expect(opened).toEqual(['/task/T-1']);
+    await settle();
+    expect(calls.slice(-3)).toEqual(expect.arrayContaining(CLEARED));
   });
 
   it("the dock's Notifications tab opens My notifications, the screen at /me/notifications/", () => {

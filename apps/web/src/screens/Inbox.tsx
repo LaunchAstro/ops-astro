@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // `/inbox/` (MP-7-3, CS-7.39): the kit's InboxPage, the Notifications panel's
-// list in full-page form, fed by INB-1's `inbox.read` and `inbox.count` and
-// nothing else. It builds no second queue: the entries pass through as the
-// read returned them, and the owed figure is the count's, never a tally of
-// the rows drawn. What the read withholds is not in its answer, so it is
+// list in full-page form, fed by INB-1's `inbox.read` and nothing else. It
+// builds no second queue: the entries pass through as the read returned them,
+// and the owed figure leaves out what the reader has opened or cleared, as the
+// bell's does: an entry goes once it is opened (owner, 2 January 2027). What the read withholds is not in its answer, so it is
 // never drawn or counted here. It follows the `board` topic, so a new
 // notification appears without a reload.
 //
@@ -27,16 +27,15 @@ import {
   INBOX_FILTERS,
   type InboxFilter,
   type InboxGroupRef,
+  type InboxItem,
   type OpenHow,
 } from '@launchastro/ui';
-import type {
-  InboxCountResult,
-  InboxReadResult,
-} from '../../../../packages/core-wire/src/index.ts';
+import type { InboxReadResult } from '../../../../packages/core-wire/src/index.ts';
 import type { CallResult, OperationsClient } from '../operations/client.ts';
 import { useRead } from '../data/use-read.ts';
 import { hubOf } from '../data/live.ts';
 import { BOARD } from '../data/board-live.ts';
+import { nudgeBell } from '../data/dock-counts.ts';
 import { useUnreadTasks } from '../data/task-unread.ts';
 import { RecordState } from '../views/record-state.tsx';
 import { clientsAt } from '../client-address.ts';
@@ -99,18 +98,28 @@ async function markRead(client: OperationsClient, itemIds: readonly string[]): P
   }
 }
 
+/** In the reader's own words, done with: an assignment closes, any other entry is stamped seen. */
+async function clear(client: OperationsClient, items: readonly InboxItem[]): Promise<void> {
+  await Promise.all(
+    items.map(async (item) => await client.mutate('inbox.seen', { itemId: item.id })),
+  );
+  const given = items.filter((item) => item.reason === 'assignment').map((item) => item.id);
+  if (given.length > 0) await markRead(client, given);
+}
+
 interface Inbox {
   readonly items: InboxReadResult['inbox'];
+  /** The entries owed and not opened or cleared yet, the bell's own figure. */
   readonly owed: number;
 }
 
-/** Both reads, or the first one's refusal or outage: the page draws one answer. */
+/** The one read, and the figure of what it shows that is owed and new. */
 async function readInbox(client: OperationsClient): Promise<CallResult<Inbox>> {
   const listed = await client.read<InboxReadResult>('inbox.read', {});
   if (!('value' in listed)) return listed;
-  const counted = await client.read<InboxCountResult>('inbox.count', {});
-  if (!('value' in counted)) return counted;
-  return { ok: true, value: { items: listed.value.inbox, owed: counted.value.owed } };
+  const items = listed.value.inbox;
+  const owed = items.filter((item) => item.counted && item.seenAt === null).length;
+  return { ok: true, value: { items, owed } };
 }
 
 /** The inbox and its owed count, kept between pages for the grant (#2596). */
@@ -119,7 +128,7 @@ function useInboxRead(client: OperationsClient, grantKey: string) {
     grantKey,
     run: async () => await readInbox(client),
     deps: [client],
-    keep: 'inbox.read inbox.count',
+    keep: 'inbox.read',
     // A new notification and the owed count arrive on the board topic (C4).
     live: { hub: hubOf(client), topic: () => BOARD },
   });
@@ -161,8 +170,12 @@ export function InboxScreen(props: InboxScreenProps): ReactElement {
   const onOpenClient = (id: string, how: OpenHow): void => openAt('clients', clientsAt(id), how);
   const onOpenConversation = (id: string, _how: OpenHow, messageId?: string): void =>
     navigate(conversationAt(id, messageId));
-  const onMarkAllRead = (itemIds: readonly string[]): void => {
-    void markRead(client, itemIds).then(reload);
+  const onClear = (items: readonly InboxItem[]): void => {
+    void clear(client, items).then(() => {
+      nudgeBell(client);
+      reload();
+      return null;
+    });
   };
   // A live re-read keeps the list drawn, so the tab the person chose holds (C4 live-sync 4).
   return (
@@ -177,7 +190,7 @@ export function InboxScreen(props: InboxScreenProps): ReactElement {
           onOpenClient={onOpenClient}
           conversationHref={conversationAt}
           onOpenConversation={onOpenConversation}
-          onMarkAllRead={onMarkAllRead}
+          onClear={onClear}
           unreadTasks={unreadTasks}
           show={showOf(props.address)}
         />

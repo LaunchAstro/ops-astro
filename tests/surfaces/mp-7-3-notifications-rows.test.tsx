@@ -29,9 +29,7 @@ describe('MP-7-3 closed disclosure', () => {
     mounted = await mount(<NotificationsPanel {...props()} />);
     const closed = mounted.find('details.nt__closed') as HTMLDetailsElement | null;
     expect(closed?.open).toBe(false);
-    expect(closed?.querySelector('summary.nt__summary')?.textContent).toBe(
-      '1 closed: answered and kept',
-    );
+    expect(closed?.querySelector('summary.nt__summary')?.textContent).toBe('1 cleared');
     await mounted.click('summary.nt__summary');
     expect(closed?.open).toBe(true);
   });

@@ -27,6 +27,8 @@ export interface InboxItem {
   readonly counted: boolean;
   readonly raisedAt: string;
   readonly closedAt: string | null;
+  /** When its reader first opened it; null or absent while it is new to them. */
+  readonly seenAt?: string | null | undefined;
   /** The durable row it points at: a mention's or a reply's is its message. Absent unless readable. */
   readonly factId?: string | undefined;
   readonly task?: InboxTask | undefined;
@@ -55,7 +57,7 @@ export interface InboxGroupRef {
 }
 
 export type InboxTab = 'owed' | 'info';
-/** Owed and open, open and not owed, or closed and kept for the record. */
+/** Owed and new, not owed and new, or done with: opened, cleared by its reader, or closed. */
 export type InboxBand = 'owe' | 'fyi' | 'done';
 
 /** An item drawn as a row: it opens its task, or, for a chat mention, its conversation. */
@@ -73,9 +75,13 @@ export interface InboxGroup {
 }
 
 export function bandOf(item: InboxItem): InboxBand {
-  if (item.workState !== 'open') return 'done';
+  if (!isNew(item)) return 'done';
   return item.owed ? 'owe' : 'fyi';
 }
+
+/** Open, and neither opened nor cleared yet by its reader: what the list and the bell show. */
+export const isNew = (item: InboxItem): boolean =>
+  item.workState === 'open' && (item.seenAt ?? null) === null;
 
 /** An owed item, open or closed, sits in the owed tab, so every item has exactly one place. */
 export function tabOf(item: InboxItem): InboxTab {
@@ -109,20 +115,9 @@ export function doorOf(item: DrawnItem): {
   return { to: 'conversation', key: conversationId, text: name ?? 'A direct message', messageId };
 }
 
-/**
- * The open mentions, replies and assignments drawn, which "Mark all as read" names. The
- * server keeps an onboarding step's open until its move is made (#4070).
- */
-export function unreadNews(items: readonly InboxItem[]): readonly string[] {
-  return items
-    .filter(
-      (item) =>
-        drawable(item) &&
-        item.workState === 'open' &&
-        (isNews(item) || item.reason === 'assignment'),
-    )
-    .map((item) => item.id);
-}
+/** Everything the list still shows, which "Clear all" names. */
+export const clearable = (items: readonly InboxItem[]): readonly InboxItem[] =>
+  items.filter((item) => drawable(item) && isNew(item));
 
 const activity = (item: InboxItem): number => Date.parse(item.closedAt ?? item.raisedAt) || 0;
 
