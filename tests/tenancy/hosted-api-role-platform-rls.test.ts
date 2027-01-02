@@ -7,6 +7,11 @@ import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 const CHECK = new URL(
+  '../../migrations/20261229112000_api_roles_platform_row_security_pg_net_check.sql',
+  import.meta.url,
+);
+/** The check it replaces, which refuses pg_net's tables as it refuses any other. */
+const REPLACED = new URL(
   '../../migrations/20261213140919_api_roles_platform_row_security_check.sql',
   import.meta.url,
 );
@@ -29,6 +34,64 @@ const SUBSCRIPTIONS = `${PLATFORM_ROLES}; create table realtime.subscription(id 
   alter table realtime.subscription owner to supabase_realtime_admin;
   grant usage on schema realtime to supabase_realtime_admin;
   set local role supabase_realtime_admin; grant select on realtime.subscription to anon, authenticated, service_role; reset role`;
+/** As pg_net 0.20 makes them: the platform's tables, every table right to PUBLIC, no row security. */
+const NET_TABLE = (table: string) => `create table ${table}(id bigint);
+  alter table ${table} owner to supabase_admin;
+  set local role supabase_admin; grant all on ${table} to public; reset role`;
+const NET_SCHEMA = `${PLATFORM_ROLES}; create schema net; grant usage on schema net to public`;
+const QUEUE = `${NET_SCHEMA}; ${NET_TABLE('net.http_request_queue')}`;
+const PG_NET = `${QUEUE}; ${NET_TABLE('net._http_response')}`;
+const NET_CASES = [
+  ['both pg_net tables', PG_NET],
+  ['the pg_net request queue alone', QUEUE],
+  ['the pg_net answers alone', `${NET_SCHEMA}; ${NET_TABLE('net._http_response')}`],
+];
+const NET_DRIFTS = [
+  ['a third table in the pg_net schema', `${PG_NET}; ${NET_TABLE('net.another')}`],
+  [
+    'a table of the same name in another schema',
+    `${PG_NET}; create schema R_s; ${NET_TABLE('R_s.http_request_queue')}`,
+  ],
+  ['a changed queue owner', `${PG_NET}; alter table net.http_request_queue owner to R`],
+  ['a changed responses owner', `${PG_NET}; alter table net._http_response owner to R`],
+  ...[
+    'select',
+    'insert',
+    'update',
+    'delete',
+    'truncate',
+    'references',
+    'trigger',
+    'maintain',
+  ].flatMap((right) =>
+    ['http_request_queue', '_http_response'].map((table) => [
+      `${table} without PUBLIC ${right}`,
+      `${PG_NET}; revoke ${right} on net.${table} from public`,
+    ]),
+  ),
+  ['an extra queue grantee', `${PG_NET}; grant select on net.http_request_queue to anon`],
+  ['an extra answer grantee', `${PG_NET}; grant select on net._http_response to service_role`],
+  ['a column grant too', `${PG_NET}; grant select(id) on net.http_request_queue to public`],
+  [
+    'an extra reachable member grant on the queue',
+    `${PG_NET}; create role R_parent nologin; grant select on net.http_request_queue to R_parent;
+    grant R_parent to anon with inherit false, set true`,
+  ],
+  [
+    'PUBLIC rights from a different grantor',
+    `${PG_NET}; revoke select on net.http_request_queue from public;
+    create role R_grantor nologin; grant select on net.http_request_queue to R_grantor with grant option;
+    set local role R_grantor; grant select on net.http_request_queue to public; reset role`,
+  ],
+  [
+    'a role named as PUBLIC is, in its place',
+    `${PG_NET}; revoke all on net.http_request_queue from public; create role "PUBLIC" nologin;
+    grant all on net.http_request_queue to "PUBLIC"; grant "PUBLIC" to anon`,
+  ],
+  ['an API role that is the platform owner', `${PG_NET}; grant supabase_admin to anon`],
+  ['a migrator member of the platform owner', `${PG_NET}; grant supabase_admin to R`],
+  ['another table open beside them', `${PG_NET}; ${TABLE}; grant select on R_s.objects to public`],
+];
 const REVIEWED_PLATFORM_CASES = [
   ['the exact Vault platform grants', VAULT],
   ['the exact Realtime subscription platform grants', SUBSCRIPTIONS],
@@ -152,6 +215,14 @@ async function runCheck(db: EmptyDatabase, plant: string, check = readFileSync(C
   });
 }
 
+async function checkTakesWhatTheReplacedRefuses(db: EmptyDatabase, plant: string) {
+  const planted = `${plant}; set local session authorization R`;
+  await expect(runCheck(db, planted, readFileSync(REPLACED, 'utf8'))).rejects.toThrow(
+    'an API role may reach public through',
+  );
+  await expect(runCheck(db, planted)).rejects.toThrow(/^the migration ran$/u);
+}
+
 async function checkRestoredPath(db: EmptyDatabase) {
   await expect(
     db.admin.transaction(async (execute) => {
@@ -163,6 +234,17 @@ async function checkRestoredPath(db: EmptyDatabase) {
       expect(row?.path).toBe('public, pg_catalog');
       throw new Error('the migration ran');
     }),
+  ).rejects.toThrow(/^the migration ran$/u);
+}
+
+async function checkWithoutApiRoles(db: EmptyDatabase) {
+  const absent = `_absent_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+  const check = readFileSync(CHECK, 'utf8').replaceAll(
+    /\b(anon|authenticated|service_role)\b/gu,
+    `$1${absent}`,
+  );
+  await expect(
+    runCheck(db, `${TABLE}; grant select on R_s.objects to public`, check),
   ).rejects.toThrow(/^the migration ran$/u);
 }
 
@@ -186,11 +268,18 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       );
     });
 
-    it.each(PLATFORM_DRIFTS)('refuses platform exception drift: %s', async (_, plant) => {
-      await expect(runCheck(db, `${plant}; set local session authorization R`)).rejects.toThrow(
-        'an API role may reach public through',
-      );
+    it.each(NET_CASES)('preserves %s, which the replaced check refuses', async (_, plant) => {
+      await checkTakesWhatTheReplacedRefuses(db, plant);
     });
+
+    it.each([...PLATFORM_DRIFTS, ...NET_DRIFTS])(
+      'refuses platform exception drift: %s',
+      async (_, plant) => {
+        await expect(runCheck(db, `${plant}; set local session authorization R`)).rejects.toThrow(
+          'an API role may reach public through',
+        );
+      },
+    );
 
     it.each(REFUSED_TABLES)('refuses %s while row security is disabled', async (_, plant) => {
       await expect(runCheck(db, plant)).rejects.toThrow('an API role may reach public through');
@@ -205,14 +294,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     });
 
     it('leaves a database with no API roles unchanged', async () => {
-      const absent = `_absent_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
-      const check = readFileSync(CHECK, 'utf8').replaceAll(
-        /\b(anon|authenticated|service_role)\b/gu,
-        `$1${absent}`,
-      );
-      await expect(
-        runCheck(db, `${TABLE}; grant select on R_s.objects to public`, check),
-      ).rejects.toThrow(/^the migration ran$/u);
+      await checkWithoutApiRoles(db);
     });
   },
 );
